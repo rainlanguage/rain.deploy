@@ -225,18 +225,26 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         );
         for (uint256 i = 0; i < configs.length; i++) {
             LibRainDeploy.selectCheckedFork(vm, configs[i], forkIds[i], closure);
-            preDeployCheck(d, suite, configs[i]);
-            LibRainDeploy.deployStepToSelectedFork(
-                vm,
-                configs[i].name,
-                deployer,
-                step,
-                deploys.deployStepData[i],
-                deploys.expectedAddresses[i],
-                checkedExpectedBytecodeHash(d, suite, configs[i].chainId)
-            );
+            deployToSelectedFork(d, vm, suite, configs[i], deployer, step, deploys, i);
         }
         return forkIds;
+    }
+
+    function deployToSelectedFork(
+        DeployDeclaration memory d,
+        Vm vm,
+        DeploySuite memory suite,
+        SupportedNetwork memory config,
+        address deployer,
+        function(Vm, string memory, address, bytes memory) internal returns (address) step,
+        NetworkDeploys memory deploys,
+        uint256 i
+    ) private {
+        preDeployCheck(d, suite, config);
+        bytes32 expectedHash = checkedExpectedBytecodeHash(d, suite, config.chainId);
+        LibRainDeploy.deployStepToSelectedFork(
+            vm, config.name, deployer, step, deploys.deployStepData[i], deploys.expectedAddresses[i], expectedHash
+        );
     }
 
     /// Asserts `network`'s state on its selected fork before `suite` is deployed there; a revert aborts the
