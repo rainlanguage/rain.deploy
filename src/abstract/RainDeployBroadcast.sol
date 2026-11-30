@@ -24,6 +24,13 @@ import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDe
 /// whose low 160 bits are the deploy key.
 error SuiteSeatsDeployKey(string suite, address deployed);
 
+/// @notice The address a suite deploys to on a chain id MUST hold code after the local deploy, and an `owner()` that
+/// succeeds there MUST return at least a word, so the seat check never passes on an address it cannot read.
+/// @param suite The suite being broadcast.
+/// @param deployed The address with no code, or whose `owner()` succeeded with less than a word.
+/// @param chainId The chain id deployed under.
+error SuiteOwnerUnreadable(string suite, address deployed, uint256 chainId);
+
 /// @notice Every network a run deploys to MUST be one of the declaration's networks.
 /// @param network The entry of `d.deployNetworks` missing from `d.networks`.
 error DeployNetworkUndeclared(string network);
@@ -327,11 +334,16 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
             address deployed = deployedAddress(d, suite, chainIds[i]);
             // slither-disable-next-line low-level-calls
             (bool answered, bytes memory owner) = deployed.staticcall(abi.encodeCall(IERC5313.owner, ()));
+            bool hasCode = deployed.code.length > 0;
             // Restores the chain id with the state.
             if (!vm.revertToState(snapshotId)) {
                 revert DerivationSnapshotRevertFailed(suite.suite, snapshotId);
             }
-            if (answered && owner.length >= 0x20 && address(uint160(abi.decode(owner, (uint256)))) == deployer) {
+            // A revert is a suite without `owner()`; an empty success is unreadable.
+            if (!hasCode || (answered && owner.length < 0x20)) {
+                revert SuiteOwnerUnreadable(suite.suite, deployed, chainIds[i]);
+            }
+            if (answered && address(uint160(abi.decode(owner, (uint256)))) == deployer) {
                 revert SuiteSeatsDeployKey(suite.suite, deployed);
             }
         }
