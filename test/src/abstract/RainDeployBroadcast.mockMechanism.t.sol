@@ -4,7 +4,8 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {SuiteSeatsDeployKey} from "../../../src/abstract/RainDeployBroadcast.sol";
+import {IERC5313} from "@openzeppelin-contracts-5.7.0/interfaces/IERC5313.sol";
+import {SuiteOwnerUnreadable, SuiteSeatsDeployKey} from "../../../src/abstract/RainDeployBroadcast.sol";
 import {DeployDependency, DeploySuite, UnrecordedOnNetwork} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibMockNetworkRecord, MockNetworkDeploy} from "../../lib/LibMockNetworkRecord.sol";
@@ -29,6 +30,9 @@ import {UnrecordedMockCreate2Deploy} from "../../concrete/UnrecordedMockCreate2D
 /// @notice `deployAndBroadcast`, `broadcastSuite` and the seat check over a per-network mechanism.
 contract RainDeployBroadcastMockMechanismTest is Test {
     event MockCreate2Verification(string[] networks, string suite, address[] deployed);
+
+    /// PUSH1 0 PUSH1 0 RETURN.
+    bytes internal constant NO_RUNTIME_CREATION_CODE = hex"60006000f3";
 
     MockCreate2Deploy internal sDeploy;
     LocalForkVm internal sForkVm;
@@ -217,7 +221,10 @@ contract RainDeployBroadcastMockMechanismTest is Test {
     }
 
     function originOwnedOnSuite(uint256 ownedOn) internal view returns (DeploySuite memory) {
-        bytes memory creationCode = abi.encodePacked(type(MockChainOriginOwned).creationCode, abi.encode(ownedOn));
+        return arbitrumAndPolygonSuite(abi.encodePacked(type(MockChainOriginOwned).creationCode, abi.encode(ownedOn)));
+    }
+
+    function arbitrumAndPolygonSuite(bytes memory creationCode) internal view returns (DeploySuite memory) {
         MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](2);
         networks[0] = MockNetworkDeploy({
             chainId: 42161, data: abi.encode(uint256(42161)), deployedAddress: networkAddress(42161, creationCode)
@@ -246,6 +253,21 @@ contract RainDeployBroadcastMockMechanismTest is Test {
             abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, networkAddress(137, suite.creationCode))
         );
         sDeploy.externalCheckSeatsNoDeployKey(suite, arbitrumAndPolygonIds(), deployer);
+    }
+
+    /// The codeless address answers `owner()` with a whole word naming someone else, so only its missing code refuses
+    /// it.
+    function testBroadcastRefusesADeployStepLeavingNoCodeAsUnreadable() external {
+        DeploySuite memory suite = arbitrumAndPolygonSuite(NO_RUNTIME_CREATION_CODE);
+        suite.suite = "no-code@0_0_1";
+        address deployed = networkAddress(42161, suite.creationCode);
+        vm.mockCall(deployed, abi.encodeCall(IERC5313.owner, ()), abi.encode(address(0xB0B)));
+        bytes memory refusal =
+            abi.encodeWithSelector(SuiteOwnerUnreadable.selector, suite.suite, deployed, uint256(42161));
+        vm.expectRevert(refusal);
+        sDeploy.externalCheckSeatsNoDeployKey(suite, arbitrumAndPolygonIds(), vm.addr(1));
+        vm.expectRevert(refusal);
+        sDeploy.externalBroadcastSuite(suite, new string[](0), 1);
     }
 
     function testSeatCheckLeavesNothingDeployed() external {
