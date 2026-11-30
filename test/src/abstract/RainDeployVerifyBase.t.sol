@@ -103,7 +103,9 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
             assertEq(derived[i].suite, suites[i].suite);
             assertEq(derived[i].deployedAddresses[0], suites[i].storedDeployedAddress);
             for (uint256 j = 0; j < derived[i].chainIds.length; j++) {
-                assertEq(LibRainDeploy.derivedBytecodeHash(derived[i], derived[i].chainIds[j]), suites[i].storedBytecodeHash);
+                assertEq(
+                    LibRainDeploy.derivedBytecodeHash(derived[i], derived[i].chainIds[j]), suites[i].storedBytecodeHash
+                );
             }
         }
 
