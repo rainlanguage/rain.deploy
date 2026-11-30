@@ -69,7 +69,9 @@ contract RainDeployBroadcastPerNetworkDeployStepDataTest is Test {
         return address(
             uint160(
                 uint256(
-                    keccak256(abi.encodePacked(bytes1(0xff), MOCK_CREATE2_FACTORY, create2Salt, keccak256(creationCode)))
+                    keccak256(
+                        abi.encodePacked(bytes1(0xff), MOCK_CREATE2_FACTORY, create2Salt, keccak256(creationCode))
+                    )
                 )
             )
         );
