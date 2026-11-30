@@ -23,7 +23,8 @@ contract RainDeployVerifyBaseDependencyClosureTest is TransitiveDependencyDeploy
         assertEq(derived.deployedAddresses[0], suite.storedDeployedAddress);
         for (uint256 i = 0; i < derived.chainIds.length; i++) {
             assertEq(
-                derivedBytecodeHash(derived, derived.chainIds[i]), keccak256(type(MockDependencyReaderCaller).runtimeCode)
+                derivedBytecodeHash(derived, derived.chainIds[i]),
+                keccak256(type(MockDependencyReaderCaller).runtimeCode)
             );
         }
         assertEq(sibling.code.length, 0);

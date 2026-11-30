@@ -52,7 +52,8 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         override
         returns (address)
     {
-        return isPerChainCode(suite) ? perChainDeployedAddress(suite, chainId) : super.deployedAddress(d, suite, chainId);
+        return
+            isPerChainCode(suite) ? perChainDeployedAddress(suite, chainId) : super.deployedAddress(d, suite, chainId);
     }
 
     function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
@@ -111,7 +112,9 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
                 LibMockCreate2Mechanism.create2Address(
                     LibMockCreate2Mechanism.decode(perChainSuite()).factory,
                     LibMockCreate2Mechanism.salt(perChainSuite(), chainIds[i]),
-                    abi.encodePacked(type(MockImmutableBeaconBound).creationCode, abi.encode(perChainBeacon(chainIds[i])))
+                    abi.encodePacked(
+                        type(MockImmutableBeaconBound).creationCode, abi.encode(perChainBeacon(chainIds[i]))
+                    )
                 )
             );
             assertEq(derived.bytecodeHashes[i], expected);
@@ -147,7 +150,9 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         this.setExpectedBytecodeHash(chainIds[b], other);
 
         vm.expectRevert(
-            abi.encodeWithSelector(StoredCodeHashMismatch.selector, PER_CHAIN_CODE_SUITE, other, newCodeHash(chainIds[b]))
+            abi.encodeWithSelector(
+                StoredCodeHashMismatch.selector, PER_CHAIN_CODE_SUITE, other, newCodeHash(chainIds[b])
+            )
         );
         this.externalCheckInternallyConsistent(perChainSuite());
     }

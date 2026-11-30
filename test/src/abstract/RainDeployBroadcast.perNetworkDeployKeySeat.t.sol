@@ -50,7 +50,9 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
     /// Where `MockBoundOwner` bound to `owner` lands at `chainId`'s salt.
     function boundAddress(uint256 chainId, address owner) internal pure returns (address) {
         return LibMockCreate2Mechanism.create2Address(
-            MOCK_CREATE2_FACTORY, keccak256(abi.encode(MOCK_CREATE2_SALT, abi.encode(chainId))), boundCreationCode(owner)
+            MOCK_CREATE2_FACTORY,
+            keccak256(abi.encode(MOCK_CREATE2_SALT, abi.encode(chainId))),
+            boundCreationCode(owner)
         );
     }
 
@@ -76,7 +78,11 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
             dependencies: new DeployDependency[](0),
             mechanismData: LibMockCreate2Mechanism.encode(
                 MockCreate2Mechanism({
-                    factory: MOCK_CREATE2_FACTORY, salt: MOCK_CREATE2_SALT, perNetwork: true, networks: recorded, root: ""
+                    factory: MOCK_CREATE2_FACTORY,
+                    salt: MOCK_CREATE2_SALT,
+                    perNetwork: true,
+                    networks: recorded,
+                    root: ""
                 })
             ),
             describedByMeta: ""

@@ -76,7 +76,10 @@ abstract contract PerChainCodeDeploySuites is MockCreate2DeploySuites {
     }
 
     function perChainDeployStepData(DeploySuite memory suite, uint256 chainId) internal view returns (bytes memory) {
-        return abi.encode(MOCK_CREATE2_FACTORY, LibMockCreate2Mechanism.salt(suite, chainId), perChainCreationCode(chainId));
+        return
+            abi.encode(
+                MOCK_CREATE2_FACTORY, LibMockCreate2Mechanism.salt(suite, chainId), perChainCreationCode(chainId)
+            );
     }
 
     function perChainLandingAddress(DeploySuite memory suite, uint256 chainId) internal view returns (address) {

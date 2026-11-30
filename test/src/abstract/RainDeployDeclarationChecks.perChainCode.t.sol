@@ -32,11 +32,7 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
         return declarationWith(new DeployDependency[](0));
     }
 
-    function declarationWith(DeployDependency[] memory dependencies)
-        internal
-        view
-        returns (DeployDeclaration memory)
-    {
+    function declarationWith(DeployDependency[] memory dependencies) internal view returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibRainDeployDeclaration.setNetworks(d, perChainCodeNetworks());

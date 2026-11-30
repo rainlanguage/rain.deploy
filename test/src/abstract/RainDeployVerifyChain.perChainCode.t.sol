@@ -49,7 +49,8 @@ contract RainDeployVerifyChainPerChainCodeTest is PerChainCodeDeploySuites, Rain
         override
         returns (address)
     {
-        return isPerChainCode(suite) ? perChainDeployedAddress(suite, chainId) : super.deployedAddress(d, suite, chainId);
+        return
+            isPerChainCode(suite) ? perChainDeployedAddress(suite, chainId) : super.deployedAddress(d, suite, chainId);
     }
 
     function expectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
