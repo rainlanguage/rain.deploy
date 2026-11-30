@@ -8,6 +8,7 @@ import {
     DeployDependency,
     DeployDeclaration,
     DeploySuite,
+    ExternalDeployment,
     RainDeploySuitesBase
 } from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
@@ -45,7 +46,7 @@ bytes constant MISDECLARED_DEPENDENCY_RUNTIME_CODE = hex"fd";
 /// rather than the first of the default roster. Keyed
 /// `second-address-candidate` for the reason `StalePinDeploy` gives.
 contract ChangedDependencyDeploy is RainDeployBroadcast {
-    function declaration() internal pure override returns (DeployDeclaration memory) {
+    function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         string[] memory networks = new string[](1);
@@ -54,6 +55,10 @@ contract ChangedDependencyDeploy is RainDeployBroadcast {
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.addReleased(d, declaredReleased());
         LibRainDeployDeclaration.addCandidates(d, declaredCandidates());
+        d.externalDeployments = new ExternalDeployment[](1);
+        d.externalDeployments[0] = ExternalDeployment({
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH
+        });
         return d;
     }
 

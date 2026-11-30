@@ -98,7 +98,11 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         return recordedAddress(declaration(), suite, chainId);
     }
 
-    function externalRecordedAddresses(DeploySuite memory suite) external view returns (address[] memory) {
+    function externalRecordedAddresses(DeploySuite memory suite)
+        external
+        view
+        returns (bool[] memory, address[] memory)
+    {
         return recordedAddresses(declaration(), suite);
     }
 
@@ -117,11 +121,13 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
     }
 
     function externalDeployLocally(Vm localVm, DeploySuite memory suite) external returns (address[] memory) {
-        return deployLocally(declaration(), localVm, suite);
+        DeployDeclaration memory d = declaration();
+        return deployLocally(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite);
     }
 
     function externalDeployLocallyOnChain(Vm localVm, DeploySuite memory suite) external {
-        deployLocallyOnChain(declaration(), localVm, suite);
+        DeployDeclaration memory d = declaration();
+        deployLocallyOnChain(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite);
     }
 
     /// @return `suite` as `addUnrecordedNetworks` leaves it.
@@ -192,7 +198,11 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         DeploySuite memory suite
     ) external returns (string memory) {
         return writeSuiteSnapshot(
-            declaration(), fileVm, SnapshotFile(root, dir, contractName, spdxLicenseIdentifier, copyrightText), suite
+            declaration(),
+            LibRainDeployDeclaration.emptyIndex(),
+            fileVm,
+            SnapshotFile(root, dir, contractName, spdxLicenseIdentifier, copyrightText),
+            suite
         );
     }
 
@@ -203,8 +213,9 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         returns (string memory)
     {
         DeployDeclaration memory d = declaration();
+        (bool mechanismData,) = LibRainDeploySnapshot.recordedMechanismShape(fileVm, path);
         return LibRainDeployDeclaration.mechanismById(
                 d, LibRainDeploySnapshot.recordedMechanismId(d, fileVm, path), path
-            ).releasedMechanismData(d, fileVm, path, prefix);
+            ).releasedMechanismData(d, fileVm, path, mechanismData, prefix);
     }
 }

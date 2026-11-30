@@ -151,6 +151,102 @@ import {
     DEPENDENCIES as MigrationRegistry_0_1_29_DEPENDENCIES
 } from "../generated/0_1_29/MigrationRegistry.sol";
 
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_30_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_30_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_30_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_30_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_30_DEPENDENCIES
+} from "../generated/0_1_30/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_32_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_32_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_32_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_32_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_32_DEPENDENCIES
+} from "../generated/0_1_32/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_33_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_33_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_33_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_33_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_33_DEPENDENCIES
+} from "../generated/0_1_33/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_34_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_34_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_34_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_34_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_34_DEPENDENCIES
+} from "../generated/0_1_34/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_35_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_35_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_35_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_35_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_35_DEPENDENCIES
+} from "../generated/0_1_35/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_36_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_36_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_36_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_36_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_36_DEPENDENCIES
+} from "../generated/0_1_36/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_37_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_37_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_37_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_37_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_37_DEPENDENCIES
+} from "../generated/0_1_37/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_38_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_38_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_38_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_38_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_38_DEPENDENCIES
+} from "../generated/0_1_38/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_40_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_40_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_40_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_40_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_40_DEPENDENCIES
+} from "../generated/0_1_40/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_41_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_41_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_41_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_41_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_41_DEPENDENCIES
+} from "../generated/0_1_41/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_42_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_42_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_42_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_42_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_42_DEPENDENCIES
+} from "../generated/0_1_42/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_43_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_43_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_43_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_43_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_43_DEPENDENCIES
+} from "../generated/0_1_43/MigrationRegistry.sol";
+
 /// @title LibMigrationRegistryReleased
 /// @notice Every frozen release of `MigrationRegistry`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -171,7 +267,7 @@ library LibMigrationRegistryReleased {
     /// Every frozen release, in tag order.
     /// @return The released suites.
     function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](18);
+        DeploySuite[] memory suites = new DeploySuite[](30);
         suites[0] = DeploySuite({
             suite: "migration-registry@0_1_7",
             creationCode: MigrationRegistry_0_1_7_CREATION_CODE,
@@ -384,6 +480,150 @@ library LibMigrationRegistryReleased {
             storedRuntimeCode: MigrationRegistry_0_1_29_RUNTIME_CODE,
             artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
             dependencies: abi.decode(MigrationRegistry_0_1_29_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[18] = DeploySuite({
+            suite: "migration-registry@0_1_30",
+            creationCode: MigrationRegistry_0_1_30_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_30_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_30_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_30_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_30_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[19] = DeploySuite({
+            suite: "migration-registry@0_1_32",
+            creationCode: MigrationRegistry_0_1_32_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_32_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_32_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_32_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_32_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[20] = DeploySuite({
+            suite: "migration-registry@0_1_33",
+            creationCode: MigrationRegistry_0_1_33_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_33_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_33_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_33_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_33_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[21] = DeploySuite({
+            suite: "migration-registry@0_1_34",
+            creationCode: MigrationRegistry_0_1_34_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_34_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_34_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_34_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_34_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[22] = DeploySuite({
+            suite: "migration-registry@0_1_35",
+            creationCode: MigrationRegistry_0_1_35_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_35_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_35_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_35_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_35_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[23] = DeploySuite({
+            suite: "migration-registry@0_1_36",
+            creationCode: MigrationRegistry_0_1_36_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_36_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_36_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_36_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_36_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[24] = DeploySuite({
+            suite: "migration-registry@0_1_37",
+            creationCode: MigrationRegistry_0_1_37_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_37_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_37_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_37_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_37_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[25] = DeploySuite({
+            suite: "migration-registry@0_1_38",
+            creationCode: MigrationRegistry_0_1_38_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_38_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_38_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_38_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_38_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[26] = DeploySuite({
+            suite: "migration-registry@0_1_40",
+            creationCode: MigrationRegistry_0_1_40_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_40_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_40_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_40_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_40_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[27] = DeploySuite({
+            suite: "migration-registry@0_1_41",
+            creationCode: MigrationRegistry_0_1_41_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_41_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_41_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_41_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_41_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[28] = DeploySuite({
+            suite: "migration-registry@0_1_42",
+            creationCode: MigrationRegistry_0_1_42_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_42_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_42_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_42_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_42_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[29] = DeploySuite({
+            suite: "migration-registry@0_1_43",
+            creationCode: MigrationRegistry_0_1_43_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_43_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_43_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_43_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_43_DEPENDENCIES, (DeployDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""

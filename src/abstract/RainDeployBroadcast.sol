@@ -12,8 +12,9 @@ import {
     DerivationSnapshotRevertFailed,
     RainDeploySuitesBase
 } from "./RainDeploySuitesBase.sol";
-import {LibRainDeploy, NetworkDeploys, SupportedNetwork} from "../lib/LibRainDeploy.sol";
+import {DeployDependency, LibRainDeploy, NetworkDeploys, SupportedNetwork} from "../lib/LibRainDeploy.sol";
 import {LibRainDeployDescribedByMeta} from "../lib/LibRainDeployDescribedByMeta.sol";
+import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
 
 /// @notice A suite deployed as the deploy key would deploy it MUST NOT answer `owner()` with a first word whose low
 /// 160 bits are the deploy key. Roles, pending owners, admin slots and contracts the suite's constructors create are
@@ -85,7 +86,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
     }
 
     /// Refuses `checkSeatsNoDeployKey`'s refusals before reading any network (so the suite's constructor MUST succeed
-    /// locally, with only its declared dependencies etched, under each chain id that check reads), then broadcasts the
+    /// locally, with its dependency closure etched, under each chain id that check reads), then broadcasts the
     /// selected suite by ITS mechanism, through the mechanism hooks — the same dispatch every verification group
     /// derives through, so what is broadcast is what was verified. `suite` is not changed.
     /// A suite carrying a described-by meta is refused `MetaBoardUndeclared` before any fork, and once deployed on
@@ -103,8 +104,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         uint256 deployerPrivateKey
     ) internal returns (address[] memory, uint256[] memory) {
         address deployer = vm.addr(deployerPrivateKey);
-        DeploySuite memory frozen = abi.decode(abi.encode(suite), (DeploySuite));
-        addRecordedNetworks(d, frozen);
+        DeploySuite memory frozen = suite;
         (DeploySuite memory candidate, bool found) = candidateOf(d, frozen.suite);
         if (!found) {
             candidate = abi.decode(abi.encode(frozen), (DeploySuite));
@@ -192,6 +192,8 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         return (deploys.expectedAddresses, forkIds);
     }
 
+    /// `LibRainDeploy.deployStepToNetworks` with `preDeployCheck` run on each network's fork after its chain id and
+    /// dependency checks and before its step.
     /// @param d The declaration.
     /// @param vm The Vm instance to broadcast with.
     /// @param configs The networks.
@@ -207,16 +209,37 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         DeploySuite memory suite,
         NetworkDeploys memory deploys
     ) internal returns (uint256[] memory) {
-        return LibRainDeploy.deployStepToNetworks(
-            vm,
-            configs,
-            LibRainDeploy.rememberDeployer(vm, deployerPrivateKey),
-            deployStep(d, suite),
-            deploys,
-            suite.storedBytecodeHash,
-            suite.dependencies
+        LibRainDeploy.checkNetworkDeploys(configs, deploys);
+        address deployer = LibRainDeploy.rememberDeployer(vm, deployerPrivateKey);
+        function(Vm, string memory, address, bytes memory) internal returns (address) step = deployStep(d, suite);
+        uint256[] memory forkIds = LibRainDeploy.createForks(vm, LibRainDeploy.networkNames(configs));
+        DeployDependency[] memory closure = LibRainDeployDeclaration.dependencyClosure(
+            d, LibRainDeployDeclaration.emptyIndex(), suite, deploys.expectedAddresses
         );
+        for (uint256 i = 0; i < configs.length; i++) {
+            LibRainDeploy.selectCheckedFork(vm, configs[i], forkIds[i], closure);
+            preDeployCheck(d, suite, configs[i]);
+            LibRainDeploy.deployStepToSelectedFork(
+                vm,
+                configs[i].name,
+                deployer,
+                step,
+                deploys.deployStepData[i],
+                deploys.expectedAddresses[i],
+                suite.storedBytecodeHash
+            );
+        }
+        return forkIds;
     }
+
+    /// Asserts `network`'s state on its selected fork before `suite` is deployed there; a revert aborts the
+    /// broadcast. A no-op unless overridden.
+    /// @param d The declaration.
+    /// @param suite The suite about to be deployed.
+    /// @param network The network whose fork is selected.
+    function preDeployCheck(DeployDeclaration memory d, DeploySuite memory suite, SupportedNetwork memory network)
+        internal
+        virtual {}
 
     /// @param d The declaration.
     /// @param suite The suite, on every network in `configs`.
@@ -282,7 +305,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
 
     /// Deploys `suite` locally with `deployer` as sender and origin, once under each of `chainIds`, and refuses
     /// `SuiteSeatsDeployKey` when the address deployed for that chain id answers `owner()` with a first word whose
-    /// low 160 bits are `deployer`. The suite's constructor runs on the local EVM with only its declared dependencies
+    /// low 160 bits are `deployer`. The suite's constructor runs on the local EVM with its dependency closure
     /// etched, so it MUST succeed there under each chain id: one that reverts locally (say, by calling an undeclared
     /// contract under one chain id) refuses the broadcast to every network with its revert.
     /// @param suite The suite to broadcast, with its recorded networks and every network its candidate adds.
@@ -294,11 +317,12 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         uint256[] memory chainIds,
         address deployer
     ) internal {
+        DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
         for (uint256 i = 0; i < chainIds.length; i++) {
             uint256 snapshotId = vm.snapshotState();
             vm.chainId(chainIds[i]);
             vm.startPrank(deployer, deployer);
-            deployLocallyOnChain(d, vm, suite);
+            deployLocallyOnChain(d, index, vm, suite);
             vm.stopPrank();
             address deployed = deployedAddress(d, suite, chainIds[i]);
             // slither-disable-next-line low-level-calls

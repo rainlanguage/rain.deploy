@@ -41,11 +41,8 @@ struct DeployDependency {
     /// The address that MUST already have code on a network before the suite
     /// declaring it is broadcast there.
     address deployedAddress;
-    /// The runtime code that MUST be at `deployedAddress`:
-    /// `RainDeployVerifyBase.deriveDeployment` etches exactly these bytes, so
-    /// a derived code hash is a function of them, and
-    /// `LibRainDeploy.deployToNetworks` holds the chain to them before it
-    /// broadcasts.
+    /// The runtime code that MUST be at `deployedAddress`, etched by local deploys and held against each forked
+    /// chain before a broadcast.
     bytes runtimeCode;
 }
 
@@ -254,6 +251,13 @@ library LibRainDeploy {
     /// as on every other supported network.
     string constant ROBINHOOD = "robinhood";
 
+    /// Config name for 0G mainnet (chain id 16661). Spelled `zerog` because a
+    /// name starting with a digit cannot be the `ZEROG_RPC_URL` env var the
+    /// alias maps to. The Zoltu factory is deployed there with the canonical
+    /// runtime, so deterministic deploys land at the same addresses as on every
+    /// other supported network.
+    string constant ZEROG = "zerog";
+
     /// Etches the Zoltu factory bytecode into the factory address. Useful for
     /// networks where the factory is not yet deployed.
     /// @param vm The Vm instance to use for etching.
@@ -271,15 +275,6 @@ library LibRainDeploy {
     function etchAndDeployZoltu(Vm vm, bytes memory creationCode) internal returns (address) {
         etchZoltuFactory(vm);
         return deployZoltu(creationCode);
-    }
-
-    /// Etches each dependency's runtime code at its address.
-    /// @param vm The Vm instance to etch with.
-    /// @param dependencies The dependencies.
-    function etchDependencies(Vm vm, DeployDependency[] memory dependencies) internal {
-        for (uint256 i = 0; i < dependencies.length; i++) {
-            vm.etch(dependencies[i].deployedAddress, dependencies[i].runtimeCode);
-        }
     }
 
     /// Derives the address the Zoltu factory deploys the given creation code
@@ -373,7 +368,7 @@ library LibRainDeploy {
     /// notice reads the same file.
     /// @return The supported networks.
     function supportedNetworkConfigs() internal pure returns (SupportedNetwork[] memory) {
-        SupportedNetwork[] memory networks = new SupportedNetwork[](9);
+        SupportedNetwork[] memory networks = new SupportedNetwork[](10);
         networks[0] = SupportedNetwork({
             name: ARBITRUM_ONE, chainId: 42161, explorerUrl: "", defaultRpcUrl: "https://arb1.arbitrum.io/rpc"
         });
@@ -409,6 +404,18 @@ library LibRainDeploy {
             chainId: 4663,
             explorerUrl: "https://robinhoodchain.blockscout.com/api",
             defaultRpcUrl: "https://rpc.mainnet.chain.robinhood.com"
+        });
+        // 0G is not indexed by Etherscan V2, so `--verify` is pointed at its
+        // chainscan explorer, which speaks the Etherscan API and ignores the
+        // key. forge still needs a non-empty key or it drops the entry, so CI
+        // passes `PLACEHOLDER`.
+        // Sourcify also supports 16661 as a fallback:
+        // `forge verify-contract --verifier sourcify --chain 16661 ...`.
+        networks[9] = SupportedNetwork({
+            name: ZEROG,
+            chainId: 16661,
+            explorerUrl: "https://chainscan.0g.ai/open/api",
+            defaultRpcUrl: "https://evmrpc.0g.ai"
         });
         return networks;
     }
@@ -851,6 +858,80 @@ library LibRainDeploy {
         return zoltuDeployedAddress;
     }
 
+    /// Refuses an empty network set, step data, expected or derived addresses not paired one to one with `networks`,
+    /// and any derived address that is not its expected address.
+    /// @param networks The networks, as catalogue entries.
+    /// @param deploys The per-network step data, expected and derived addresses.
+    function checkNetworkDeploys(SupportedNetwork[] memory networks, NetworkDeploys memory deploys) internal pure {
+        if (networks.length == 0) {
+            revert NoNetworks();
+        }
+        if (
+            deploys.deployStepData.length != networks.length || deploys.expectedAddresses.length != networks.length
+                || deploys.derivedAddresses.length != networks.length
+        ) {
+            revert DeployStepNetworksMismatch(
+                networks.length,
+                deploys.deployStepData.length,
+                deploys.expectedAddresses.length,
+                deploys.derivedAddresses.length
+            );
+        }
+        for (uint256 i = 0; i < networks.length; i++) {
+            if (deploys.derivedAddresses[i] != deploys.expectedAddresses[i]) {
+                revert UnexpectedDeployedAddress(deploys.expectedAddresses[i], deploys.derivedAddresses[i]);
+            }
+        }
+    }
+
+    /// Selects `forkId` and refuses it unless it is `network`'s chain with every declared dependency in place.
+    /// @param vm The Vm instance to select the fork with.
+    /// @param network The network, as a catalogue entry.
+    /// @param forkId Its fork.
+    /// @param dependencies Checked whether the step deploys or not.
+    function selectCheckedFork(
+        Vm vm,
+        SupportedNetwork memory network,
+        uint256 forkId,
+        DeployDependency[] memory dependencies
+    ) internal {
+        vm.selectFork(forkId);
+        console2.log("Deploying to network:", network.name);
+        console2.log("Block number:", block.number);
+        checkNetworkChainId(network);
+        checkDeclaredDependencies(network.name, dependencies);
+    }
+
+    /// On the selected fork, runs `deployStep` unless code is already at `expectedAddress`, then refuses any code
+    /// there whose hash is not `expectedCodeHash`.
+    /// @param vm The Vm instance to broadcast with.
+    /// @param network The network being deployed to, for a refusal to name.
+    /// @param deployer The address to broadcast as.
+    /// @param deployStep Puts code at the expected address on the selected fork.
+    /// @param deployStepData The step data.
+    /// @param expectedAddress The address the step MUST deploy to.
+    /// @param expectedCodeHash The code hash expected at `expectedAddress`.
+    function deployStepToSelectedFork(
+        Vm vm,
+        string memory network,
+        address deployer,
+        function(Vm, string memory, address, bytes memory) internal returns (address) deployStep,
+        bytes memory deployStepData,
+        address expectedAddress,
+        bytes32 expectedCodeHash
+    ) internal {
+        if (expectedAddress.code.length == 0) {
+            address stepDeployedAddress = deployStep(vm, network, deployer, deployStepData);
+            if (stepDeployedAddress != expectedAddress) {
+                revert UnexpectedDeployedAddress(expectedAddress, stepDeployedAddress);
+            }
+        } else {
+            console2.log(" - Code already exists at expected address, skipping deployment");
+        }
+        console2.log(" - Final Address:", expectedAddress);
+        checkDeployedCode(network, expectedAddress, expectedCodeHash);
+    }
+
     /// The one per-network loop for every mechanism, as a one-row `deployStepsToNetworks`.
     /// @param vm The Vm instance to fork and broadcast with.
     /// @param networks The networks, as catalogue entries.
@@ -895,46 +976,22 @@ library LibRainDeploy {
             revert NoNetworks();
         }
         for (uint256 r = 0; r < rows.length; r++) {
-            NetworkDeploys memory deploys = rows[r].deploys;
-            if (
-                deploys.deployStepData.length != networks.length || deploys.expectedAddresses.length != networks.length
-                    || deploys.derivedAddresses.length != networks.length
-            ) {
-                revert DeployStepNetworksMismatch(
-                    networks.length,
-                    deploys.deployStepData.length,
-                    deploys.expectedAddresses.length,
-                    deploys.derivedAddresses.length
-                );
-            }
-            for (uint256 i = 0; i < networks.length; i++) {
-                if (deploys.derivedAddresses[i] != deploys.expectedAddresses[i]) {
-                    revert UnexpectedDeployedAddress(deploys.expectedAddresses[i], deploys.derivedAddresses[i]);
-                }
-            }
+            checkNetworkDeploys(networks, rows[r].deploys);
         }
         uint256[] memory forkIds = createForks(vm, networkNames(networks));
         for (uint256 i = 0; i < networks.length; i++) {
-            vm.selectFork(forkIds[i]);
-            console2.log("Deploying to network:", networks[i].name);
-            console2.log("Block number:", block.number);
-            checkNetworkChainId(networks[i]);
-            checkDeclaredDependencies(networks[i].name, dependencies);
-
+            selectCheckedFork(vm, networks[i], forkIds[i], dependencies);
             for (uint256 r = 0; r < rows.length; r++) {
                 console2.log(" - Step:", r);
-                address expectedAddress = rows[r].deploys.expectedAddresses[i];
-                if (expectedAddress.code.length == 0) {
-                    address stepDeployedAddress =
-                        deployStep(vm, networks[i].name, deployer, rows[r].deploys.deployStepData[i]);
-                    if (stepDeployedAddress != expectedAddress) {
-                        revert UnexpectedDeployedAddress(expectedAddress, stepDeployedAddress);
-                    }
-                } else {
-                    console2.log(" - Code already exists at expected address, skipping deployment");
-                }
-                console2.log(" - Final Address:", expectedAddress);
-                checkDeployedCode(networks[i].name, expectedAddress, rows[r].expectedCodeHash);
+                deployStepToSelectedFork(
+                    vm,
+                    networks[i].name,
+                    deployer,
+                    deployStep,
+                    rows[r].deploys.deployStepData[i],
+                    rows[r].deploys.expectedAddresses[i],
+                    rows[r].expectedCodeHash
+                );
             }
         }
         return forkIds;

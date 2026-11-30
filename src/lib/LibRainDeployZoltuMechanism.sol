@@ -13,7 +13,7 @@ import {
     ZoltuDerivationMismatch
 } from "../abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "./LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "./LibRainDeployDeclaration.sol";
+import {DeploySuiteIndex, LibRainDeployDeclaration} from "./LibRainDeployDeclaration.sol";
 import {LibRainDeploySnapshot} from "./LibRainDeploySnapshot.sol";
 
 /// @dev The Zoltu mechanism's id.
@@ -80,14 +80,16 @@ library LibRainDeployZoltuMechanism {
         return LibRainDeploy.zoltuAddress(suite.creationCode);
     }
 
+    /// @return Recorded, on every network.
     /// @return Its recorded address, on every network.
     function recordedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
         pure
-        returns (address)
+        returns (bool, address)
     {
         checkMechanismData(suite);
-        return suite.storedDeployedAddress;
+        // forge-lint: disable-next-line(boolean-cst)
+        return (true, suite.storedDeployedAddress);
     }
 
     /// @return Its creation code, on every network.
@@ -109,15 +111,17 @@ library LibRainDeployZoltuMechanism {
         return LibRainDeploy.zoltuDeployStep;
     }
 
-    /// Deploys through the etched Zoltu factory with the declared dependencies etched, refusing
+    /// Deploys through the etched Zoltu factory with its dependency closure etched, refusing
     /// `ZoltuDerivationMismatch` where the factory and `LibRainDeploy.zoltuAddress` disagree.
     /// @return Its one address, once per each of its `networks`.
-    function deployLocally(DeployDeclaration memory d, Vm vm, DeploySuite memory suite)
+    function deployLocally(DeployDeclaration memory d, DeploySuiteIndex memory index, Vm vm, DeploySuite memory suite)
         internal
         returns (address[] memory)
     {
         address expected = deployedAddress(d, suite, 0);
-        LibRainDeploy.etchDependencies(vm, suite.dependencies);
+        address[] memory own = new address[](1);
+        own[0] = expected;
+        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
         vm.etch(expected, hex"");
         vm.resetNonce(expected);
         address zoltuAddress = LibRainDeploy.etchAndDeployZoltu(vm, suite.creationCode);
@@ -131,8 +135,13 @@ library LibRainDeployZoltuMechanism {
         return deployed;
     }
 
-    function deployLocallyOnChain(DeployDeclaration memory d, Vm vm, DeploySuite memory suite) internal {
-        deployLocally(d, vm, suite);
+    function deployLocallyOnChain(
+        DeployDeclaration memory d,
+        DeploySuiteIndex memory index,
+        Vm vm,
+        DeploySuite memory suite
+    ) internal {
+        deployLocally(d, index, vm, suite);
     }
 
     /// Its one address covers every network, so there is nothing to add.
@@ -183,10 +192,13 @@ library LibRainDeployZoltuMechanism {
         LibRainDeploy.logVerifyCommands(vm, networks, deployed[0], suite.artifactPath);
     }
 
-    function writeSuiteSnapshot(DeployDeclaration memory, Vm vm, SnapshotFile memory file, DeploySuite memory suite)
-        internal
-        returns (string memory)
-    {
+    function writeSuiteSnapshot(
+        DeployDeclaration memory,
+        DeploySuiteIndex memory,
+        Vm vm,
+        SnapshotFile memory file,
+        DeploySuite memory suite
+    ) internal returns (string memory) {
         checkMechanismData(suite);
         return LibRainDeploySnapshot.writeSnapshot(
             vm,
@@ -202,13 +214,16 @@ library LibRainDeployZoltuMechanism {
     }
 
     /// Refuses `FrozenSnapshotMechanismDataUnexpected` for a record declaring `MECHANISM_DATA`.
+    /// @param declaresMechanismData Whether the record declares `MECHANISM_DATA`.
     /// @return The expression of `mechanismData()`.
-    function releasedMechanismData(DeployDeclaration memory, Vm vm, string memory path, string memory)
-        internal
-        view
-        returns (string memory)
-    {
-        if (LibRainDeploySnapshot.recordDeclaresMechanismData(vm, path)) {
+    function releasedMechanismData(
+        DeployDeclaration memory,
+        Vm,
+        string memory path,
+        bool declaresMechanismData,
+        string memory
+    ) internal pure returns (string memory) {
+        if (declaresMechanismData) {
             revert FrozenSnapshotMechanismDataUnexpected(path);
         }
         return "LibRainDeployZoltuMechanism.mechanismData()";

@@ -3,7 +3,13 @@
 pragma solidity =0.8.25;
 
 import {DerivedDeploy, RainDeployVerifyBase} from "../../../src/abstract/RainDeployVerifyBase.sol";
-import {DeployDeclaration, DeployDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {
+    DependencyCycle,
+    DeployDeclaration,
+    DeployDependency,
+    DeploySuite,
+    ExternalDeployment
+} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
@@ -19,11 +25,21 @@ import {
 /// @title RainDeployVerifyBaseTest
 /// @notice What the derivation RETURNS, read directly, which no other group asks it for.
 contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
-    function declaration() internal pure override returns (DeployDeclaration memory) {
+    function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
         addExample(d);
+        d.externalDeployments = new ExternalDeployment[](3);
+        d.externalDeployments[0] = ExternalDeployment({
+            deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
+        d.externalDeployments[1] = ExternalDeployment({
+            deployedAddress: SECOND_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
+        d.externalDeployments[2] = ExternalDeployment({
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH
+        });
         return d;
     }
 
@@ -49,7 +65,8 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
             describedByMeta: ""
         });
 
-        DerivedDeploy memory derived = deriveDeployment(declaration(), suite);
+        DeployDeclaration memory d = declaration();
+        DerivedDeploy memory derived = deriveDeployment(d, LibRainDeployDeclaration.emptyIndex(), suite);
 
         assertEq(derived.suite, "a-declared-key");
         assertEq(derived.deployedAddresses.length, suite.networks.length);
@@ -168,7 +185,8 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
     /// @param suite The suite to derive.
     /// @return The derivation.
     function externalDeriveDeployment(DeploySuite memory suite) external returns (DerivedDeploy memory) {
-        return deriveDeployment(declaration(), suite);
+        DeployDeclaration memory d = declaration();
+        return deriveDeployment(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }
 
     /// A suite whose CONSTRUCTOR reads a dependency MUST derive, against the
@@ -178,8 +196,12 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         addresses[0] = FIRST_DEPENDENCY;
         bytes memory creationCode = dependentCreationCode(addresses);
 
-        DerivedDeploy memory derived =
-            deriveDeployment(declaration(), dependentSuite(creationCode, mockDeployableDependencies(addresses)));
+        DeployDeclaration memory d = declaration();
+        DerivedDeploy memory derived = deriveDeployment(
+            d,
+            LibRainDeployDeclaration.emptyIndex(),
+            dependentSuite(creationCode, mockDeployableDependencies(addresses))
+        );
 
         assertEq(derived.deployedAddresses[0], LibRainDeploy.zoltuAddress(creationCode));
         assertEq(derived.bytecodeHash, keccak256(type(MockDependentDeployable).runtimeCode));
@@ -203,8 +225,12 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         address[] memory addresses = twoDependencies();
         bytes memory creationCode = dependentCreationCode(addresses);
 
-        DerivedDeploy memory derived =
-            deriveDeployment(declaration(), dependentSuite(creationCode, mockDeployableDependencies(addresses)));
+        DeployDeclaration memory d = declaration();
+        DerivedDeploy memory derived = deriveDeployment(
+            d,
+            LibRainDeployDeclaration.emptyIndex(),
+            dependentSuite(creationCode, mockDeployableDependencies(addresses))
+        );
 
         assertEq(derived.deployedAddresses[0], LibRainDeploy.zoltuAddress(creationCode));
         assertEq(derived.bytecodeHash, keccak256(type(MockDependentDeployable).runtimeCode));
@@ -225,9 +251,9 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         );
     }
 
-    /// The SUBJECT is deployed and never etched, whatever the declaration says
-    /// about its address.
-    function testDerivationDoesNotEtchTheSubject() external {
+    /// The SUBJECT is never etched: a declared dependency at its address is a
+    /// cycle, refused before anything is etched.
+    function testDerivationRefusesADependencyAtTheSubjectsAddress() external {
         address[] memory addresses = new address[](1);
         addresses[0] = FIRST_DEPENDENCY;
         bytes memory creationCode = dependentCreationCode(addresses);
@@ -239,11 +265,8 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         // The subject's own address, carrying code that is not the subject's.
         dependencies[1] = DeployDependency({deployedAddress: subject, runtimeCode: type(MockDeployable).runtimeCode});
 
-        DerivedDeploy memory derived = deriveDeployment(declaration(), dependentSuite(creationCode, dependencies));
-
-        assertEq(derived.deployedAddresses[0], subject);
-        assertEq(derived.bytecodeHash, keccak256(type(MockDependentDeployable).runtimeCode));
-        assertNotEq(derived.bytecodeHash, keccak256(type(MockDeployable).runtimeCode));
+        vm.expectRevert(abi.encodeWithSelector(DependencyCycle.selector, "a-dependent-key"));
+        this.externalDeriveDeployment(dependentSuite(creationCode, dependencies));
     }
 
     /// A declaration MUST NOT replace the Zoltu factory bytecode the derivation
@@ -261,7 +284,9 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
             deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: type(MockDeployable).runtimeCode
         });
 
-        DerivedDeploy memory derived = deriveDeployment(declaration(), dependentSuite(creationCode, dependencies));
+        DeployDeclaration memory d = declaration();
+        DerivedDeploy memory derived =
+            deriveDeployment(d, LibRainDeployDeclaration.emptyIndex(), dependentSuite(creationCode, dependencies));
 
         assertEq(derived.deployedAddresses[0], LibRainDeploy.zoltuAddress(creationCode));
         assertEq(derived.bytecodeHash, keccak256(type(MockDependentDeployable).runtimeCode));

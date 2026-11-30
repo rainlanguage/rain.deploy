@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {DeployDeclaration, DeployDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
-import {IDescribedByMetaV1} from "rain-metadata-0.1.45/src/interface/IDescribedByMetaV1.sol";
+import {IDescribedByMetaV1} from "rain-metadata-0.1.46/src/interface/IDescribedByMetaV1.sol";
 import {RainDeployVerifySnapshotBase} from "../../../src/abstract/RainDeployVerifySnapshotBase.sol";
 import {DescribedByMetaMismatch, MetaBoardUndeclared} from "../../../src/lib/LibRainDeployDescribedByMeta.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
@@ -23,7 +23,7 @@ import {MockDescribedByMeta} from "../../concrete/MockDescribedByMeta.sol";
 contract RainDeployVerifySnapshotBaseDescribedByMetaTest is ExampleDeploySuites, RainDeployVerifySnapshotBase {
     address constant META_BOARD = address(0x4d455441);
 
-    function declaration() internal pure override returns (DeployDeclaration memory) {
+    function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
@@ -34,14 +34,14 @@ contract RainDeployVerifySnapshotBaseDescribedByMetaTest is ExampleDeploySuites,
     function externalCheckInternallyConsistent(address metaBoard, DeploySuite memory suite) external {
         DeployDeclaration memory d = declaration();
         d.metaBoard = metaBoard;
-        checkInternallyConsistent(d, suite);
+        checkInternallyConsistent(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }
 
     function externalCheckDescribedByMeta(DeploySuite memory suite) external {
         DeployDeclaration memory d = declaration();
         LibMockCreate2Mechanism.extend(d);
         d.metaBoard = META_BOARD;
-        checkDescribedByMeta(d, suite);
+        checkDescribedByMeta(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }
 
     function zoltuSuite(bytes memory creationCode, bytes memory runtimeCode, bytes memory meta)
