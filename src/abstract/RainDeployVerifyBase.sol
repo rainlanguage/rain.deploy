@@ -55,10 +55,11 @@ abstract contract RainDeployVerifyBase is RainDeploySuitesBase, Test {
             deployedAddresses: new address[](chainIds.length),
             bytecodeHashes: new bytes32[](chainIds.length)
         });
+        (bool[] memory recorded,) = recordedAddresses(d, suite);
         bool anyDerived = false;
         for (uint256 i = 0; i < chainIds.length; i++) {
-            // `address(0)` is a network with nothing recorded, and has no code of the suite's.
-            if (deployedAddress(d, suite, chainIds[i]) == address(0)) {
+            // Mechanisms refuse to address a network they record nothing on.
+            if (!recorded[i]) {
                 continue;
             }
             uint256 snapshotId = vm.snapshotState();

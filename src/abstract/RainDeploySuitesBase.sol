@@ -554,17 +554,36 @@ abstract contract RainDeploySuitesBase {
         address deployer
     ) internal returns (address) {
         address expected = deployedAddress(d, suite, chainId);
+        clearForDeployStep(d, index, vm, suite, expected);
+        address actual = runDeployStepLocally(d, vm, suite, chainId, deployer);
+        if (actual != expected) {
+            revert DeployStepAddressMismatch(suite.suite, chainId, expected, actual);
+        }
+        return actual;
+    }
+
+    function clearForDeployStep(
+        DeployDeclaration memory d,
+        DeploySuiteIndex memory index,
+        Vm vm,
+        DeploySuite memory suite,
+        address expected
+    ) private {
         address[] memory own = new address[](1);
         own[0] = expected;
         LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
         vm.etch(expected, hex"");
         vm.resetNonce(expected);
-        address actual =
-            mechanismOf(d, suite).deployStepLocally(d, suite)(vm, deployer, deployStepData(d, suite, chainId));
-        if (actual != expected) {
-            revert DeployStepAddressMismatch(suite.suite, chainId, expected, actual);
-        }
-        return actual;
+    }
+
+    function runDeployStepLocally(
+        DeployDeclaration memory d,
+        Vm vm,
+        DeploySuite memory suite,
+        uint256 chainId,
+        address deployer
+    ) private returns (address) {
+        return mechanismOf(d, suite).deployStepLocally(d, suite)(vm, deployer, deployStepData(d, suite, chainId));
     }
 
     function deployLocallyOnChain(
