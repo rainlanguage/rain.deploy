@@ -233,7 +233,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
                 step,
                 deploys.deployStepData[i],
                 deploys.expectedAddresses[i],
-                suite.storedBytecodeHash
+                checkedExpectedBytecodeHash(d, suite, configs[i].chainId)
             );
         }
         return forkIds;

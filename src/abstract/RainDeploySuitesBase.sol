@@ -178,6 +178,10 @@ error DependencyCycle(string suite);
 /// @param chainId A chain its mechanism records no address for it on.
 error UnrecordedOnNetwork(string suite, uint256 chainId);
 
+/// @param suite The suite.
+/// @param chainId A chain it has no expected code hash on.
+error NoExpectedBytecodeHash(string suite, uint256 chainId);
+
 /// One deployable unit.
 struct DeploySuite {
     /// The key. Unique across every suite a repo declares, and held to the key
@@ -482,6 +486,35 @@ abstract contract RainDeploySuitesBase {
         returns (address)
     {
         return LibRainDeployDeclaration.recordedAddress(d, suite, chainId);
+    }
+
+    /// The code hash `suite` must have on a chain; override for a suite whose code differs per chain.
+    /// @param suite The suite.
+    /// @return The expected code hash, zero when it has none.
+    function expectedBytecodeHash(DeployDeclaration memory, DeploySuite memory suite, uint256)
+        internal
+        view
+        virtual
+        returns (bytes32)
+    {
+        return suite.storedBytecodeHash;
+    }
+
+    /// `expectedBytecodeHash`, refusing a chain without one.
+    /// @param d The declaration.
+    /// @param suite The suite.
+    /// @param chainId The chain id.
+    /// @return The expected code hash.
+    function checkedExpectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
+        internal
+        view
+        returns (bytes32)
+    {
+        bytes32 expected = expectedBytecodeHash(d, suite, chainId);
+        if (expected == bytes32(0)) {
+            revert NoExpectedBytecodeHash(suite.suite, chainId);
+        }
+        return expected;
     }
 
     function deployStepData(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
