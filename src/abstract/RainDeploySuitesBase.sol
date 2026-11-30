@@ -146,6 +146,10 @@ error ZoltuDerivationMismatch(string suite, address formulaAddress, address fact
 /// @param suite The suite carrying the data.
 error UnexpectedMechanismData(string suite);
 
+/// Thrown when the local twin of a suite's deploy step puts its per-network data somewhere other than
+/// `deployedAddress` for that chain id.
+error DeployStepAddressMismatch(string suite, uint256 chainId, address expected, address actual);
+
 /// Thrown when a Zoltu release's frozen record declares `MECHANISM_DATA`.
 /// @param path The record file.
 error FrozenSnapshotMechanismDataUnexpected(string path);
@@ -173,6 +177,10 @@ error DependencyCycle(string suite);
 /// @param suite The suite.
 /// @param chainId A chain its mechanism records no address for it on.
 error UnrecordedOnNetwork(string suite, uint256 chainId);
+
+/// @param suite The suite.
+/// @param chainId A chain it has no expected code hash on.
+error NoExpectedBytecodeHash(string suite, uint256 chainId);
 
 /// One deployable unit.
 struct DeploySuite {
@@ -317,6 +325,9 @@ struct DeployMechanismHandler {
     function(DeployDeclaration memory, DeploySuite memory)
         internal
         view returns (function(Vm, string memory, address, bytes memory) internal returns (address)) deployStep;
+    function(DeployDeclaration memory, DeploySuite memory)
+        internal
+        view returns (function(Vm, address, bytes memory) internal returns (address)) deployStepLocally;
     function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory)
         internal returns (address[] memory) deployLocally;
     function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory) internal deployLocallyOnChain;
@@ -463,6 +474,7 @@ abstract contract RainDeploySuitesBase {
     function deployedAddress(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
         view
+        virtual
         returns (address)
     {
         return mechanismOf(d, suite).deployedAddress(d, suite, chainId);
@@ -476,9 +488,39 @@ abstract contract RainDeploySuitesBase {
         return LibRainDeployDeclaration.recordedAddress(d, suite, chainId);
     }
 
+    /// The code hash `suite` must have on a chain; override for a suite whose code differs per chain.
+    /// @param suite The suite.
+    /// @return The expected code hash, zero when it has none.
+    function expectedBytecodeHash(DeployDeclaration memory, DeploySuite memory suite, uint256)
+        internal
+        view
+        virtual
+        returns (bytes32)
+    {
+        return suite.storedBytecodeHash;
+    }
+
+    /// `expectedBytecodeHash`, refusing a chain without one.
+    /// @param d The declaration.
+    /// @param suite The suite.
+    /// @param chainId The chain id.
+    /// @return The expected code hash.
+    function checkedExpectedBytecodeHash(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
+        internal
+        view
+        returns (bytes32)
+    {
+        bytes32 expected = expectedBytecodeHash(d, suite, chainId);
+        if (expected == bytes32(0)) {
+            revert NoExpectedBytecodeHash(suite.suite, chainId);
+        }
+        return expected;
+    }
+
     function deployStepData(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
         view
+        virtual
         returns (bytes memory)
     {
         return mechanismOf(d, suite).deployStepData(d, suite, chainId);
@@ -497,6 +539,51 @@ abstract contract RainDeploySuitesBase {
         returns (address[] memory)
     {
         return mechanismOf(d, suite).deployLocally(d, index, vm, suite);
+    }
+
+    /// Deploys `deployStepData(d, suite, chainId)` through the local twin of the suite's deploy step with its
+    /// dependency closure etched, refusing `DeployStepAddressMismatch` unless it lands at
+    /// `deployedAddress(d, suite, chainId)`.
+    /// @return The address deployed for `chainId`.
+    function deployStepDataLocally(
+        DeployDeclaration memory d,
+        DeploySuiteIndex memory index,
+        Vm vm,
+        DeploySuite memory suite,
+        uint256 chainId,
+        address deployer
+    ) internal returns (address) {
+        address expected = deployedAddress(d, suite, chainId);
+        clearForDeployStep(d, index, vm, suite, expected);
+        address actual = runDeployStepLocally(d, vm, suite, chainId, deployer);
+        if (actual != expected) {
+            revert DeployStepAddressMismatch(suite.suite, chainId, expected, actual);
+        }
+        return actual;
+    }
+
+    function clearForDeployStep(
+        DeployDeclaration memory d,
+        DeploySuiteIndex memory index,
+        Vm vm,
+        DeploySuite memory suite,
+        address expected
+    ) private {
+        address[] memory own = new address[](1);
+        own[0] = expected;
+        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
+        vm.etch(expected, hex"");
+        vm.resetNonce(expected);
+    }
+
+    function runDeployStepLocally(
+        DeployDeclaration memory d,
+        Vm vm,
+        DeploySuite memory suite,
+        uint256 chainId,
+        address deployer
+    ) private returns (address) {
+        return mechanismOf(d, suite).deployStepLocally(d, suite)(vm, deployer, deployStepData(d, suite, chainId));
     }
 
     function deployLocallyOnChain(

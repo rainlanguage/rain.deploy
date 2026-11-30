@@ -284,11 +284,33 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
                 (uint256[] memory suiteIndexes, uint256[] memory externalIndexes) =
                     LibRainDeployDeclaration.resolveDependency(siblings, externals, suites[i].suite, dependency);
                 for (uint256 k = 0; k < suiteIndexes.length; k++) {
-                    checkCodeHash(suites[i].suite, dependency, declared, suites[suiteIndexes[k]].storedBytecodeHash);
+                    checkSiblingCodeHash(d, suites[i].suite, dependency, declared, suites[suiteIndexes[k]]);
                 }
                 for (uint256 k = 0; k < externalIndexes.length; k++) {
                     checkCodeHash(suites[i].suite, dependency, declared, externals[externalIndexes[k]].codeHash);
                 }
+            }
+        }
+    }
+
+    /// `declared` MUST be `sibling`'s expected code hash on every chain `sibling` is recorded at `dependency`.
+    /// @param d The declaration.
+    /// @param suite The suite declaring the dependency.
+    /// @param dependency The dependency.
+    /// @param declared The hash of the runtime code declared at it.
+    /// @param sibling The suite recorded at it.
+    function checkSiblingCodeHash(
+        DeployDeclaration memory d,
+        string memory suite,
+        address dependency,
+        bytes32 declared,
+        DeploySuite memory sibling
+    ) internal view {
+        uint256[] memory chainIds = suiteChainIds(sibling);
+        (bool[] memory recorded, address[] memory addresses) = recordedAddresses(d, sibling);
+        for (uint256 j = 0; j < chainIds.length; j++) {
+            if (recorded[j] && addresses[j] == dependency) {
+                checkCodeHash(suite, dependency, declared, checkedExpectedBytecodeHash(d, sibling, chainIds[j]));
             }
         }
     }

@@ -91,8 +91,14 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
             }
         }
 
-        if (suite.storedBytecodeHash != derived.bytecodeHash) {
-            revert StoredCodeHashMismatch(suite.suite, suite.storedBytecodeHash, derived.bytecodeHash);
+        for (uint256 i = 0; i < derived.chainIds.length; i++) {
+            if (derived.deployedAddresses[i] == address(0)) {
+                continue;
+            }
+            bytes32 expected = checkedExpectedBytecodeHash(d, suite, derived.chainIds[i]);
+            if (expected != derived.bytecodeHashes[i]) {
+                revert StoredCodeHashMismatch(suite.suite, expected, derived.bytecodeHashes[i]);
+            }
         }
 
         bytes32 runtimeCodeHash = keccak256(suite.storedRuntimeCode);

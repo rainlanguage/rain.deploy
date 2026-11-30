@@ -116,7 +116,7 @@ abstract contract RainDeployVerifyChain is RainDeployVerifyBase {
                     console2.log("Not required on network:", derived[j].suite, networks[i].name);
                     continue;
                 }
-                checkSuiteOnNetwork(networks[i].name, suites[j], derived[j], addresses[i][j]);
+                checkSuiteOnNetwork(networks[i], suites[j], derived[j], addresses[i][j]);
                 checkOnChain(d, suites[j], networks[i].name, networks[i].chainId, addresses[i][j]);
                 checkDescribedByMetaEmitted(d, forkVm, networks[i], suites[j], addresses[i][j]);
             }
@@ -184,19 +184,19 @@ abstract contract RainDeployVerifyChain is RainDeployVerifyBase {
     }
 
     /// The selected fork MUST hold `suite` at `deployedAddress` with its derived code and its declared dependencies.
-    /// @param network The network's name, for the refusal.
+    /// @param network The network.
     /// @param suite The suite.
-    /// @param derived The suite's derivation.
+    /// @param derived The suite's derivation, checked at its code hash on `network`'s chain id.
     /// @param deployedAddress The suite's address on the network.
     function checkSuiteOnNetwork(
-        string memory network,
+        SupportedNetwork memory network,
         DeploySuite memory suite,
         DerivedDeploy memory derived,
         address deployedAddress
     ) internal view {
-        console2.log("Checking suite on network:", derived.suite, network);
-        LibRainDeploy.checkDeclaredDependencies(network, suite.dependencies);
-        LibRainDeploy.checkDeployedCode(network, deployedAddress, derived.bytecodeHash);
+        console2.log("Checking suite on network:", derived.suite, network.name);
+        LibRainDeploy.checkDeclaredDependencies(network.name, suite.dependencies);
+        LibRainDeploy.checkDeployedCode(network.name, deployedAddress, derivedBytecodeHash(derived, network.chainId));
     }
 
     /// Every RELEASED suite MUST be live, with the code its creation code produces and its declared

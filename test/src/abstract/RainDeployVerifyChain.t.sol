@@ -416,12 +416,12 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
     /// The chain group forks through `vm`: a network whose name is neither an alias nor a URL is refused by the
     /// `createFork` cheatcode itself.
     function testChainGroupForksThroughTheVm() external {
-        SupportedNetwork[] memory networks = new SupportedNetwork[](1);
-        networks[0] = SupportedNetwork({name: "no-such-alias", chainId: 1, explorerUrl: "", defaultRpcUrl: ""});
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = declaration().released[0];
-        suites[0].networks = new string[](1);
-        suites[0].networks[0] = "no-such-alias";
+        // Derivation resolves the suite's own networks before forking, so only the forked roster holds the bad name.
+        SupportedNetwork[] memory networks = new SupportedNetwork[](2);
+        networks[0] = SupportedNetwork({name: "no-such-alias", chainId: 1, explorerUrl: "", defaultRpcUrl: ""});
+        networks[1] = LibRainDeploy.declaredNetworkConfigs(suites[0].networks)[0];
 
         vm.expectRevert(
             abi.encodeWithSignature("CheatcodeError(string)", "vm.createFork: invalid rpc url: no-such-alias")

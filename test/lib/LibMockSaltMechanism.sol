@@ -32,6 +32,7 @@ library LibMockSaltMechanism {
             recordedAddress: recordedAddress,
             deployStepData: deployStepData,
             deployStep: deployStep,
+            deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
             deployLocallyOnChain: deployLocallyOnChain,
             addUnrecordedNetworks: addUnrecordedNetworks,
@@ -96,6 +97,14 @@ library LibMockSaltMechanism {
         returns (function(Vm, string memory, address, bytes memory) internal returns (address))
     {
         return LibMockCreate2Mechanism.create2DeployStep;
+    }
+
+    function deployStepLocally(DeployDeclaration memory, DeploySuite memory)
+        internal
+        pure
+        returns (function(Vm, address, bytes memory) internal returns (address))
+    {
+        return LibMockCreate2Mechanism.create2DeployStepLocally;
     }
 
     /// @return Its one address, once per each of its `networks`.
