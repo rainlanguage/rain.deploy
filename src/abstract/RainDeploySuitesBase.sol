@@ -463,6 +463,7 @@ abstract contract RainDeploySuitesBase {
     function deployedAddress(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
         view
+        virtual
         returns (address)
     {
         return mechanismOf(d, suite).deployedAddress(d, suite, chainId);
@@ -479,6 +480,7 @@ abstract contract RainDeploySuitesBase {
     function deployStepData(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
         view
+        virtual
         returns (bytes memory)
     {
         return mechanismOf(d, suite).deployStepData(d, suite, chainId);
