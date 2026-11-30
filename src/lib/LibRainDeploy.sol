@@ -111,6 +111,9 @@ library LibRainDeploy {
     /// Thrown when no networks are provided for deployment.
     error NoNetworks();
 
+    /// Thrown when no deploy steps are provided for deployment.
+    error NoDeploySteps();
+
     /// Thrown when a fork id list does not pair up with its network names. The
     /// name is what a failure reports and the id is what it reads, so an
     /// unpaired list reports one network's result under another's name.
@@ -974,6 +977,9 @@ library LibRainDeploy {
     ) internal returns (uint256[] memory) {
         if (networks.length == 0) {
             revert NoNetworks();
+        }
+        if (rows.length == 0) {
+            revert NoDeploySteps();
         }
         for (uint256 r = 0; r < rows.length; r++) {
             checkNetworkDeploys(networks, rows[r].deploys);
