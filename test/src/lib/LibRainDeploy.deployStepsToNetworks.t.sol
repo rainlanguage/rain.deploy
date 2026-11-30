@@ -306,6 +306,17 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
         }
     }
 
+    /// An empty row set MUST be refused before any network is forked, on one network or two.
+    function testNoRowsIsRefusedBeforeForking() external {
+        vm.expectCall(address(sForkVm), abi.encodeWithSelector(LocalForkVm.createFork.selector), 0);
+
+        vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoDeploySteps.selector));
+        this.externalLocalEtchingSteps(new DeployStepRow[](0));
+
+        vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoDeploySteps.selector));
+        this.externalLocalTwoNetworkSteps(false, new DeployStepRow[](0), new DeployDependency[](0));
+    }
+
     /// A later network holding other code at a row's address MUST be refused, naming that network.
     function testOtherCodeOnALaterNetworkIsRefusedNamingIt() external {
         address target = address(0xabc);
