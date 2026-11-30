@@ -23,7 +23,11 @@ import {UnanchorableDeploy} from "../../concrete/UnanchorableDeploy.sol";
 import {MockDeployable} from "../../concrete/MockDeployable.sol";
 import {MockDeployableV2} from "../../concrete/MockDeployableV2.sol";
 import {ZoltuDeployOrAdopt} from "../../abstract/ZoltuDeployOrAdopt.sol";
-import {DeployNetworkUndeclared, SuiteSeatsDeployKey} from "../../../src/abstract/RainDeployBroadcast.sol";
+import {
+    DeployNetworkUndeclared,
+    SuiteOwnerUnreadable,
+    SuiteSeatsDeployKey
+} from "../../../src/abstract/RainDeployBroadcast.sol";
 import {UndeclaredDeployNetworkDeploy} from "../../concrete/UndeclaredDeployNetworkDeploy.sol";
 import {ExternalDeployBroadcast} from "../../abstract/ExternalDeployBroadcast.sol";
 import {ExampleDeployArbitrumNetworks} from "../../concrete/ExampleDeployArbitrumNetworks.sol";
@@ -717,8 +721,15 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         expectRawOwnerRefused(abi.encodePacked(uint256(uint160(vm.addr(1))) | (uint256(1) << 160)));
     }
 
-    function testBroadcastOfAnOwnerAnswerShorterThanAWordReachesTheNetworkRefusal() external {
-        expectRawOwnerReachesTheNetworkRefusal(abi.encodePacked(vm.addr(1)));
+    function testBroadcastRefusesAnOwnerAnswerShorterThanAWordAsUnreadable() external {
+        ExampleDeploy deploy = new ExampleDeploy();
+        DeploySuite memory suite = rawOwnerSuite(deploy, abi.encodePacked(vm.addr(1)));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                SuiteOwnerUnreadable.selector, suite.suite, suite.storedDeployedAddress, declaredChainIds(deploy)[0]
+            )
+        );
+        deploy.externalBroadcastSuite(suite, new string[](0), 1);
     }
 
     function testBroadcastOfAnOwnerAnswerNamingTheDeployKeyInItsSecondWordReachesTheNetworkRefusal() external {

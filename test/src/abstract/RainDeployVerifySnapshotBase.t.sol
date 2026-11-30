@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {ZoltuDerivationMismatch} from "../../../src/abstract/RainDeployVerifyBase.sol";
 import {
     CandidateSourceMismatch,
     DeployCandidate,
     DeployDeclaration,
     DeployDependency,
+    DeployStepAddressMismatch,
     DeploySuite
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {
@@ -812,8 +812,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
 
         vm.expectRevert(
             abi.encodeWithSelector(
-                ZoltuDerivationMismatch.selector,
+                DeployStepAddressMismatch.selector,
                 "config-registry@0_0_1",
+                LibRainDeploy.declaredNetworkConfigs(suite.networks)[0].chainId,
                 CONFIG_REGISTRY_DEPLOYED_ADDRESS,
                 LibRainDeploy.ZOLTU_FACTORY
             )
@@ -873,8 +874,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
 
         vm.expectRevert(
             abi.encodeWithSelector(
-                ZoltuDerivationMismatch.selector,
+                DeployStepAddressMismatch.selector,
                 "second-address",
+                LibRainDeploy.declaredNetworkConfigs(suites[1].networks)[0].chainId,
                 suites[1].storedDeployedAddress,
                 LibRainDeploy.ZOLTU_FACTORY
             )
