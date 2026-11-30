@@ -56,6 +56,7 @@ library LibMockCreate2Mechanism {
             recordedAddress: recordedAddress,
             deployStepData: deployStepData,
             deployStep: deployStep,
+            deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
             deployLocallyOnChain: deployLocallyOnChain,
             addUnrecordedNetworks: addUnrecordedNetworks,
@@ -173,6 +174,14 @@ library LibMockCreate2Mechanism {
         return deployed;
     }
 
+    /// `create2DeployStep` without the broadcast, the factory etched. A CREATE2 address does not depend on the
+    /// deployer.
+    function create2DeployStepLocally(Vm vm, address, bytes memory data) internal returns (address) {
+        (address factory, bytes32 stepSalt, bytes memory creationCode) = abi.decode(data, (address, bytes32, bytes));
+        vm.etch(factory, type(MockCreate2Factory).runtimeCode);
+        return MockCreate2Factory(factory).deploy(stepSalt, creationCode);
+    }
+
     function deployAt(Vm vm, DeploySuite memory suite, bytes32 atSalt, address derived) internal {
         vm.etch(derived, hex"");
         vm.resetNonce(derived);
@@ -229,6 +238,14 @@ library LibMockCreate2Mechanism {
         returns (function(Vm, string memory, address, bytes memory) internal returns (address))
     {
         return create2DeployStep;
+    }
+
+    function deployStepLocally(DeployDeclaration memory, DeploySuite memory)
+        internal
+        pure
+        returns (function(Vm, address, bytes memory) internal returns (address))
+    {
+        return create2DeployStepLocally;
     }
 
     /// @return One address per each of its `networks`; a single-address suite is deployed once. A per-network suite
