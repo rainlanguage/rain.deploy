@@ -35,6 +35,7 @@ library LibRainDeployZoltuMechanism {
             recordedAddress: recordedAddress,
             deployStepData: deployStepData,
             deployStep: deployStep,
+            deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
             deployLocallyOnChain: deployLocallyOnChain,
             addUnrecordedNetworks: addUnrecordedNetworks,
@@ -109,6 +110,20 @@ library LibRainDeployZoltuMechanism {
     {
         checkMechanismData(suite);
         return LibRainDeploy.zoltuDeployStep;
+    }
+
+    function deployStepLocally(DeployDeclaration memory, DeploySuite memory suite)
+        internal
+        pure
+        returns (function(Vm, address, bytes memory) internal returns (address))
+    {
+        checkMechanismData(suite);
+        return zoltuDeployStepLocally;
+    }
+
+    /// `LibRainDeploy.zoltuDeployStep` without the broadcast. A Zoltu address does not depend on the deployer.
+    function zoltuDeployStepLocally(Vm vm, address, bytes memory creationCode) internal returns (address) {
+        return LibRainDeploy.etchAndDeployZoltu(vm, creationCode);
     }
 
     /// Deploys through the etched Zoltu factory with its dependency closure etched, refusing

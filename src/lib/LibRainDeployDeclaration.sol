@@ -151,6 +151,7 @@ library LibRainDeployDeclaration {
             h.recordedAddress,
             h.deployStepData,
             h.deployStep,
+            h.deployStepLocally,
             h.deployLocally,
             h.deployLocallyOnChain,
             h.addUnrecordedNetworks,

@@ -146,6 +146,10 @@ error ZoltuDerivationMismatch(string suite, address formulaAddress, address fact
 /// @param suite The suite carrying the data.
 error UnexpectedMechanismData(string suite);
 
+/// Thrown when the local twin of a suite's deploy step puts its per-network data somewhere other than
+/// `deployedAddress` for that chain id.
+error DeployStepAddressMismatch(string suite, uint256 chainId, address expected, address actual);
+
 /// Thrown when a Zoltu release's frozen record declares `MECHANISM_DATA`.
 /// @param path The record file.
 error FrozenSnapshotMechanismDataUnexpected(string path);
@@ -317,6 +321,9 @@ struct DeployMechanismHandler {
     function(DeployDeclaration memory, DeploySuite memory)
         internal
         view returns (function(Vm, string memory, address, bytes memory) internal returns (address)) deployStep;
+    function(DeployDeclaration memory, DeploySuite memory)
+        internal
+        view returns (function(Vm, address, bytes memory) internal returns (address)) deployStepLocally;
     function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory)
         internal returns (address[] memory) deployLocally;
     function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory) internal deployLocallyOnChain;
@@ -499,6 +506,32 @@ abstract contract RainDeploySuitesBase {
         returns (address[] memory)
     {
         return mechanismOf(d, suite).deployLocally(d, index, vm, suite);
+    }
+
+    /// Deploys `deployStepData(d, suite, chainId)` through the local twin of the suite's deploy step with its
+    /// dependency closure etched, refusing `DeployStepAddressMismatch` unless it lands at
+    /// `deployedAddress(d, suite, chainId)`.
+    /// @return The address deployed for `chainId`.
+    function deployStepDataLocally(
+        DeployDeclaration memory d,
+        DeploySuiteIndex memory index,
+        Vm vm,
+        DeploySuite memory suite,
+        uint256 chainId,
+        address deployer
+    ) internal returns (address) {
+        address expected = deployedAddress(d, suite, chainId);
+        address[] memory own = new address[](1);
+        own[0] = expected;
+        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
+        vm.etch(expected, hex"");
+        vm.resetNonce(expected);
+        address actual =
+            mechanismOf(d, suite).deployStepLocally(d, suite)(vm, deployer, deployStepData(d, suite, chainId));
+        if (actual != expected) {
+            revert DeployStepAddressMismatch(suite.suite, chainId, expected, actual);
+        }
+        return actual;
     }
 
     function deployLocallyOnChain(

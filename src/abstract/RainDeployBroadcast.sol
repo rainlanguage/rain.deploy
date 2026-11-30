@@ -310,7 +310,8 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         return targets;
     }
 
-    /// Deploys `suite` locally with `deployer` as sender and origin, once under each of `chainIds`, and refuses
+    /// Deploys `deployStepData` for each of `chainIds` locally, under that chain id, through the local twin of the
+    /// suite's deploy step with `deployer` as sender and origin, and refuses
     /// `SuiteSeatsDeployKey` when the address deployed for that chain id answers `owner()` with a first word whose
     /// low 160 bits are `deployer`. The suite's constructor runs on the local EVM with its dependency closure
     /// etched, so it MUST succeed there under each chain id: one that reverts locally (say, by calling an undeclared
@@ -329,9 +330,8 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
             uint256 snapshotId = vm.snapshotState();
             vm.chainId(chainIds[i]);
             vm.startPrank(deployer, deployer);
-            deployLocallyOnChain(d, index, vm, suite);
+            address deployed = deployStepDataLocally(d, index, vm, suite, chainIds[i], deployer);
             vm.stopPrank();
-            address deployed = deployedAddress(d, suite, chainIds[i]);
             // slither-disable-next-line low-level-calls
             (bool answered, bytes memory owner) = deployed.staticcall(abi.encodeCall(IERC5313.owner, ()));
             bool hasCode = deployed.code.length > 0;
