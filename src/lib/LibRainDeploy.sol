@@ -46,7 +46,7 @@ struct DeployDependency {
     bytes runtimeCode;
 }
 
-/// What `LibRainDeploy.deployStepToNetworks` deploys on each network.
+/// What `LibRainDeploy.deployStepsToNetworks` deploys on each network, per row.
 struct NetworkDeploys {
     /// Whatever the step needs on each network.
     bytes[] deployStepData;
@@ -55,6 +55,14 @@ struct NetworkDeploys {
     /// The address the mechanism derives on each network from that network's step data, which is
     /// where the step deploys to there.
     address[] derivedAddresses;
+}
+
+/// One step of a `LibRainDeploy.deployStepsToNetworks` batch.
+struct DeployStepRow {
+    /// What the step deploys on each network.
+    NetworkDeploys deploys;
+    /// The code hash expected on every network.
+    bytes32 expectedCodeHash;
 }
 
 /// @title LibRainDeploy
@@ -102,6 +110,9 @@ library LibRainDeploy {
 
     /// Thrown when no networks are provided for deployment.
     error NoNetworks();
+
+    /// Thrown when no deploy steps are provided for deployment.
+    error NoDeploySteps();
 
     /// Thrown when a fork id list does not pair up with its network names. The
     /// name is what a failure reports and the id is what it reads, so an
@@ -924,7 +935,7 @@ library LibRainDeploy {
         checkDeployedCode(network, expectedAddress, expectedCodeHash);
     }
 
-    /// The one per-network loop for every mechanism.
+    /// The one per-network loop for every mechanism, as a one-row `deployStepsToNetworks`.
     /// @param vm The Vm instance to fork and broadcast with.
     /// @param networks The networks, as catalogue entries.
     /// @param deployer The address to broadcast as.
@@ -942,19 +953,52 @@ library LibRainDeploy {
         bytes32 expectedCodeHash,
         DeployDependency[] memory dependencies
     ) internal returns (uint256[] memory) {
-        checkNetworkDeploys(networks, deploys);
+        DeployStepRow[] memory rows = new DeployStepRow[](1);
+        rows[0] = DeployStepRow({deploys: deploys, expectedCodeHash: expectedCodeHash});
+        return deployStepsToNetworks(vm, networks, deployer, deployStep, rows, dependencies);
+    }
+
+    /// Deploys every row in order on each network's one fork, so a broadcast's
+    /// nonce advances across rows rather than each row replaying a fresh fork.
+    /// @param vm The Vm instance to fork and broadcast with.
+    /// @param networks The networks, as catalogue entries.
+    /// @param deployer The address to broadcast as.
+    /// @param deployStep Puts code at the expected address on the selected fork.
+    /// @param rows The steps, in deploy order.
+    /// @param dependencies Checked on every network, deployed or not.
+    /// @return The fork of each network.
+    function deployStepsToNetworks(
+        Vm vm,
+        SupportedNetwork[] memory networks,
+        address deployer,
+        function(Vm, string memory, address, bytes memory) internal returns (address) deployStep,
+        DeployStepRow[] memory rows,
+        DeployDependency[] memory dependencies
+    ) internal returns (uint256[] memory) {
+        if (networks.length == 0) {
+            revert NoNetworks();
+        }
+        if (rows.length == 0) {
+            revert NoDeploySteps();
+        }
+        for (uint256 r = 0; r < rows.length; r++) {
+            checkNetworkDeploys(networks, rows[r].deploys);
+        }
         uint256[] memory forkIds = createForks(vm, networkNames(networks));
         for (uint256 i = 0; i < networks.length; i++) {
             selectCheckedFork(vm, networks[i], forkIds[i], dependencies);
-            deployStepToSelectedFork(
-                vm,
-                networks[i].name,
-                deployer,
-                deployStep,
-                deploys.deployStepData[i],
-                deploys.expectedAddresses[i],
-                expectedCodeHash
-            );
+            for (uint256 r = 0; r < rows.length; r++) {
+                console2.log(" - Step:", r);
+                deployStepToSelectedFork(
+                    vm,
+                    networks[i].name,
+                    deployer,
+                    deployStep,
+                    rows[r].deploys.deployStepData[i],
+                    rows[r].deploys.expectedAddresses[i],
+                    rows[r].expectedCodeHash
+                );
+            }
         }
         return forkIds;
     }
