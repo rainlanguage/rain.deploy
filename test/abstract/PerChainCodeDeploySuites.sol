@@ -29,6 +29,8 @@ abstract contract PerChainCodeDeploySuites is MockCreate2DeploySuites {
     mapping(uint256 => address) internal sMisdeclaredAddresses;
     /// Where `deployedAddress` answers `address(0)`.
     mapping(uint256 => bool) internal sUndeployed;
+    /// Among the suite's `networks` but recorded nothing on by its mechanism.
+    mapping(uint256 => bool) internal sUnrecorded;
 
     function setBeacon(uint256 chainId, address beacon) external {
         sBeacons[chainId] = beacon;
@@ -44,6 +46,10 @@ abstract contract PerChainCodeDeploySuites is MockCreate2DeploySuites {
 
     function setUndeployed(uint256 chainId) external {
         sUndeployed[chainId] = true;
+    }
+
+    function setUnrecorded(uint256 chainId) external {
+        sUnrecorded[chainId] = true;
     }
 
     function perChainBeacon(uint256 chainId) internal pure returns (address) {
@@ -91,15 +97,21 @@ abstract contract PerChainCodeDeploySuites is MockCreate2DeploySuites {
         return sExpectedBytecodeHashes[chainId];
     }
 
-    /// `PER_CHAIN_CODE_SUITE` on each of `chainIds`, recording where each chain's data lands. Its stored code is the
-    /// artifact's, with a zero beacon no chain's data deploys.
+    /// `PER_CHAIN_CODE_SUITE` on each of `chainIds`, recording where each chain's data lands except on chains set
+    /// unrecorded. Its stored code is the artifact's, with a zero beacon no chain's data deploys.
     function perChainCodeSuite(uint256[] memory chainIds) internal view returns (DeploySuite memory) {
         string memory artifactPath = "test/concrete/MockImmutableBeaconBound.sol:MockImmutableBeaconBound";
         bytes memory storedRuntimeCode = StdConstants.VM.getDeployedCode(artifactPath);
+        string[] memory names = new string[](chainIds.length);
         MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](chainIds.length);
+        uint256 recorded = 0;
         for (uint256 i = 0; i < chainIds.length; i++) {
+            names[i] = LibMockCreate2Mechanism.networkName(chainIds[i]);
+            if (sUnrecorded[chainIds[i]]) {
+                continue;
+            }
             bytes memory data = abi.encode(chainIds[i]);
-            networks[i] = MockNetworkDeploy({
+            networks[recorded++] = MockNetworkDeploy({
                 chainId: chainIds[i],
                 data: data,
                 deployedAddress: LibMockCreate2Mechanism.create2Address(
@@ -109,8 +121,11 @@ abstract contract PerChainCodeDeploySuites is MockCreate2DeploySuites {
                 )
             });
         }
+        assembly ("memory-safe") {
+            mstore(networks, recorded)
+        }
         return DeploySuite({
-            networks: LibMockCreate2Mechanism.networkNames(networks),
+            networks: names,
             suite: PER_CHAIN_CODE_SUITE,
             creationCode: type(MockImmutableBeaconBound).creationCode,
             storedDeployedAddress: address(0),

@@ -17,7 +17,7 @@ import {
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibMockCreate2Mechanism} from "../../lib/LibMockCreate2Mechanism.sol";
 import {MockImmutableBeaconBound} from "../../concrete/MockImmutableBeaconBound.sol";
-import {PerChainCodeDeploySuites} from "../../abstract/PerChainCodeDeploySuites.sol";
+import {PER_CHAIN_CODE_SUITE, PerChainCodeDeploySuites} from "../../abstract/PerChainCodeDeploySuites.sol";
 
 /// @title RainDeployVerifySnapshotBasePerChainCodeTest
 /// @notice A suite whose deploy step data and runtime code differ per chain, derived and held to each chain's own
@@ -86,7 +86,7 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         return expectedBytecodeHash(declaration(), suite, chainId);
     }
 
-    function suite() internal view returns (DeploySuite memory) {
+    function perChainSuite() internal view returns (DeploySuite memory) {
         return perChainCodeSuite(perChainCodeChainIds());
     }
 
@@ -99,7 +99,7 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
     /// the stored code or another chain's.
     function testDerivesEachChainsOwnAddressAndCode() external {
         uint256[] memory chainIds = perChainCodeChainIds();
-        DerivedDeploy memory derived = this.externalDeriveDeployment(suite());
+        DerivedDeploy memory derived = this.externalDeriveDeployment(perChainSuite());
 
         assertEq(derived.chainIds, chainIds);
         assertEq(derived.deployedAddresses.length, chainIds.length);
@@ -109,14 +109,14 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
             assertEq(
                 derived.deployedAddresses[i],
                 LibMockCreate2Mechanism.create2Address(
-                    LibMockCreate2Mechanism.decode(suite()).factory,
-                    LibMockCreate2Mechanism.salt(suite(), chainIds[i]),
+                    LibMockCreate2Mechanism.decode(perChainSuite()).factory,
+                    LibMockCreate2Mechanism.salt(perChainSuite(), chainIds[i]),
                     abi.encodePacked(type(MockImmutableBeaconBound).creationCode, abi.encode(perChainBeacon(chainIds[i])))
                 )
             );
             assertEq(derived.bytecodeHashes[i], expected);
             assertEq(this.externalDerivedBytecodeHash(derived, chainIds[i]), expected);
-            assertNotEq(expected, suite().storedBytecodeHash);
+            assertNotEq(expected, perChainSuite().storedBytecodeHash);
             for (uint256 j = 0; j < i; j++) {
                 assertNotEq(derived.bytecodeHashes[i], derived.bytecodeHashes[j]);
                 assertNotEq(derived.deployedAddresses[i], derived.deployedAddresses[j]);
@@ -127,7 +127,7 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
 
     /// Every chain held to its own expected code hash is consistent.
     function testInternallyConsistentOnEveryChain() external {
-        this.externalCheckInternallyConsistent(suite());
+        this.externalCheckInternallyConsistent(perChainSuite());
     }
 
     /// The declaration's candidate passes the group's own test.
@@ -149,7 +149,7 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         vm.expectRevert(
             abi.encodeWithSelector(StoredCodeHashMismatch.selector, PER_CHAIN_CODE_SUITE, other, newCodeHash(chainIds[b]))
         );
-        this.externalCheckInternallyConsistent(suite());
+        this.externalCheckInternallyConsistent(perChainSuite());
     }
 
     /// A chain with no expected code hash is refused rather than compared against zero.
@@ -160,7 +160,7 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         this.setExpectedBytecodeHash(chainIds[index], bytes32(0));
 
         vm.expectRevert(abi.encodeWithSelector(NoExpectedBytecodeHash.selector, PER_CHAIN_CODE_SUITE, chainIds[index]));
-        this.externalCheckInternallyConsistent(suite());
+        this.externalCheckInternallyConsistent(perChainSuite());
     }
 
     /// A chain whose `deployedAddress` is not where its data lands is refused naming both.
@@ -169,7 +169,7 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         uint256[] memory chainIds = perChainCodeChainIds();
         index = bound(index, 0, chainIds.length - 1);
         address misdeclared = address(0xdead);
-        address landing = perChainLandingAddress(suite(), chainIds[index]);
+        address landing = perChainLandingAddress(perChainSuite(), chainIds[index]);
         this.setMisdeclaredAddress(chainIds[index], misdeclared);
 
         vm.expectRevert(
@@ -177,32 +177,58 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
                 DeployStepAddressMismatch.selector, PER_CHAIN_CODE_SUITE, chainIds[index], misdeclared, landing
             )
         );
-        this.externalDeriveDeployment(suite());
+        this.externalDeriveDeployment(perChainSuite());
     }
 
-    /// A chain the suite deploys nothing on derives no code, and asking for it refuses.
-    /// @param index The chain deploying nothing.
-    function testDerivedHashRefusesAChainDeployingNothing(uint256 index) external {
+    /// A recorded chain whose `deployedAddress` answers `address(0)` is refused, not skipped.
+    /// @param index The chain answering `address(0)`.
+    function testRefusesARecordedChainWhoseDeployedAddressIsZero(uint256 index) external {
         uint256[] memory chainIds = perChainCodeChainIds();
         index = bound(index, 0, chainIds.length - 1);
+        address landing = perChainLandingAddress(perChainSuite(), chainIds[index]);
         this.setUndeployed(chainIds[index]);
-        DerivedDeploy memory derived = this.externalDeriveDeployment(suite());
 
-        assertEq(derived.deployedAddresses[index], address(0));
-        assertEq(derived.bytecodeHashes[index], bytes32(0));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DeployStepAddressMismatch.selector, PER_CHAIN_CODE_SUITE, chainIds[index], address(0), landing
+            )
+        );
+        this.externalDeriveDeployment(perChainSuite());
+    }
+
+    /// A chain among the suite's networks that its mechanism records nothing on is never addressed: it derives no
+    /// code, asking for its code refuses, and every other chain derives its own.
+    /// @param index The unrecorded chain.
+    function testDerivesNothingOnAChainItRecordsNothingOn(uint256 index) external {
+        uint256[] memory chainIds = perChainCodeChainIds();
+        index = bound(index, 0, chainIds.length - 1);
+        this.setUnrecorded(chainIds[index]);
+        DerivedDeploy memory derived = this.externalDeriveDeployment(perChainSuite());
+
+        assertEq(derived.chainIds, chainIds);
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            if (i == index) {
+                assertEq(derived.deployedAddresses[i], address(0));
+                assertEq(derived.bytecodeHashes[i], bytes32(0));
+            } else {
+                assertEq(derived.deployedAddresses[i], perChainLandingAddress(perChainSuite(), chainIds[i]));
+                assertEq(derived.bytecodeHashes[i], newCodeHash(chainIds[i]));
+            }
+        }
+        this.externalCheckInternallyConsistent(perChainSuite());
         vm.expectRevert(abi.encodeWithSelector(NotDerivedOnChain.selector, PER_CHAIN_CODE_SUITE, chainIds[index]));
         this.externalDerivedBytecodeHash(derived, chainIds[index]);
     }
 
-    /// A suite deploying nothing on any chain derives nothing.
-    function testRefusesASuiteDeployingNothingOnAnyChain() external {
+    /// A suite its mechanism records on no chain derives nothing.
+    function testRefusesASuiteRecordedOnNoChain() external {
         uint256[] memory chainIds = perChainCodeChainIds();
         for (uint256 i = 0; i < chainIds.length; i++) {
-            this.setUndeployed(chainIds[i]);
+            this.setUnrecorded(chainIds[i]);
         }
 
         vm.expectRevert(abi.encodeWithSelector(NoDerivedDeployment.selector, PER_CHAIN_CODE_SUITE));
-        this.externalDeriveDeployment(suite());
+        this.externalDeriveDeployment(perChainSuite());
     }
 
     /// A suite that does not override expects its stored code hash on every chain.
