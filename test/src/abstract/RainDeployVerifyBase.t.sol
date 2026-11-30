@@ -70,16 +70,17 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
 
         assertEq(derived.suite, "a-declared-key");
         assertEq(derived.deployedAddresses.length, suite.networks.length);
+        assertEq(derived.bytecodeHashes.length, suite.networks.length);
         for (uint256 i = 0; i < derived.deployedAddresses.length; i++) {
             assertEq(derived.deployedAddresses[i], CONFIG_REGISTRY_DEPLOYED_ADDRESS);
+            assertEq(derived.bytecodeHashes[i], keccak256(CONFIG_REGISTRY_RUNTIME_CODE));
         }
-        assertEq(derived.bytecodeHash, keccak256(CONFIG_REGISTRY_RUNTIME_CODE));
 
         // The recorded fields really were something else, so agreeing with the
         // creation code is a different answer from echoing them back.
         assertNotEq(derived.deployedAddresses[0], suite.storedDeployedAddress);
-        assertNotEq(derived.bytecodeHash, suite.storedBytecodeHash);
-        assertNotEq(derived.bytecodeHash, keccak256(suite.storedRuntimeCode));
+        assertNotEq(derived.bytecodeHashes[0], suite.storedBytecodeHash);
+        assertNotEq(derived.bytecodeHashes[0], keccak256(suite.storedRuntimeCode));
     }
 
     /// EVERY suite MUST be derived, once each, into the position it was handed
@@ -101,14 +102,16 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         for (uint256 i = 0; i < suites.length; i++) {
             assertEq(derived[i].suite, suites[i].suite);
             assertEq(derived[i].deployedAddresses[0], suites[i].storedDeployedAddress);
-            assertEq(derived[i].bytecodeHash, suites[i].storedBytecodeHash);
+            for (uint256 j = 0; j < derived[i].chainIds.length; j++) {
+                assertEq(derivedBytecodeHash(derived[i], derived[i].chainIds[j]), suites[i].storedBytecodeHash);
+            }
         }
 
         // Positional is a claim only while the positions differ. The first two
         // suites are different contracts at different addresses, and the last
         // is neither of them.
         assertNotEq(derived[0].deployedAddresses[0], derived[1].deployedAddresses[0]);
-        assertNotEq(derived[0].bytecodeHash, derived[1].bytecodeHash);
+        assertNotEq(derived[0].bytecodeHashes[0], derived[1].bytecodeHashes[0]);
         assertNotEq(derived[3].suite, derived[0].suite);
     }
 
@@ -180,6 +183,14 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         return addresses;
     }
 
+    /// Every chain `derived` covers MUST derive `expected`.
+    function assertEveryChainDerives(DerivedDeploy memory derived, bytes32 expected) internal pure {
+        assertGt(derived.chainIds.length, 0);
+        for (uint256 i = 0; i < derived.chainIds.length; i++) {
+            assertEq(derivedBytecodeHash(derived, derived.chainIds[i]), expected);
+        }
+    }
+
     /// External wrapper, so a derivation that cannot run its constructor is a
     /// failed CALL rather than a reverted test.
     /// @param suite The suite to derive.
@@ -204,7 +215,7 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         );
 
         assertEq(derived.deployedAddresses[0], LibRainDeploy.zoltuAddress(creationCode));
-        assertEq(derived.bytecodeHash, keccak256(type(MockDependentDeployable).runtimeCode));
+        assertEveryChainDerives(derived, keccak256(type(MockDependentDeployable).runtimeCode));
 
         assertEq(FIRST_DEPENDENCY.code.length, 0, "the dependency etch survived the derivation");
         assertEq(derived.deployedAddresses[0].code.length, 0, "the local deploy survived the derivation");
@@ -233,7 +244,7 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         );
 
         assertEq(derived.deployedAddresses[0], LibRainDeploy.zoltuAddress(creationCode));
-        assertEq(derived.bytecodeHash, keccak256(type(MockDependentDeployable).runtimeCode));
+        assertEveryChainDerives(derived, keccak256(type(MockDependentDeployable).runtimeCode));
 
         assertEq(FIRST_DEPENDENCY.code.length, 0, "the first dependency etch survived the derivation");
         assertEq(SECOND_DEPENDENCY.code.length, 0, "the second dependency etch survived the derivation");
@@ -289,7 +300,7 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
             deriveDeployment(d, LibRainDeployDeclaration.emptyIndex(), dependentSuite(creationCode, dependencies));
 
         assertEq(derived.deployedAddresses[0], LibRainDeploy.zoltuAddress(creationCode));
-        assertEq(derived.bytecodeHash, keccak256(type(MockDependentDeployable).runtimeCode));
+        assertEveryChainDerives(derived, keccak256(type(MockDependentDeployable).runtimeCode));
     }
 
     /// A dependency declared with NO code is etched as no code, so a suite that
