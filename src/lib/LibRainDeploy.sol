@@ -65,6 +65,25 @@ struct DeployStepRow {
     bytes32 expectedCodeHash;
 }
 
+/// Thrown when a check asks for a suite's derived code on a chain its derivation has no code for.
+/// @param suite The suite derived.
+/// @param chainId The chain asked for.
+error NotDerivedOnChain(string suite, uint256 chainId);
+
+/// What a suite derives, by itself, through its own mechanism, on each of its `networks`.
+struct DerivedDeploy {
+    /// The suite the derivation came from.
+    string suite;
+    /// The chain id of each of the suite's `networks`, in order.
+    uint256[] chainIds;
+    /// The address the suite's mechanism deploys it to on each of its `networks`, in order. `address(0)` where a
+    /// per-network mechanism records nothing on that network.
+    address[] deployedAddresses;
+    /// The code hash that chain's deploy step data leaves at that address, in order. `bytes32(0)` where the address
+    /// is `address(0)`.
+    bytes32[] bytecodeHashes;
+}
+
 /// @title LibRainDeploy
 /// Library for deploying contracts via the Zoltu factory across all the networks
 /// currently supported by Rain by default. The Rain contracts can be deployed
@@ -278,6 +297,18 @@ library LibRainDeploy {
     function etchAndDeployZoltu(Vm vm, bytes memory creationCode) internal returns (address) {
         etchZoltuFactory(vm);
         return deployZoltu(creationCode);
+    }
+
+    /// @param derived A suite's derivation.
+    /// @param chainId The chain.
+    /// @return The code hash derived for the suite on `chainId`, refusing `NotDerivedOnChain` where there is none.
+    function derivedBytecodeHash(DerivedDeploy memory derived, uint256 chainId) internal pure returns (bytes32) {
+        for (uint256 i = 0; i < derived.chainIds.length; i++) {
+            if (derived.chainIds[i] == chainId && derived.deployedAddresses[i] != address(0)) {
+                return derived.bytecodeHashes[i];
+            }
+        }
+        revert NotDerivedOnChain(derived.suite, chainId);
     }
 
     /// Derives the address the Zoltu factory deploys the given creation code
