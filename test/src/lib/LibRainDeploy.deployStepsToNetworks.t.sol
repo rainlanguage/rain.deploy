@@ -267,24 +267,43 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
         assertFalse(forked, "the batch forked a network before refusing a later row");
     }
 
-    /// Every row's step MUST be handed the network it deploys to.
-    function testEachStepIsHandedTheNetworkItDeploysTo() external {
-        address first = address(0xabc);
-        address second = address(0xdef);
+    /// Each network MUST be forked and selected once and deploy every row in order there, each step handed that
+    /// network.
+    function testEveryRowDeploysInOrderOnEachNetworksOneFork() external {
+        address[] memory targets = new address[](3);
+        targets[0] = address(0xabc);
+        targets[1] = address(0xdef);
+        targets[2] = address(0x123);
+        uint256 arbitrumFork = sForkVm.createFork(LibRainDeploy.ARBITRUM_ONE);
         uint256 polygonFork = sForkVm.createFork(LibRainDeploy.POLYGON);
-        sForkVm.etchOnSelect(polygonFork, first, hex"");
-        sForkVm.etchOnSelect(polygonFork, second, hex"");
-        DeployStepRow[] memory rows = new DeployStepRow[](2);
-        rows[0] = etchingRow(2, first, hex"00");
-        rows[1] = etchingRow(2, second, hex"00");
+        DeployStepRow[] memory rows = new DeployStepRow[](targets.length);
+        for (uint256 r = 0; r < targets.length; r++) {
+            sForkVm.etchOnSelect(polygonFork, targets[r], hex"");
+            rows[r] = etchingRow(2, targets[r], hex"00");
+        }
+        vm.expectCall(address(sForkVm), abi.encodeCall(LocalForkVm.createFork, (LibRainDeploy.ARBITRUM_ONE)), 1);
+        vm.expectCall(address(sForkVm), abi.encodeCall(LocalForkVm.createFork, (LibRainDeploy.POLYGON)), 1);
+        vm.expectCall(address(sForkVm), abi.encodeCall(LocalForkVm.selectFork, (arbitrumFork)), 1);
+        vm.expectCall(address(sForkVm), abi.encodeCall(LocalForkVm.selectFork, (polygonFork)), 1);
 
         this.externalLocalTwoNetworkSteps(true, rows, new DeployDependency[](0));
 
-        assertEq(sStepNetworks.length, 4);
-        assertEq(sStepNetworks[0], LibRainDeploy.ARBITRUM_ONE);
-        assertEq(sStepNetworks[1], LibRainDeploy.ARBITRUM_ONE);
-        assertEq(sStepNetworks[2], LibRainDeploy.POLYGON);
-        assertEq(sStepNetworks[3], LibRainDeploy.POLYGON);
+        assertEq(sStepNetworks.length, 2 * targets.length);
+        assertEq(sStepTargets.length, 2 * targets.length);
+        for (uint256 r = 0; r < targets.length; r++) {
+            assertEq(sStepNetworks[r], LibRainDeploy.ARBITRUM_ONE);
+            assertEq(sStepTargets[r], targets[r]);
+            assertEq(sStepNetworks[targets.length + r], LibRainDeploy.POLYGON);
+            assertEq(sStepTargets[targets.length + r], targets[r]);
+        }
+    }
+
+    /// An empty network set MUST be refused, with or without rows.
+    function testNoNetworksIsRefused() external {
+        for (uint256 length = 0; length < 3; length++) {
+            vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
+            this.externalUnreachableSteps(new SupportedNetwork[](0), new DeployStepRow[](length));
+        }
     }
 
     /// A later network holding other code at a row's address MUST be refused, naming that network.
