@@ -183,6 +183,14 @@ import {
     DEPENDENCIES as ConfigRegistry_0_1_44_DEPENDENCIES
 } from "../generated/0_1_44/ConfigRegistry.sol";
 
+import {
+    DEPLOYED_ADDRESS as ConfigRegistry_0_1_45_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as ConfigRegistry_0_1_45_BYTECODE_HASH,
+    CREATION_CODE as ConfigRegistry_0_1_45_CREATION_CODE,
+    RUNTIME_CODE as ConfigRegistry_0_1_45_RUNTIME_CODE,
+    DEPENDENCIES as ConfigRegistry_0_1_45_DEPENDENCIES
+} from "../generated/0_1_45/ConfigRegistry.sol";
+
 /// @title LibConfigRegistryReleased
 /// @notice Every frozen release of `ConfigRegistry`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -203,7 +211,7 @@ library LibConfigRegistryReleased {
     /// Every frozen release, in tag order.
     /// @return The released suites.
     function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](22);
+        DeploySuite[] memory suites = new DeploySuite[](23);
         suites[0] = DeploySuite({
             suite: "config-registry@0_1_19",
             creationCode: ConfigRegistry_0_1_19_CREATION_CODE,
@@ -464,6 +472,18 @@ library LibConfigRegistryReleased {
             storedRuntimeCode: ConfigRegistry_0_1_44_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
             dependencies: abi.decode(ConfigRegistry_0_1_44_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[22] = DeploySuite({
+            suite: "config-registry@0_1_45",
+            creationCode: ConfigRegistry_0_1_45_CREATION_CODE,
+            storedDeployedAddress: ConfigRegistry_0_1_45_DEPLOYED_ADDRESS,
+            storedBytecodeHash: ConfigRegistry_0_1_45_BYTECODE_HASH,
+            storedRuntimeCode: ConfigRegistry_0_1_45_RUNTIME_CODE,
+            artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
+            dependencies: abi.decode(ConfigRegistry_0_1_45_DEPENDENCIES, (DeployDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""
