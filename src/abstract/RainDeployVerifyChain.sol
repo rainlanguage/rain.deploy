@@ -196,7 +196,9 @@ abstract contract RainDeployVerifyChain is RainDeployVerifyBase {
     ) internal view {
         console2.log("Checking suite on network:", derived.suite, network.name);
         LibRainDeploy.checkDeclaredDependencies(network.name, suite.dependencies);
-        LibRainDeploy.checkDeployedCode(network.name, deployedAddress, derivedBytecodeHash(derived, network.chainId));
+        LibRainDeploy.checkDeployedCode(
+            network.name, deployedAddress, LibRainDeploy.derivedBytecodeHash(derived, network.chainId)
+        );
     }
 
     /// Every RELEASED suite MUST be live, with the code its creation code produces and its declared

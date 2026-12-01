@@ -54,8 +54,8 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         assertEq(derived.deployedAddresses[1], mockNetwork(42161).deployedAddress);
         assertEq(derived.deployedAddresses[2], mockNetwork(137).deployedAddress);
         assertEq(derived.bytecodeHashes[0], bytes32(0));
-        assertEq(derivedBytecodeHash(derived, 42161), keccak256(type(MockDeployable).runtimeCode));
-        assertEq(derivedBytecodeHash(derived, 137), keccak256(type(MockDeployable).runtimeCode));
+        assertEq(LibRainDeploy.derivedBytecodeHash(derived, 42161), keccak256(type(MockDeployable).runtimeCode));
+        assertEq(LibRainDeploy.derivedBytecodeHash(derived, 137), keccak256(type(MockDeployable).runtimeCode));
     }
 
     /// An unrecorded network between recorded ones changes nothing about the hash.
@@ -71,8 +71,8 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         assertEq(derived.deployedAddresses[1], address(0));
         assertEq(derived.deployedAddresses[2], mockNetwork(137).deployedAddress);
         assertEq(derived.bytecodeHashes[1], bytes32(0));
-        assertEq(derivedBytecodeHash(derived, 42161), keccak256(type(MockDeployable).runtimeCode));
-        assertEq(derivedBytecodeHash(derived, 137), keccak256(type(MockDeployable).runtimeCode));
+        assertEq(LibRainDeploy.derivedBytecodeHash(derived, 42161), keccak256(type(MockDeployable).runtimeCode));
+        assertEq(LibRainDeploy.derivedBytecodeHash(derived, 137), keccak256(type(MockDeployable).runtimeCode));
     }
 
     /// Every network unrecorded leaves no code to hash, and the derivation refuses rather than hashing `address(0)`.
@@ -99,7 +99,7 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         pure
         returns (bytes32)
     {
-        return derivedBytecodeHash(derived, chainId);
+        return LibRainDeploy.derivedBytecodeHash(derived, chainId);
     }
 
     /// A network the suite records nothing on has no derived code, and asking for it refuses rather than answering

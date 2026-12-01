@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {DerivedDeploy, RainDeployVerifyBase} from "../../../src/abstract/RainDeployVerifyBase.sol";
 import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {TransitiveDependencyDeploySuites} from "../../abstract/TransitiveDependencyDeploySuites.sol";
 import {READ_DEPENDENCY} from "../../concrete/MockDependencyReader.sol";
@@ -23,7 +24,7 @@ contract RainDeployVerifyBaseDependencyClosureTest is TransitiveDependencyDeploy
         assertEq(derived.deployedAddresses[0], suite.storedDeployedAddress);
         for (uint256 i = 0; i < derived.chainIds.length; i++) {
             assertEq(
-                derivedBytecodeHash(derived, derived.chainIds[i]),
+                LibRainDeploy.derivedBytecodeHash(derived, derived.chainIds[i]),
                 keccak256(type(MockDependencyReaderCaller).runtimeCode)
             );
         }

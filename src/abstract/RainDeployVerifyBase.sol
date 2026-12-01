@@ -12,30 +12,12 @@ import {
     ZoltuDerivationMismatch
 } from "./RainDeploySuitesBase.sol";
 import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
+import {DerivedDeploy, NotDerivedOnChain} from "../lib/LibRainDeploy.sol";
 
 /// Thrown when a suite's mechanism derives no deployed address on any of the suite's `networks`, so there is no
 /// code to take the suite's code hash from.
 /// @param suite The suite derived.
 error NoDerivedDeployment(string suite);
-
-/// Thrown when a check asks for a suite's derived code on a chain its derivation has no code for.
-/// @param suite The suite derived.
-/// @param chainId The chain asked for.
-error NotDerivedOnChain(string suite, uint256 chainId);
-
-/// What a suite derives, by itself, through its own mechanism, on each of its `networks`.
-struct DerivedDeploy {
-    /// The suite the derivation came from.
-    string suite;
-    /// The chain id of each of the suite's `networks`, in order.
-    uint256[] chainIds;
-    /// The address the suite's mechanism deploys it to on each of its `networks`, in order. `address(0)` where a
-    /// per-network mechanism records nothing on that network.
-    address[] deployedAddresses;
-    /// The code hash that chain's deploy step data leaves at that address, in order. `bytes32(0)` where the address
-    /// is `address(0)`.
-    bytes32[] bytecodeHashes;
-}
 
 /// @title RainDeployVerifyBase
 /// @notice The derivation every deploy-verification group shares.
@@ -80,18 +62,6 @@ abstract contract RainDeployVerifyBase is RainDeploySuitesBase, Test {
             revert NoDerivedDeployment(suite.suite);
         }
         return derived;
-    }
-
-    /// @param derived A suite's derivation.
-    /// @param chainId The chain.
-    /// @return The code hash derived for the suite on `chainId`, refusing `NotDerivedOnChain` where there is none.
-    function derivedBytecodeHash(DerivedDeploy memory derived, uint256 chainId) internal pure returns (bytes32) {
-        for (uint256 i = 0; i < derived.chainIds.length; i++) {
-            if (derived.chainIds[i] == chainId && derived.deployedAddresses[i] != address(0)) {
-                return derived.bytecodeHashes[i];
-            }
-        }
-        revert NotDerivedOnChain(derived.suite, chainId);
     }
 
     /// Derives every suite once, before anything forks. Callers that compare
