@@ -2,10 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {RainDeployVerify} from "../../../src/abstract/RainDeployVerify.sol";
 import {RegistryDeploySuites, ParameterisedContract} from "../../../src/abstract/RegistryDeploySuites.sol";
-import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
 import {
     BYTECODE_HASH as BYTECODE_HASH_0_1_19,
@@ -34,9 +32,6 @@ error FrozenCodeRecordDeploysOtherCode(string path, bytes32 recorded, bytes32 de
 /// declaration's reference arguments, which only this repo's declaration
 /// carries, and pin against fixtures that the check walks every code record
 /// under its root and refuses a record whose creation code deploys other code.
-///
-/// The retired `AddressRegistry` releases declare, as their own `networks`, the
-/// networks they were live on at retirement.
 ///
 /// The chain half is red until every release declared here is live on every
 /// supported network, which is why the deploy is dispatched before the tag is
@@ -312,47 +307,5 @@ contract RegistryDeployVerifyTest is RegistryDeploySuites, RainDeployVerify {
         }
         assertNotEq(deployed, address(0));
         return deployed.code;
-    }
-
-    /// The retired `AddressRegistry` releases are required only on the networks they were live on at retirement,
-    /// the other releases cut before `zerog` joined only on the networks before it, and every other suite on every
-    /// declared network.
-    function testReleasesAreRequiredOnlyWhereTheyWereCutFor() external view {
-        DeployDeclaration memory d = declaration();
-        DeploySuite[] memory suites = allSuites(d);
-        string[] memory live = addressRegistryNetworks();
-        string[] memory before = networksBeforeZerog();
-        uint256 retired = 0;
-        uint256 beforeZerog = 0;
-        for (uint256 i = 0; i < suites.length; i++) {
-            bool isRetired = keccak256(bytes(suiteKeyName(suites[i].suite))) == keccak256(bytes(ADDRESS_REGISTRY_SUITE));
-            bool isBeforeZerog = !isRetired && releasedBeforeZerog(suites[i].suite);
-            if (isRetired) {
-                retired++;
-                assertEq(keccak256(abi.encode(suites[i].networks)), keccak256(abi.encode(live)), suites[i].suite);
-            } else if (isBeforeZerog) {
-                beforeZerog++;
-                assertEq(keccak256(abi.encode(suites[i].networks)), keccak256(abi.encode(before)), suites[i].suite);
-            } else {
-                assertEq(keccak256(abi.encode(suites[i].networks)), keccak256(abi.encode(d.networks)), suites[i].suite);
-            }
-            for (uint256 j = 0; j < d.networks.length; j++) {
-                bool expected =
-                    isRetired ? isListed(live, d.networks[j]) : !isBeforeZerog || isListed(before, d.networks[j]);
-                assertEq(requiresSuiteOn(suites[i], d.networks[j]), expected);
-            }
-        }
-        assertGt(retired, 0, "no AddressRegistry release declared");
-        assertGt(beforeZerog, 0, "no release before zerog declared");
-        assertFalse(requiresSuiteOn(suiteByName(d, "config-registry@0_1_35"), LibRainDeploy.ZEROG));
-    }
-
-    function isListed(string[] memory networks, string memory network) internal pure returns (bool) {
-        for (uint256 i = 0; i < networks.length; i++) {
-            if (keccak256(bytes(networks[i])) == keccak256(bytes(network))) {
-                return true;
-            }
-        }
-        return false;
     }
 }

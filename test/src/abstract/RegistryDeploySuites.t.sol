@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
 import {DeployCandidate, DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {RegistryDeploySuites} from "../../../src/abstract/RegistryDeploySuites.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
-import {LibRainDeploySnapshot, UnreleasableVersion} from "../../../src/lib/LibRainDeploySnapshot.sol";
+import {RainDeployDeclarationChecks} from "../../../src/abstract/RainDeployDeclarationChecks.sol";
 
 /// @title RegistryDeploySuitesTest
 /// @notice The fields of this repo's declaration that nothing derives and no
@@ -28,7 +28,7 @@ import {LibRainDeploySnapshot, UnreleasableVersion} from "../../../src/lib/LibRa
 /// The assertion below reads the compiler's AST of the declaration itself, for
 /// the reason `GeneratedSnapshotShapeTest` gives for reading it rather than the
 /// source text: this is about structure, not formatting.
-contract RegistryDeploySuitesTest is RegistryDeploySuites, Test {
+contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclarationChecks {
     /// The compiled declaration, which carries its AST. `ast = true` in
     /// `foundry.toml` is what puts it there under a plain `forge test`.
     string constant DECLARATION_ARTIFACT = "out/RegistryDeploySuites.sol/RegistryDeploySuites.json";
@@ -291,149 +291,38 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, Test {
         assertTrue(imported, string.concat("candidate does not read the rolling snapshot for ", field));
     }
 
-    /// The manual deploy workflow, whose `suite` input lists what can be
-    /// dispatched.
-    string constant MANUAL_DEPLOY_WORKFLOW = ".github/workflows/manual-sol-artifacts.yaml";
-
     /// PROPERTY: the candidate suite keys are `config-registry` then
-    /// `migration-registry`, and the manual deploy offers exactly those, in
-    /// that order.
+    /// `migration-registry`, and the manual deploy offers every declared suite
+    /// key, each once.
     ///
     /// A key is what `DEPLOYMENT_SUITE` selects, and the dispatch is a choice,
-    /// so an option no candidate declares reverts `UnknownDeploymentSuite` and
-    /// a candidate missing from the options cannot be deployed at all. Nothing
-    /// else reads either list against the other.
-    function testCandidateKeysAreTheDispatchOptions() external view {
+    /// so an option no suite declares reverts `UnknownDeploymentSuite` and a
+    /// release missing from the options cannot be deployed to a network added
+    /// after it was cut.
+    function testEverySuiteKeyIsADispatchOption() external view {
         DeployCandidate[] memory candidates = declaration().candidates;
         assertEq(candidates.length, 2);
         assertEq(candidates[0].snapshot.suite, "config-registry");
         assertEq(candidates[1].snapshot.suite, "migration-registry");
-
-        string memory options = "        options:\n";
-        for (uint256 i = 0; i < candidates.length; i++) {
-            options = string.concat(options, "          - ", candidates[i].snapshot.suite, "\n");
-        }
-        assertTrue(vm.contains(vm.readFile(MANUAL_DEPLOY_WORKFLOW), string.concat(options, "jobs:\n")));
+        checkDispatchChoicesAreTheSuiteKeys(declaration());
     }
 
-    /// The retired releases are frozen to every network supported at
-    /// retirement, and to no network added since.
-    function testAddressRegistryNetworksAreTheSupportedNetworksAtRetirement() external pure {
-        string[] memory networks = addressRegistryNetworks();
-        assertEq(networks.length, 9);
-        assertEq(networks[0], "arbitrum");
-        assertEq(networks[1], "base");
-        assertEq(networks[2], "base_sepolia");
-        assertEq(networks[3], "bsc");
-        assertEq(networks[4], "ethereum");
-        assertEq(networks[5], "flare");
-        assertEq(networks[6], "hyperevm");
-        assertEq(networks[7], "polygon");
-        assertEq(networks[8], "robinhood");
-    }
-
-    function assertNetworks(DeploySuite memory suite, string[] memory expected) internal pure {
-        assertEq(suite.networks.length, expected.length, suite.suite);
-        for (uint256 i = 0; i < expected.length; i++) {
-            assertEq(suite.networks[i], expected[i], suite.suite);
-        }
-    }
-
-    /// Every retired address registry release is required on exactly the
-    /// networks it was live on at retirement, every other release cut before
-    /// `zerog` joined on the networks before it, and every candidate on every
-    /// declared network, `zerog` included.
-    function testReleasesAreNarrowedToTheNetworksTheyWereCutFor() external view {
+    /// Every suite, released or candidate, is required on exactly the declared
+    /// networks, which are every supported network, `zerog` included.
+    function testEverySuiteIsRequiredOnEverySupportedNetwork() external view {
         DeployDeclaration memory d = declaration();
-        DeploySuite[] memory suites = allSuites(d);
-        uint256 retired = 0;
-        uint256 beforeZerog = 0;
-        for (uint256 i = 0; i < suites.length; i++) {
-            if (keccak256(bytes(suiteKeyName(suites[i].suite))) == keccak256(bytes(ADDRESS_REGISTRY_SUITE))) {
-                retired++;
-                assertNetworks(suites[i], addressRegistryNetworks());
-            } else if (releasedBeforeZerog(suites[i].suite)) {
-                beforeZerog++;
-                assertNetworks(suites[i], networksBeforeZerog());
-            } else {
-                assertNetworks(suites[i], d.networks);
-            }
-        }
-        assertEq(suiteByName(d, "address-registry@0_1_18").networks.length, 9);
-        assertEq(suiteByName(d, "address-registry@0_1_7").networks.length, 9);
-        assertEq(suiteByName(d, "config-registry@0_1_37").networks.length, 9);
-        assertEq(suiteByName(d, "migration-registry@0_1_7").networks.length, 9);
-        assertEq(d.networks.length, 10);
-        assertEq(d.networks[9], LibRainDeploy.ZEROG);
-        assertGt(retired, 1);
-        assertGt(beforeZerog, 1);
-    }
-
-    /// The roster before `zerog` is the supported roster without it.
-    function testNetworksBeforeZerogAreTheSupportedNetworksWithoutZerog() external pure {
-        string[] memory before = networksBeforeZerog();
         string[] memory supported = LibRainDeploy.supportedNetworks();
-        assertEq(before.length + 1, supported.length);
-        for (uint256 i = 0; i < before.length; i++) {
-            assertEq(before[i], supported[i]);
-        }
-        assertEq(supported[before.length], LibRainDeploy.ZEROG);
-    }
-
-    /// A release is before `zerog` up to and including
-    /// `LAST_RELEASE_BEFORE_ZEROG`, compared by number rather than text, and
-    /// an untagged key is not.
-    function testReleasedBeforeZerogBoundary() external pure {
-        assertTrue(releasedBeforeZerog("config-registry@0_1_37"));
-        assertTrue(releasedBeforeZerog("migration-registry@0_1_7"));
-        assertTrue(releasedBeforeZerog("migration-registry@0_0_99"));
-        assertFalse(releasedBeforeZerog("config-registry@0_1_38"));
-        assertFalse(releasedBeforeZerog("config-registry@0_1_100"));
-        assertFalse(releasedBeforeZerog("config-registry@0_2_0"));
-        assertFalse(releasedBeforeZerog("migration-registry@1_0_0"));
-        assertFalse(releasedBeforeZerog("config-registry"));
-    }
-
-    /// A wrapper so `releasedBeforeZerog` reverts at a depth
-    /// `vm.expectRevert` reaches.
-    /// @param suite The suite key.
-    /// @return Whether the release was cut before `zerog` joined the roster.
-    function externalReleasedBeforeZerog(string memory suite) external pure returns (bool) {
-        return releasedBeforeZerog(suite);
-    }
-
-    /// A key whose tag is not `isTag` is refused rather than ordered, so a
-    /// misspelled tag cannot land on either side of the cutoff.
-    function testReleasedBeforeZerogRefusesANonTag() external {
-        string[5] memory tags = ["0_1", "0_1_3a", "0_1_35_1", "0_01_7", ""];
-        for (uint256 i = 0; i < tags.length; i++) {
-            vm.expectRevert(abi.encodeWithSelector(UnreleasableVersion.selector, tags[i]));
-            this.externalReleasedBeforeZerog(string.concat("config-registry@", tags[i]));
-        }
-    }
-
-    /// `LAST_RELEASE_BEFORE_ZEROG` names the newest release cut before `zerog`
-    /// joined the roster, 0_1_37. 0_1_38 is the first release cut with `zerog`
-    /// in its roster, so it and every later release are required on `zerog`,
-    /// and no release up to the cutoff is.
-    function testReleasesAfterTheLastReleaseBeforeZerogAreRequiredOnZerog() external view {
-        DeployDeclaration memory d = declaration();
-        uint256 atCutoff = 0;
-        uint256 afterCutoff = 0;
-        for (uint256 i = 0; i < d.released.length; i++) {
-            bool beforeZerog = releasedBeforeZerog(d.released[i].suite);
-            assertEq(requiresSuiteOn(d.released[i], LibRainDeploy.ZEROG), !beforeZerog, d.released[i].suite);
-            if (!beforeZerog) {
-                afterCutoff++;
-            }
-            string memory atCutoffKey = string.concat(suiteKeyName(d.released[i].suite), "@", LAST_RELEASE_BEFORE_ZEROG);
-            if (keccak256(bytes(d.released[i].suite)) == keccak256(bytes(atCutoffKey))) {
-                atCutoff++;
+        assertEq(keccak256(abi.encode(d.networks)), keccak256(abi.encode(supported)));
+        DeploySuite[] memory suites = allSuites(d);
+        for (uint256 i = 0; i < suites.length; i++) {
+            assertEq(keccak256(abi.encode(suites[i].networks)), keccak256(abi.encode(supported)), suites[i].suite);
+            for (uint256 j = 0; j < supported.length; j++) {
+                assertTrue(requiresSuiteOn(suites[i], supported[j]), suites[i].suite);
             }
         }
-        assertGt(atCutoff, 0, "no release at LAST_RELEASE_BEFORE_ZEROG");
-        assertGt(afterCutoff, 0, "no release after LAST_RELEASE_BEFORE_ZEROG");
-        assertTrue(requiresSuiteOn(suiteByName(d, "config-registry@0_1_38"), LibRainDeploy.ZEROG));
-        assertTrue(requiresSuiteOn(suiteByName(d, "migration-registry@0_1_38"), LibRainDeploy.ZEROG));
+        assertGt(d.released.length, 1);
+        assertTrue(requiresSuiteOn(suiteByName(d, "address-registry@0_1_7"), LibRainDeploy.ZEROG));
+        assertTrue(requiresSuiteOn(suiteByName(d, "config-registry@0_1_37"), LibRainDeploy.ZEROG));
+        assertTrue(requiresSuiteOn(suiteByName(d, "migration-registry@0_1_7"), LibRainDeploy.ZEROG));
     }
 }

@@ -1015,7 +1015,10 @@ Four separate steps, in this order. Nothing automatic ever broadcasts.
    freezes every contract the release before it froze, unless
    `Build.retiredContracts()` lists it: `testNoReleaseDropsAContract` refuses
    any other drop. Retiring a contract is moving it from `generatedContracts()`
-   to `retiredContracts()`, as `AddressRegistry` was.
+   to `retiredContracts()`, as `AddressRegistry` was. The release PR also adds
+   each newly released suite key to the workflow's `suite` options, which
+   `testEverySuiteKeyIsADispatchOption` holds equal to the declared keys, so a
+   network supported later can be given every release by dispatching each key.
 3. **Verify.** `RegistryDeployVerifyTest` passes only once every **released**
    suite is live on every supported network, with the code that release froze.
 4. **Tag.** Push a `sol-v*` tag on the release PR's merge commit, the sole
@@ -1252,12 +1255,14 @@ passes `PLACEHOLDER`).
 ### Upgrading from 0.1.37
 
 The catalogue gains `zerog` (0G, 16661), so `extend()` declares it and every
-release `addReleased` fills is required there. A repo that does not deploy to 0G
-overrides `supportedNetworks()` as above. A repo that does sets `networks` on
-each release cut before it to the roster that release was deployed to, as
-`RegistryDeploySuites.narrowReleasedNetworks` does, ordering tags with
-`LibRainDeploySnapshot.tagPrecedes` and refusing non-tags with `isTag`. Then
-regenerate the config, which adds `ZEROG_RPC_URL` and the `zerog` aliases.
+release `addReleased` fills is required there, including releases cut before 0G
+joined. A repo that does not deploy to 0G overrides `supportedNetworks()` as
+above. A repo that does offers every released suite key as a dispatch choice and
+dispatches each of them, which deploys the frozen code at its pinned address on
+0G and skips every network that already has it. Never narrow a release's
+`networks` to the roster it was cut for: a release is required on every
+supported network. Then regenerate the config, which adds `ZEROG_RPC_URL` and
+the `zerog` aliases.
 
 ### Upgrading from 0.1.18
 
