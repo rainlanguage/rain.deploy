@@ -82,9 +82,11 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
     function testDispatchDefaultsToTheManualArtifactsWorkflow() external {
         sWorkflow = LibRainDeployDeclaration.DISPATCH_WORKFLOW;
         string[] memory choices = dispatchChoices(declaration());
-        assertEq(choices.length, 2);
+        // `RegistryDeploySuitesTest.testEverySuiteKeyIsADispatchOption` holds the full list to the declared keys.
+        assertGt(choices.length, 2);
         assertEq(choices[0], "config-registry");
         assertEq(choices[1], "migration-registry");
+        assertEq(choices[2], "address-registry@0_1_7");
     }
 
     function testDispatchChoicesAreReadPastCommentsAndBlankLines() external view {
