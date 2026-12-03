@@ -307,9 +307,9 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
         checkDispatchChoicesAreTheSuiteKeys(declaration());
     }
 
-    /// Every suite, released or candidate, is required on exactly the declared
-    /// networks, which are every supported network, `zerog` included.
-    function testEverySuiteIsRequiredOnEverySupportedNetwork() external view {
+    /// Every suite, released or candidate, is declared on exactly the supported
+    /// networks, `zerog` included, so any can be dispatched to any of them.
+    function testEverySuiteIsDeployableOnEverySupportedNetwork() external view {
         DeployDeclaration memory d = declaration();
         string[] memory supported = LibRainDeploy.supportedNetworks();
         assertEq(keccak256(abi.encode(d.networks)), keccak256(abi.encode(supported)));
