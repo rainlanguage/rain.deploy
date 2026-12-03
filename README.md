@@ -151,16 +151,16 @@ function beacons() internal view override returns (ChainBeacon[] memory) {
 }
 ```
 
-The declared state of each beacon on chain is not checked in CI; the dashboard
-reports it. A suite a beacon names MUST be released, refused otherwise with
-`BeaconSuiteNotReleased`: a candidate's address moves with its source. Name a
-beacon that is itself a released suite by its suite key in `beaconSuite`, and
-any other (one a set-deployer `new`s, nonce-deployed per chain, or one deployed
-elsewhere) by both `beacon` and `beaconCodeHash`; naming it by `beaconSuite` and
-by either `beacon` or `beaconCodeHash` is refused with `BeaconNamedTwice`, and
-naming it by neither, or, without `beaconSuite`, by only one of `beacon` and
-`beaconCodeHash`, with `BeaconUnnamed`. A beacon whose chain id is not one of
-`supportedNetworks()`, in the catalogue or not, is refused with
+The broadcast checks each beacon's declared state on every target's fork before
+the deploy step; CI does not. A suite a beacon names MUST be released, refused
+otherwise with `BeaconSuiteNotReleased`: a candidate's address moves with its
+source. Name a beacon that is itself a released suite by its suite key in
+`beaconSuite`, and any other (one a set-deployer `new`s, nonce-deployed per
+chain, or one deployed elsewhere) by both `beacon` and `beaconCodeHash`; naming
+it by `beaconSuite` and by either `beacon` or `beaconCodeHash` is refused with
+`BeaconNamedTwice`, and naming it by neither, or, without `beaconSuite`, by only
+one of `beacon` and `beaconCodeHash`, with `BeaconUnnamed`. A beacon whose chain
+id is not one of `supportedNetworks()`, in the catalogue or not, is refused with
 `BeaconOnUncheckedNetwork`, and a second declaration of a beacon on its network
 with `BeaconDeclaredTwice`. A beacon named by `beaconSuite` is deployed locally
 at its address under its network's chain id, with only its suite's declared

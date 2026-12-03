@@ -320,7 +320,9 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         );
         vm.expectCall(
             MOCK_MECHANISM_PROBE,
-            abi.encodeCall(IMockMechanismProbe.checkNetwork, (MOCK_CREATE2_MECHANISM_ID, LibRainDeploy.POLYGON, 137, 137)),
+            abi.encodeCall(
+                IMockMechanismProbe.checkNetwork, (MOCK_CREATE2_MECHANISM_ID, LibRainDeploy.POLYGON, 137, 137)
+            ),
             1
         );
         vm.expectCall(
