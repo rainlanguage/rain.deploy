@@ -282,4 +282,87 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         vm.expectCall(MOCK_CREATE2_FACTORY, abi.encodeWithSelector(MockCreate2Factory.deploy.selector), 2);
         sDeploy.externalCheckSeatsNoDeployKey(suite, arbitrumAndPolygonIds(), vm.addr(1));
     }
+
+    /// The broadcast runs the mechanism's `checkOnChain` once on each target's fork, at the suite's address there.
+    function testBroadcastChecksOnChainOncePerNetworkAtItsAddress() external {
+        DeploySuite memory release = sDeploy.externalMockRelease();
+        vm.expectCall(
+            MOCK_MECHANISM_PROBE,
+            abi.encodeCall(
+                IMockMechanismProbe.checkOnChain,
+                (MOCK_CREATE2_MECHANISM_ID, release.suite, LibRainDeploy.ARBITRUM_ONE, 42161, networkAddress(42161))
+            ),
+            1
+        );
+        vm.expectCall(
+            MOCK_MECHANISM_PROBE,
+            abi.encodeCall(
+                IMockMechanismProbe.checkOnChain,
+                (MOCK_CREATE2_MECHANISM_ID, release.suite, LibRainDeploy.POLYGON, 137, networkAddress(137))
+            ),
+            1
+        );
+        sDeploy.externalDeployAndBroadcast(
+            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
+        );
+    }
+
+    /// The broadcast runs the mechanism's `checkNetwork` once on each target's fork, with that fork selected, and
+    /// `checkNetworks` once over every target before any fork.
+    function testBroadcastChecksEachNetworkOnItsOwnFork() external {
+        DeploySuite memory release = sDeploy.externalMockRelease();
+        vm.expectCall(
+            MOCK_MECHANISM_PROBE,
+            abi.encodeCall(
+                IMockMechanismProbe.checkNetwork, (MOCK_CREATE2_MECHANISM_ID, LibRainDeploy.ARBITRUM_ONE, 42161, 42161)
+            ),
+            1
+        );
+        vm.expectCall(
+            MOCK_MECHANISM_PROBE,
+            abi.encodeCall(IMockMechanismProbe.checkNetwork, (MOCK_CREATE2_MECHANISM_ID, LibRainDeploy.POLYGON, 137, 137)),
+            1
+        );
+        vm.expectCall(
+            MOCK_MECHANISM_PROBE,
+            abi.encodeCall(IMockMechanismProbe.checkNetworks, (MOCK_CREATE2_MECHANISM_ID, arbitrumAndPolygonIds())),
+            1
+        );
+        sDeploy.externalDeployAndBroadcast(
+            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
+        );
+    }
+
+    /// A `checkOnChain` refusal on the second network aborts the broadcast before its step: nothing lands there.
+    function testBroadcastOnChainRefusalStopsBeforeTheStep() external {
+        DeploySuite memory release = sDeploy.externalMockRelease();
+        vm.mockCallRevert(
+            MOCK_MECHANISM_PROBE,
+            abi.encodeCall(
+                IMockMechanismProbe.checkOnChain,
+                (MOCK_CREATE2_MECHANISM_ID, release.suite, LibRainDeploy.POLYGON, 137, networkAddress(137))
+            ),
+            abi.encode("refused")
+        );
+        vm.expectRevert(abi.encode("refused"));
+        sDeploy.externalDeployAndBroadcast(
+            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
+        );
+        assertEq(networkAddress(137).code.length, 0);
+    }
+
+    /// A `checkNetworks` refusal aborts the broadcast before any fork.
+    function testBroadcastCheckNetworksRefusalStopsBeforeAnyFork() external {
+        DeploySuite memory release = sDeploy.externalMockRelease();
+        vm.mockCallRevert(
+            MOCK_MECHANISM_PROBE,
+            abi.encodeWithSelector(IMockMechanismProbe.checkNetworks.selector),
+            abi.encode("refused")
+        );
+        vm.expectRevert(abi.encode("refused"));
+        sDeploy.externalDeployAndBroadcast(
+            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
+        );
+        assertFalse(anyForkExists());
+    }
 }
