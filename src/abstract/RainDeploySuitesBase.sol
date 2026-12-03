@@ -82,7 +82,7 @@ error UnknownDeploymentSuite(string requested, string validSuites);
 /// Raised from `checkedCandidateSuites` — see there for why the guard sits at
 /// that one read rather than at each reader.
 ///
-/// `releasedSuites` is read directly by the chain group and by the frozen
+/// `releasedSuites` is read directly by the snapshot checks and by the frozen
 /// record check, and is untouched by this: a repo with no release is an
 /// ordinary state, and it is the CANDIDATE that the source anchor needs.
 error NoDeployCandidates();
@@ -234,8 +234,7 @@ struct DeploySuite {
     DeployDependency[] dependencies;
     /// What the suite's mechanism needs: `abi.encode(id, payload)` for the mechanism with that id, Zoltu's included.
     bytes mechanismData;
-    /// The networks, as `[rpc_endpoints]` aliases, the suite has an address on and the chain group requires it live
-    /// on. A suite required on none of the networks checked is refused with `SuiteRequiredNowhere`.
+    /// The networks, as `[rpc_endpoints]` aliases, the suite has an address on and the broadcast deploys it to.
     string[] networks;
     /// The Rain meta the deployment's `describedByMetaV1()` hashes to, emitted on the declaration's `metaBoard`,
     /// frozen with each release. Empty for a suite that describes nothing.
@@ -279,7 +278,7 @@ struct DeployDeclaration {
     /// unless declared; a declaration with a suite carrying a described-by meta MUST name one.
     address metaBoard;
     /// The block each suite's `describedByMeta` was emitted on `metaBoard` in, per chain. Empty unless declared; the
-    /// broadcast emits where none is declared and the chain group refuses a suite carrying a meta with none.
+    /// broadcast emits where none is declared.
     DescribedByMetaEmission[] describedByMetaEmissions;
 }
 

@@ -84,7 +84,7 @@ error DuplicateConstantPrefix(string constantPrefix);
 /// implements: the facts come out of `LibRainDeploy.supportedNetworkConfigs()`,
 /// this package's own catalogue, and which of them are emitted comes out of
 /// `supportedNetworks()` — the one hook on the declaration this inherits, which
-/// `RainDeployBroadcast` deploys to and the chain group forks. So a network
+/// `RainDeployBroadcast` deploys to and the chain id check forks. So a network
 /// arrives in a consumer's `foundry.toml` and `.env.example` by a version bump,
 /// a repo narrowing the set narrows what it deploys to and what it is verified
 /// on by the same answer, and there is no second place to spell either.

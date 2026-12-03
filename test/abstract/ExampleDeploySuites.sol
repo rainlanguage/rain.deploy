@@ -41,12 +41,12 @@ import {MockDeployableV2} from "../concrete/MockDeployableV2.sol";
 /// creation code, address and hashes inline from a mock type. So what the
 /// abstracts are tested against is written here in full, and adding or removing
 /// a contract in `src/concrete/` does not change it. Without a second address,
-/// "the matrix silently checks only the first suite" is undetectable — the
+/// "a check silently reads only the first suite" is undetectable — the
 /// failure mode that matters most to the repos this abstract exists for, where
 /// ten suites sit at ten addresses.
 ///
 /// It appears on BOTH sides for that reason, once as a release and once as a
-/// candidate. The released side is the chain matrix's second address; the
+/// candidate. The released side is the snapshot checks' second address; the
 /// candidate side is the source anchor's, which loops over the candidates
 /// alone and would otherwise be a loop with one thing in it.
 abstract contract ExampleDeploySuites is RainDeploySuitesBase {

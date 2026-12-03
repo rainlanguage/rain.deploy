@@ -20,7 +20,7 @@ import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
 /// record asserts something false.
 abstract contract RainDeployVerifySnapshot is RainDeployVerifySnapshotBase {
     /// Every release in the frozen record MUST be declared, so that the set the
-    /// chain group checks is every release this repo has ever cut rather than
+    /// snapshot checks hold to their pins is every release this repo has ever cut rather than
     /// the ones somebody remembered to list.
     ///
     /// An empty walk passes, and is meant to: that is the state of every deploy

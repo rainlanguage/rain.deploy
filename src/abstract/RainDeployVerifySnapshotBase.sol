@@ -32,8 +32,7 @@ error StoredRuntimeCodeHashMismatch(string suite, bytes32 storedBytecodeHash, by
 
 /// Thrown when a file in the frozen record is declared by no released suite.
 /// The record is append-only, so this never goes away by itself: a release the
-/// declaration missed is a release the chain group never asks about, and the
-/// chain group passing means nothing for it.
+/// declaration missed is a release no pin check ever asks about.
 /// @param path The frozen record file no released suite declares.
 error FrozenSnapshotNotReleased(string path);
 

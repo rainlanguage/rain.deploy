@@ -20,8 +20,8 @@ import {ExampleDeployScript} from "../abstract/ExampleDeployScript.sol";
 /// the repo's set and so is what the verification groups follow too.
 ///
 /// BASE rather than any other alias, deliberately. It is neither the FIRST nor
-/// the LAST network `supportedNetworks()` lists, and the deploy and the matrix
-/// both leave the last network they walked selected — so a reader that ignored
+/// the LAST network `supportedNetworks()` lists, and the deploy and the chain id
+/// check both leave the last network they walked selected — so a reader that ignored
 /// this declaration and took the library's nine would end up on polygon, and one
 /// that read the library's first entry would be on arbitrum. Neither reads as
 /// base.

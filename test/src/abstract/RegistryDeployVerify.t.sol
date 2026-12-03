@@ -33,19 +33,9 @@ error FrozenCodeRecordDeploysOtherCode(string path, bytes32 recorded, bytes32 de
 /// carries, and pin against fixtures that the check walks every code record
 /// under its root and refuses a record whose creation code deploys other code.
 ///
-/// The chain half is red until every release declared here is live on every
-/// supported network, which is why the deploy is dispatched before the tag is
-/// pushed. That is the check working: "nothing is deployed at the address
-/// `LibConfigRegistry` reads" is the single most important fact about these
-/// pins, and no snapshot assertion can discover it — a perfectly consistent set
-/// of pins for a contract that exists nowhere passes every one of them.
-///
 /// What the inherited assertions do with a declaration is the abstracts'
 /// business and is pinned against fixtures rather than here:
-/// `RainDeployVerifyChainTest` for a set the matrix must check on every
-/// network, `RainDeployVerifyChainCandidateTest` for the candidate it must
-/// ignore, `RainDeployVerifyChainEmptyTest` for a set with nothing in it, which
-/// it must not fork for, and `RainDeployVerifySnapshotBaseTest` for the
+/// `RainDeployVerifySnapshotBaseTest` for the
 /// snapshot groups at every position and every shape of declaration.
 contract RegistryDeployVerifyTest is RegistryDeploySuites, RainDeployVerify {
     /// Where the deploys-other-code fixture is written. Its own tree: no other

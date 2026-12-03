@@ -23,7 +23,7 @@ import {RainDeployVerifySnapshot} from "./RainDeployVerifySnapshot.sol";
 ///
 /// `RainDeployVerifyChain` and `RainDeployVerifySnapshot` stay separate
 /// contracts underneath, because that split is runtime rather than binding: the
-/// chain group forks every supported network and the snapshot group touches
+/// chain id check forks every supported network and the snapshot group touches
 /// none, so binding one of them alone is what runs the offline half with no RPC
 /// credentials. `--match-contract` selects at a contract boundary, so the pair
 /// has to remain two contracts for that to be selectable at all. This is what a

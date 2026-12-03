@@ -3253,8 +3253,7 @@ contract LibRainDeploySnapshotTest is Test {
 
     /// A tag BELOW the newest release MUST be refused, and against the NEWEST
     /// release rather than any release. The record is append-only, so a tag
-    /// frozen out of order is permanent: `releasedSuites()` declares it forever
-    /// and the chain group then demands it stay live forever.
+    /// frozen out of order is permanent: `releasedSuites()` declares it forever.
     ///
     /// This is the production shape. `0_1_9` is a plausible fat finger for the
     /// release after `0_2_0`, it is greater than a release that IS in the
