@@ -65,6 +65,7 @@ on:
           - config-registry@0_1_44
           - config-registry@0_1_45
           - config-registry@0_1_46
+          - config-registry@0_1_47
           - migration-registry@0_1_7
           - migration-registry@0_1_8
           - migration-registry@0_1_10
@@ -98,6 +99,7 @@ on:
           - migration-registry@0_1_44
           - migration-registry@0_1_45
           - migration-registry@0_1_46
+          - migration-registry@0_1_47
 jobs:
   deploy:
     uses: rainlanguage/rainix/.github/workflows/rainix-manual-sol-artifacts.yaml@main
