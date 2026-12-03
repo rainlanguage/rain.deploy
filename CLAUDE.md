@@ -26,9 +26,9 @@ relocated.
   `Build.retiredContracts()` lists it; dropping one from `generatedContracts()`
   alone fails `testNoReleaseDropsAContract`.
 - **Every release is supported on every network.** Never narrow a released
-  suite's `networks` to the roster it was cut for. Any release can be
-  dispatched to any supported network in `Manual sol artifacts`, which is
-  idempotent. Nothing requires it to be deployed anywhere.
+  suite's `networks` to the roster it was cut for. Any release can be dispatched
+  to any supported network in `Manual sol artifacts`, which is idempotent.
+  Nothing requires it to be deployed anywhere.
 - **`src/generated/extended/` is append-only too.** `run()` appends to it, and
   `ExtendedNetworksRewritten` means a declaration would drop, change or reorder
   a recorded network. Never delete or edit the file to get past it: fix the
