@@ -143,7 +143,7 @@ contract RainDeployVerifyChainDependenciesTest is RainDeployVerifyChain {
         vm.expectRevert(
             abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.POLYGON, DEPENDENCY)
         );
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
     }
 
     /// With other code at the dependency's address the matrix refuses on the first network,
@@ -159,7 +159,7 @@ contract RainDeployVerifyChainDependenciesTest is RainDeployVerifyChain {
                 keccak256(type(MockDeployable).runtimeCode)
             )
         );
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
     }
 
     /// A dependency on Polygon with the declared code and absent from Arbitrum One passes Polygon
@@ -233,5 +233,10 @@ contract RainDeployVerifyChainDependenciesTest is RainDeployVerifyChain {
             abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.POLYGON, DEPENDENCY)
         );
         this.externalCheckDeployedOnSupportedNetworks(declaration().released);
+    }
+
+    /// External wrapper for `checkDeployedOnSupportedNetworks` over the released suites.
+    function checkReleasedLive() external {
+        checkDeployedOnSupportedNetworks(declaration(), declaration().released);
     }
 }

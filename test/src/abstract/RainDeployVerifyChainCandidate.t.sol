@@ -128,6 +128,11 @@ contract RainDeployVerifyChainCandidateTest is RainDeployVerifyChain {
             assertEq(CONFIG_REGISTRY_DEPLOYED_ADDRESS.code, CONFIG_REGISTRY_RUNTIME_CODE);
         }
 
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
+    }
+
+    /// External wrapper for `checkDeployedOnSupportedNetworks` over the released suites.
+    function checkReleasedLive() external {
+        checkDeployedOnSupportedNetworks(declaration(), declaration().released);
     }
 }

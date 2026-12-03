@@ -97,9 +97,14 @@ contract RainDeployVerifyChainEmptyTest is RainDeployVerifyChain {
         (bool activeBefore,) = address(vm).call(abi.encodeWithSignature("activeFork()"));
         assertFalse(activeBefore, "a fork was selected before the call");
 
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
 
         (bool activeAfter,) = address(vm).call(abi.encodeWithSignature("activeFork()"));
         assertFalse(activeAfter, "the matrix forked a network with nothing to check");
+    }
+
+    /// External wrapper for `checkDeployedOnSupportedNetworks` over the released suites.
+    function checkReleasedLive() external {
+        checkDeployedOnSupportedNetworks(declaration(), declaration().released);
     }
 }

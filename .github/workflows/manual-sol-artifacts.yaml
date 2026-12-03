@@ -29,8 +29,8 @@ on:
         options:
           - config-registry
           - migration-registry
-          # Frozen releases: every one is required on every supported
-          # network, so a newly supported network is a dispatch of each.
+          # Frozen releases: any can be dispatched to any supported
+          # network.
           # A cut release adds its keys here.
           - address-registry@0_1_7
           - address-registry@0_1_8

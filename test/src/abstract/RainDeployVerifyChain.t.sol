@@ -21,7 +21,7 @@ import {
 /// @title RainDeployVerifyChainTest
 /// @notice `RainDeployVerifyChain` inherited by a exemplar repo whose versions
 /// are made live on every network by `setUp`, so the inherited
-/// `testSuitesLiveOnEverySupportedNetwork` is the passing case: it forks
+/// `checkReleasedLive` is the passing case: it forks
 /// every network `declaration().networks` returns and finds both released suites.
 /// The candidate is etched too, so nothing here depends on whether the matrix
 /// happens to reach it — `RainDeployVerifyChainCandidateTest`, in
@@ -107,7 +107,7 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
                 CONFIG_REGISTRY_DEPLOYED_ADDRESS
             )
         );
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
     }
 
     /// The matrix MUST create every fork BEFORE it checks anything on any of
@@ -129,7 +129,7 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
                 CONFIG_REGISTRY_DEPLOYED_ADDRESS
             )
         );
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
 
         // This test forks nothing of its own, so the matrix's forks are ids 0
         // upwards in `declaration().networks` order. Selecting the last of them at
@@ -153,7 +153,7 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
                 LibRainDeploy.NotDeployedOnNetwork.selector, LibRainDeploy.ARBITRUM_ONE, secondDeployedAddress()
             )
         );
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
     }
 
     /// EVERY network MUST be forked, not just the first. A completed matrix
@@ -173,7 +173,7 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
         (firstForkId);
         assertNotEq(block.chainid, lastChainId);
 
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
 
         assertEq(block.chainid, lastChainId);
     }
@@ -212,7 +212,7 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
                 CONFIG_REGISTRY_DEPLOYED_ADDRESS
             )
         );
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
 
         assertEq(block.chainid, firstChainId);
     }
@@ -258,7 +258,7 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
                 keccak256(hex"6001")
             )
         );
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
     }
 
     /// A deploy step whose factory reports the address in its step data and leaves no code there.
@@ -296,7 +296,7 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
         );
 
         vm.expectRevert(refusal);
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
 
         vm.expectRevert(refusal);
         this.externalBroadcastConfigRegistry();
@@ -313,7 +313,7 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
         );
 
         vm.expectRevert(refusal);
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
 
         vm.expectRevert(refusal);
         this.externalBroadcastConfigRegistry();
@@ -368,7 +368,7 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
     function testChainDerivationOpensNoForkOfItsOwn() external {
         uint256 networkCount = LibRainDeploy.supportedNetworks().length;
 
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
 
         vm.selectFork(networkCount - 1);
 
@@ -531,5 +531,10 @@ contract RainDeployVerifyChainTest is ExampleDeploySuites, RainDeployVerifyChain
             )
         );
         this.externalCheckOnLocalForks();
+    }
+
+    /// External wrapper for `checkDeployedOnSupportedNetworks` over the released suites.
+    function checkReleasedLive() external {
+        checkDeployedOnSupportedNetworks(declaration(), declaration().released);
     }
 }

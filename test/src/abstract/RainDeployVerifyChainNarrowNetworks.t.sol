@@ -77,7 +77,7 @@ contract RainDeployVerifyChainNarrowNetworksTest is ExampleDeploySuites, RainDep
     function testChainMatrixForksOnlyTheDeclaredNetworks() external {
         assertNarrowerThanTheLibrary();
 
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
 
         assertEq(block.chainid, BASE_CHAIN_ID, "the matrix ended on a network the declaration does not name");
 
@@ -96,5 +96,10 @@ contract RainDeployVerifyChainNarrowNetworksTest is ExampleDeploySuites, RainDep
 
         (bool extraFork,) = address(vm).call(abi.encodeWithSignature("selectFork(uint256)", uint256(1)));
         assertFalse(extraFork, "the check forked a network the declaration does not name");
+    }
+
+    /// External wrapper for `checkDeployedOnSupportedNetworks` over the released suites.
+    function checkReleasedLive() external {
+        checkDeployedOnSupportedNetworks(declaration(), declaration().released);
     }
 }

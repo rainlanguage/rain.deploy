@@ -201,13 +201,6 @@ abstract contract RainDeployVerifyChain is RainDeployVerifyBase {
         );
     }
 
-    /// Every RELEASED suite MUST be live, with the code its creation code produces and its declared
-    /// dependencies under it, on every network it is required on, with `checkOnChain`'s refusals there.
-    function testSuitesLiveOnEverySupportedNetwork() external {
-        DeployDeclaration memory d = declaration();
-        checkDeployedOnSupportedNetworks(d, d.released);
-    }
-
     /// Checks every network's declared chain id against the endpoint bound to its `[rpc_endpoints]`
     /// alias, by `LibRainDeploy.checkNetworkChainId`.
     /// @param networks The roster to check.

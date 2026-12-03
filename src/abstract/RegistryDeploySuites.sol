@@ -80,7 +80,7 @@ struct ParameterisedContract {
 /// emits it from the frozen record. Nothing about a release is written here.
 abstract contract RegistryDeploySuites is RainDeploySuitesBase {
     /// This repo's declaration: every Rain network, Zoltu, the generated releases and `registryCandidates()`, each
-    /// required on every one of those networks, and `parameterisedContractNames()` as the frozen code records.
+    /// deployable to every one of those networks, and `parameterisedContractNames()` as the frozen code records.
     /// @return The declaration.
     function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory declared;

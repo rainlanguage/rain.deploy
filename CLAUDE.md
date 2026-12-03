@@ -25,11 +25,10 @@ relocated.
   freezes every contract the release before it froze unless
   `Build.retiredContracts()` lists it; dropping one from `generatedContracts()`
   alone fails `testNoReleaseDropsAContract`.
-- **Every release is required on every supported network, retired ones too.**
-  Never narrow a released suite's `networks` to the roster it was cut for: a
-  network added later gets every release by dispatching each released key in
-  `Manual sol artifacts`, which is idempotent. Red chain verification on a new
-  network means those dispatches are owed, not that the declaration is wrong.
+- **Every release is supported on every network.** Never narrow a released
+  suite's `networks` to the roster it was cut for. Any release can be
+  dispatched to any supported network in `Manual sol artifacts`, which is
+  idempotent. Nothing requires it to be deployed anywhere.
 - **`src/generated/extended/` is append-only too.** `run()` appends to it, and
   `ExtendedNetworksRewritten` means a declaration would drop, change or reorder
   a recorded network. Never delete or edit the file to get past it: fix the

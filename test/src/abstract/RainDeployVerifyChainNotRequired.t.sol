@@ -60,7 +60,7 @@ contract RainDeployVerifyChainNotRequiredTest is ExampleDeploySuites, RainDeploy
                 LibRainDeploy.NotDeployedOnNetwork.selector, LibRainDeploy.BASE, secondDeployedAddress()
             )
         );
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
     }
 
     /// A suite required everywhere is still checked on the first network.
@@ -73,6 +73,11 @@ contract RainDeployVerifyChainNotRequiredTest is ExampleDeploySuites, RainDeploy
                 CONFIG_REGISTRY_DEPLOYED_ADDRESS
             )
         );
-        this.testSuitesLiveOnEverySupportedNetwork();
+        this.checkReleasedLive();
+    }
+
+    /// External wrapper for `checkDeployedOnSupportedNetworks` over the released suites.
+    function checkReleasedLive() external {
+        checkDeployedOnSupportedNetworks(declaration(), declaration().released);
     }
 }

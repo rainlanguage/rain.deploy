@@ -1252,17 +1252,19 @@ forge-known explorer, so its entry carries its chainscan url, which speaks the
 Etherscan API and ignores the key (forge still needs a non-empty one, so CI
 passes `PLACEHOLDER`).
 
+### Upgrading from 0.1.46
+
+`testSuitesLiveOnEverySupportedNetwork` is removed: CI no longer checks which
+releases are live on which network. Every suite deploys deterministically, so
+the snapshot group checks its pins locally, and where each release is deployed
+is reported by rain-org-health. Delete any narrowing of a release's `networks`
+to the roster it was cut for, such as `LAST_RELEASE_BEFORE_ZEROG`.
+
 ### Upgrading from 0.1.37
 
-The catalogue gains `zerog` (0G, 16661), so `extend()` declares it and every
-release `addReleased` fills is required there, including releases cut before 0G
-joined. A repo that does not deploy to 0G overrides `supportedNetworks()` as
-above. A repo that does offers every released suite key as a dispatch choice and
-dispatches each of them, which deploys the frozen code at its pinned address on
-0G and skips every network that already has it. Never narrow a release's
-`networks` to the roster it was cut for: a release is required on every
-supported network. Then regenerate the config, which adds `ZEROG_RPC_URL` and
-the `zerog` aliases.
+The catalogue gains `zerog` (0G, 16661), so `extend()` declares it. A repo that
+does not deploy to 0G overrides `supportedNetworks()` as above. Then regenerate
+the config, which adds `ZEROG_RPC_URL` and the `zerog` aliases.
 
 ### Upgrading from 0.1.18
 
