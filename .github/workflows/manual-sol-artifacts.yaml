@@ -29,6 +29,75 @@ on:
         options:
           - config-registry
           - migration-registry
+          # Frozen releases: any can be dispatched to any supported
+          # network.
+          # A cut release adds its keys here.
+          - address-registry@0_1_7
+          - address-registry@0_1_8
+          - address-registry@0_1_10
+          - address-registry@0_1_11
+          - address-registry@0_1_12
+          - address-registry@0_1_14
+          - address-registry@0_1_15
+          - address-registry@0_1_17
+          - address-registry@0_1_18
+          - config-registry@0_1_19
+          - config-registry@0_1_20
+          - config-registry@0_1_21
+          - config-registry@0_1_22
+          - config-registry@0_1_25
+          - config-registry@0_1_26
+          - config-registry@0_1_27
+          - config-registry@0_1_28
+          - config-registry@0_1_29
+          - config-registry@0_1_30
+          - config-registry@0_1_32
+          - config-registry@0_1_33
+          - config-registry@0_1_34
+          - config-registry@0_1_35
+          - config-registry@0_1_36
+          - config-registry@0_1_37
+          - config-registry@0_1_38
+          - config-registry@0_1_40
+          - config-registry@0_1_41
+          - config-registry@0_1_42
+          - config-registry@0_1_43
+          - config-registry@0_1_44
+          - config-registry@0_1_45
+          - config-registry@0_1_46
+          - migration-registry@0_1_7
+          - migration-registry@0_1_8
+          - migration-registry@0_1_10
+          - migration-registry@0_1_11
+          - migration-registry@0_1_12
+          - migration-registry@0_1_14
+          - migration-registry@0_1_15
+          - migration-registry@0_1_17
+          - migration-registry@0_1_18
+          - migration-registry@0_1_19
+          - migration-registry@0_1_20
+          - migration-registry@0_1_21
+          - migration-registry@0_1_22
+          - migration-registry@0_1_25
+          - migration-registry@0_1_26
+          - migration-registry@0_1_27
+          - migration-registry@0_1_28
+          - migration-registry@0_1_29
+          - migration-registry@0_1_30
+          - migration-registry@0_1_32
+          - migration-registry@0_1_33
+          - migration-registry@0_1_34
+          - migration-registry@0_1_35
+          - migration-registry@0_1_36
+          - migration-registry@0_1_37
+          - migration-registry@0_1_38
+          - migration-registry@0_1_40
+          - migration-registry@0_1_41
+          - migration-registry@0_1_42
+          - migration-registry@0_1_43
+          - migration-registry@0_1_44
+          - migration-registry@0_1_45
+          - migration-registry@0_1_46
 jobs:
   deploy:
     uses: rainlanguage/rainix/.github/workflows/rainix-manual-sol-artifacts.yaml@main

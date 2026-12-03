@@ -151,54 +151,41 @@ function beacons() internal view override returns (ChainBeacon[] memory) {
 }
 ```
 
-On each network's fork the chain group expects the state of the latest
-transition the network's registry reports `appliedV5`, else `initial`: the
-beacon at its code hash, `implementation()` at that suite's address on the
-network, `owner()` at that owner, and the beacon's own suite, when it names one,
-and that state's implementation suite live there as any suite is. A suite a
-beacon names MUST be released, refused otherwise with `BeaconSuiteNotReleased`:
-a candidate's address moves with its source. Name a beacon that is itself a
-released suite by its suite key in `beaconSuite`, and any other (one a
-set-deployer `new`s, nonce-deployed per chain, or one deployed elsewhere) by
-both `beacon` and `beaconCodeHash`; naming it by `beaconSuite` and by either
-`beacon` or `beaconCodeHash` is refused with `BeaconNamedTwice`, and naming it
-by neither, or, without `beaconSuite`, by only one of `beacon` and
-`beaconCodeHash`, with `BeaconUnnamed`. A beacon whose chain id is not one of
-`supportedNetworks()`, in the catalogue or not, is refused with
+The broadcast checks each beacon's declared state on every target's fork before
+the deploy step; CI does not. A suite a beacon names MUST be released, refused
+otherwise with `BeaconSuiteNotReleased`: a candidate's address moves with its
+source. Name a beacon that is itself a released suite by its suite key in
+`beaconSuite`, and any other (one a set-deployer `new`s, nonce-deployed per
+chain, or one deployed elsewhere) by both `beacon` and `beaconCodeHash`; naming
+it by `beaconSuite` and by either `beacon` or `beaconCodeHash` is refused with
+`BeaconNamedTwice`, and naming it by neither, or, without `beaconSuite`, by only
+one of `beacon` and `beaconCodeHash`, with `BeaconUnnamed`. A beacon whose chain
+id is not one of `supportedNetworks()`, in the catalogue or not, is refused with
 `BeaconOnUncheckedNetwork`, and a second declaration of a beacon on its network
 with `BeaconDeclaredTwice`. A beacon named by `beaconSuite` is deployed locally
 at its address under its network's chain id, with only its suite's declared
 dependencies etched, so its constructor MUST succeed there, and is refused with
 `BeaconSeatedOwner` or `BeaconSeatedImplementation` when it answers `owner()` or
-`implementation()` with data other than its initial state; a read that reverts
-or answers nothing is left to the chain group. These refusals, and
+`implementation()` with data other than its initial state. These refusals, and
 `BeaconTransitionMigrationRepeated` and `BeaconTransitionMigrationUnnamed`
 below, are raised offline for every beacon by the Beacons group
 (`testBeaconDeclarationsResolve`, inherited through
-`RainDeployVerifySnapshotBase`), and by the chain group, before any network is
-forked, for the beacons on the networks it checks; `BeaconOnUncheckedNetwork`
-there covers every beacon. A beacon with transitions reads `MigrationRegistry`
-on its network, which MUST be deployed there. The chain group reads `owner()`,
-and refuses a beacon that answers `pendingOwner()` with one nonzero word with
-`BeaconPendingOwner`, or with data that is not one word with
-`BeaconPendingOwnerUnreadable`; a `pendingOwner()` that reverts or returns
-nothing passes. A two-step handover is red from `transferOwnership` until the
-batch that accepts it applies its migration. Assert any other authority a beacon
-exposes (roles) yourself, including that the deploy key holds none of it. The
-deploy key is never a declared owner of any state, past states included, and a
-broadcast whose key is one is refused with `BeaconOwnedByDeployKey` before any
-network is read. A beacon named by `beacon` and `beaconCodeHash` that was owned
-by a deploy key and has since been handed over declares its post-handover state
-as `initial`, with no transition for the handover. A beacon named by
-`beaconSuite` declares as `initial` the owner its suite seats
-(`BeaconSeatedOwner` holds it there), so a released beacon suite that seated the
-deploy key is declared by `beacon` and `beaconCodeHash`. A broadcast is also
-refused before any network is read when its suite, deployed locally with the
-deploy key as sender and origin under each target's chain id, answers `owner()`
-with a first word whose low 160 bits are the deploy key (`SuiteSeatsDeployKey`),
-so a suite seats its governance, not the deploy key, from its first state. For a
-suite whose `addressChainIds` is non-empty the targets are those chain ids only
-(its candidate's added networks included), each deploying only that network's
+`RainDeployVerifySnapshotBase`). Assert any other authority a beacon exposes
+(roles) yourself, including that the deploy key holds none of it. The deploy key
+is never a declared owner of any state, past states included, and a broadcast
+whose key is one is refused with `BeaconOwnedByDeployKey` before any network is
+read. A beacon named by `beacon` and `beaconCodeHash` that was owned by a deploy
+key and has since been handed over declares its post-handover state as
+`initial`, with no transition for the handover. A beacon named by `beaconSuite`
+declares as `initial` the owner its suite seats (`BeaconSeatedOwner` holds it
+there), so a released beacon suite that seated the deploy key is declared by
+`beacon` and `beaconCodeHash`. A broadcast is also refused before any network is
+read when its suite, deployed locally with the deploy key as sender and origin
+under each target's chain id, answers `owner()` with a first word whose low 160
+bits are the deploy key (`SuiteSeatsDeployKey`), so a suite seats its
+governance, not the deploy key, from its first state. For a suite whose
+`addressChainIds` is non-empty the targets are those chain ids only (its
+candidate's added networks included), each deploying only that network's
 address; for any other suite they are every supported network, the networks the
 broadcast does not reach included, then each network it reaches that is not
 supported. The suite's constructor runs on the local EVM with only its declared
@@ -226,8 +213,6 @@ reached. Apply a transition's migration in the same transaction as the beacon
 change it describes (one Safe batch: `upgradeTo` or `transferOwnership`, then
 `applyMigrationV5`; for an `Ownable2Step` beacon the handover's migration goes
 in the batch that calls `acceptOwnership`, as `owner()` moves only then).
-Between two separate transactions the chain group refuses the network, as the
-chain and the registry disagree.
 
 ## Deploy verification
 
@@ -330,22 +315,18 @@ only a test contract could reach would be an anchor the irreversible action does
 not run, and `CREATE2` at a zero salt puts the wrong bytes at their own
 permanent address on every chain the dispatch reached.
 
-The chain group carries the mirror image of that exemption: it applies to
-**released versions only**. A release IS a deployment that happened, so "it is
-live on every supported network" is either true of it or a defect. A candidate
-is what the next release will be, ordinarily ahead of anything on chain, so
-demanding it be live asserts something false by design in the other direction.
-Neither exemption is a field a caller can set; both follow from which side of
-the declaration an entry is on.
+**Where a release is deployed is not checked in CI.** Every release is
+dispatchable to every supported network and none is required anywhere; the
+rain-org-health dashboard reports which releases are live where. CI checks only
+what follows from the repo: the pins, against a local deterministic deploy.
 
-Scoping to releases puts the whole weight on `releasedSuites()` naming every
-release, which is what the record group is for. A frozen tag the declaration
-misses is not an entry that turns up missing somewhere — it is a release the
-chain group is never handed, and a check with no subject cannot fail on it, so
-that release drops out of everything while the suite stays green. The
-declaration is generated from the append-only `src/generated/<tag>/` record and
-checked back against it, matched by address, since matching by name would assert
-only that a convention was followed.
+That puts the weight on `releasedSuites()` naming every release, which is what
+the record group is for. A frozen tag the declaration misses is a release no pin
+check is ever handed, and a check with no subject cannot fail on it, so that
+release drops out of everything while the suite stays green. The declaration is
+generated from the append-only `src/generated/<tag>/` record and checked back
+against it, matched by address, since matching by name would assert only that a
+convention was followed.
 
 **Chain-independent runtime code is a requirement, not a caveat.** One recorded
 code hash per version can only be true if the runtime code is the same
@@ -386,17 +367,17 @@ The catalogue is deliberately not overridable — a network's chain id and
 explorer are facts about the network, so one arrives in a consumer's config by a
 version bump and by nothing else. WHICH of them a repo emits is overridable, and
 through exactly one hook: `supportedNetworks()`, the same answer the broadcast
-targets and the chain group forks. A declared name the catalogue says nothing
+targets and the chain id check forks. A declared name the catalogue says nothing
 about is refused, `NetworkNotInCatalogue`, on the build that would have
 generated from it.
 
 The one thing generation cannot settle is whether a declared chain id is the one
 the bound endpoint reports. That is a claim about the world rather than about
-the text, and it is what `--verify` submits, so it sits in the chain group:
-`testSupportedNetworkChainIdsAreBound` forks every declared network and compares
-`block.chainid` against the catalogue. A wrong id there is config that resolves,
-passes everything that reads the file, and verifies a deployment against the
-wrong explorer.
+the text, and it is what `--verify` submits, so it sits in
+`RainDeployVerifyChain`: `testSupportedNetworkChainIdsAreBound` forks every
+declared network and compares `block.chainid` against the catalogue. A wrong id
+there is config that resolves, passes everything that reads the file, and
+verifies a deployment against the wrong explorer.
 
 ## Config registry
 
@@ -1010,15 +991,15 @@ Four separate steps, in this order. Nothing automatic ever broadcasts.
    run `nix develop -c forge script ./script/Build.sol --sig 'cutRelease()'`,
    then `nix develop -c forge script ./script/Build.sol` FOLLOWED BY
    `nix run github:rainlanguage/rainix#rainix-static -- install-staged-config`,
-   and open the release PR. Its CI checks the newly released suites on chain, so
-   merge it only once step 1 has landed on every supported network. A release
-   freezes every contract the release before it froze, unless
-   `Build.retiredContracts()` lists it: `testNoReleaseDropsAContract` refuses
-   any other drop. Retiring a contract is moving it from `generatedContracts()`
-   to `retiredContracts()`, as `AddressRegistry` was.
-3. **Verify.** `RegistryDeployVerifyTest` passes only once every **released**
-   suite is live on every supported network, with the code that release froze.
-4. **Tag.** Push a `sol-v*` tag on the release PR's merge commit, the sole
+   and open the release PR. A release freezes every contract the release before
+   it froze, unless `Build.retiredContracts()` lists it:
+   `testNoReleaseDropsAContract` refuses any other drop. Retiring a contract is
+   moving it from `generatedContracts()` to `retiredContracts()`, as
+   `AddressRegistry` was. The release PR also adds each newly released suite key
+   to the workflow's `suite` options, which `testEverySuiteKeyIsADispatchOption`
+   holds equal to the declared keys, so a network supported later can be given
+   every release by dispatching each key.
+3. **Tag.** Push a `sol-v*` tag on the release PR's merge commit, the sole
    release trigger; a later commit whose candidate has moved fails the tag's
    frozen-equals-regenerated check. It verifies and publishes but never
    broadcasts, which is exactly why step 1 cannot be folded into it. The release
@@ -1231,14 +1212,14 @@ nor moves it.
 
 A repo that deploys to FEWER networks than Rain supports overrides
 `supportedNetworks()` on its suites declaration, and that one answer scopes
-every side: `deployNetworks()` defaults to it, the chain group forks it, and the
-generated config is the catalogue entries it names. `script/Build.sol` inherits
-that declaration, which is what makes it one answer — a networks hook on the
-build script instead would be a second statement of the repo's set, and config
-generated from it could cover networks nothing verifies. There is deliberately
-nothing per verification to override either: a verification set narrower than
-the one a repo broadcasts to is every release held to nothing at all on the
-networks that were dropped, with no assertion left to notice.
+every side: `deployNetworks()` defaults to it, the chain id check forks it, and
+the generated config is the catalogue entries it names. `script/Build.sol`
+inherits that declaration, which is what makes it one answer — a networks hook
+on the build script instead would be a second statement of the repo's set, and
+config generated from it could cover networks nothing verifies. There is
+deliberately nothing per verification to override either: a verification set
+narrower than the one a repo broadcasts to is every release held to nothing at
+all on the networks that were dropped, with no assertion left to notice.
 
 An `[etherscan]` entry is generated for every network in that set, from the
 catalogue's own facts. Whether a network HAS an Etherscan deployment is one of
@@ -1249,15 +1230,19 @@ forge-known explorer, so its entry carries its chainscan url, which speaks the
 Etherscan API and ignores the key (forge still needs a non-empty one, so CI
 passes `PLACEHOLDER`).
 
+### Upgrading from 0.1.46
+
+`testSuitesLiveOnEverySupportedNetwork` is removed: CI no longer checks which
+releases are live on which network. Every suite deploys deterministically, so
+the snapshot group checks its pins locally, and where each release is deployed
+is reported by rain-org-health. Delete any narrowing of a release's `networks`
+to the roster it was cut for, such as `LAST_RELEASE_BEFORE_ZEROG`.
+
 ### Upgrading from 0.1.37
 
-The catalogue gains `zerog` (0G, 16661), so `extend()` declares it and every
-release `addReleased` fills is required there. A repo that does not deploy to 0G
-overrides `supportedNetworks()` as above. A repo that does sets `networks` on
-each release cut before it to the roster that release was deployed to, as
-`RegistryDeploySuites.narrowReleasedNetworks` does, ordering tags with
-`LibRainDeploySnapshot.tagPrecedes` and refusing non-tags with `isTag`. Then
-regenerate the config, which adds `ZEROG_RPC_URL` and the `zerog` aliases.
+The catalogue gains `zerog` (0G, 16661), so `extend()` declares it. A repo that
+does not deploy to 0G overrides `supportedNetworks()` as above. Then regenerate
+the config, which adds `ZEROG_RPC_URL` and the `zerog` aliases.
 
 ### Upgrading from 0.1.18
 
@@ -1309,16 +1294,15 @@ it. In order:
      `releasedLibraryBlock` are `view`.
 5. For each per-network release broadcast, or to be broadcast, to a network it
    does not record, override `extendedNetworks` to return that network as
-   broadcast: declare, then broadcast. Without it the broadcast and the chain
-   group refuse the release there with `ExtendedNetworkUnfrozen`. The address
-   that refusal names at broadcast is what the candidate's current init data
-   derives: a release already live on that network is declared with the init
-   data it was broadcast with, from its `NewClone` event, not with that address.
-   Then run the build and commit the record it writes under
-   `src/generated/extended/` (override `extendedNetworksSpdxLicenseIdentifier`
-   and `extendedNetworksCopyrightText` for a licence other than this org's): the
-   broadcast and the chain group refuse a declaration it does not hold with
-   `ExtendedNetworksUnrecorded`.
+   broadcast: declare, then broadcast. Without it the broadcast refuses the
+   release there with `ExtendedNetworkUnfrozen`. The address that refusal names
+   at broadcast is what the candidate's current init data derives: a release
+   already live on that network is declared with the init data it was broadcast
+   with, from its `NewClone` event, not with that address. Then run the build
+   and commit the record it writes under `src/generated/extended/` (override
+   `extendedNetworksSpdxLicenseIdentifier` and `extendedNetworksCopyrightText`
+   for a licence other than this org's): the broadcast refuses a declaration it
+   does not hold with `ExtendedNetworksUnrecorded`.
 6. Move to the V4 migration registry. `LibMigrationRegistry.applied`,
    `appliedOnto`, `appliedAfter` and `head` are `appliedV5`, `appliedOntoV5`,
    `appliedAfterV5` and `headV5`. `applyMigration` and `applyMigrationHistory`

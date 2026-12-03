@@ -51,8 +51,7 @@ error EmptyRelease(string tag);
 
 /// Thrown when a release tag does not strictly follow every tag already frozen
 /// in the record. The record is append-only, so a tag frozen out of order can
-/// never be removed: `releasedSuites()` declares it forever and the chain group
-/// then demands it be live on every supported network forever. Refused at the
+/// never be removed: `releasedSuites()` declares it forever. Refused at the
 /// one place a release identity is minted, rather than discovered afterwards by
 /// whoever reads the record and finds a release nobody cut.
 /// @param tag The tag being cut.
@@ -2526,9 +2525,7 @@ library LibRainDeploySnapshot {
     ///
     /// The record is APPEND-ONLY, which is what makes an out-of-order tag
     /// permanent rather than merely wrong: `releasedSuites()` is generated from
-    /// the record and declares it forever, `RainDeployVerifyChain` then demands
-    /// its addresses stay live on every supported network forever, and the
-    /// append-only gate is exactly what stops the directory being deleted. The
+    /// the record and declares it forever, and the append-only gate is exactly what stops the directory being deleted. The
     /// only exit is suspending the invariant the whole design rests on.
     ///
     /// Nothing upstream is a substitute. The version is typed by hand into

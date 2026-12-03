@@ -83,48 +83,6 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         assertNotEq(derived.bytecodeHashes[0], keccak256(suite.storedRuntimeCode));
     }
 
-    /// EVERY suite MUST be derived, once each, into the position it was handed
-    /// in.
-    ///
-    /// The chain matrix pairs nothing back up: it takes the array and reports
-    /// on `derived[j]` alone, so a derivation that landed in the wrong slot
-    /// checks one suite's address for another suite's code hash and names a
-    /// third in the failure. A short array is worse — the suites that fell off
-    /// the end are checked on no network at all, which is the exact absence
-    /// this group is the only one that can see.
-    function testDerivationsPairPositionallyWithTheSuites() external {
-        DeploySuite[] memory suites = allSuites(declaration());
-        assertEq(suites.length, 4);
-
-        DerivedDeploy[] memory derived = deriveDeployments(declaration(), suites);
-        assertEq(derived.length, suites.length);
-
-        for (uint256 i = 0; i < suites.length; i++) {
-            assertEq(derived[i].suite, suites[i].suite);
-            assertEq(derived[i].deployedAddresses[0], suites[i].storedDeployedAddress);
-            for (uint256 j = 0; j < derived[i].chainIds.length; j++) {
-                assertEq(
-                    LibRainDeploy.derivedBytecodeHash(derived[i], derived[i].chainIds[j]), suites[i].storedBytecodeHash
-                );
-            }
-        }
-
-        // Positional is a claim only while the positions differ. The first two
-        // suites are different contracts at different addresses, and the last
-        // is neither of them.
-        assertNotEq(derived[0].deployedAddresses[0], derived[1].deployedAddresses[0]);
-        assertNotEq(derived[0].bytecodeHashes[0], derived[1].bytecodeHashes[0]);
-        assertNotEq(derived[3].suite, derived[0].suite);
-    }
-
-    /// Nothing to derive derives nothing, rather than a one-entry array of
-    /// zeroes. The chain group returns early on a zero length and would fork
-    /// every supported network for a subject at address zero otherwise.
-    function testDerivingNoSuitesDerivesNothing() external {
-        DerivedDeploy[] memory derived = deriveDeployments(declaration(), new DeploySuite[](0));
-        assertEq(derived.length, 0);
-    }
-
     /// @dev An address no test puts anything at, for a declaration to name.
     address constant FIRST_DEPENDENCY = address(0xdef1);
 

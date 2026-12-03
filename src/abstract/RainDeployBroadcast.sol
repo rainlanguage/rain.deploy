@@ -199,8 +199,9 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         return (deploys.expectedAddresses, forkIds);
     }
 
-    /// `LibRainDeploy.deployStepToNetworks` with `preDeployCheck` run on each network's fork after its chain id and
-    /// dependency checks and before its step.
+    /// `LibRainDeploy.deployStepToNetworks` with every mechanism's `checkNetworks` run before any fork, and on each
+    /// network's fork, after its chain id and dependency checks and before its step, every mechanism's `checkNetwork`,
+    /// the suite's `checkOnChain` at its address there, then `preDeployCheck`. A refusal aborts the broadcast.
     /// @param d The declaration.
     /// @param vm The Vm instance to broadcast with.
     /// @param configs The networks.
@@ -218,6 +219,9 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
     ) internal returns (uint256[] memory) {
         LibRainDeploy.checkNetworkDeploys(configs, deploys);
         address deployer = LibRainDeploy.rememberDeployer(vm, deployerPrivateKey);
+        for (uint256 k = 0; k < d.mechanisms.length; k++) {
+            d.mechanisms[k].checkNetworks(d, configs);
+        }
         function(Vm, string memory, address, bytes memory) internal returns (address) step = deployStep(d, suite);
         uint256[] memory forkIds = LibRainDeploy.createForks(vm, LibRainDeploy.networkNames(configs));
         DeployDependency[] memory closure = LibRainDeployDeclaration.dependencyClosure(
@@ -240,6 +244,10 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         NetworkDeploys memory deploys,
         uint256 i
     ) private {
+        for (uint256 k = 0; k < d.mechanisms.length; k++) {
+            d.mechanisms[k].checkNetwork(d, config.name, config.chainId);
+        }
+        checkOnChain(d, suite, config.name, config.chainId, deploys.expectedAddresses[i]);
         preDeployCheck(d, suite, config);
         bytes32 expectedHash = checkedExpectedBytecodeHash(d, suite, config.chainId);
         LibRainDeploy.deployStepToSelectedFork(

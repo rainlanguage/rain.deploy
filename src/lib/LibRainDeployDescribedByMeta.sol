@@ -35,16 +35,9 @@ error DescribedByMetaMismatch(
 /// @param blockNumber The declared emission block.
 error DescribedByMetaNotEmittedAt(string suite, uint256 chainId, uint256 blockNumber);
 
-/// @notice A suite carrying a described-by meta MUST have its emission block declared for every chain it is checked
-/// on.
-/// @param network The network.
-/// @param suite The suite.
-/// @param chainId The chain.
-error DescribedByMetaEmissionUndeclared(string network, string suite, uint256 chainId);
-
 /// @title LibRainDeployDescribedByMeta
 /// @notice A suite's described-by meta on the metaboard: the emission `RainDeployBroadcast` makes, and the one-block
-/// lookup at its declared emission block that the broadcast and the chain group make.
+/// lookup at its declared emission block that the broadcast makes.
 library LibRainDeployDescribedByMeta {
     /// Whether block `blockNumber` of the selected fork's chain holds a `MetaV1_2` on `metaBoard` about `described`
     /// carrying exactly `meta`, from any sender.
@@ -125,41 +118,6 @@ library LibRainDeployDescribedByMeta {
         vm.stopBroadcast();
         console2.log(" - Declare the emitMeta receipt's blockNumber as the emission block of suite on chain id:");
         console2.log(suite, chainId);
-    }
-
-    /// For a non-empty `meta`, refuses `DescribedByMetaEmissionUndeclared` when no emission block is declared,
-    /// `MetaBoardNotDeployed` when the selected fork has no metaboard, and `DescribedByMetaNotEmittedAt` when the
-    /// declared block holds no emission of `meta` about `described`.
-    /// @param vm The Vm instance to read logs with.
-    /// @param network The network, for the refusal.
-    /// @param suite The suite, for the refusal.
-    /// @param chainId The chain.
-    /// @param metaBoard The metaboard.
-    /// @param declared Whether an emission block is declared for the suite on the chain.
-    /// @param blockNumber The declared emission block.
-    /// @param described The suite's address on the network.
-    /// @param meta The described-by meta.
-    function checkEmittedAt(
-        Vm vm,
-        string memory network,
-        string memory suite,
-        uint256 chainId,
-        address metaBoard,
-        bool declared,
-        uint256 blockNumber,
-        address described,
-        bytes memory meta
-    ) internal view {
-        if (meta.length == 0) {
-            return;
-        }
-        if (!declared) {
-            revert DescribedByMetaEmissionUndeclared(network, suite, chainId);
-        }
-        checkMetaBoardDeployed(network, metaBoard);
-        if (!isEmittedAt(vm, metaBoard, blockNumber, described, meta)) {
-            revert DescribedByMetaNotEmittedAt(suite, chainId, blockNumber);
-        }
     }
 
     /// Refuses `DescribedByMetaMismatch` when `described` does not answer `describedByMetaV1()` with the hash of a

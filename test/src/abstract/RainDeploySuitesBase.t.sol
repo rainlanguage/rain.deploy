@@ -562,10 +562,10 @@ contract RainDeploySuitesBaseTest is Test {
     /// Asserted on the declaration because this one answer is what the
     /// broadcast targets and what every network-scoped assertion is made over:
     /// a default that drifted from the library's list would move where a
-    /// dispatch goes and what the chain matrix forks together, and silently,
+    /// dispatch goes and what the chain id check forks together, and silently,
     /// because the two would go on agreeing with each other.
     ///
-    /// Position as well as membership, because the deploy and the matrix both
+    /// Position as well as membership, because the deploy and the chain id check both
     /// walk it in order and the last entry is what each leaves selected.
     function testSupportedNetworksDefaultsToEveryRainNetwork() external view {
         string[] memory declared = sSuites.externalNetworks();
@@ -577,7 +577,7 @@ contract RainDeploySuitesBaseTest is Test {
         }
     }
 
-    /// A suite declared without networks is required on every declared network.
+    /// A suite declared without networks takes every declared network.
     function testUnlistedSuitesTakeEveryDeclaredNetwork() external view {
         string[] memory declared = sSuites.externalNetworks();
         DeploySuite[] memory suites = sSuites.externalAllSuites();

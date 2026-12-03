@@ -63,22 +63,4 @@ abstract contract RainDeployVerifyBase is RainDeploySuitesBase, Test {
         }
         return derived;
     }
-
-    /// Derives every suite once, before anything forks. Callers that compare
-    /// against chains need the derivation to have already happened on a local
-    /// EVM, because on a fork the derived address is exactly the address the
-    /// deployment under test occupies.
-    /// @param suites The suites to derive.
-    /// @return The derivation of each, positionally paired.
-    function deriveDeployments(DeployDeclaration memory d, DeploySuite[] memory suites)
-        internal
-        returns (DerivedDeploy[] memory)
-    {
-        DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
-        DerivedDeploy[] memory derived = new DerivedDeploy[](suites.length);
-        for (uint256 i = 0; i < suites.length; i++) {
-            derived[i] = deriveDeployment(d, index, suites[i]);
-        }
-        return derived;
-    }
 }

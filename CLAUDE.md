@@ -25,6 +25,10 @@ relocated.
   freezes every contract the release before it froze unless
   `Build.retiredContracts()` lists it; dropping one from `generatedContracts()`
   alone fails `testNoReleaseDropsAContract`.
+- **Every release is supported on every network.** Never narrow a released
+  suite's `networks` to the roster it was cut for. Any release can be dispatched
+  to any supported network in `Manual sol artifacts`, which is idempotent.
+  Nothing requires it to be deployed anywhere.
 - **`src/generated/extended/` is append-only too.** `run()` appends to it, and
   `ExtendedNetworksRewritten` means a declaration would drop, change or reorder
   a recorded network. Never delete or edit the file to get past it: fix the
@@ -43,11 +47,11 @@ relocated.
   raised after a network forked, other than `NetworkChainIdMismatch` (which
   describes the endpoint bound to the alias), describes the deployment
   (`NotDeployedOnNetwork`, `CodeHashMismatchOnNetwork`, `MissingDependency`,
-  `DependencyChanged`, ...). The deploy and the chain matrix create every fork
-  before selecting any, so a `createFork` failure takes the whole run before any
-  network is checked rather than stopping partway down the list. Forks load
-  state lazily, so a backend or fetch error raised while reading forked state is
-  also the endpoint, and it can stop the run partway down the list.
+  `DependencyChanged`, ...). The deploy creates every fork before selecting any,
+  so a `createFork` failure takes the whole run before any network is checked
+  rather than stopping partway down the list. Forks load state lazily, so a
+  backend or fetch error raised while reading forked state is also the endpoint,
+  and it can stop the run partway down the list.
 - **Foundry REFUSES a cheatcode write to the project root's own
   `foundry.toml`.** "access to `foundry.toml` is not allowed", from a guard on
   the path — no `fs_permissions` grant and no spelling of the path gets past it,
