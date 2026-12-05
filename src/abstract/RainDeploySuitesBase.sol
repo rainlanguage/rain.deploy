@@ -9,6 +9,7 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 // importable FROM here: this is the path every declaration and every generated
 // released lib names, and the struct lives beside `deployToNetworks`, which is
 // what holds a declared pair to a chain.
+import {LibDeploySuiteCopy} from "../lib/LibDeploySuiteCopy.sol";
 import {DeployDependency, LibRainDeploy, SupportedNetwork} from "../lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
 import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
@@ -729,7 +730,7 @@ abstract contract RainDeploySuitesBase {
     /// @return A copy of the checked `d.candidates`.
     function checkedCandidateSuites(DeployDeclaration memory d) internal pure returns (DeployCandidate[] memory) {
         checkCandidates(d);
-        return abi.decode(abi.encode(d.candidates), (DeployCandidate[]));
+        return LibDeploySuiteCopy.copy(d.candidates);
     }
 
     /// EVERY candidate MUST record the creation code the contract it NAMES
@@ -866,7 +867,7 @@ abstract contract RainDeploySuitesBase {
         if (index == suites.length) {
             revert UnknownDeploymentSuite(requested, suiteNames(d));
         }
-        return abi.decode(abi.encode(suites[index]), (DeploySuite));
+        return LibDeploySuiteCopy.copy(suites[index]);
     }
 
     /// @param suites The suites to search.
