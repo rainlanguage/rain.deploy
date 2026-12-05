@@ -27,9 +27,6 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
     address constant B = address(0xb);
     address constant EXTERNAL = address(0xe);
     address constant UNKNOWN = address(0xf);
-    address constant CHAINED_A = address(0xa000);
-    address constant CHAINED_B = address(0xb000);
-    address constant CHAINED_C = address(0xc000);
 
     function declaration() internal pure override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
@@ -469,14 +466,40 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         vm.removeDir(root, true);
     }
 
+    function chainedCreationCode(string memory key) internal pure returns (bytes memory) {
+        return bytes.concat(type(MockDeployable).creationCode, bytes(key));
+    }
+
+    function chainedAt(string memory key) internal pure returns (address) {
+        return LibRainDeploy.zoltuAddress(chainedCreationCode(key));
+    }
+
+    function chainedDep(string memory key) internal pure returns (DeployDependency memory) {
+        return dep(chainedAt(key), type(MockDeployable).runtimeCode);
+    }
+
+    function chainedSuite(string memory key, DeployDependency[] memory dependencies)
+        internal
+        pure
+        returns (DeploySuite memory)
+    {
+        DeploySuite memory suite = suiteAt(key, chainedAt(key), dependencies);
+        suite.creationCode = chainedCreationCode(key);
+        suite.storedRuntimeCode = type(MockDeployable).runtimeCode;
+        suite.storedBytecodeHash = keccak256(type(MockDeployable).runtimeCode);
+        return suite;
+    }
+
     /// Candidate `subject` reaches candidate `a`, whose dependency reaches release `b`, whose dependency is release
     /// `c`: past the subject's own, every closure entry is one of the declaration's own dependencies.
     function chainedDeclaration() internal pure returns (DeployDeclaration memory) {
-        DeploySuite memory subject = suiteAt("subject", SUBJECT, deps(dep(CHAINED_A, hex"aa")));
+        DeploySuite memory subject = suiteAt("subject", SUBJECT, deps(chainedDep("a")));
         subject.creationCode = type(MockDeployable).creationCode;
         return declarationOf(
-            suites(suiteAt("b@0_0_1", CHAINED_B, deps(dep(CHAINED_C, hex"cc"))), leafAt("c@0_0_1", CHAINED_C)),
-            suites(subject, suiteAt("a", CHAINED_A, deps(dep(CHAINED_B, hex"bb"))))
+            suites(
+                chainedSuite("b@0_0_1", deps(chainedDep("c@0_0_1"))), chainedSuite("c@0_0_1", new DeployDependency[](0))
+            ),
+            suites(subject, chainedSuite("a", deps(chainedDep("b@0_0_1"))))
         );
     }
 
@@ -493,12 +516,12 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
             LibRainDeployDeclaration.dependencyClosure(
                 d, LibRainDeployDeclaration.emptyIndex(), subject, LibRainDeployDeclaration.recordedOnly(d, subject)
             ),
-            deps(dep(CHAINED_A, hex"aa"), dep(CHAINED_B, hex"bb"), dep(CHAINED_C, hex"cc"))
+            deps(chainedDep("a"), chainedDep("b@0_0_1"), chainedDep("c@0_0_1"))
         );
         assertEq(declaredSuites(d), declared);
     }
 
-    function testEtchingTheClosureLeavesTheDeclaredSuitesUnchanged() external {
+    function testPlacingTheClosureLeavesTheDeclaredSuitesUnchanged() external {
         DeployDeclaration memory d = chainedDeclaration();
         bytes memory declared = declaredSuites(d);
         DeploySuite memory subject = d.candidates[0].snapshot;
@@ -507,9 +530,9 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
             d, LibRainDeployDeclaration.emptyIndex(), vm, subject, LibRainDeployDeclaration.recordedOnly(d, subject)
         );
 
-        assertEq(CHAINED_A.code, hex"aa");
-        assertEq(CHAINED_B.code, hex"bb");
-        assertEq(CHAINED_C.code, hex"cc");
+        assertEq(chainedAt("a").code, type(MockDeployable).runtimeCode);
+        assertEq(chainedAt("b@0_0_1").code, type(MockDeployable).runtimeCode);
+        assertEq(chainedAt("c@0_0_1").code, type(MockDeployable).runtimeCode);
         assertEq(declaredSuites(d), declared);
     }
 
@@ -522,7 +545,7 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
             LibRainDeployZoltuMechanism.deployLocally(d, LibRainDeployDeclaration.emptyIndex(), vm, subject);
 
         assertEq(deployed[0].code, type(MockDeployable).runtimeCode);
-        assertEq(CHAINED_C.code, hex"cc");
+        assertEq(chainedAt("c@0_0_1").code, type(MockDeployable).runtimeCode);
         assertEq(declaredSuites(d), declared);
     }
 
