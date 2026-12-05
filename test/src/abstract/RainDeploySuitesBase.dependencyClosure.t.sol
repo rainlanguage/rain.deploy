@@ -26,7 +26,7 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
     address constant A = address(0xa000);
     address constant B = address(0xb000);
 
-    /// Zoltu, but its snapshot etches the suite's dependency closure first, as a mechanism whose snapshot deploys
+    /// Zoltu, but its snapshot places the suite's dependency closure first, as a mechanism whose snapshot deploys
     /// the suite locally does.
     function closureSnapshotMechanism() internal pure returns (DeployMechanismHandler memory) {
         DeployMechanismHandler memory handler = LibRainDeployZoltuMechanism.handler();
@@ -47,19 +47,26 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         return LibRainDeployZoltuMechanism.writeSuiteSnapshot(d, index, fileVm, file, suite);
     }
 
+    function creationCodeOf(address salt) internal pure returns (bytes memory) {
+        return bytes.concat(type(MockDeployable).creationCode, bytes20(salt));
+    }
+
+    function placedAt(address salt) internal pure returns (address) {
+        return LibRainDeploy.zoltuAddress(creationCodeOf(salt));
+    }
+
     /// Distinct creation code per suite, so each snapshot's Zoltu deploy lands at its own address.
-    function suiteAt(string memory key, address at, DeployDependency[] memory dependencies)
+    function suiteAt(string memory key, address salt, DeployDependency[] memory dependencies)
         internal
         pure
         returns (DeploySuite memory)
     {
         DeploySuite memory suite = LibBeaconTest.zoltuSuite(
             key,
-            bytes.concat(type(MockDeployable).creationCode, bytes20(at)),
+            creationCodeOf(salt),
             type(MockDeployable).runtimeCode,
             "test/concrete/MockDeployable.sol:MockDeployable"
         );
-        suite.storedDeployedAddress = at;
         suite.dependencies = dependencies;
         suite.networks = new string[](1);
         suite.networks[0] = LibRainDeploy.ARBITRUM_ONE;
@@ -79,9 +86,13 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         d.released = new DeploySuite[](1);
         d.released[0] = suiteAt("a@0_0_1", A, new DeployDependency[](0));
         d.candidates = new DeployCandidate[](2);
-        d.candidates[0] = DeployCandidate({snapshot: suiteAt("b", B, deps(A, hex"aa")), unanchorableReason: ""});
-        d.candidates[1] =
-            DeployCandidate({snapshot: suiteAt("subject", SUBJECT, deps(B, hex"bb")), unanchorableReason: ""});
+        d.candidates[0] = DeployCandidate({
+            snapshot: suiteAt("b", B, deps(placedAt(A), type(MockDeployable).runtimeCode)), unanchorableReason: ""
+        });
+        d.candidates[1] = DeployCandidate({
+            snapshot: suiteAt("subject", SUBJECT, deps(placedAt(B), type(MockDeployable).runtimeCode)),
+            unanchorableReason: ""
+        });
         return d;
     }
 
@@ -130,8 +141,8 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
 
         assertTrue(index.built);
         assertEq(writtenOverTheBuiltIndex, 1);
-        assertEq(A.code, hex"aa");
-        assertEq(B.code, hex"bb");
+        assertEq(placedAt(A).code, type(MockDeployable).runtimeCode);
+        assertEq(placedAt(B).code, type(MockDeployable).runtimeCode);
     }
 
     function testSnapshotReachingTheClosureBuildsTheCallersIndex() external {
@@ -143,8 +154,8 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(root, true);
 
-        assertEq(B.code, hex"bb");
-        assertEq(A.code, hex"aa");
+        assertEq(placedAt(B).code, type(MockDeployable).runtimeCode);
+        assertEq(placedAt(A).code, type(MockDeployable).runtimeCode);
         assertTrue(index.built);
         assertEq(index.suites.length, 3);
     }
