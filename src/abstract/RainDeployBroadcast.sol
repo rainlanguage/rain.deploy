@@ -13,6 +13,7 @@ import {
     RainDeploySuitesBase
 } from "./RainDeploySuitesBase.sol";
 import {DeployDependency, LibRainDeploy, NetworkDeploys, SupportedNetwork} from "../lib/LibRainDeploy.sol";
+import {LibDeploySuiteCopy} from "../lib/LibDeploySuiteCopy.sol";
 import {LibRainDeployDescribedByMeta} from "../lib/LibRainDeployDescribedByMeta.sol";
 import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
 
@@ -114,9 +115,9 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         DeploySuite memory frozen = suite;
         (DeploySuite memory candidate, bool found) = candidateOf(d, frozen.suite);
         if (!found) {
-            candidate = abi.decode(abi.encode(frozen), (DeploySuite));
+            candidate = LibDeploySuiteCopy.copy(frozen);
         }
-        DeploySuite memory seated = abi.decode(abi.encode(frozen), (DeploySuite));
+        DeploySuite memory seated = LibDeploySuiteCopy.copy(frozen);
         addUnrecordedNetworks(d, seated, candidate, suiteChainIds(candidate));
         uint256[] memory targets = seatTargets(seated, candidate, networks);
         for (uint256 i = 0; i < targets.length; i++) {
@@ -190,7 +191,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
             revert LibRainDeploy.NoNetworks();
         }
         SupportedNetwork[] memory configs = LibRainDeploy.declaredNetworkConfigs(networks);
-        DeploySuite memory suite = abi.decode(abi.encode(frozen), (DeploySuite));
+        DeploySuite memory suite = LibDeploySuiteCopy.copy(frozen);
         addUnrecordedNetworks(d, suite, candidate, LibRainDeploy.networkChainIds(configs));
         checkNetworksFrozen(d, frozen, suite, networks);
         NetworkDeploys memory deploys = networkDeploys(d, suite, configs);

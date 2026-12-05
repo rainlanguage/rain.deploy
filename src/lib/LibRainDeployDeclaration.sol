@@ -22,6 +22,7 @@ import {
     UnrecordedOnNetwork
 } from "../abstract/RainDeploySuitesBase.sol";
 import {DeployDependency, LibRainDeploy} from "./LibRainDeploy.sol";
+import {LibDeploySuiteCopy} from "./LibDeploySuiteCopy.sol";
 
 /// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, once `built`.
 struct DeploySuiteIndex {
@@ -83,7 +84,7 @@ library LibRainDeployDeclaration {
             released[i] = d.released[i];
         }
         for (uint256 i = 0; i < suites.length; i++) {
-            DeploySuite memory suite = abi.decode(abi.encode(suites[i]), (DeploySuite));
+            DeploySuite memory suite = LibDeploySuiteCopy.copy(suites[i]);
             fillNetworks(suite, d);
             mechanismOf(d, suite).addRecordedNetworks(d, suite);
             released[d.released.length + i] = suite;
@@ -100,7 +101,7 @@ library LibRainDeployDeclaration {
             all[i] = d.candidates[i];
         }
         for (uint256 i = 0; i < candidates.length; i++) {
-            DeployCandidate memory candidate = abi.decode(abi.encode(candidates[i]), (DeployCandidate));
+            DeployCandidate memory candidate = LibDeploySuiteCopy.copy(candidates[i]);
             fillNetworks(candidate.snapshot, d);
             all[d.candidates.length + i] = candidate;
         }
@@ -278,7 +279,7 @@ library LibRainDeployDeclaration {
                 found
             );
         }
-        return (abi.decode(abi.encode(candidates[i].snapshot), (DeploySuite)), found);
+        return (LibDeploySuiteCopy.copy(candidates[i].snapshot), found);
     }
 
     /// The mechanism id a suite's `mechanismData` declares: its first word. Refuses `MechanismUnclaimed` for data
@@ -328,7 +329,7 @@ library LibRainDeployDeclaration {
     {
         (DeploySuite memory candidate, bool found) = candidateOf(d, suite.suite);
         if (!found) {
-            candidate = abi.decode(abi.encode(suite), (DeploySuite));
+            candidate = LibDeploySuiteCopy.copy(suite);
         }
         addUnrecordedNetworks(d, suite, candidate, chainIds);
     }
@@ -384,7 +385,7 @@ library LibRainDeployDeclaration {
     function releasedThenCandidates(DeployDeclaration memory d) private pure returns (DeploySuite[] memory) {
         DeploySuite[] memory suites = releasedThenCandidateSnapshots(d);
         for (uint256 i = d.released.length; i < suites.length; i++) {
-            suites[i] = abi.decode(abi.encode(suites[i]), (DeploySuite));
+            suites[i] = LibDeploySuiteCopy.copy(suites[i]);
         }
         return suites;
     }
