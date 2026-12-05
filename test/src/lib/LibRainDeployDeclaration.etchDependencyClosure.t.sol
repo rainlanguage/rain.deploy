@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: LicenseRef-DCL-1.0
+// SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
+pragma solidity =0.8.25;
+
+import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {
+    DependencyRuntimeCodeMismatch,
+    DeployCandidate,
+    DeployDeclaration,
+    DeployDependency,
+    DeploySuite,
+    ExternalDeployment
+} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
+import {MockBoundOwner} from "../../concrete/MockBoundOwner.sol";
+import {MockDeployable} from "../../concrete/MockDeployable.sol";
+import {LibBeaconTest} from "../../lib/LibBeaconTest.sol";
+
+contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
+    address constant OWNER = address(0x0123);
+    address constant EXTERNAL = address(0xe0);
+
+    function zoltuSuiteOf(string memory key, bytes memory creationCode, bytes memory runtimeCode)
+        internal
+        pure
+        returns (DeploySuite memory)
+    {
+        DeploySuite memory suite = LibBeaconTest.zoltuSuite(key, creationCode, runtimeCode, "");
+        suite.networks = new string[](1);
+        suite.networks[0] = LibRainDeploy.ARBITRUM_ONE;
+        return suite;
+    }
+
+    function ownedSuite() internal pure returns (DeploySuite memory) {
+        return zoltuSuiteOf(
+            "owned",
+            bytes.concat(type(MockBoundOwner).creationCode, abi.encode(OWNER)),
+            type(MockBoundOwner).runtimeCode
+        );
+    }
+
+    function dependentSuite(string memory key, address dependency, bytes memory declaredRuntimeCode)
+        internal
+        pure
+        returns (DeploySuite memory)
+    {
+        DeploySuite memory suite = zoltuSuiteOf(
+            key, bytes.concat(type(MockDeployable).creationCode, bytes(key)), type(MockDeployable).runtimeCode
+        );
+        suite.dependencies = new DeployDependency[](1);
+        suite.dependencies[0] = DeployDependency({deployedAddress: dependency, runtimeCode: declaredRuntimeCode});
+        return suite;
+    }
+
+    function otherSuite() internal pure returns (DeploySuite memory) {
+        return dependentSuite("other", EXTERNAL, type(MockBoundOwner).runtimeCode);
+    }
+
+    /// Release `released`, candidates `a` and `b`, and `EXTERNAL` as the one foreign deployment.
+    function declarationOf(DeploySuite memory released, DeploySuite memory a, DeploySuite memory b)
+        internal
+        pure
+        returns (DeployDeclaration memory)
+    {
+        DeployDeclaration memory d;
+        LibRainDeployZoltuMechanism.extend(d);
+        d.externalDeployments = new ExternalDeployment[](1);
+        d.externalDeployments[0] =
+            ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(type(MockBoundOwner).runtimeCode)});
+        d.released = new DeploySuite[](1);
+        d.released[0] = released;
+        d.candidates = new DeployCandidate[](2);
+        d.candidates[0] = DeployCandidate({snapshot: a, unanchorableReason: ""});
+        d.candidates[1] = DeployCandidate({snapshot: b, unanchorableReason: ""});
+        return d;
+    }
+
+    function deployLocallyOf(
+        DeploySuite memory released,
+        DeploySuite memory a,
+        DeploySuite memory b,
+        DeploySuite memory suite
+    ) external returns (address) {
+        return LibRainDeployZoltuMechanism.deployLocally(
+            declarationOf(released, a, b), LibRainDeployDeclaration.emptyIndex(), vm, suite
+        )[0];
+    }
+
+    function testOwnSuiteDependencyCarriesItsConstructedStorage() external {
+        DeploySuite memory owned = ownedSuite();
+        DeploySuite memory subject =
+            dependentSuite("subject", owned.storedDeployedAddress, type(MockBoundOwner).runtimeCode);
+
+        address deployed = this.deployLocallyOf(owned, subject, otherSuite(), subject);
+
+        assertEq(deployed.code, type(MockDeployable).runtimeCode);
+        assertEq(owned.storedDeployedAddress.code, type(MockBoundOwner).runtimeCode);
+        assertEq(MockBoundOwner(owned.storedDeployedAddress).owner(), OWNER);
+    }
+
+    function testDependencyReachedByTwoSuitesKeepsItsConstructedStorage() external {
+        DeploySuite memory owned = ownedSuite();
+        DeploySuite memory first =
+            dependentSuite("first", owned.storedDeployedAddress, type(MockBoundOwner).runtimeCode);
+        DeploySuite memory second =
+            dependentSuite("second", owned.storedDeployedAddress, type(MockBoundOwner).runtimeCode);
+
+        this.deployLocallyOf(owned, first, second, owned);
+        assertEq(MockBoundOwner(owned.storedDeployedAddress).owner(), OWNER);
+
+        address firstDeployed = this.deployLocallyOf(owned, first, second, first);
+        assertEq(MockBoundOwner(owned.storedDeployedAddress).owner(), OWNER);
+
+        address secondDeployed = this.deployLocallyOf(owned, first, second, second);
+        assertEq(MockBoundOwner(owned.storedDeployedAddress).owner(), OWNER);
+        assertEq(owned.storedDeployedAddress.code, type(MockBoundOwner).runtimeCode);
+        assertEq(firstDeployed.code, type(MockDeployable).runtimeCode);
+        assertEq(secondDeployed.code, type(MockDeployable).runtimeCode);
+    }
+
+    function testOwnSuiteDependencyRefusesARuntimeCodeOtherThanItsDeclared() external {
+        DeploySuite memory owned = ownedSuite();
+        bytes memory declared = hex"aa";
+        DeploySuite memory subject = dependentSuite("subject", owned.storedDeployedAddress, declared);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DependencyRuntimeCodeMismatch.selector,
+                "owned",
+                owned.storedDeployedAddress,
+                keccak256(declared),
+                keccak256(type(MockBoundOwner).runtimeCode)
+            )
+        );
+        this.deployLocallyOf(owned, subject, otherSuite(), subject);
+    }
+
+    function testForeignDependencyIsEtchedWithoutConstructorStorage() external {
+        DeploySuite memory subject = dependentSuite("subject", EXTERNAL, type(MockBoundOwner).runtimeCode);
+
+        this.deployLocallyOf(ownedSuite(), subject, otherSuite(), subject);
+
+        assertEq(EXTERNAL.code, type(MockBoundOwner).runtimeCode);
+        assertEq(MockBoundOwner(EXTERNAL).owner(), address(0));
+    }
+}
