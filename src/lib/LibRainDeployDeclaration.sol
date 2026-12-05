@@ -6,6 +6,7 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 
 import {
     DependencyCycle,
+    DependencyRuntimeCodeMismatch,
     DeployCandidate,
     DeployDeclaration,
     DeployMechanismHandler,
@@ -592,7 +593,9 @@ library LibRainDeployDeclaration {
         return count;
     }
 
-    /// Etches each dependency in `suite`'s dependency closure at its address.
+    /// Places each dependency in `suite`'s dependency closure at its address: one of `d`'s suites by that suite's own
+    /// local deploy, so it carries its constructed state, refusing `DependencyRuntimeCodeMismatch` unless the result
+    /// is its declared runtime code; anything else by etching its runtime code.
     /// @param index MUST be `emptyIndex()` or built from `d` as it is now.
     /// @param own Every address `suite` occupies on the networks it is deployed to.
     function etchDependencyClosure(
@@ -604,7 +607,22 @@ library LibRainDeployDeclaration {
     ) internal {
         DeployDependency[] memory closure = dependencyClosure(d, index, suite, own);
         for (uint256 i = 0; i < closure.length; i++) {
-            vm.etch(closure[i].deployedAddress, closure[i].runtimeCode);
+            DeployDependency memory dependency = closure[i];
+            (uint256[] memory suiteIndexes,) =
+                resolveDependency(index.recorded, d.externalDeployments, suite.suite, dependency.deployedAddress);
+            if (suiteIndexes.length == 0) {
+                vm.etch(dependency.deployedAddress, dependency.runtimeCode);
+                continue;
+            }
+            DeploySuite memory placing = index.suites[suiteIndexes[0]];
+            mechanismOf(d, placing).deployLocally(d, index, vm, placing);
+            bytes32 expectedCodeHash = keccak256(dependency.runtimeCode);
+            bytes32 actualCodeHash = keccak256(dependency.deployedAddress.code);
+            if (actualCodeHash != expectedCodeHash) {
+                revert DependencyRuntimeCodeMismatch(
+                    placing.suite, dependency.deployedAddress, expectedCodeHash, actualCodeHash
+                );
+            }
         }
     }
 

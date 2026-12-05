@@ -174,6 +174,12 @@ error UnknownDependency(string suite, address dependency);
 /// @param suite The suite whose dependency closure reaches its own address.
 error DependencyCycle(string suite);
 
+/// @param suite The suite whose local deploy placed `dependency`.
+/// @param dependency The dependency address.
+/// @param expectedCodeHash The hash of the dependency's declared runtime code.
+/// @param actualCodeHash The hash of the code the suite's local deploy left there.
+error DependencyRuntimeCodeMismatch(string suite, address dependency, bytes32 expectedCodeHash, bytes32 actualCodeHash);
+
 /// @param suite The suite.
 /// @param chainId A chain its mechanism records no address for it on.
 error UnrecordedOnNetwork(string suite, uint256 chainId);
