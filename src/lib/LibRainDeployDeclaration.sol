@@ -609,6 +609,11 @@ library LibRainDeployDeclaration {
         DeployDependency[] memory closure = dependencyClosure(d, index, suite, own);
         for (uint256 i = 0; i < closure.length; i++) {
             DeployDependency memory dependency = closure[i];
+            bytes32 expectedCodeHash = keccak256(dependency.runtimeCode);
+            // Already placed: a second local deploy would collide with what its constructor created.
+            if (dependency.deployedAddress.codehash == expectedCodeHash) {
+                continue;
+            }
             (uint256[] memory suiteIndexes,) =
                 resolveDependency(index.recorded, d.externalDeployments, suite.suite, dependency.deployedAddress);
             if (suiteIndexes.length == 0) {
@@ -617,7 +622,6 @@ library LibRainDeployDeclaration {
             }
             DeploySuite memory placing = index.suites[suiteIndexes[0]];
             mechanismOf(d, placing).deployLocally(d, index, vm, placing);
-            bytes32 expectedCodeHash = keccak256(dependency.runtimeCode);
             bytes32 actualCodeHash = keccak256(dependency.deployedAddress.code);
             if (actualCodeHash != expectedCodeHash) {
                 revert DependencyRuntimeCodeMismatch(
