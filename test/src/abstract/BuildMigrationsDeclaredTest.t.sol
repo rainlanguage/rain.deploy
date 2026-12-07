@@ -82,7 +82,7 @@ contract BuildMigrationsDeclaredLineTest is BuildMigrationsDeclaredTest {
         use("wrong-writer");
         vm.expectRevert(
             bytes(
-                "assertion failed: 0x0000000000000000000000000000000000000B0C != 0x0000000000000000000000000000000000000B0B"
+                "assertion failed: 0x0000000000000000000000000000000000000B0C != 0x0000000000000000000000000000000000000B0b"
             )
         );
         this.testTheManifestIsTheLine();
@@ -130,7 +130,7 @@ contract BuildMigrationsDeclaredLineTest is BuildMigrationsDeclaredTest {
         use("wrong-registry");
         vm.expectRevert(
             bytes(
-                ".networks.2: 0x0000000000000000000000000000000000000B0B != 0xd708186f68D527B64c001398550627508205EE31"
+                ".networks.2: 0x0000000000000000000000000000000000000B0b != 0xd708186f68D527B64c001398550627508205EE31"
             )
         );
         this.testTheNetworksAreEveryChainWithALine();
