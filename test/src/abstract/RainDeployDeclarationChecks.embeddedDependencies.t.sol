@@ -239,7 +239,6 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         );
     }
 
-
     function mockCreate2DeclarationWith(DeploySuite memory suite) internal pure returns (DeployDeclaration memory) {
         DeployDeclaration memory d = declarationWith(suite);
         LibMockCreate2Mechanism.extend(d);
