@@ -11,7 +11,7 @@ import {SupportedNetwork} from "../lib/LibRainDeploy.sol";
 /// @notice Every migration the scripts declare, read from the manifest
 /// `BuildMigrationsScript` writes.
 abstract contract BuildMigrationsDeclaredTest is Test {
-    function manifestPath() internal pure virtual returns (string memory) {
+    function manifestPath() internal view virtual returns (string memory) {
         return "migrations.json";
     }
 

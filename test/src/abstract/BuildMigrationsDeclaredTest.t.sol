@@ -26,17 +26,8 @@ contract BuildMigrationsDeclaredLineTest is BuildMigrationsDeclaredTest {
         sManifest = string.concat(FIXTURES, "line.json");
     }
 
-    function storedManifestPath() internal view returns (string memory) {
+    function manifestPath() internal view override returns (string memory) {
         return sManifest;
-    }
-
-    function manifestPath() internal pure override returns (string memory) {
-        function() internal view returns (string memory) read = storedManifestPath;
-        function() internal pure returns (string memory) pureRead;
-        assembly ("memory-safe") {
-            pureRead := read
-        }
-        return pureRead();
     }
 
     function writer() internal pure override returns (address) {
