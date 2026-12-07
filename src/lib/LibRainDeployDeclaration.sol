@@ -609,6 +609,10 @@ library LibRainDeployDeclaration {
         DeployDependency[] memory closure = dependencyClosure(d, index, suite, own);
         for (uint256 i = 0; i < closure.length; i++) {
             DeployDependency memory dependency = closure[i];
+            // Already placed: a second local deploy would collide with what its constructor created.
+            if (dependency.deployedAddress.codehash == keccak256(dependency.runtimeCode)) {
+                continue;
+            }
             (uint256[] memory suiteIndexes,) =
                 resolveDependency(index.recorded, d.externalDeployments, suite.suite, dependency.deployedAddress);
             if (suiteIndexes.length == 0) {
