@@ -255,9 +255,8 @@ contract SafeQueueBundleScriptTest is Test {
     }
 
     function transferTx() internal view returns (SafeTx memory) {
-        return SafeTx({
-            to: address(sRecorder), value: TRANSFER_VALUE, data: hex"c0ffee", operation: Enum.Operation.Call
-        });
+        return
+            SafeTx({to: address(sRecorder), value: TRANSFER_VALUE, data: hex"c0ffee", operation: Enum.Operation.Call});
     }
 
     function callTx(bytes memory data) internal view returns (SafeTx memory) {
@@ -281,9 +280,8 @@ contract SafeQueueBundleScriptTest is Test {
     }
 
     function hashOf(SafeTx memory txn, uint256 nonce) internal view returns (bytes32) {
-        return sSafe.getTransactionHash(
-            txn.to, txn.value, txn.data, txn.operation, 0, 0, 0, address(0), address(0), nonce
-        );
+        return
+            sSafe.getTransactionHash(txn.to, txn.value, txn.data, txn.operation, 0, 0, 0, address(0), address(0), nonce);
     }
 
     function entry(SafeTx memory txn, uint256 nonce) internal view returns (QueueEntry memory) {
