@@ -198,9 +198,10 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     }
 
     /// Every sibling or external deployment a suite embeds MUST be a declared
-    /// dependency, and every declared dependency MUST be embedded. A sibling's
-    /// deployments are the addresses its mechanism records on each of its
-    /// networks, none of which MAY be zero.
+    /// dependency, and every candidate's declared dependency MUST be embedded;
+    /// a released record is frozen, so its over-declaration has no fix. A
+    /// sibling's deployments are the addresses its mechanism records on each of
+    /// its networks, none of which MAY be zero.
     function checkDependenciesAreTheEmbeddedDeployments(DeployDeclaration memory d) internal view {
         DeploySuite[] memory suites = allSuites(d);
         ExternalDeployment[] memory externals = d.externalDeployments;
@@ -217,6 +218,9 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
             }
             for (uint256 j = 0; j < externals.length; j++) {
                 checkDeclaredIfEmbedded(suites[i], constants, externals[j].deployedAddress);
+            }
+            if (i < d.released.length) {
+                continue;
             }
             DeployDependency[] memory deps = suites[i].dependencies;
             for (uint256 j = 0; j < deps.length; j++) {

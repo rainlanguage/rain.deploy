@@ -277,6 +277,60 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         checkUnreached(suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both()), MOCK_EXTERNAL_ADDRESS);
     }
 
+    string constant RELEASE = "mock-embedding@0_0_1";
+
+    function releaseOf(bytes memory creationCode, DeployDependency[] memory dependencies)
+        internal
+        pure
+        returns (DeploySuite memory)
+    {
+        DeploySuite memory release = suiteOf(creationCode, dependencies);
+        release.suite = RELEASE;
+        return release;
+    }
+
+    function externalCheckWithRelease(DeploySuite memory release, DeploySuite memory candidate) external view {
+        DeployDeclaration memory d = declarationWith(candidate);
+        DeploySuite[] memory released = new DeploySuite[](1);
+        released[0] = release;
+        LibRainDeployDeclaration.addReleased(d, released);
+        checkDependenciesAreTheEmbeddedDeployments(d);
+    }
+
+    function embeddingBoth() internal pure returns (DeploySuite memory) {
+        return
+            suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both());
+    }
+
+    function testReleaseDeclaringADependencyNothingEmbedsPasses() external view {
+        this.externalCheckWithRelease(releaseOf(STOP, only(siblingDependency())), embeddingBoth());
+        this.externalCheckWithRelease(releaseOf(STOP, only(externalDependency())), embeddingBoth());
+        this.externalCheckWithRelease(
+            releaseOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both()), embeddingBoth()
+        );
+    }
+
+    function testReleaseEmbeddingAnUndeclaredDeploymentIsRefused() external {
+        vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, RELEASE, MOCK_DEPLOYABLE_ADDRESS));
+        this.externalCheckWithRelease(
+            releaseOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), only(externalDependency())),
+            embeddingBoth()
+        );
+        vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, RELEASE, MOCK_EXTERNAL_ADDRESS));
+        this.externalCheckWithRelease(
+            releaseOf(bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), only(siblingDependency())),
+            embeddingBoth()
+        );
+    }
+
+    function testCandidateBesideAReleaseDeclaringADependencyNothingEmbedsIsUnreached() external {
+        vm.expectRevert(abi.encodeWithSelector(UnreachedDependency.selector, SUITE, MOCK_EXTERNAL_ADDRESS));
+        this.externalCheckWithRelease(
+            releaseOf(STOP, only(siblingDependency())),
+            suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both())
+        );
+    }
+
     string constant PER_NETWORK = "mock-per-network";
 
     string constant PER_NETWORK_RELEASE = "mock-per-network@0_0_1";
