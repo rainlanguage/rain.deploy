@@ -11,8 +11,8 @@ abstract contract DefectiveReleaseDeploySuites is ReachingDeploySuites {
         checkDependenciesAreNonZeroAndUnique(declaration());
     }
 
-    function externalCheckDependenciesAreTheEmbeddedDeployments() external view {
-        checkDependenciesAreTheEmbeddedDeployments(declaration());
+    function externalCheckEmbeddedDeploymentsAreDependencies() external view {
+        checkEmbeddedDeploymentsAreDependencies(declaration());
     }
 
     function externalCheckDependencyRuntimeCodeIsKnown() external view {

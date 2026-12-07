@@ -19,8 +19,8 @@ abstract contract RainDeployVerifyDeclaration is RainDeployDeclarationChecks {
         checkDependenciesAreNonZeroAndUnique(declaration());
     }
 
-    function testDependenciesAreTheEmbeddedDeployments() external view {
-        checkDependenciesAreTheEmbeddedDeployments(declaration());
+    function testEmbeddedDeploymentsAreDependencies() external view {
+        checkEmbeddedDeploymentsAreDependencies(declaration());
     }
 
     function testDependencyRuntimeCodeIsKnown() external view {
