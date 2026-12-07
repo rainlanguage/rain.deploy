@@ -6,24 +6,28 @@ import {BuildMigrationsScript} from "../../src/abstract/BuildMigrationsScript.so
 import {ScriptDeclaration} from "../../src/interface/IMigrationScript.sol";
 import {SupportedNetwork} from "../../src/lib/LibRainDeploy.sol";
 
+address constant FIXTURE_LINE_WRITER = address(0xB0B);
+bytes32 constant FIXTURE_LINE_NAMESPACE = keccak256("fixture-namespace");
+
+function fixtureLineNetworks() pure returns (SupportedNetwork[] memory) {
+    SupportedNetwork[] memory networks = new SupportedNetwork[](2);
+    networks[0] = SupportedNetwork({name: "one", chainId: 1, explorerUrl: "", defaultRpcUrl: ""});
+    networks[1] = SupportedNetwork({name: "two", chainId: 2, explorerUrl: "", defaultRpcUrl: ""});
+    return networks;
+}
+
 /// @dev A two-network line, exposing `BuildMigrationsScript`'s internal helpers.
 contract BuildMigrationsScriptHarness is BuildMigrationsScript {
-    address internal constant WRITER = address(0xB0B);
-    bytes32 internal constant NAMESPACE = keccak256("fixture-namespace");
-
     function writer() internal pure override returns (address) {
-        return WRITER;
+        return FIXTURE_LINE_WRITER;
     }
 
     function namespace() internal pure override returns (bytes32) {
-        return NAMESPACE;
+        return FIXTURE_LINE_NAMESPACE;
     }
 
     function lineNetworks() internal pure override returns (SupportedNetwork[] memory) {
-        SupportedNetwork[] memory networks = new SupportedNetwork[](2);
-        networks[0] = SupportedNetwork({name: "one", chainId: 1, explorerUrl: "", defaultRpcUrl: ""});
-        networks[1] = SupportedNetwork({name: "two", chainId: 2, explorerUrl: "", defaultRpcUrl: ""});
-        return networks;
+        return fixtureLineNetworks();
     }
 
     function callLineNetworks() external pure returns (SupportedNetwork[] memory) {
