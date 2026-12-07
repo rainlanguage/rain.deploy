@@ -299,7 +299,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
 
     function embeddingBoth() internal pure returns (DeploySuite memory) {
         return
-            suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both());
+            suiteOf(
+                bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
+            );
     }
 
     function testReleaseDeclaringADependencyNothingEmbedsPasses() external view {
