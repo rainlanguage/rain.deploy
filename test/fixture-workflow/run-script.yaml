@@ -1,0 +1,16 @@
+name: Run script
+on:
+  workflow_dispatch:
+    inputs:
+      network:
+        type: choice
+        options:
+          - ethereum
+      script:
+        type: choice
+        options:
+          - 20990101-example
+          - "20990102-other"
+jobs:
+  run:
+    runs-on: ubuntu-latest

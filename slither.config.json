@@ -1,4 +1,4 @@
 {
-  "filter_paths": "dependencies/(forge-std|rain-lib-memkv|@openzeppelin-contracts|safe-global-safe-smart-account|rain-metadata)-|src/abstract/(RainDeploy(SuitesBase|Broadcast|VerifyBase|VerifyChain|VerifySnapshotBase|VerifySnapshot|VerifyDeclaration|DeclarationChecks|Verify)|RegistryDeploySuites|BuildScript|BuildMigrationsScript|SafeBundleScript|RootLineRecordScriptTest|RootLineRecordOntoRecordScriptTest|BuildMigrationsDeclaredTest)\\.sol",
+  "filter_paths": "dependencies/(forge-std|rain-lib-memkv|@openzeppelin-contracts|safe-global-safe-smart-account|rain-metadata)-|src/abstract/(RainDeploy(SuitesBase|Broadcast|VerifyBase|VerifyChain|VerifySnapshotBase|VerifySnapshot|VerifyDeclaration|DeclarationChecks|Verify)|RegistryDeploySuites|BuildScript|BuildMigrationsScript|SafeBundleScript|RootLineRecordScriptTest|RootLineRecordOntoRecordScriptTest|BuildMigrationsDeclaredTest|WorkflowChoicesTest)\\.sol",
   "detectors_to_exclude": "assembly,unindexed-event-address"
 }
