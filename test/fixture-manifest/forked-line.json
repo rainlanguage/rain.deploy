@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "genesis": "0xd85a7f14bb19a07649810ac09029cc9c29667e4059cb83e258bc52e213365d3f",
+  "writer": "0x0000000000000000000000000000000000000B0B",
+  "namespace": "0x9a0e1a080d87dc5ac7f77e44e8396961114c2e1f8ed4322cca6db97543a99c10",
+  "networks": {
+    "1": {
+      "network": "one",
+      "registry": "0xd708186f68D527B64c001398550627508205EE31"
+    },
+    "2": {
+      "network": "two",
+      "registry": "0xd708186f68D527B64c001398550627508205EE31"
+    }
+  },
+  "migrations": [
+    {
+      "id": "0x87fb07e9a37a366bbe0669ec314af27eb66a3e70a9d6be12621a46634323ef8c",
+      "script": "test/fixture-declarations/line/ALineGenesisFixture.s.sol",
+      "chains": {
+        "1": {
+          "onto": "0xd85a7f14bb19a07649810ac09029cc9c29667e4059cb83e258bc52e213365d3f"
+        },
+        "2": {
+          "onto": "0xd85a7f14bb19a07649810ac09029cc9c29667e4059cb83e258bc52e213365d3f"
+        }
+      }
+    },
+    {
+      "id": "0xfda059cf0e5ba3992e31f3b6b60f199e8a0cd189a8d48412cf40dad97786719a",
+      "script": "test/fixture-declarations/line/BLineFixture.s.sol",
+      "chains": {
+        "1": {
+          "onto": "0x87fb07e9a37a366bbe0669ec314af27eb66a3e70a9d6be12621a46634323ef8c"
+        },
+        "2": {
+          "onto": "0x57613921476f553ec0f1c2c02ba9671d3b0e0f5c4f461431c19ef8a8c7b3fb1c"
+        }
+      }
+    },
+    {
+      "id": "0x57613921476f553ec0f1c2c02ba9671d3b0e0f5c4f461431c19ef8a8c7b3fb1c",
+      "script": "test/fixture-declarations/line/CLineFixture.s.sol",
+      "chains": {
+        "1": {
+          "onto": "0x87fb07e9a37a366bbe0669ec314af27eb66a3e70a9d6be12621a46634323ef8c"
+        },
+        "2": {
+          "onto": "0x87fb07e9a37a366bbe0669ec314af27eb66a3e70a9d6be12621a46634323ef8c"
+        }
+      }
+    }
+  ]
+}
