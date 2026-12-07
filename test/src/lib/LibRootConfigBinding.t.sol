@@ -28,9 +28,8 @@ contract LibRootConfigBindingTest is Test {
     function bind(address authority, bytes32 name, string memory valueType, bytes memory value) internal {
         vm.warp(block.timestamp + 1);
         vm.prank(authority);
-        IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS).registerV5(
-            authority, name, valueType, value, ""
-        );
+        IConfigRegistryV5(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS)
+            .registerV5(authority, name, valueType, value, "");
     }
 
     function addressBinding(address value) internal pure returns (ConfigBinding memory) {

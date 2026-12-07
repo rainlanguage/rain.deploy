@@ -8,6 +8,8 @@ import {IMigrationScript, ScriptDeclaration} from "../../../src/interface/IMigra
 /// @dev The first record on the fixture line on every chain.
 contract ALineGenesisFixture is IMigrationScript {
     function declaration(uint256) external pure returns (ScriptDeclaration memory) {
-        return ScriptDeclaration({id: keccak256("test/fixture-declarations/line/ALineGenesisFixture.s.sol"), onto: MIGRATION_HEAD_GENESIS});
+        return ScriptDeclaration({
+            id: keccak256("test/fixture-declarations/line/ALineGenesisFixture.s.sol"), onto: MIGRATION_HEAD_GENESIS
+        });
     }
 }
