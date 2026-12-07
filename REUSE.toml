@@ -22,6 +22,7 @@ path = [
   "subgraph/package-lock.json",
   "subgraph/package.json",
   "test/fixture-dispatch/**",
+  "test/fixture-manifest/**",
   "tools/hyperliquid-big-blocks/Cargo.lock",
   "tools/hyperliquid-big-blocks/Cargo.toml",
 ]
