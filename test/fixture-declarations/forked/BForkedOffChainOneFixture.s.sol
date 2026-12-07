@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {MIGRATION_HEAD_GENESIS} from "../../../src/interface/IMigrationRegistryV5.sol";
 import {IMigrationScript, ScriptDeclaration} from "../../../src/interface/IMigrationScript.sol";
 
-/// @dev Onto the genesis record on chain 1, onto genesis itself elsewhere: a fork off chain 1 only.
+/// @dev Onto the genesis record on chain 1, onto genesis itself elsewhere: a fork on every chain but 1.
 contract BForkedOffChainOneFixture is IMigrationScript {
     function declaration(uint256 chainId) external pure returns (ScriptDeclaration memory) {
         return ScriptDeclaration({

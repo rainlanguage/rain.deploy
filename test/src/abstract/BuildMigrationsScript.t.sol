@@ -148,7 +148,7 @@ contract BuildMigrationsScriptTest is Test {
 
     function testEveryDeploymentNetworkIsValidated() external {
         string memory dir = string.concat(FIXTURES, "/forked");
-        build.discover(dir, 2);
+        build.discover(dir, 1);
         vm.expectRevert(
             abi.encodeWithSelector(
                 ForkedLine.selector,
