@@ -56,7 +56,9 @@ contract SafeQueueBundleScriptTest is Test {
         owners[0] = makeAddr("owner0");
         owners[1] = makeAddr("owner1");
         Safe safe = LibForkSafe.deploy(owners, 2);
-        LibSafeFork.execute(vm, safe, SafeTx({to: makeAddr("prior"), value: 0, data: "", operation: Enum.Operation.Call}));
+        LibSafeFork.execute(
+            vm, safe, SafeTx({to: makeAddr("prior"), value: 0, data: "", operation: Enum.Operation.Call})
+        );
         return safe;
     }
 
@@ -279,8 +281,9 @@ contract SafeQueueBundleScriptTest is Test {
     }
 
     function hashOf(SafeTx memory txn, uint256 nonce) internal view returns (bytes32) {
-        return
-            sSafe.getTransactionHash(txn.to, txn.value, txn.data, txn.operation, 0, 0, 0, address(0), address(0), nonce);
+        return sSafe.getTransactionHash(
+            txn.to, txn.value, txn.data, txn.operation, 0, 0, 0, address(0), address(0), nonce
+        );
     }
 
     function entry(SafeTx memory txn, uint256 nonce) internal view returns (QueueEntry memory) {
