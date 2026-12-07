@@ -49,10 +49,6 @@ error ZeroRecordedAddress(string suite, uint256 chainId);
 error UndeclaredDependency(string suite, address reached);
 
 /// @param suite The suite.
-/// @param dependency A declared dependency its code does not embed.
-error UnreachedDependency(string suite, address dependency);
-
-/// @param suite The suite.
 /// @param dependency The dependency.
 /// @param declaredCodeHash The hash of the runtime code the suite declares at it.
 /// @param expectedCodeHash The hash its sibling or external declaration records.
@@ -198,11 +194,11 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     }
 
     /// Every sibling or external deployment a suite embeds MUST be a declared
-    /// dependency, and every candidate's declared dependency MUST be embedded;
-    /// a released record is frozen, so its over-declaration has no fix. A
+    /// dependency. A declared dependency need not be embedded: one resolved at
+    /// runtime, e.g. through a registry, must still be on chain first. A
     /// sibling's deployments are the addresses its mechanism records on each of
     /// its networks, none of which MAY be zero.
-    function checkDependenciesAreTheEmbeddedDeployments(DeployDeclaration memory d) internal view {
+    function checkEmbeddedDeploymentsAreDependencies(DeployDeclaration memory d) internal view {
         DeploySuite[] memory suites = allSuites(d);
         ExternalDeployment[] memory externals = d.externalDeployments;
         address[][] memory siblings = siblingDeployments(d, suites);
@@ -218,15 +214,6 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
             }
             for (uint256 j = 0; j < externals.length; j++) {
                 checkDeclaredIfEmbedded(suites[i], constants, externals[j].deployedAddress);
-            }
-            if (i < d.released.length) {
-                continue;
-            }
-            DeployDependency[] memory deps = suites[i].dependencies;
-            for (uint256 j = 0; j < deps.length; j++) {
-                if (!embeds(suites[i], constants, deps[j].deployedAddress)) {
-                    revert UnreachedDependency(suites[i].suite, deps[j].deployedAddress);
-                }
             }
         }
     }

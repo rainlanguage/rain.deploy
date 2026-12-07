@@ -12,7 +12,6 @@ import {
     RuntimeCodeExceedsEip170,
     SuiteNotDispatchable,
     UndeclaredDependency,
-    UnreachedDependency,
     ZeroDependency
 } from "../../../src/abstract/RainDeployDeclarationChecks.sol";
 import {RainDeployVerifyDeclaration} from "../../../src/abstract/RainDeployVerifyDeclaration.sol";
@@ -59,8 +58,8 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         checkDependenciesAreNonZeroAndUnique(declaration());
     }
 
-    function externalCheckDependenciesAreTheEmbeddedDeployments() external view {
-        checkDependenciesAreTheEmbeddedDeployments(declaration());
+    function externalCheckEmbeddedDeploymentsAreDependencies() external view {
+        checkEmbeddedDeploymentsAreDependencies(declaration());
     }
 
     function externalCheckDependencyRuntimeCodeIsKnown() external view {
@@ -69,10 +68,6 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
 
     function externalCheckCandidateRuntimeCodeFitsEip170() external view {
         checkCandidateRuntimeCodeFitsEip170(declaration());
-    }
-
-    function reachingAddress() internal pure returns (address) {
-        return LibRainDeploy.zoltuAddress(type(MockReachingDeployable).creationCode);
     }
 
     function testMockDeployableAddressIsItsZoltuAddress() external pure {
@@ -176,7 +171,7 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         vm.expectRevert(
             abi.encodeWithSelector(UndeclaredDependency.selector, "mock-reaching-deployable", MOCK_DEPLOYABLE_ADDRESS)
         );
-        this.externalCheckDependenciesAreTheEmbeddedDeployments();
+        this.externalCheckEmbeddedDeploymentsAreDependencies();
     }
 
     function testUndeclaredExternalWithALeadingZeroByte() external {
@@ -184,13 +179,12 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         vm.expectRevert(
             abi.encodeWithSelector(UndeclaredDependency.selector, "mock-reaching-deployable", MOCK_EXTERNAL_ADDRESS)
         );
-        this.externalCheckDependenciesAreTheEmbeddedDeployments();
+        this.externalCheckEmbeddedDeploymentsAreDependencies();
     }
 
-    function testUnreachedDependency() external {
-        sDefect = DeclarationDefect.UnreachedDependency;
-        vm.expectRevert(abi.encodeWithSelector(UnreachedDependency.selector, "mock-deployable", reachingAddress()));
-        this.externalCheckDependenciesAreTheEmbeddedDeployments();
+    function testOverDeclaredDependencyPasses() external {
+        sDefect = DeclarationDefect.OverDeclaredDependency;
+        this.externalCheckEmbeddedDeploymentsAreDependencies();
     }
 
     function testUnknownDependency() external {
@@ -251,7 +245,7 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
                 UndeclaredDependency.selector, "mock-reaching-deployable@0_0_1", MOCK_DEPLOYABLE_ADDRESS
             )
         );
-        defective.externalCheckDependenciesAreTheEmbeddedDeployments();
+        defective.externalCheckEmbeddedDeploymentsAreDependencies();
     }
 
     function testReleasedUnknownDependency() external {
@@ -294,7 +288,7 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
 
         sDefect = DeclarationDefect.UndeclaredSibling;
         vm.expectPartialRevert(UndeclaredDependency.selector);
-        this.testDependenciesAreTheEmbeddedDeployments();
+        this.testEmbeddedDeploymentsAreDependencies();
 
         sDefect = DeclarationDefect.UnknownDependency;
         vm.expectPartialRevert(UnknownDependency.selector);

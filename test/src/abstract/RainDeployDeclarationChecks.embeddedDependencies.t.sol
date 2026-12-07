@@ -13,7 +13,6 @@ import {
 import {
     DependencyRuntimeCodeMismatch,
     UndeclaredDependency,
-    UnreachedDependency,
     ZeroRecordedAddress
 } from "../../../src/abstract/RainDeployDeclarationChecks.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
@@ -38,7 +37,7 @@ address constant LATER_NETWORK_ADDRESS = address(uint160(uint256(keccak256("rain
 
 /// @title RainDeployDeclarationChecksEmbeddedDependenciesTest
 /// @notice A suite embeds an address its reachable creation code pushes or its mechanism data holds, and declares
-/// exactly the sibling and external deployments it embeds.
+/// every sibling and external deployment it embeds.
 contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySuites {
     string constant SUITE = "mock-embedding";
 
@@ -63,19 +62,19 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function externalCheck(DeploySuite memory suite) external view {
-        checkDependenciesAreTheEmbeddedDeployments(declarationWith(suite));
+        checkEmbeddedDeploymentsAreDependencies(declarationWith(suite));
     }
 
     function externalCheckBeforeItsSibling(DeploySuite memory suite) external view {
         DeployDeclaration memory d = declarationWith(suite);
         (d.candidates[0], d.candidates[1]) = (d.candidates[1], d.candidates[0]);
-        checkDependenciesAreTheEmbeddedDeployments(d);
+        checkEmbeddedDeploymentsAreDependencies(d);
     }
 
     function externalCheckAmong(DeploySuite memory suite, ExternalDeployment[] memory externals) external view {
         DeployDeclaration memory d = declarationWith(suite);
         d.externalDeployments = externals;
-        checkDependenciesAreTheEmbeddedDeployments(d);
+        checkEmbeddedDeploymentsAreDependencies(d);
     }
 
     function suiteOf(bytes memory creationCode, DeployDependency[] memory dependencies)
@@ -158,13 +157,13 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         this.externalCheck(suite);
     }
 
-    function checkUnreached(DeploySuite memory suite, address dependency) internal {
-        vm.expectRevert(abi.encodeWithSelector(UnreachedDependency.selector, SUITE, dependency));
-        this.externalCheck(suite);
+    /// `creationCode` embeds nothing, so a suite of it declaring nothing passes.
+    function checkEmbedsNothing(bytes memory creationCode) internal view {
+        this.externalCheck(suiteOf(creationCode, new DeployDependency[](0)));
     }
 
     function testDeclaredPushedDeploymentsPass() external view {
-        checkDependenciesAreTheEmbeddedDeployments(declaration());
+        checkEmbeddedDeploymentsAreDependencies(declaration());
     }
 
     function testReachablePushEmbedsAnUndeclaredSibling(uint256 width) external {
@@ -205,27 +204,24 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         checkUndeclared(suiteOf(creationCode, new DeployDependency[](0)), MOCK_DEPLOYABLE_ADDRESS);
     }
 
-    function testConstantHoldingTheAddressAmongOtherBytesIsNotEmbedded(uint256 above) external {
+    function testConstantHoldingTheAddressAmongOtherBytesIsNotEmbedded(uint256 above) external view {
         above = bound(above, 1, type(uint96).max);
         uint256 value = uint160(MOCK_DEPLOYABLE_ADDRESS);
         checkNotEmbedded(value << 96);
         checkNotEmbedded((above << 160) | value);
     }
 
-    function testConstantOneBitFromTheAddressIsNotEmbedded() external {
+    function testConstantOneBitFromTheAddressIsNotEmbedded() external view {
         uint256 value = uint160(MOCK_DEPLOYABLE_ADDRESS);
         for (uint256 bit = 0; bit < 160; bit++) {
-            checkUnreached(
-                suiteOf(bytes.concat(push(value ^ (2 ** bit), 20), STOP), only(siblingDependency())),
-                MOCK_DEPLOYABLE_ADDRESS
-            );
+            checkEmbedsNothing(bytes.concat(push(value ^ (2 ** bit), 20), STOP));
         }
     }
 
-    function checkNotEmbedded(uint256 constantValue) internal {
+    function checkNotEmbedded(uint256 constantValue) internal view {
         bytes memory creationCode = bytes.concat(push(constantValue, 32), STOP);
         assertTrue(containsAddress(creationCode, MOCK_DEPLOYABLE_ADDRESS));
-        checkUnreached(suiteOf(creationCode, only(siblingDependency())), MOCK_DEPLOYABLE_ADDRESS);
+        checkEmbedsNothing(creationCode);
     }
 
     function dataContractPushingBoth() internal pure returns (bytes memory) {
@@ -238,15 +234,11 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function testDataContractDataNeedsNoDeclaration() external view {
-        checkDependenciesAreTheEmbeddedDeployments(
+        checkEmbeddedDeploymentsAreDependencies(
             declarationWith(suiteOf(dataContractPushingBoth(), new DeployDependency[](0)))
         );
     }
 
-    function testDataContractDataReachesNoDeclaredDependency() external {
-        checkUnreached(suiteOf(dataContractPushingBoth(), only(siblingDependency())), MOCK_DEPLOYABLE_ADDRESS);
-        checkUnreached(suiteOf(dataContractPushingBoth(), only(externalDependency())), MOCK_EXTERNAL_ADDRESS);
-    }
 
     function mockCreate2DeclarationWith(DeploySuite memory suite) internal pure returns (DeployDeclaration memory) {
         DeployDeclaration memory d = declarationWith(suite);
@@ -255,7 +247,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function externalMockCreate2Check(DeploySuite memory suite) external view {
-        checkDependenciesAreTheEmbeddedDeployments(mockCreate2DeclarationWith(suite));
+        checkEmbeddedDeploymentsAreDependencies(mockCreate2DeclarationWith(suite));
     }
 
     function testMechanismDataEmbedsAnUndeclaredDeployment() external {
@@ -268,13 +260,14 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     function testMechanismDataReachesADeclaredDependency() external view {
         DeploySuite memory suite = suiteOf(STOP, only(externalDependency()));
         suite.mechanismData = mechanismNaming(MOCK_EXTERNAL_ADDRESS);
-        checkDependenciesAreTheEmbeddedDeployments(mockCreate2DeclarationWith(suite));
+        checkEmbeddedDeploymentsAreDependencies(mockCreate2DeclarationWith(suite));
     }
 
-    function testDeclaredDependencyNothingEmbedsIsUnreached() external {
-        checkUnreached(suiteOf(STOP, only(siblingDependency())), MOCK_DEPLOYABLE_ADDRESS);
-        checkUnreached(suiteOf(STOP, only(externalDependency())), MOCK_EXTERNAL_ADDRESS);
-        checkUnreached(suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both()), MOCK_EXTERNAL_ADDRESS);
+    function testCandidateDeclaringADependencyNothingEmbedsPasses() external view {
+        this.externalCheck(suiteOf(STOP, only(siblingDependency())));
+        this.externalCheck(suiteOf(STOP, only(externalDependency())));
+        this.externalCheck(suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both()));
+        this.externalCheck(suiteOf(dataContractPushingBoth(), both()));
     }
 
     string constant RELEASE = "mock-embedding@0_0_1";
@@ -294,7 +287,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         DeploySuite[] memory released = new DeploySuite[](1);
         released[0] = release;
         LibRainDeployDeclaration.addReleased(d, released);
-        checkDependenciesAreTheEmbeddedDeployments(d);
+        checkEmbeddedDeploymentsAreDependencies(d);
     }
 
     function embeddingBoth() internal pure returns (DeploySuite memory) {
@@ -325,8 +318,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         );
     }
 
-    function testCandidateBesideAReleaseDeclaringADependencyNothingEmbedsIsUnreached() external {
-        vm.expectRevert(abi.encodeWithSelector(UnreachedDependency.selector, SUITE, MOCK_EXTERNAL_ADDRESS));
+    function testCandidateAndReleaseEachDeclaringADependencyNothingEmbedsPass() external view {
         this.externalCheckWithRelease(
             releaseOf(STOP, only(siblingDependency())),
             suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both())
@@ -403,13 +395,13 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function externalPerNetworkCheck(DeploySuite memory suite, address[] memory recorded) external view {
-        checkDependenciesAreTheEmbeddedDeployments(perNetworkDeclarationWith(suite, recorded));
+        checkEmbeddedDeploymentsAreDependencies(perNetworkDeclarationWith(suite, recorded));
     }
 
     function testPerNetworkSiblingWithAZeroPushPasses() external view {
         bytes memory creationCode =
             bytes.concat(push(0, 32), pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP);
-        checkDependenciesAreTheEmbeddedDeployments(
+        checkEmbeddedDeploymentsAreDependencies(
             perNetworkDeclarationWith(suiteOf(creationCode, both()), recording(PER_NETWORK_ADDRESS))
         );
     }
@@ -423,7 +415,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         released[0] = perNetworkSuite(recording(PER_NETWORK_ADDRESS));
         released[0].suite = "mock-per-network@0_0_1";
         LibRainDeployDeclaration.addReleased(d, released);
-        checkDependenciesAreTheEmbeddedDeployments(d);
+        checkEmbeddedDeploymentsAreDependencies(d);
     }
 
     function testPushOfAPerNetworkSiblingAddressMustBeDeclared() external {
@@ -481,7 +473,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function testPerNetworkReleaseListingANetworkItRecordsNothingOnPasses() external view {
-        checkDependenciesAreTheEmbeddedDeployments(
+        checkEmbeddedDeploymentsAreDependencies(
             partlyRecordedDeclarationWith(
                 suiteOf(
                     bytes.concat(
@@ -541,7 +533,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     function externalCheckOver(DeploySuite memory suite, string[] memory networks) external view {
         DeployDeclaration memory d = declarationWith(suite);
         d.networks = networks;
-        checkDependenciesAreTheEmbeddedDeployments(d);
+        checkEmbeddedDeploymentsAreDependencies(d);
     }
 
     function testDeclarationWithoutNetworksIsRefused() external {
