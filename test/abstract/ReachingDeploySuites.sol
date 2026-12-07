@@ -29,7 +29,7 @@ enum DeclarationDefect {
     AdjacentRepeatedDependency,
     UndeclaredSibling,
     UndeclaredExternal,
-    UnreachedDependency,
+    OverDeclaredDependency,
     UnknownDependency,
     SiblingRuntimeCode,
     ExternalRuntimeCode,
@@ -117,7 +117,7 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
             DeployDependency[] memory deps = new DeployDependency[](1);
             deps[0] = reaching.dependencies[0];
             reaching.dependencies = deps;
-        } else if (defect == DeclarationDefect.UnreachedDependency) {
+        } else if (defect == DeclarationDefect.OverDeclaredDependency) {
             leaf.dependencies = new DeployDependency[](1);
             leaf.dependencies[0] = DeployDependency({
                 deployedAddress: reaching.storedDeployedAddress, runtimeCode: reaching.storedRuntimeCode
