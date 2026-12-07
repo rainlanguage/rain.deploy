@@ -64,6 +64,7 @@ abstract contract RootLineRecordFixtureScript is SafeBundleScript, IMigrationScr
     function assertPostState() internal view override {
         address root = LibRegistryAuthority.ROOT_AUTHORITY;
         uint256 applied = LibMigrationRegistry.appliedV5(root, FIXTURE_ROOT_LINE_NAMESPACE, declaredId());
+        // forge-lint: disable-next-line(block-timestamp)
         if (applied != block.timestamp) revert RecordMismatch(declaredId(), block.timestamp, applied);
         bytes32 head = LibMigrationRegistry.headV5(root, FIXTURE_ROOT_LINE_NAMESPACE);
         if (head != declaredId()) revert LineHeadMismatch(head);
