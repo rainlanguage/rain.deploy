@@ -15,6 +15,7 @@ import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {MockBoundOwner} from "../../concrete/MockBoundOwner.sol";
+import {MockConstructorCreator} from "../../concrete/MockConstructorCreator.sol";
 import {MockDeployable} from "../../concrete/MockDeployable.sol";
 import {LibBeaconTest} from "../../lib/LibBeaconTest.sol";
 
@@ -144,5 +145,30 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
 
         assertEq(EXTERNAL.code, type(MockBoundOwner).runtimeCode);
         assertEq(MockBoundOwner(EXTERNAL).owner(), address(0));
+    }
+
+    function testSuiteReachedTwiceInOneClosureIsPlacedOnce() external {
+        DeploySuite memory creator = zoltuSuiteOf(
+            "creator", type(MockConstructorCreator).creationCode, type(MockConstructorCreator).runtimeCode
+        );
+        DeploySuite memory mid =
+            dependentSuite("mid", creator.storedDeployedAddress, type(MockConstructorCreator).runtimeCode);
+        DeploySuite memory subject =
+            dependentSuite("subject", creator.storedDeployedAddress, type(MockConstructorCreator).runtimeCode);
+        DeployDependency[] memory dependencies = new DeployDependency[](2);
+        dependencies[0] = subject.dependencies[0];
+        dependencies[1] =
+            DeployDependency({deployedAddress: mid.storedDeployedAddress, runtimeCode: type(MockDeployable).runtimeCode});
+        subject.dependencies = dependencies;
+
+        address deployed = this.deployLocallyOf(creator, mid, subject, subject);
+
+        assertEq(deployed.code, type(MockDeployable).runtimeCode);
+        assertEq(mid.storedDeployedAddress.code, type(MockDeployable).runtimeCode);
+        assertEq(creator.storedDeployedAddress.code, type(MockConstructorCreator).runtimeCode);
+        assertEq(
+            address(MockConstructorCreator(creator.storedDeployedAddress).sCreated()).code,
+            type(MockDeployable).runtimeCode
+        );
     }
 }
