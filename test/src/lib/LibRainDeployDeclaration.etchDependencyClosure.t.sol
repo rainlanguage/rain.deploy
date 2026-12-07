@@ -157,8 +157,9 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
             dependentSuite("subject", creator.storedDeployedAddress, type(MockConstructorCreator).runtimeCode);
         DeployDependency[] memory dependencies = new DeployDependency[](2);
         dependencies[0] = subject.dependencies[0];
-        dependencies[1] =
-            DeployDependency({deployedAddress: mid.storedDeployedAddress, runtimeCode: type(MockDeployable).runtimeCode});
+        dependencies[1] = DeployDependency({
+            deployedAddress: mid.storedDeployedAddress, runtimeCode: type(MockDeployable).runtimeCode
+        });
         subject.dependencies = dependencies;
 
         address deployed = this.deployLocallyOf(creator, mid, subject, subject);
