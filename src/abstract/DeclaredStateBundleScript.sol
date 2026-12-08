@@ -198,26 +198,33 @@ abstract contract DeclaredStateBundleScript is Script {
         (address[] memory gates, address[] memory timelocks) = resourceGates(state);
         TimelockBatch[] memory batches = new TimelockBatch[](timelocks.length);
         for (uint256 t = 0; t < timelocks.length; t++) {
-            uint256 count = 0;
-            for (uint256 i = 0; i < gates.length; i++) {
-                if (gates[i] == address(0) || gates[i] == timelocks[t]) count++;
-            }
-            Resource[] memory resources = new Resource[](count);
-            uint256 cursor = 0;
-            for (uint256 i = 0; i < gates.length; i++) {
-                if (gates[i] == address(0) || gates[i] == timelocks[t]) resources[cursor++] = state.resources[i];
-            }
             batches[t] = LibDeclaredStateBundle.timelockBatch(
                 timelocks[t],
                 preStateChecker(),
-                LibDeclaredState.plan(
-                    DeclaredState({chainId: state.chainId, rootSafe: state.rootSafe, resources: resources})
-                ),
+                LibDeclaredState.plan(gatedState(state, gates, timelocks[t])),
                 expectedStateHash
             );
         }
         vm.revertToStateAndDelete(snapshot);
         return batches;
+    }
+
+    /// The resources gated by `timelock` and those with no remaining calls.
+    function gatedState(DeclaredState memory state, address[] memory gates, address timelock)
+        internal
+        pure
+        returns (DeclaredState memory)
+    {
+        uint256 count = 0;
+        for (uint256 i = 0; i < gates.length; i++) {
+            if (gates[i] == address(0) || gates[i] == timelock) count++;
+        }
+        Resource[] memory resources = new Resource[](count);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < gates.length; i++) {
+            if (gates[i] == address(0) || gates[i] == timelock) resources[cursor++] = state.resources[i];
+        }
+        return DeclaredState({chainId: state.chainId, rootSafe: state.rootSafe, resources: resources});
     }
 
     /// `gates[i]` is the timelock gating resource `i`'s remaining calls, zero
