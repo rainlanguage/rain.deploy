@@ -158,8 +158,7 @@ contract RainDeployBroadcastPerNetworkDeployStepDataTest is Test {
         }
         vm.expectEmit(address(sDeploy));
         emit MockCreate2Verification(networks(), suite.suite, expected);
-        (address[] memory deployed,) =
-            sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), networks(), 1, suite, suite);
+        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), networks(), 1, suite);
         assertEq(deployed.length, ids.length);
         for (uint256 i = 0; i < ids.length; i++) {
             assertEq(deployed[i], expected[i]);
@@ -185,7 +184,7 @@ contract RainDeployBroadcastPerNetworkDeployStepDataTest is Test {
                 create2Address(salt(ids[index]), boundCreationCode(moved))
             )
         );
-        sDeploy.externalDeployAndBroadcast(vm, networks(), 1, suite, suite);
+        sDeploy.externalDeployAndBroadcast(vm, networks(), 1, suite);
         assertFalse(anyForkExists());
     }
 

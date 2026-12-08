@@ -137,7 +137,6 @@ library LibRainDeployDeclaration {
             h.deployStepLocally,
             h.deployLocally,
             h.deployLocallyOnChain,
-            h.addUnrecordedNetworks,
             h.addRecordedNetworks,
             h.checkNetworkFrozen,
             h.checkOnChain,
@@ -212,26 +211,6 @@ library LibRainDeployDeclaration {
         returns (DeployMechanismHandler memory)
     {
         return mechanismById(d, mechanismIdOf(suite), suite.suite);
-    }
-
-    function addUnrecordedNetworks(
-        DeployDeclaration memory d,
-        DeploySuite memory suite,
-        DeploySuite memory declared,
-        uint256[] memory chainIds
-    ) internal view {
-        mechanismOf(d, suite).addUnrecordedNetworks(d, suite, declared, chainIds);
-    }
-
-    /// Adds to `suite` the networks among `chainIds` it declares and has no record on.
-    /// @param d The declaration.
-    /// @param suite The suite, mutated.
-    /// @param chainIds The chain ids in play.
-    function addDeclaredNetworks(DeployDeclaration memory d, DeploySuite memory suite, uint256[] memory chainIds)
-        internal
-        view
-    {
-        addUnrecordedNetworks(d, suite, LibDeploySuiteCopy.copy(suite), chainIds);
     }
 
     /// Refuses `InvalidDeploySuiteKey` for a key outside the registry's alphabet.

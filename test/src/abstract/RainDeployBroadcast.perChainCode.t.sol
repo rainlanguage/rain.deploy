@@ -34,9 +34,8 @@ contract RainDeployBroadcastPerChainCodeTest is Test {
 
     function broadcast() external returns (address[] memory) {
         DeploySuite memory suite = sDeploy.externalPerChainCodeSuite();
-        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), sDeploy.externalPerChainCodeNetworks(), 1, suite, suite
-        );
+        (address[] memory deployed,) =
+            sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), sDeploy.externalPerChainCodeNetworks(), 1, suite);
         return deployed;
     }
 

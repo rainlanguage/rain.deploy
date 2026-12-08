@@ -117,29 +117,9 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         deployLocallyOnChain(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite);
     }
 
-    /// @return `suite` as `addUnrecordedNetworks` leaves it.
-    function externalAddUnrecordedNetworks(
-        DeploySuite memory suite,
-        DeploySuite memory declared,
-        uint256[] memory chainIds
-    ) external view returns (DeploySuite memory) {
-        addUnrecordedNetworks(declaration(), suite, declared, chainIds);
-        return suite;
-    }
-
     /// @return `suite` as `addRecordedNetworks` leaves it.
     function externalAddRecordedNetworks(DeploySuite memory suite) external view returns (DeploySuite memory) {
         addRecordedNetworks(declaration(), suite);
-        return suite;
-    }
-
-    /// @return `suite` as `addDeclaredNetworks` leaves it.
-    function externalAddDeclaredNetworks(DeploySuite memory suite, uint256[] memory chainIds)
-        external
-        view
-        returns (DeploySuite memory)
-    {
-        addDeclaredNetworks(declaration(), suite, chainIds);
         return suite;
     }
 
