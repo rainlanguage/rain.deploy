@@ -28,6 +28,7 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
     RecordingMetaBoard internal sMetaBoard;
 
     function setUp() external {
+        LibRainDeploy.etchZoltuFactory(vm);
         sDeploy = new DescribedByMetaDeploy();
         sForkVm = new LocalLogsForkVm();
         sMetaBoard = new RecordingMetaBoard(sForkVm);
