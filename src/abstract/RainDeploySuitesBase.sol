@@ -65,8 +65,12 @@ error InvalidDeploySuiteKey(uint256 index, string suite);
 /// keys, because the whole point of a registry is that the answer is not one
 /// hardcoded string the caller has to already know.
 /// @param requested The key that was asked for.
-/// @param validSuites The declared keys, comma separated.
+/// @param validSuites The released keys, comma separated.
 error UnknownDeploymentSuite(string requested, string validSuites);
+
+/// Thrown when a deploy names a candidate. Only released suites deploy.
+/// @param suite The candidate's key.
+error CandidateNotDeployable(string suite);
 
 /// Thrown when a declaration names no candidate at all.
 ///
@@ -839,9 +843,10 @@ abstract contract RainDeploySuitesBase {
     /// Splitting the result on `", "` recovers exactly the declared keys,
     /// because the alphabet `allSuites` holds them to carries neither of those
     /// two characters anywhere but between two keys.
-    /// @return The declared keys.
+    /// @return The released keys, the only deployable ones.
     function suiteNames(DeployDeclaration memory d) internal pure returns (string memory) {
-        DeploySuite[] memory suites = allSuites(d);
+        allSuites(d);
+        DeploySuite[] memory suites = d.released;
         string memory names;
         for (uint256 i = 0; i < suites.length; i++) {
             names = i == 0 ? suites[i].suite : string.concat(names, ", ", suites[i].suite);
@@ -849,12 +854,23 @@ abstract contract RainDeploySuitesBase {
         return names;
     }
 
-    /// The suite a key selects.
-    ///
-    /// Iterating the registry rather than branching on a hash: a repo adds a
-    /// suite by adding an array entry, and the set of valid keys the failure
-    /// reports follows from the same array rather than from a string somebody
-    /// remembered to update.
+    /// Refuses `CandidateNotDeployable` for a candidate key and `UnknownDeploymentSuite` for any other key that is
+    /// not a released suite.
+    /// @param requested The key to deploy.
+    /// @return The index of `requested` in `d.released`.
+    function checkDeployable(DeployDeclaration memory d, string memory requested) internal pure returns (uint256) {
+        DeploySuite[] memory suites = allSuites(d);
+        uint256 index = suiteIndex(suites, requested);
+        if (index >= d.released.length) {
+            if (index < suites.length) {
+                revert CandidateNotDeployable(requested);
+            }
+            revert UnknownDeploymentSuite(requested, suiteNames(d));
+        }
+        return index;
+    }
+
+    /// The released suite a key selects.
     /// @param requested The key to select, from `DEPLOYMENT_SUITE`.
     /// @return A copy of the selected suite.
     function suiteByName(DeployDeclaration memory d, string memory requested)
@@ -862,12 +878,7 @@ abstract contract RainDeploySuitesBase {
         pure
         returns (DeploySuite memory)
     {
-        DeploySuite[] memory suites = allSuites(d);
-        uint256 index = suiteIndex(suites, requested);
-        if (index == suites.length) {
-            revert UnknownDeploymentSuite(requested, suiteNames(d));
-        }
-        return LibDeploySuiteCopy.copy(suites[index]);
+        return LibDeploySuiteCopy.copy(d.released[checkDeployable(d, requested)]);
     }
 
     /// @param suites The suites to search.

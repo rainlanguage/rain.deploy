@@ -125,9 +125,6 @@ abstract contract RegistryDeploySuites is RainDeploySuitesBase {
     ///
     /// - a third entry in `script/Build.sol`'s `generatedContracts()`, which
     ///   `BuildScript.checkedGeneratedContracts` refuses to build without
-    /// - a third `suite` option in `.github/workflows/manual-sol-artifacts.yaml`
-    ///   and the matching length and key in
-    ///   `testEverySuiteKeyIsADispatchOption`
     /// - a third `compilation_restrictions` entry in `foundry.toml`
     ///
     /// The released declaration follows from the generated-contract entry:

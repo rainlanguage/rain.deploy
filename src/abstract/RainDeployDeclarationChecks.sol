@@ -135,9 +135,10 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         return choices;
     }
 
-    /// The dispatch choices MUST be exactly the declared suite keys, each once.
+    /// The dispatch choices MUST be exactly the released suite keys, each once.
     function checkDispatchChoicesAreTheSuiteKeys(DeployDeclaration memory d) internal view {
-        DeploySuite[] memory suites = allSuites(d);
+        allSuites(d);
+        DeploySuite[] memory suites = d.released;
         string[] memory choices = dispatchChoices(d);
         for (uint256 i = 0; i < choices.length; i++) {
             if (suiteIndex(suites, choices[i]) == suites.length) {
