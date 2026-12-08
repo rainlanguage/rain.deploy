@@ -36,33 +36,36 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         return d;
     }
 
-    function declarationOf(DeploySuite[] memory released, DeploySuite[] memory candidates)
+    /// Releases `released` followed by `more`.
+    function declarationOf(DeploySuite[] memory released, DeploySuite[] memory more)
         internal
         pure
         returns (DeployDeclaration memory)
     {
         DeployDeclaration memory d = declaration();
-        d.released = released;
-        d.candidates = new DeploySuite[](candidates.length);
-        for (uint256 i = 0; i < candidates.length; i++) {
-            d.candidates[i] = candidates[i];
+        d.released = new DeploySuite[](released.length + more.length);
+        for (uint256 i = 0; i < released.length; i++) {
+            d.released[i] = released[i];
+        }
+        for (uint256 i = 0; i < more.length; i++) {
+            d.released[released.length + i] = more[i];
         }
         return d;
     }
 
-    function closureOf(DeploySuite[] memory released, DeploySuite[] memory candidates, DeploySuite memory suite)
+    function closureOf(DeploySuite[] memory released, DeploySuite[] memory more, DeploySuite memory suite)
         public
         view
         returns (DeployDependency[] memory)
     {
-        DeployDeclaration memory d = declarationOf(released, candidates);
+        DeployDeclaration memory d = declarationOf(released, more);
         return LibRainDeployDeclaration.dependencyClosure(
             d, LibRainDeployDeclaration.emptyIndex(), suite, LibRainDeployDeclaration.recordedOnly(d, suite)
         );
     }
 
-    function deployLocallyOf(DeploySuite[] memory candidates, DeploySuite memory suite) external {
-        DeployDeclaration memory d = declarationOf(new DeploySuite[](0), candidates);
+    function deployLocallyOf(DeploySuite[] memory released, DeploySuite memory suite) external {
+        DeployDeclaration memory d = declarationOf(new DeploySuite[](0), released);
         LibMockCreate2Mechanism.deployLocally(d, LibRainDeployDeclaration.emptyIndex(), vm, suite);
     }
 
@@ -152,11 +155,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
     function checkRefused(
         bytes memory err,
         DeploySuite[] memory released,
-        DeploySuite[] memory candidates,
+        DeploySuite[] memory more,
         DeploySuite memory suite
     ) internal {
         vm.expectRevert(err);
-        this.closureOf(released, candidates, suite);
+        this.closureOf(released, more, suite);
     }
 
     function testClosureAppendsTransitiveDependenciesThroughEveryHopEndingAtAnExternal() external view {
@@ -170,13 +173,13 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         );
     }
 
-    function testClosureTakesTheReleasedThenTheCandidateAtOneAddress() external view {
+    function testClosureTakesEverySuiteAtOneAddressInDeclaredOrder() external view {
         DeploySuite memory subject = suiteAt("subject", SUBJECT, deps(dep(A, hex"aa")));
-        DeploySuite memory released = suiteAt("a@0_0_1", A, deps(dep(B, hex"bb")));
-        DeploySuite memory candidate = suiteAt("a", A, deps(dep(EXTERNAL, hex"ee")));
+        DeploySuite memory earlier = suiteAt("a@0_0_1", A, deps(dep(B, hex"bb")));
+        DeploySuite memory later = suiteAt("a@0_0_2", A, deps(dep(EXTERNAL, hex"ee")));
 
         assertClosure(
-            closureOf(suites(released, leafAt("b", B)), suites(subject, candidate), subject),
+            closureOf(suites(earlier, leafAt("b", B)), suites(subject, later), subject),
             deps(dep(A, hex"aa"), dep(B, hex"bb"), dep(EXTERNAL, hex"ee"))
         );
     }
@@ -382,8 +385,8 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         DeployDeclaration memory d = declarationOf(suites(uncatalogued()), suites(leafAt("a", A), leafAt("b", B)));
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
 
-        for (uint256 i = 0; i < d.candidates.length; i++) {
-            assertEq(closureOver(d, index, d.candidates[i].snapshot).length, 0);
+        for (uint256 i = 1; i < d.released.length; i++) {
+            assertEq(closureOver(d, index, d.released[i]).length, 0);
         }
 
         assertFalse(index.built);
@@ -407,23 +410,6 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         assertClosure(closureOver(d, index, subject), deps(dep(B, hex"bb"), dep(A, hex"aa")));
         assertEq(pointer(index.suites), builtSuites);
         assertEq(pointer(index.recorded), builtRecorded);
-    }
-
-    function testClosureRefusesACycleThroughAnAddressItsCandidateAddsANetworkAt() external {
-        DeploySuite memory frozen = releaseDependingOn(deps(dep(A, hex"aa")));
-        DeploySuite memory a = suiteAt("a", A, deps(dep(mockNetwork(8453).deployedAddress, hex"72")));
-        DeployDeclaration memory d = declarationOf(suites(frozen, a), suites(mockCandidate()));
-        DeploySuite memory broadcast = copy(frozen);
-        uint256[] memory chainIds = new uint256[](1);
-        chainIds[0] = 8453;
-        addCandidateNetworks(d, broadcast, chainIds);
-
-        checkRefused(
-            abi.encodeWithSelector(DependencyCycle.selector, frozen.suite),
-            d.released,
-            suites(mockCandidate()),
-            broadcast
-        );
     }
 
     function testClosureRefusesACycleThroughAnAddressItsRecordsAddANetworkAt() external {
@@ -489,8 +475,8 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         return suite;
     }
 
-    /// Candidate `subject` reaches candidate `a`, whose dependency reaches release `b`, whose dependency is release
-    /// `c`: past the subject's own, every closure entry is one of the declaration's own dependencies.
+    /// `subject` reaches `a`, whose dependency reaches `b@0_0_1`, whose dependency is `c@0_0_1`: past the subject's own,
+    /// every closure entry is one of the declaration's own dependencies.
     function chainedDeclaration() internal pure returns (DeployDeclaration memory) {
         DeploySuite memory subject = suiteAt("subject", SUBJECT, deps(chainedDep("a")));
         subject.creationCode = type(MockDeployable).creationCode;
@@ -503,13 +489,13 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
     }
 
     function declaredSuites(DeployDeclaration memory d) internal pure returns (bytes memory) {
-        return abi.encode(d.released, d.candidates);
+        return abi.encode(d.released);
     }
 
     function testClosureLeavesTheDeclaredSuitesUnchanged() external view {
         DeployDeclaration memory d = chainedDeclaration();
         bytes memory declared = declaredSuites(d);
-        DeploySuite memory subject = d.candidates[0].snapshot;
+        DeploySuite memory subject = d.released[2];
 
         assertClosure(
             LibRainDeployDeclaration.dependencyClosure(
@@ -523,7 +509,7 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
     function testPlacingTheClosureLeavesTheDeclaredSuitesUnchanged() external {
         DeployDeclaration memory d = chainedDeclaration();
         bytes memory declared = declaredSuites(d);
-        DeploySuite memory subject = d.candidates[0].snapshot;
+        DeploySuite memory subject = d.released[2];
 
         LibRainDeployDeclaration.etchDependencyClosure(
             d, LibRainDeployDeclaration.emptyIndex(), vm, subject, LibRainDeployDeclaration.recordedOnly(d, subject)
@@ -538,7 +524,7 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
     function testZoltuLocalDeployLeavesTheDeclaredSuitesUnchanged() external {
         DeployDeclaration memory d = chainedDeclaration();
         bytes memory declared = declaredSuites(d);
-        DeploySuite memory subject = d.candidates[0].snapshot;
+        DeploySuite memory subject = d.released[2];
 
         address[] memory deployed =
             LibRainDeployZoltuMechanism.deployLocally(d, LibRainDeployDeclaration.emptyIndex(), vm, subject);

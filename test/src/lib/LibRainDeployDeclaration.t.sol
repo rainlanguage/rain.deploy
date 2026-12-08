@@ -70,7 +70,6 @@ contract LibRainDeployDeclarationTest is Test {
         d.networks[0] = "changed";
         assertEq(d.deployNetworks[0], LibRainDeploy.supportedNetworks()[0], "deployNetworks aliases d.networks");
         assertEq(d.released.length, 0);
-        assertEq(d.candidates.length, 0);
         assertEq(d.mechanisms.length, 0);
     }
 
@@ -102,7 +101,6 @@ contract LibRainDeployDeclarationTest is Test {
         assertNetworks(d.deployNetworks, oneNetwork("beta"), "deployNetworks");
         assertNetworks(deployNetworks, oneNetwork("beta"), "caller's list");
         assertEq(d.released.length, 0);
-        assertEq(d.candidates.length, 0);
         assertEq(d.mechanisms.length, 0);
         assertEq(d.dispatchWorkflow, "");
 
@@ -165,7 +163,6 @@ contract LibRainDeployDeclarationTest is Test {
         assertEq(d.released[0].suite, "a");
         assertEq(d.released[1].suite, "b");
         assertEq(d.released[2].suite, "c");
-        assertEq(d.candidates.length, 0, "candidates touched");
     }
 
     function testAddReleasedFillsFromTheCurrentNetworks() external view {
@@ -177,44 +174,6 @@ contract LibRainDeployDeclarationTest is Test {
         suites[0] = suiteNamed("a", new string[](0));
         LibRainDeployDeclaration.addReleased(d, suites);
         assertNetworks(d.released[0].networks, oneNetwork("narrowed"), "narrowed");
-    }
-
-    function testAddCandidatesFillsUnsetNetworksWithAFreshCopy() external pure {
-        DeployDeclaration memory d;
-        LibRainDeployDeclaration.setNetworks(d, twoNetworks());
-        DeploySuite[] memory candidates = new DeploySuite[](2);
-        candidates[0] = suiteNamed("a", new string[](0));
-        string[] memory own = oneNetwork("gamma");
-        candidates[1] = DeployCandidate({snapshot: suiteNamed("b", own), unanchorableReason: "why"});
-        LibRainDeployDeclaration.addReleased(d, candidates);
-
-        assertEq(d.candidates.length, 2);
-        assertEq(d.candidates[0].snapshot.suite, "a");
-        assertEq(d.candidates[1].snapshot.suite, "b");
-        assertEq(d.candidates[1].unanchorableReason, "why");
-        assertNetworks(d.candidates[0].snapshot.networks, twoNetworks(), "filled");
-        assertEq(candidates[0].snapshot.networks.length, 0, "caller's candidate filled");
-        d.candidates[0].snapshot.networks[0] = "mutated";
-        assertEq(d.networks[0], "alpha", "fill aliases d.networks");
-
-        own[0] = "delta";
-        assertEq(d.candidates[1].snapshot.networks[0], "gamma", "explicit array aliased");
-        assertEq(d.released.length, 0, "released touched");
-    }
-
-    function testAddCandidatesAppendsInOrder() external pure {
-        DeployDeclaration memory d;
-        LibRainDeployDeclaration.setNetworks(d, twoNetworks());
-        DeploySuite[] memory first = new DeploySuite[](1);
-        first[0] = suiteNamed("a", new string[](0));
-        LibRainDeployDeclaration.addReleased(d, first);
-        DeploySuite[] memory second = new DeploySuite[](1);
-        second[0] = suiteNamed("b", new string[](0));
-        LibRainDeployDeclaration.addReleased(d, second);
-
-        assertEq(d.candidates.length, 2);
-        assertEq(d.candidates[0].snapshot.suite, "a");
-        assertEq(d.candidates[1].snapshot.suite, "b");
     }
 
     function testZoltuExtendAppendsTheZoltuHandler() external pure {
