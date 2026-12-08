@@ -281,9 +281,9 @@ contract TimelockResourceKindTest is Test {
                 "governance",
                 abi.encode(declaration(address(timelock), DELAY, two(SAFE, A), one(address(0)), one(SAFE)))
             ),
-            "governance minDelay 172800, proposers [0x0000000000000000000000000000000000005AfE,"
+            "governance minDelay 172800, proposers [0x0000000000000000000000000000000000005aFE,"
             "0x00000000000000000000000000000000000000A1], executors [0x0000000000000000000000000000000000000000], "
-            "cancellers [0x0000000000000000000000000000000000005AfE]"
+            "cancellers [0x0000000000000000000000000000000000005aFE]"
         );
     }
 

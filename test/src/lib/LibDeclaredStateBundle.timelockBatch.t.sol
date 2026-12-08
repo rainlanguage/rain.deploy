@@ -32,7 +32,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
 
     function setUp() public {
         registry = IMigrationRegistryV5(
-            LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("MigrationRegistry.sol:MigrationRegistry"))
+            LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.default.json"))
         );
         root = makeAddr("root");
         address[] memory proposers = new address[](1);
