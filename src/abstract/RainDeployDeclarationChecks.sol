@@ -51,18 +51,12 @@ error DependencyRuntimeCodeMismatch(
     string suite, address dependency, bytes32 declaredCodeHash, bytes32 expectedCodeHash
 );
 
-/// @param suite The suite.
-/// @param length Its runtime code length.
-error RuntimeCodeExceedsEip170(string suite, uint256 length);
-
 /// @title RainDeployDeclarationChecks
 /// @notice Offline checks of the declaration fields only a dispatch, a verifier
 /// or a broadcast reads: suite keys against the dispatch workflow
 /// and dependency lists against the addresses
 /// each suite's code embeds.
 abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
-    uint256 constant EIP170_MAX_RUNTIME_CODE_SIZE = 0x6000;
-
     /// @param line A line of YAML.
     /// @return Its count of leading spaces.
     function indentation(string memory line) internal pure returns (uint256) {

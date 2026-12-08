@@ -78,19 +78,14 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         return list;
     }
 
-    /// Release `a` depends on nothing, candidate `b` on `a`, candidate `subject` on `b`.
+    /// Release `a` depends on nothing, release `b` on `a`, release `subject` on `b`.
     function declaration() internal pure override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.addMechanism(d, closureSnapshotMechanism());
-        d.released = new DeploySuite[](1);
+        d.released = new DeploySuite[](3);
         d.released[0] = suiteAt("a@0_0_1", A, new DeployDependency[](0));
-        d.candidates = new DeploySuite[](2);
-            snapshot: suiteAt("b", B, deps(placedAt(A), type(MockDeployable).runtimeCode)), unanchorableReason: ""
-        });
-        d.candidates[1] = DeployCandidate({
-            snapshot: suiteAt("subject", SUBJECT, deps(placedAt(B), type(MockDeployable).runtimeCode)),
-            unanchorableReason: ""
-        });
+        d.released[1] = suiteAt("b@0_0_1", B, deps(placedAt(A), type(MockDeployable).runtimeCode));
+        d.released[2] = suiteAt("subject@0_0_1", SUBJECT, deps(placedAt(B), type(MockDeployable).runtimeCode));
         return d;
     }
 
@@ -148,7 +143,7 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         DeployDeclaration memory d = declaration();
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
 
-        writeSuiteSnapshot(d, index, vm, snapshotFile(root, 0), d.candidates[1].snapshot);
+        writeSuiteSnapshot(d, index, vm, snapshotFile(root, 0), d.released[2]);
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(root, true);
 

@@ -162,8 +162,8 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
 
     function testDispatchIsInvariantUnderSuiteOrder() external {
         ReversedSuitesDeploy reversed = new ReversedSuitesDeploy();
-        assertEq(reversed.externalCandidates()[0].snapshot.suite, "mock-salt");
-        assertEq(sDeploy.externalCandidates()[0].snapshot.suite, "mock-create-two");
+        assertEq(reversed.externalReleased()[0].suite, "mock-salt");
+        assertEq(sDeploy.externalReleased()[0].suite, "mock-create-two");
         DeploySuite memory create2 = reversed.externalSuiteByName("mock-create-two");
         DeploySuite memory salt = reversed.externalSuiteByName("mock-salt");
         assertEq(keccak256(abi.encode(create2)), keccak256(abi.encode(create2Suite())));
