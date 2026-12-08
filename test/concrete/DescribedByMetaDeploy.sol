@@ -3,7 +3,6 @@
 pragma solidity =0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -83,9 +82,9 @@ contract DescribedByMetaDeploy is ExternalDeployBroadcast {
         LibRainDeployZoltuMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
         LibRainDeployDeclaration.setNetworks(d, arbitrumAndPolygon());
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({snapshot: describedSuite("described", ""), unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        DeploySuite[] memory more = new DeploySuite[](1);
+        more[0] = describedSuite("described", "");
+        LibRainDeployDeclaration.addReleased(d, more);
         d.metaBoard = sMetaBoard;
         d.describedByMetaEmissions = sEmissions;
         return d;

@@ -404,17 +404,4 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
             d.mechanisms[i].checkDeclaration(d);
         }
     }
-
-    /// EVERY candidate MUST be a snapshot of the contract it NAMES, as this
-    /// repo currently compiles it, not of some other contract that happens to
-    /// be internally consistent.
-    ///
-    /// The check itself is `RainDeploySuitesBase.checkCandidatesAnchoredToSource`
-    /// rather than anything here, because `RainDeployBroadcast` runs the same
-    /// definition before it broadcasts. A second spelling on this side is a
-    /// spelling the deploy does not run, which is exactly the state this test
-    /// would otherwise be reporting green about.
-    function testSnapshotMatchesSource() external view {
-        checkCandidatesAnchoredToSource(declaration());
-    }
 }

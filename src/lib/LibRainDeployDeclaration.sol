@@ -7,7 +7,6 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {
     DependencyCycle,
     DependencyRuntimeCodeMismatch,
-    DeployCandidate,
     DeployDeclaration,
     DeployMechanismHandler,
     DeploySuite,
@@ -16,9 +15,7 @@ import {
     ExternalDeployment,
     InvalidDeploySuiteKey,
     MechanismUnclaimed,
-    NoDeployCandidates,
     UnknownDependency,
-    UnqualifiedCandidateArtifactPath,
     UnrecordedOnNetwork
 } from "../abstract/RainDeploySuitesBase.sol";
 import {DeployDependency, LibRainDeploy} from "./LibRainDeploy.sol";
@@ -90,22 +87,6 @@ library LibRainDeployDeclaration {
             released[d.released.length + i] = suite;
         }
         d.released = released;
-    }
-
-    /// Appends `candidates` to `d.candidates`, giving each snapshot naming no networks a copy of `d.networks`.
-    /// @param d The declaration, mutated.
-    /// @param candidates The candidates, copied before that fill.
-    function addCandidates(DeployDeclaration memory d, DeployCandidate[] memory candidates) internal pure {
-        DeployCandidate[] memory all = new DeployCandidate[](d.candidates.length + candidates.length);
-        for (uint256 i = 0; i < d.candidates.length; i++) {
-            all[i] = d.candidates[i];
-        }
-        for (uint256 i = 0; i < candidates.length; i++) {
-            DeployCandidate memory candidate = LibDeploySuiteCopy.copy(candidates[i]);
-            fillNetworks(candidate.snapshot, d);
-            all[d.candidates.length + i] = candidate;
-        }
-        d.candidates = all;
     }
 
     function fillNetworks(DeploySuite memory suite, DeployDeclaration memory d) private pure {
@@ -206,82 +187,6 @@ library LibRainDeployDeclaration {
         return string(name);
     }
 
-    /// The declared candidates, refusing an empty list and an `artifactPath`
-    /// that is not `<path>:<Name>`.
-    ///
-    /// The ONE place `NoDeployCandidates` and
-    /// `UnqualifiedCandidateArtifactPath` are raised. `allSuites` goes through it, and so does
-    /// `checkCandidatesAnchoredToSource` — which matters, because the source
-    /// anchor loops over the candidates and a loop over an empty list passes.
-    /// Guarding each reader separately would be two spellings of one rule, and
-    /// the reader that got the second spelling wrong is the one that silently
-    /// stops asserting.
-    function checkCandidates(DeployDeclaration memory d) internal pure {
-        DeployCandidate[] memory candidates = d.candidates;
-        if (candidates.length == 0) {
-            revert NoDeployCandidates();
-        }
-        for (uint256 i = 0; i < candidates.length; i++) {
-            bytes memory path = bytes(candidates[i].snapshot.artifactPath);
-            // `.sol:` and not merely a colon, because forge reads `Name:0.8.25`
-            // as a contract name plus a compiler version — a colon that
-            // qualifies nothing, and a path that still resolves to whichever
-            // same-named artifact comes first. Measured: `Dup2:0.8.25` resolves
-            // to the same bytes as `File.sol:Dup2` with two `Dup2` compiled.
-            bool qualified = false;
-            for (uint256 j = 0; j + 5 <= path.length; j++) {
-                if (
-                    path[j] == "." && path[j + 1] == "s" && path[j + 2] == "o" && path[j + 3] == "l"
-                        && path[j + 4] == ":"
-                ) {
-                    qualified = true;
-                    break;
-                }
-            }
-            if (!qualified) {
-                revert UnqualifiedCandidateArtifactPath(i, candidates[i].snapshot.artifactPath);
-            }
-        }
-    }
-
-    /// The candidate a suite key names.
-    /// @param d The declaration.
-    /// @param suite The suite key.
-    /// @return The snapshot of the candidate whose key is `suite`'s name half, freshly read from the declaration.
-    /// @return Whether there is one.
-    function candidateOf(DeployDeclaration memory d, string memory suite)
-        internal
-        pure
-        returns (DeploySuite memory, bool)
-    {
-        bytes32 name = keccak256(bytes(suiteKeyName(suite)));
-        checkCandidates(d);
-        DeployCandidate[] memory candidates = d.candidates;
-        uint256 i = 0;
-        while (i < candidates.length && keccak256(bytes(candidates[i].snapshot.suite)) != name) {
-            i++;
-        }
-        bool found = i < candidates.length;
-        if (!found) {
-            return (
-                DeploySuite({
-                    suite: "",
-                    creationCode: "",
-                    storedDeployedAddress: address(0),
-                    storedBytecodeHash: bytes32(0),
-                    storedRuntimeCode: "",
-                    artifactPath: "",
-                    dependencies: new DeployDependency[](0),
-                    mechanismData: "",
-                    networks: new string[](0),
-                    describedByMeta: ""
-                }),
-                found
-            );
-        }
-        return (LibDeploySuiteCopy.copy(candidates[i].snapshot), found);
-    }
-
     /// The mechanism id a suite's `mechanismData` declares: its first word. Refuses `MechanismUnclaimed` for data
     /// shorter than a word.
     /// @param suite The suite.
@@ -312,26 +217,21 @@ library LibRainDeployDeclaration {
     function addUnrecordedNetworks(
         DeployDeclaration memory d,
         DeploySuite memory suite,
-        DeploySuite memory candidate,
+        DeploySuite memory declared,
         uint256[] memory chainIds
     ) internal view {
-        mechanismOf(d, suite).addUnrecordedNetworks(d, suite, candidate, chainIds);
+        mechanismOf(d, suite).addUnrecordedNetworks(d, suite, declared, chainIds);
     }
 
-    /// Adds to `suite` the networks among `chainIds` its candidate takes it to, the candidate being a copy of `suite`
-    /// when its key names none.
+    /// Adds to `suite` the networks among `chainIds` it declares and has no record on.
     /// @param d The declaration.
     /// @param suite The suite, mutated.
     /// @param chainIds The chain ids in play.
-    function addCandidateNetworks(DeployDeclaration memory d, DeploySuite memory suite, uint256[] memory chainIds)
+    function addDeclaredNetworks(DeployDeclaration memory d, DeploySuite memory suite, uint256[] memory chainIds)
         internal
         view
     {
-        (DeploySuite memory candidate, bool found) = candidateOf(d, suite.suite);
-        if (!found) {
-            candidate = LibDeploySuiteCopy.copy(suite);
-        }
-        addUnrecordedNetworks(d, suite, candidate, chainIds);
+        addUnrecordedNetworks(d, suite, LibDeploySuiteCopy.copy(suite), chainIds);
     }
 
     /// Refuses `InvalidDeploySuiteKey` for a key outside the registry's alphabet.
@@ -364,10 +264,9 @@ library LibRainDeployDeclaration {
         }
     }
 
-    /// The released suites then a copy of each candidate snapshot, refusing an invalid or repeated key.
+    /// The released suites, refusing an invalid or repeated key.
     function allSuites(DeployDeclaration memory d) internal pure returns (DeploySuite[] memory) {
-        checkCandidates(d);
-        DeploySuite[] memory suites = releasedThenCandidates(d);
+        DeploySuite[] memory suites = releasedSuites(d);
 
         for (uint256 i = 0; i < suites.length; i++) {
             checkSuiteKey(i, suites[i].suite);
@@ -381,25 +280,12 @@ library LibRainDeployDeclaration {
         return suites;
     }
 
-    /// The released suites then a copy of each candidate snapshot, unchecked.
-    function releasedThenCandidates(DeployDeclaration memory d) private pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = releasedThenCandidateSnapshots(d);
-        for (uint256 i = d.released.length; i < suites.length; i++) {
-            suites[i] = LibDeploySuiteCopy.copy(suites[i]);
-        }
-        return suites;
-    }
-
-    /// The released suites then each candidate snapshot itself, uncopied and unchecked.
-    function releasedThenCandidateSnapshots(DeployDeclaration memory d) private pure returns (DeploySuite[] memory) {
+    /// The released suites in a fresh array, uncopied and unchecked.
+    function releasedSuites(DeployDeclaration memory d) private pure returns (DeploySuite[] memory) {
         DeploySuite[] memory released = d.released;
-        DeployCandidate[] memory candidates = d.candidates;
-        DeploySuite[] memory suites = new DeploySuite[](released.length + candidates.length);
+        DeploySuite[] memory suites = new DeploySuite[](released.length);
         for (uint256 i = 0; i < released.length; i++) {
             suites[i] = released[i];
-        }
-        for (uint256 i = 0; i < candidates.length; i++) {
-            suites[released.length + i] = candidates[i].snapshot;
         }
         return suites;
     }
@@ -521,7 +407,7 @@ library LibRainDeployDeclaration {
             return;
         }
         // Uncopied: per-suite checks close over every suite, so copying here allocates O(suites^2).
-        DeploySuite[] memory suites = releasedThenCandidateSnapshots(d);
+        DeploySuite[] memory suites = releasedSuites(d);
         address[][] memory recorded = new address[][](suites.length);
         for (uint256 i = 0; i < suites.length; i++) {
             recorded[i] = recordedOnly(d, suites[i]);

@@ -76,7 +76,7 @@ contract RainDeployBroadcastSeatCheckOnForkStateTest is Test {
 
         vm.expectCall(address(sForkVm), abi.encodeWithSelector(LocalForkVm.startBroadcast.selector), 1);
         (address[] memory deployed,) =
-            sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), suite, arbitrum(), DEPLOYER_KEY);
+            sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), suite, arbitrum(), DEPLOYER_KEY);
 
         assertEq(deployed.length, 1);
         assertEq(deployed[0], suite.storedDeployedAddress);
@@ -88,7 +88,7 @@ contract RainDeployBroadcastSeatCheckOnForkStateTest is Test {
         DeploySuite memory suite = resolvedOwnerSuite();
 
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
-        sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), suite, arbitrum(), DEPLOYER_KEY);
+        sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), suite, arbitrum(), DEPLOYER_KEY);
     }
 
     /// One network's fork binding the deploy key refuses the broadcast before any network is broadcast to, the
@@ -100,7 +100,7 @@ contract RainDeployBroadcastSeatCheckOnForkStateTest is Test {
 
         vm.expectCall(address(sForkVm), abi.encodeWithSelector(LocalForkVm.startBroadcast.selector), 0);
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), suite, arbitrumAndBase(), DEPLOYER_KEY);
+        sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), suite, arbitrumAndBase(), DEPLOYER_KEY);
 
         assertEq(suite.storedDeployedAddress.code.length, 0);
     }

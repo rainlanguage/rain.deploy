@@ -105,23 +105,23 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         );
     }
 
-    /// A network the candidate adds but the release does not record is refused before any fork, at the address the
+    /// A network the declared copy adds but the release does not record is refused before any fork, at the address the
     /// release's derivation gives it there.
-    function testBroadcastRefusesAnUnfrozenCandidateNetworkBeforeAnyFork() external {
+    function testBroadcastRefusesAnUnfrozenDeclaredNetworkBeforeAnyFork() external {
         DeploySuite memory release = sDeploy.externalMockRelease();
-        DeploySuite memory candidate = sDeploy.externalMockCandidate();
+        DeploySuite memory declared = sDeploy.externalMockExtendedRelease();
         vm.expectRevert(
             abi.encodeWithSelector(
                 MockCreate2NetworkUnfrozen.selector, release.suite, LibRainDeploy.BASE, networkAddress(8453)
             )
         );
         sDeploy.externalDeployAndBroadcast(
-            vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.BASE), 1, release, candidate
+            vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.BASE), 1, release, declared
         );
         assertFalse(anyForkExists());
     }
 
-    /// A network the release lists but records nothing on, which its candidate does not add, is refused before any
+    /// A network the release lists but records nothing on, which its declared copy does not add, is refused before any
     /// fork.
     function testBroadcastRefusesAListedNetworkTheReleaseRecordsNothingOnBeforeAnyFork() external {
         DeploySuite memory release = sDeploy.externalMockRelease();
@@ -163,7 +163,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
             names(LibRainDeploy.BASE, LibRainDeploy.POLYGON),
             1,
             frozen,
-            sDeploy.externalMockCandidate()
+            sDeploy.externalMockExtendedRelease()
         );
         assertEq(deployed[0], networkAddress(8453));
         assertEq(deployed[1], networkAddress(137));
@@ -199,7 +199,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), release, new string[](0), 1);
     }
 
-    /// The candidate's networks widen copies; the declared release, its records added, and the declaration are what
+    /// The declared networks widen copies; the declared release, its records added, and the declaration are what
     /// they were.
     function testBroadcastSuiteLeavesTheCallersSuiteUnchanged() external {
         string memory root = "test/generated-snapshot/broadcast-mock-caller-held";
@@ -270,7 +270,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         vm.expectRevert(refusal);
         sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), suite, arbitrumAndPolygon(), vm.addr(1));
         vm.expectRevert(refusal);
-        sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), suite, new string[](0), 1);
+        sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), suite, new string[](0), 1);
     }
 
     function testSeatCheckLeavesNothingDeployed() external {

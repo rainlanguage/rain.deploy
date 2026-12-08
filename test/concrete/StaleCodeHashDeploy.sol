@@ -4,7 +4,6 @@ pragma solidity =0.8.25;
 
 import {RainDeployBroadcast} from "../../src/abstract/RainDeployBroadcast.sol";
 import {
-    DeployCandidate,
     DeployDependency,
     DeployDeclaration,
     DeploySuite,
@@ -15,12 +14,12 @@ import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.s
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {MockDeployableV2} from "./MockDeployableV2.sol";
 
-/// @dev The code hash the candidate records, which the code it deploys does not
+/// @dev The code hash the suite records, which the code it deploys does not
 /// produce.
 bytes32 constant STALE_CODE_HASH = bytes32(uint256(0xdead));
 
 /// @title StaleCodeHashDeploy
-/// @notice A deploy script whose candidate records a code hash that is neither
+/// @notice A deploy script whose suite records a code hash that is neither
 /// the hash of the runtime code it records nor the hash of what it puts on
 /// chain: the second half of a stale snapshot, where `StalePinDeploy` is the
 /// first.
@@ -32,7 +31,7 @@ bytes32 constant STALE_CODE_HASH = bytes32(uint256(0xdead));
 /// the recorded one would compare a value against itself and let this through.
 ///
 /// One network, so the refusal is reached on the only fork rather than partway
-/// down the default roster. Keyed `second-address-candidate` for the reason
+/// down the default roster. Keyed release `0_0_2` of `second-address` for the reason
 /// `StalePinDeploy` gives.
 contract StaleCodeHashDeploy is RainDeployBroadcast {
     function declaration() internal view override returns (DeployDeclaration memory) {
@@ -43,7 +42,7 @@ contract StaleCodeHashDeploy is RainDeployBroadcast {
         LibRainDeployDeclaration.setNetworks(d, networks);
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.addReleased(d, declaredReleased());
-        LibRainDeployDeclaration.addCandidates(d, declaredCandidates());
+        LibRainDeployDeclaration.addReleased(d, moreReleased());
         return d;
     }
 
@@ -52,23 +51,20 @@ contract StaleCodeHashDeploy is RainDeployBroadcast {
         return suites;
     }
 
-    function declaredCandidates() internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({
-            snapshot: DeploySuite({
-                networks: new string[](0),
-                suite: "second-address-candidate",
-                creationCode: type(MockDeployableV2).creationCode,
-                storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode),
-                storedBytecodeHash: STALE_CODE_HASH,
-                storedRuntimeCode: type(MockDeployableV2).runtimeCode,
-                artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
-                dependencies: new DeployDependency[](0),
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-                describedByMeta: ""
-            }),
-            unanchorableReason: ""
+    function moreReleased() internal pure returns (DeploySuite[] memory) {
+        DeploySuite[] memory more = new DeploySuite[](1);
+        more[0] = DeploySuite({
+            networks: new string[](0),
+            suite: "second-address@0_0_2",
+            creationCode: type(MockDeployableV2).creationCode,
+            storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode),
+            storedBytecodeHash: STALE_CODE_HASH,
+            storedRuntimeCode: type(MockDeployableV2).runtimeCode,
+            artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
+            dependencies: new DeployDependency[](0),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            describedByMeta: ""
         });
-        return candidates;
+        return more;
     }
 }

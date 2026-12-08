@@ -2,25 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {
-    DeployCandidate,
-    DeployDependency,
-    DeployDeclaration,
-    DeploySuite,
-    RainDeploySuitesBase
-} from "./RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite, RainDeploySuitesBase} from "./RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../lib/LibRainDeployZoltuMechanism.sol";
-import {
-    CREATION_CODE as CONFIG_REGISTRY_CREATION_CODE_CANDIDATE,
-    RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE_CANDIDATE
-} from "../generated/candidate/ConfigRegistry.sol";
-import {
-    CREATION_CODE as MIGRATION_REGISTRY_CREATION_CODE_CANDIDATE,
-    RUNTIME_CODE as MIGRATION_REGISTRY_RUNTIME_CODE_CANDIDATE
-} from "../generated/candidate/MigrationRegistry.sol";
-import {LibConfigRegistryDeploy} from "../lib/LibConfigRegistryDeploy.sol";
-import {LibMigrationRegistryDeploy} from "../lib/LibMigrationRegistryDeploy.sol";
 import {LibReleasedSuites} from "../lib/LibReleasedSuites.sol";
 import {LibTimelockController} from "../lib/LibTimelockController.sol";
 
@@ -52,9 +36,8 @@ struct ParameterisedContract {
 ///
 /// - `script/Deploy.sol` broadcasts from it
 /// - `script/Build.sol` generates the snapshots, the alias libs and the
-///   released-suites libs from it — the named candidates below are the
-///   templates it emits from, which is why it inherits the declaration rather
-///   than restating the key, the artifact path and the dependency list
+///   released-suites libs from the contracts it declares in
+///   `generatedContracts()`
 /// - `RegistryDeployVerifyTest` checks its records against its creation code
 ///   and against every chain
 /// - `GeneratedSnapshotShapeTest` checks the shape of the files that generation
@@ -74,12 +57,11 @@ struct ParameterisedContract {
 /// are all inherited. There is deliberately nothing per suite beyond an array
 /// entry and nothing per network at all.
 ///
-/// Half of it is written by hand and half is generated: the candidates below
-/// are the declaration, and the whole released side — the per-contract libs and
+/// It is generated: the released side — the per-contract libs and
 /// the aggregate that concatenates them — comes from `script/Build.sol`, which
 /// emits it from the frozen record. Nothing about a release is written here.
 abstract contract RegistryDeploySuites is RainDeploySuitesBase {
-    /// This repo's declaration: every Rain network, Zoltu, the generated releases and `registryCandidates()`, each
+    /// This repo's declaration: every Rain network, Zoltu, and the generated releases, each
     /// deployable to every one of those networks, and `parameterisedContractNames()` as the frozen code records.
     /// @return The declaration.
     function declaration() internal view override returns (DeployDeclaration memory) {
@@ -87,7 +69,6 @@ abstract contract RegistryDeploySuites is RainDeploySuitesBase {
         LibRainDeployDeclaration.extend(declared);
         LibRainDeployZoltuMechanism.extend(declared);
         LibRainDeployDeclaration.addReleased(declared, registryReleasedSuites());
-        LibRainDeployDeclaration.addCandidates(declared, registryCandidates());
         declared.frozenCodeRecordNames = parameterisedContractNames();
         return declared;
     }
@@ -111,113 +92,21 @@ abstract contract RegistryDeploySuites is RainDeploySuitesBase {
     /// `releasedContractNames()`: the retired contracts' libs first, then the
     /// libs written from the generated list.
     ///
-    /// The rolling `candidate/` snapshots are not releases.
+    /// The `candidate/` build output is not a release.
     /// @return The releases, each naming no networks so `addReleased` requires
     /// it on every declared network.
     function registryReleasedSuites() internal pure returns (DeploySuite[] memory) {
         return LibReleasedSuites.releasedSuites();
     }
 
-    /// One entry per contract this repo deploys. A third deployed contract
-    /// is a third named candidate below and:
-    ///
-    /// - a third entry in `script/Build.sol`'s `generatedContracts()`, which
-    ///   `BuildScript.checkedGeneratedContracts` refuses to build without
-    /// - a third `suite` option in `.github/workflows/manual-sol-artifacts.yaml`
-    ///   and the matching length and key in
-    ///   `testEverySuiteKeyIsADispatchOption`
-    /// - a third `compilation_restrictions` entry in `foundry.toml`
-    ///
-    /// The released declaration follows from the generated-contract entry:
-    /// `BuildScript` generates the per-contract released lib from that list,
-    /// and the aggregate `releasedSuites()` reads from
-    /// `releasedContractNames()`, its retired contracts then that list.
-    function registryCandidates() internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = configRegistryCandidate();
-        candidates[1] = migrationRegistryCandidate();
-        return candidates;
-    }
-
-    /// This repo's rolling `ConfigRegistry` candidate.
-    ///
-    /// The pins in `LibConfigRegistryDeploy` are aliased from the generated
-    /// snapshot, and they are what the internal group checks the derivation
-    /// against and what the broadcast asserts against before it forks anything.
-    ///
-    /// The creation code and runtime code are RECORDED, read from the rolling
-    /// `src/generated/candidate/` snapshot. That is what makes the source
-    /// anchor mean something: it compares the recorded creation code against
-    /// whatever the `artifactPath` below currently compiles to, so editing the
-    /// contract without re-running `script/Build.sol` fails.
-    ///
-    /// `ConfigRegistry` reads nothing and calls nothing at construction, so it
-    /// has no dependency that must already be on chain.
-    ///
-    /// Named rather than reached by index into `registryCandidates`, because
-    /// `script/Build.sol` needs THIS candidate specifically — a released-suites
-    /// lib describes one contract — and a positional read silently describes a
-    /// different contract the moment the list is reordered. Naming it here also
-    /// keeps the suite key, the artifact path and the dependency list spelled
-    /// once: `Build.sol` inherits this rather than restating them.
-    /// @return The candidate.
-    function configRegistryCandidate() internal pure returns (DeployCandidate memory) {
-        return DeployCandidate({
-            snapshot: DeploySuite({
-                networks: new string[](0),
-                describedByMeta: "",
-                suite: "config-registry",
-                creationCode: CONFIG_REGISTRY_CREATION_CODE_CANDIDATE,
-                storedDeployedAddress: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
-                storedBytecodeHash: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_CODEHASH,
-                storedRuntimeCode: CONFIG_REGISTRY_RUNTIME_CODE_CANDIDATE,
-                artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-                dependencies: new DeployDependency[](0),
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData()
-            }),
-            unanchorableReason: ""
-        });
-    }
-
-    /// This repo's rolling `MigrationRegistry` candidate.
-    ///
-    /// Everything said about the `ConfigRegistry` candidate holds here
-    /// unchanged: the pins are aliased from the generated snapshot, the
-    /// creation and runtime code are recorded rather than derived, and the
-    /// source anchor is what says the record describes THIS contract.
-    ///
-    /// `MigrationRegistry` has no constructor argument, no compile-time
-    /// authority and no dependency to be on chain first, so there is nothing to
-    /// configure and nothing to resolve.
-    /// That is also why it is deployable to a new network the day the network
-    /// is added, with no follow-up transaction to make it useful.
-    /// @return The candidate.
-    function migrationRegistryCandidate() internal pure returns (DeployCandidate memory) {
-        return DeployCandidate({
-            snapshot: DeploySuite({
-                networks: new string[](0),
-                describedByMeta: "",
-                suite: "migration-registry",
-                creationCode: MIGRATION_REGISTRY_CREATION_CODE_CANDIDATE,
-                storedDeployedAddress: LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS,
-                storedBytecodeHash: LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_CODEHASH,
-                storedRuntimeCode: MIGRATION_REGISTRY_RUNTIME_CODE_CANDIDATE,
-                artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
-                dependencies: new DeployDependency[](0),
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData()
-            }),
-            unanchorableReason: ""
-        });
-    }
-
     /// Every contract this repo records the code of without declaring it as a
     /// deploy suite. Its snapshot is in `src/generated/candidate/` beside the
-    /// candidates', so `GeneratedSnapshotShapeTest` matches that directory
+    /// generated contracts', so `GeneratedSnapshotShapeTest` matches that directory
     /// against both lists.
     ///
     /// Frozen by `cutRelease()` beside the suites' records (`releaseRecordNames`),
     /// so each release states the generation of this code it shipped: a
-    /// compiler-profile or dependency change regenerates the candidate and moves
+    /// compiler-profile or dependency change regenerates the build output and moves
     /// every address derived from it, and the frozen copy is what still names
     /// the generation production was deployed from. Not in the released suites,
     /// which record a deploy at one address on every network; a frozen code

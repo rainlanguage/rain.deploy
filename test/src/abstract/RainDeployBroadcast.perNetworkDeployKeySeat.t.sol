@@ -128,7 +128,7 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
                 SuiteSeatsDeployKey.selector, OWNER_BOUND_SUITE, boundAddress(chainIds()[seated], vm.addr(DEPLOYER_KEY))
             )
         );
-        sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), suite, networks(), DEPLOYER_KEY);
+        sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), suite, networks(), DEPLOYER_KEY);
     }
 
     /// No network's own data seating the deploy key passes the seat check.

@@ -49,7 +49,7 @@ contract RainDeploySuitesBaseExtendChainTest is Test, TwoMechanismDeploySuites {
         DeploySuite[] memory released = new DeploySuite[](1);
         released[0] = zoltuSuite();
         LibRainDeployDeclaration.addReleased(d, released);
-        addTwoMechanismCandidates(d);
+        addTwoMechanismSuites(d);
         return d;
     }
 
@@ -70,7 +70,7 @@ contract RainDeploySuitesBaseExtendChainTest is Test, TwoMechanismDeploySuites {
     function testSuitesNamingNoNetworksTakeTheConsumersNetworks() external view {
         DeployDeclaration memory d = declaration();
         assertEq(d.released[0].networks, consumerNetworks());
-        assertEq(d.candidates[1].snapshot.networks, consumerNetworks());
+        assertEq(d.released[2].networks, consumerNetworks());
     }
 
     function testASuiteNamingItsNetworksKeepsThem() external view {
@@ -78,17 +78,17 @@ contract RainDeploySuitesBaseExtendChainTest is Test, TwoMechanismDeploySuites {
         string[] memory networks = new string[](2);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         networks[1] = LibRainDeploy.POLYGON;
-        assertEq(d.candidates[0].snapshot.networks, networks);
+        assertEq(d.released[1].networks, networks);
     }
 
     function testEachSuiteDispatchesToItsOwnLayersMechanism() external view {
         DeployDeclaration memory d = declaration();
         assertEq(mechanismOf(d, d.released[0]).id, ZOLTU_MECHANISM_ID);
-        assertEq(mechanismOf(d, d.candidates[0].snapshot).id, MOCK_CREATE2_MECHANISM_ID);
-        assertEq(mechanismOf(d, d.candidates[1].snapshot).id, MOCK_SALT_MECHANISM_ID);
+        assertEq(mechanismOf(d, d.released[1]).id, MOCK_CREATE2_MECHANISM_ID);
+        assertEq(mechanismOf(d, d.released[2]).id, MOCK_SALT_MECHANISM_ID);
         assertEq(deployedAddress(d, d.released[0], 8453), LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode));
         assertEq(
-            deployedAddress(d, d.candidates[0].snapshot, 137),
+            deployedAddress(d, d.released[1], 137),
             LibMockCreate2Mechanism.create2Address(
                 MOCK_CREATE2_FACTORY,
                 keccak256(abi.encode(MOCK_CREATE2_SALT, abi.encode(137))),
@@ -96,7 +96,7 @@ contract RainDeploySuitesBaseExtendChainTest is Test, TwoMechanismDeploySuites {
             )
         );
         assertEq(
-            deployedAddress(d, d.candidates[1].snapshot, 8453),
+            deployedAddress(d, d.released[2], 8453),
             LibMockCreate2Mechanism.create2Address(
                 MOCK_CREATE2_FACTORY, TWO_MECHANISM_SALT, type(MockDeployableV2).creationCode
             )
@@ -105,7 +105,7 @@ contract RainDeploySuitesBaseExtendChainTest is Test, TwoMechanismDeploySuites {
 
     function testEachSuitesAddressesFollowTheConsumersNetworks() external view {
         DeployDeclaration memory d = declaration();
-        address[] memory addresses = deployedAddresses(d, d.candidates[1].snapshot);
+        address[] memory addresses = deployedAddresses(d, d.released[2]);
         assertEq(addresses.length, 2);
         assertEq(addresses[0], addresses[1]);
     }

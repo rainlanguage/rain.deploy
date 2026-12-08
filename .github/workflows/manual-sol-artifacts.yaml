@@ -1,15 +1,6 @@
 name: Manual sol artifacts
-# The on-chain deploy, run by hand. This repo carries deployed concretes
-# (`ConfigRegistry`, `MigrationRegistry`) whose address + codehash consumers
-# pin, and `package-release.yaml` cuts a release for a deployment that ALREADY
-# exists — rainix-tag-release verifies the live chains against freshly generated
-# pins and never broadcasts. So the deploy has to happen first, and separately,
-# which is this.
-#
-# Order is: dispatch this once per suite, then open the release PR that sets
-# `[external.package].version` and runs `cutRelease()`, merge it once
-# `RegistryDeployVerifyTest` passes on every supported network, then push the
-# `sol-v*` tag on that merge commit.
+# The on-chain deploy, run by hand. Only released `<suite>@<tag>` keys deploy;
+# any other key is refused with `UnknownDeploymentSuite`.
 #
 # Deliberately `workflow_dispatch` only. Broadcasting is key custody and real
 # money; nothing about a merge or a tag should trigger it.
@@ -20,17 +11,11 @@ on:
         type: choice
         required: true
         description: |
-          Which declared suite to broadcast. One dispatch deploys one suite,
-          because `DEPLOYMENT_SUITE` selects one — a repo with two deployed
-          contracts is two dispatches. Offered as a choice rather than typed,
-          so a key that no suite declares cannot be dispatched at all; the
-          script still refuses one, naming the valid keys, if this list falls
-          behind the declaration.
+          Which released suite to broadcast. One dispatch deploys one suite,
+          because `DEPLOYMENT_SUITE` selects one. The script refuses a key that
+          is not a released suite, naming the valid keys.
         options:
-          - config-registry
-          - migration-registry
-          # Frozen releases: any can be dispatched to any supported
-          # network.
+          # Any release can be dispatched to any supported network.
           # A cut release adds its keys here.
           - address-registry@0_1_7
           - address-registry@0_1_8
@@ -72,6 +57,7 @@ on:
           - config-registry@0_1_52
           - config-registry@0_1_53
           - config-registry@0_1_54
+          - config-registry@0_1_55
           - migration-registry@0_1_7
           - migration-registry@0_1_8
           - migration-registry@0_1_10
@@ -112,6 +98,7 @@ on:
           - migration-registry@0_1_52
           - migration-registry@0_1_53
           - migration-registry@0_1_54
+          - migration-registry@0_1_55
 jobs:
   deploy:
     uses: rainlanguage/rainix/.github/workflows/rainix-manual-sol-artifacts.yaml@main

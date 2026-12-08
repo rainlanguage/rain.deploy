@@ -52,8 +52,8 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
         sDeploy.externalDeployAndBroadcast(Vm(address(forkVm)), arbitrum(), 1, suite, suite);
     }
 
-    /// A suite depending on the declared candidate, so its closure reaches the candidate's dependency and the
-    /// release's.
+    /// A suite depending on the declared dependent, so its closure reaches the dependent's dependency and the
+    /// sibling's.
     function reachingSuite() internal view returns (DeploySuite memory) {
         DeploySuite memory suite = LibBeaconTest.zoltuSuite(
             "reaching",

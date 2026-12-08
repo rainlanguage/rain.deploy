@@ -6,14 +6,16 @@ import {BuildScript, GeneratedContract, RetiredContract} from "../src/abstract/B
 import {DeployDeclaration, DeployDependency, DeploySuite} from "../src/abstract/RainDeploySuitesBase.sol";
 import {ParameterisedContract, RegistryDeploySuites} from "../src/abstract/RegistryDeploySuites.sol";
 import {LibRainDeploySnapshot} from "../src/lib/LibRainDeploySnapshot.sol";
+import {LibRainDeployZoltuMechanism} from "../src/lib/LibRainDeployZoltuMechanism.sol";
 
 /// @title Build
 /// @notice Generates the deterministic-deploy pins for every contract this repo
 /// deploys. `run()`, `cutRelease()` and every generated lib are inherited from
 /// `BuildScript`.
 ///
-/// Alias libs always point at `candidate`, so `LibConfigRegistry` and
-/// `LibMigrationRegistry` resolve against what this repo currently compiles.
+/// Alias libs point at each contract's newest frozen `<tag>/` release, so
+/// `LibConfigRegistry` and `LibMigrationRegistry` resolve against what is
+/// deployed. `candidate/` is build output only: nothing deploys or aliases it.
 /// The frozen `<tag>/` directories are what
 /// `RegistryDeploySuites.releasedSuites()` enumerates.
 ///
@@ -21,22 +23,25 @@ import {LibRainDeploySnapshot} from "../src/lib/LibRainDeploySnapshot.sol";
 /// declaration.
 contract Build is BuildScript, RegistryDeploySuites {
     /// @inheritdoc BuildScript
-    function generatedContracts(DeployDeclaration memory d)
-        internal
-        pure
-        override
-        returns (GeneratedContract[] memory)
-    {
+    function generatedContracts(DeployDeclaration memory) internal pure override returns (GeneratedContract[] memory) {
         GeneratedContract[] memory contracts = new GeneratedContract[](2);
         contracts[0] = GeneratedContract({
             contractName: "ConfigRegistry",
             constantPrefix: "CONFIG_REGISTRY",
-            candidate: declaredCandidate(d, configRegistryCandidate().snapshot.suite)
+            suite: "config-registry",
+            artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
+            dependencies: new DeployDependency[](0),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            unanchorableReason: ""
         });
         contracts[1] = GeneratedContract({
             contractName: "MigrationRegistry",
             constantPrefix: "MIGRATION_REGISTRY",
-            candidate: declaredCandidate(d, migrationRegistryCandidate().snapshot.suite)
+            suite: "migration-registry",
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: new DeployDependency[](0),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            unanchorableReason: ""
         });
         return contracts;
     }
@@ -95,8 +100,8 @@ contract Build is BuildScript, RegistryDeploySuites {
                 recordRoot(),
                 LibRainDeploySnapshot.CANDIDATE,
                 contracts[i].contractName,
-                vm.getCode(contracts[i].candidate.snapshot.artifactPath),
-                contracts[i].candidate.snapshot.dependencies
+                vm.getCode(contracts[i].artifactPath),
+                contracts[i].dependencies
             );
         }
 

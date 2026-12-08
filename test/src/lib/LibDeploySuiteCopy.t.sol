@@ -3,10 +3,11 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployCandidate, DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {DeployDependency} from "../../../src/lib/LibRainDeploy.sol";
 import {LibDeploySuiteCopy} from "../../../src/lib/LibDeploySuiteCopy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 
 contract LibDeploySuiteCopyTest is Test {
     function pointer(bytes memory b) internal pure returns (uint256 p) {
@@ -57,32 +58,24 @@ contract LibDeploySuiteCopyTest is Test {
         assertEq(abi.encode(suite), before, "original");
     }
 
-    function testCopyCandidatesCarriesEveryCandidate() external pure {
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: suiteWith(hex"06"), unanchorableReason: ""});
-        candidates[1] = DeployCandidate({snapshot: suiteWith(hex"07"), unanchorableReason: "reason"});
-        DeployCandidate[] memory copied = LibDeploySuiteCopy.copy(candidates);
-        assertEq(abi.encode(copied), abi.encode(candidates), "candidates");
-        copied[1].snapshot.dependencies[0].deployedAddress = address(0xBEEF);
-        assertEq(candidates[1].snapshot.dependencies[0].deployedAddress, address(0xD0), "original");
-    }
-
-    function addCandidatesAllocation(uint256 codeLength) internal pure returns (uint256) {
+    function addReleasedAllocation(uint256 codeLength) internal view returns (uint256) {
         bytes memory code = new bytes(codeLength);
-        DeployCandidate[] memory candidates = new DeployCandidate[](50);
-        for (uint256 i = 0; i < candidates.length; i++) {
-            candidates[i] = DeployCandidate({snapshot: suiteWith(code), unanchorableReason: ""});
+        DeploySuite[] memory suites = new DeploySuite[](50);
+        for (uint256 i = 0; i < suites.length; i++) {
+            suites[i] = suiteWith(code);
+            suites[i].mechanismData = LibRainDeployZoltuMechanism.mechanismData();
         }
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
+        LibRainDeployZoltuMechanism.extend(d);
         uint256 start = freePointer();
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        LibRainDeployDeclaration.addReleased(d, suites);
         return freePointer() - start;
     }
 
-    /// Adding candidates that share a dependency allocates the same whatever the size of its code, so no candidate
+    /// Adding released suites that share a dependency allocates the same whatever the size of its code, so no suite
     /// holds its own copy of it.
-    function testAddCandidatesAllocationIsIndependentOfSharedCodeLength() external pure {
-        assertEq(addCandidatesAllocation(0x6000), addCandidatesAllocation(0x20));
+    function testAddReleasedAllocationIsIndependentOfSharedCodeLength() external view {
+        assertEq(addReleasedAllocation(0x6000), addReleasedAllocation(0x20));
     }
 }

@@ -7,7 +7,7 @@ pragma solidity ^0.8.25;
 import {
     DEPLOYED_ADDRESS as MIGRATION_REGISTRY_ADDR,
     BYTECODE_HASH as MIGRATION_REGISTRY_HASH
-} from "../generated/candidate/MigrationRegistry.sol";
+} from "../generated/0_1_55/MigrationRegistry.sol";
 
 /// @title LibMigrationRegistryDeploy
 /// @notice The deterministic Zoltu deploy address and code hash of
