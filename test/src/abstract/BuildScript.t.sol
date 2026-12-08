@@ -181,11 +181,7 @@ contract BuildScriptTest is Test {
         vm.removeDir(harness.externalLibDir(), true);
 
         assertTrue(vm.contains(released, "new DeploySuite[](1)"));
-        assertTrue(
-            vm.contains(
-                released, string.concat("suite: \"harness@", LibRainDeploySnapshot.deployTag(vm), "\"")
-            )
-        );
+        assertTrue(vm.contains(released, string.concat("suite: \"harness@", LibRainDeploySnapshot.deployTag(vm), "\"")));
     }
 
     /// PROPERTY: `cutRelease()` freezes every `releaseRecordNames` snapshot,
