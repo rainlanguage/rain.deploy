@@ -49,7 +49,7 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
                 LibRainDeploy.MissingDependency.selector, LibRainDeploy.ARBITRUM_ONE, READ_DEPENDENCY
             )
         );
-        sDeploy.externalDeployAndBroadcast(Vm(address(forkVm)), arbitrum(), 1, suite, suite);
+        sDeploy.externalDeployAndBroadcast(Vm(address(forkVm)), arbitrum(), 1, suite);
     }
 
     /// A suite depending on the declared dependent, so its closure reaches the dependent's dependency and the
@@ -77,9 +77,8 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
         vm.etch(sDeploy.externalSiblingSuite().storedDeployedAddress, type(MockDependencyReader).runtimeCode);
         vm.etch(READ_DEPENDENCY, type(MockDeployable).runtimeCode);
 
-        (bytes memory declared, bytes memory broadcast) = sDeploy.externalDeclaredSuitesAroundDeployAndBroadcast(
-            Vm(address(new LocalForkVm())), arbitrum(), 1, suite, suite
-        );
+        (bytes memory declared, bytes memory broadcast) =
+            sDeploy.externalDeclaredSuitesAroundDeployAndBroadcast(Vm(address(new LocalForkVm())), arbitrum(), 1, suite);
 
         assertEq(suite.storedDeployedAddress.code, type(MockDeployable).runtimeCode);
         assertEq(broadcast, declared);
