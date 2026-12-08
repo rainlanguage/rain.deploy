@@ -118,7 +118,7 @@ contract DeclaredStateBundleScriptTest is Test {
             value: 0,
             data: abi.encodeCall(
                 IMigrationRegistryV5.applyMigrationV5,
-                (address(sSafe), sScript.NAMESPACE(), migration, prerequisites, abi.encode(stateHash, block.number))
+                (address(sSafe), sScript.NAMESPACE(), migration, prerequisites, "")
             ),
             operation: Enum.Operation.Call
         });

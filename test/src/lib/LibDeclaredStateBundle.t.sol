@@ -68,13 +68,7 @@ contract LibDeclaredStateBundleTest is Test {
         prerequisites[0] = Prerequisite({writer: root, namespace: NAMESPACE, migration: head});
         return abi.encodeCall(
             IMigrationRegistryV5.applyMigrationV5,
-            (
-                root,
-                NAMESPACE,
-                keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)),
-                prerequisites,
-                abi.encode(STATE_HASH, PINNED_BLOCK)
-            )
+            (root, NAMESPACE, keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)), prerequisites, "")
         );
     }
 
