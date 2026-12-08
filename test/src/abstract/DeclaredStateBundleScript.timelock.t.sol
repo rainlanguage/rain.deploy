@@ -265,9 +265,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     function testUnsetWritesBundleWithScheduleAndSimulatedExecuteConverges() external {
         useRound("unset");
         bytes32 stateHash = governanceAndVault();
-        ExpectedBatch memory batch = expectedBatch(
-            sTimelockOne, concat(governanceChecks(sTimelockOne, DELAY_ONE), single(vaultCheck(sNext))), stateHash
-        );
+        ExpectedBatch memory batch = expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash);
         SafeTx[] memory expected = new SafeTx[](4);
         expected[0] = callTx(
             address(sChecker),
@@ -304,13 +302,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         bytes32 stateHash = governanceAndVault();
         scheduleThroughScript();
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
-        assertEq(
-            id,
-            expectedBatch(
-                sTimelockOne, concat(governanceChecks(sTimelockOne, DELAY_ONE), single(vaultCheck(sNext))), stateHash
-            )
-            .id
-        );
+        assertEq(id, expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash).id);
         assertTrue(sTimelockOne.isOperationPending(id));
         assertFalse(sTimelockOne.isOperationReady(id));
         vm.writeFile(sBundlePath, "stale");
@@ -431,9 +423,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         bytes32[] memory known = new bytes32[](1);
         known[0] = keccak256("never scheduled");
         sScript.setKnownOperations(known);
-        ExpectedBatch memory batch = expectedBatch(
-            sTimelockOne, concat(governanceChecks(sTimelockOne, DELAY_ONE), single(vaultCheck(sNext))), stateHash
-        );
+        ExpectedBatch memory batch = expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash);
 
         sScript.run();
 
@@ -449,12 +439,10 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         resources[1] = governance("governance-two", sTimelockTwo, DELAY_TWO);
         resources[2] = vault();
         bytes32 stateHash = declare(resources);
-        ExpectedBatch memory batchOne = expectedBatch(
-            sTimelockOne, concat(governanceChecks(sTimelockOne, DELAY_ONE), single(vaultCheck(sNext))), stateHash
-        );
-        ExpectedBatch memory batchTwo = expectedBatch(
-            sTimelockTwo, concat(governanceChecks(sTimelockTwo, DELAY_TWO), single(vaultCheck(sNext))), stateHash
-        );
+        ExpectedBatch memory batchOne =
+            expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash);
+        ExpectedBatch memory batchTwo =
+            expectedBatch(sTimelockTwo, governanceChecks(sTimelockTwo, DELAY_TWO), stateHash);
         assertTrue(batchOne.id != batchTwo.id);
         assertTrue(batchOne.salt != batchTwo.salt);
         SafeTx[] memory expected = new SafeTx[](5);
