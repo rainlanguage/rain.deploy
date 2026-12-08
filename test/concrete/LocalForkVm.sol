@@ -9,6 +9,8 @@ import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 /// @notice Forks each catalogue alias as the local EVM at its catalogue chain id, or at `sReportedChainId` once set,
 /// copying the storage and etching the code set for a fork each time it is selected, and formats addresses as the
 /// cheatcodes do.
+error ZeroBroadcaster();
+
 contract LocalForkVm {
     /// A storage copy made on selecting a fork.
     /// @param from The account copied.
@@ -94,9 +96,11 @@ contract LocalForkVm {
         return VM.addr(privateKey);
     }
 
-    /// Broadcasts nothing, recording `broadcaster` as `sBroadcaster` until `stopBroadcast`.
+    /// Broadcasts nothing, recording `broadcaster` as `sBroadcaster` until `stopBroadcast`. Zero is refused, as it
+    /// means no broadcast is open.
     /// @param broadcaster The account that would broadcast.
     function startBroadcast(address broadcaster) external {
+        if (broadcaster == address(0)) revert ZeroBroadcaster();
         sBroadcaster = broadcaster;
     }
 
