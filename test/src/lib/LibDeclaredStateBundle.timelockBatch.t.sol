@@ -362,7 +362,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         this.externalBuild(planned, batches, noStale(1));
     }
 
-    function testExecuteCalldataIsExecuteBatchOfTheScheduledOperation() external {
+    function testExecuteCalldataIsExecuteBatchOfTheScheduledOperation() external view {
         TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), gatedPlan(address(timelockOne)));
         assertEq(
             LibDeclaredStateBundle.executeCalldata(batch),
