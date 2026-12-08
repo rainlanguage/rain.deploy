@@ -3,13 +3,11 @@
 pragma solidity =0.8.25;
 
 import {
-    CandidateArtifactNotSource,
     DependencyRuntimeCodeMismatch,
     DispatchChoiceNotDeclared,
     DispatchChoiceRepeated,
     DispatchChoicesUnreadable,
     RepeatedDependency,
-    RuntimeCodeExceedsEip170,
     SuiteNotDispatchable,
     UndeclaredDependency,
     ZeroDependency
@@ -50,10 +48,6 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         checkDispatchChoicesAreTheSuiteKeys(declaration());
     }
 
-    function externalCheckCandidateArtifactPathsAreSource() external view {
-        checkCandidateArtifactPathsAreSource(declaration());
-    }
-
     function externalCheckDependenciesAreNonZeroAndUnique() external view {
         checkDependenciesAreNonZeroAndUnique(declaration());
     }
@@ -66,10 +60,6 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         checkDependencyRuntimeCodeIsKnown(declaration());
     }
 
-    function externalCheckCandidateRuntimeCodeFitsEip170() external view {
-        checkCandidateRuntimeCodeFitsEip170(declaration());
-    }
-
     function testMockDeployableAddressIsItsZoltuAddress() external pure {
         assertEq(MOCK_DEPLOYABLE_ADDRESS, LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode));
     }
@@ -78,10 +68,11 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         sWorkflow = LibRainDeployDeclaration.DISPATCH_WORKFLOW;
         string[] memory choices = dispatchChoices(declaration());
         // `RegistryDeploySuitesTest.testEverySuiteKeyIsADispatchOption` holds the full list to the declared keys.
-        assertGt(choices.length, 2);
-        assertEq(choices[0], "config-registry");
-        assertEq(choices[1], "migration-registry");
-        assertEq(choices[2], "address-registry@0_1_7");
+        assertGt(choices.length, 0);
+        assertEq(choices[0], "address-registry@0_1_7");
+        for (uint256 i = 0; i < choices.length; i++) {
+            assertTrue(vm.contains(choices[i], "@"), choices[i]);
+        }
     }
 
     function testDispatchChoicesAreReadPastCommentsAndBlankLines() external view {
@@ -130,18 +121,6 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
 
     function testDispatchNeverReadsAnotherInputsOptions() external {
         checkUnreadable("test/fixture-dispatch/options-of-another-input.yaml");
-    }
-
-    function testArtifactPathOfOtherSource() external {
-        sDefect = DeclarationDefect.ArtifactPathOfOtherSource;
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                CandidateArtifactNotSource.selector,
-                "mock-reaching-deployable",
-                "test/concrete/MockDeployable.sol:MockDeployable"
-            )
-        );
-        this.externalCheckCandidateArtifactPathsAreSource();
     }
 
     function testZeroDependency() external {
@@ -221,17 +200,6 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         this.externalCheckDependencyRuntimeCodeIsKnown();
     }
 
-    function testRuntimeCodeAtEip170Fits() external {
-        sDefect = DeclarationDefect.RuntimeCodeAtEip170;
-        this.externalCheckCandidateRuntimeCodeFitsEip170();
-    }
-
-    function testRuntimeCodeOverEip170() external {
-        sDefect = DeclarationDefect.RuntimeCodeOverEip170;
-        vm.expectRevert(abi.encodeWithSelector(RuntimeCodeExceedsEip170.selector, "mock-deployable", 0x6001));
-        this.externalCheckCandidateRuntimeCodeFitsEip170();
-    }
-
     function testReleasedZeroDependency() external {
         DefectiveReleaseDeploySuites defective = new ZeroDependencyReleaseDeploySuites();
         vm.expectRevert(abi.encodeWithSelector(ZeroDependency.selector, "mock-deployable@0_0_1"));
@@ -278,10 +246,6 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         this.testDispatchChoicesAreTheSuiteKeys();
         sWorkflow = "test/fixture-dispatch/dispatchable.yaml";
 
-        sDefect = DeclarationDefect.ArtifactPathOfOtherSource;
-        vm.expectPartialRevert(CandidateArtifactNotSource.selector);
-        this.testCandidateArtifactPathsAreSource();
-
         sDefect = DeclarationDefect.ZeroDependency;
         vm.expectPartialRevert(ZeroDependency.selector);
         this.testDependenciesAreNonZeroAndUnique();
@@ -293,9 +257,5 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         sDefect = DeclarationDefect.UnknownDependency;
         vm.expectPartialRevert(UnknownDependency.selector);
         this.testDependencyRuntimeCodeIsKnown();
-
-        sDefect = DeclarationDefect.RuntimeCodeOverEip170;
-        vm.expectPartialRevert(RuntimeCodeExceedsEip170.selector);
-        this.testCandidateRuntimeCodeFitsEip170();
     }
 }

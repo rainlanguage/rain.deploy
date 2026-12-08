@@ -3,7 +3,6 @@
 pragma solidity =0.8.25;
 
 import {
-    CandidateSourceMismatch,
     DeployDependency,
     DeploySuite,
     UnknownDeploymentSuite
@@ -12,14 +11,11 @@ import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {ExampleDeploy} from "../../concrete/ExampleDeploy.sol";
 import {ExampleDeployNarrowNetworks} from "../../concrete/ExampleDeployNarrowNetworks.sol";
 import {ExampleDeploySingleNetwork} from "../../concrete/ExampleDeploySingleNetwork.sol";
-import {MisanchoredDeploy} from "../../concrete/MisanchoredDeploy.sol";
-import {SourceMismatchDeploy} from "../../concrete/SourceMismatchDeploy.sol";
 import {StalePinDeploy, STALE_PIN_ADDRESS} from "../../concrete/StalePinDeploy.sol";
 import {MissingDependencyDeploy, ABSENT_DEPENDENCY} from "../../concrete/MissingDependencyDeploy.sol";
 import {ChangedDependencyDeploy, MISDECLARED_DEPENDENCY_RUNTIME_CODE} from "../../concrete/ChangedDependencyDeploy.sol";
 import {StaleCodeHashDeploy, STALE_CODE_HASH} from "../../concrete/StaleCodeHashDeploy.sol";
 import {MultiSuiteDeploy} from "../../concrete/MultiSuiteDeploy.sol";
-import {UnanchorableDeploy} from "../../concrete/UnanchorableDeploy.sol";
 import {MockDeployable} from "../../concrete/MockDeployable.sol";
 import {MockDeployableV2} from "../../concrete/MockDeployableV2.sol";
 import {ZoltuDeployOrAdopt} from "../../abstract/ZoltuDeployOrAdopt.sol";
@@ -258,7 +254,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         // of which entry it is. `MockDeployableV2` is a mock that exists on no
         // supported chain, so this address has code only because this run put
         // it there. The other address the declaration carries is the
-        // `ConfigRegistry` candidate, so a `run()` that ignored the selection
+        // `ConfigRegistry` release, so a `run()` that ignored the selection
         // and broadcast that instead would also SUCCEED — leaving this
         // assertion the only thing between the two outcomes.
         assertGt(expectedAddress.code.length, 0);
@@ -404,99 +400,6 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
 
         assertGt(LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode).code.length, 0);
         assertEq(LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode).code.length, 0);
-    }
-
-    /// The broadcast MUST refuse a candidate that is not the contract this repo
-    /// compiles, and refuse it BEFORE anything else happens.
-    ///
-    /// This is the whole reason the anchor is on the declaration rather than on
-    /// the verification abstract. `RainDeployBroadcast` cannot reach anything on
-    /// `RainDeployVerifySnapshot`, which inherits `Test`, so an anchor defined
-    /// there is an anchor the deploy does not run — and the only other guard
-    /// before the `CREATE2` goes out compares the recorded address against the
-    /// recorded creation code, both of which come out of the same generated
-    /// file. That catches a stale PIN and cannot catch a snapshot of the wrong
-    /// CONTRACT, so without this the bytes reaching every chain the dispatch
-    /// targets are whatever the generated file happens to hold. `CREATE2` at a
-    /// zero salt makes that permanent: the wrong bytes take the wrong bytes' own
-    /// address, on every chain the dispatch reached, and the dispatch is
-    /// `workflow_dispatch` on a ref with no required-green gate — so "CI was
-    /// red" is a signal a human may not have read.
-    ///
-    /// ## Before the suite, and therefore before the key
-    ///
-    /// This declaration names no suite anything sets `DEPLOYMENT_SUITE` to, so
-    /// selection is a revert waiting to happen whatever that variable holds —
-    /// asserted here rather than assumed. The revert that actually arrives from
-    /// `run()` is the anchor's instead, which is what says the anchor ran first;
-    /// an anchor placed after the selection would produce the other one. The key
-    /// is read after the suite, which
-    /// `testRunSelectsTheSuiteFromTheEnvBeforeTheKeyNeverDefaultsAndBroadcastsIt`
-    /// pins, so before the suite is before the key.
-    ///
-    /// Nothing here writes an env var. Both values are process-wide and forge
-    /// runs tests concurrently, so a second writer is a race, and this test does
-    /// not need one: the ordering is observable from a declaration that cannot
-    /// resolve any key at all.
-    ///
-    /// ## Discriminating
-    ///
-    /// That same env test is the passing case — `ExampleDeploy.run()` reaches
-    /// suite selection and fails there, which it can only do by getting past an
-    /// anchor that had nothing to say about a declaration whose candidates are
-    /// its source.
-    function testRunRefusesToBroadcastACandidateThatIsNotItsSource() external {
-        SourceMismatchDeploy mismatch = new SourceMismatchDeploy();
-
-        string memory requested = vm.envOr("DEPLOYMENT_SUITE", string(""));
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                UnknownDeploymentSuite.selector, requested, "anchored-candidate, mismatched-candidate"
-            )
-        );
-        mismatch.externalSuiteByName(requested);
-
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                CandidateSourceMismatch.selector,
-                "mismatched-candidate",
-                keccak256(type(MockDeployableV2).creationCode),
-                keccak256(type(MockDeployable).creationCode)
-            )
-        );
-        mismatch.run();
-    }
-
-    function testRunRefusesToBroadcastACandidateThatNamesAnotherContract() external {
-        MisanchoredDeploy misanchored = new MisanchoredDeploy();
-
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                CandidateSourceMismatch.selector,
-                "misanchored-candidate",
-                keccak256(type(MockDeployableV2).creationCode),
-                keccak256(type(MockDeployable).creationCode)
-            )
-        );
-        misanchored.run();
-    }
-
-    /// `run()` gets past the anchor — its first statement — for a candidate
-    /// whose source no compiler produces, so such a suite can be broadcast at
-    /// all. Reaching suite selection is the evidence; the declaration names no
-    /// key `DEPLOYMENT_SUITE` is set to.
-    function testRunReachesSelectionPastAnUnanchorableCandidate() external {
-        UnanchorableDeploy unanchorable = new UnanchorableDeploy();
-
-        string memory requested = vm.envOr("DEPLOYMENT_SUITE", string(""));
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                UnknownDeploymentSuite.selector,
-                requested,
-                "compiled-candidate, vendored-candidate, generated-candidate"
-            )
-        );
-        unanchorable.run();
     }
 
     /// The default target set MUST be every supported network, so a

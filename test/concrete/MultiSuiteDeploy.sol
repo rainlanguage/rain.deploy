@@ -65,7 +65,7 @@ contract MultiSuiteDeploy is RainDeployBroadcast {
         });
         candidates[1] = DeploySuite({
             networks: new string[](0),
-            suite: "unselected-candidate",
+            suite: "unselected@0_0_1",
             creationCode: type(MockDeployable).creationCode,
             storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode),
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
