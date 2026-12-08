@@ -4,7 +4,6 @@ pragma solidity =0.8.25;
 
 import {
     CandidateSourceMismatch,
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeployStepAddressMismatch,
@@ -755,7 +754,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// The inherited `testSnapshotMatchesSource` is the passing case: it runs
     /// this same function over `ExampleDeploySuites`.
     function testWrongContractSnapshotCaughtBySource() external {
-        DeployCandidate[] memory candidates = sMismatch.externalCheckedCandidateSuites();
+        DeploySuite[] memory candidates = sMismatch.externalCheckedCandidateSuites();
         assertEq(candidates.length, 2);
 
         // The first is genuinely anchored, so nothing fails before the loop has

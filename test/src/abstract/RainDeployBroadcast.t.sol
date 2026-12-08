@@ -176,7 +176,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
             abi.encodeWithSelector(
                 UnknownDeploymentSuite.selector,
                 "",
-                "config-registry@0_0_1, second-address, config-registry-candidate, second-address-candidate"
+                "config-registry@0_0_1, second-address, config-registry@0_0_2, second-address@0_0_2"
             )
         );
         sDeploy.run();
@@ -187,7 +187,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
             abi.encodeWithSelector(
                 UnknownDeploymentSuite.selector,
                 "config-registry",
-                "config-registry@0_0_1, second-address, config-registry-candidate, second-address-candidate"
+                "config-registry@0_0_1, second-address, config-registry@0_0_2, second-address@0_0_2"
             )
         );
         sDeploy.run();
@@ -209,7 +209,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         address expectedAddress = LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode);
         bytes32 expectedCodeHash = keccak256(type(MockDeployableV2).runtimeCode);
 
-        vm.setEnv("DEPLOYMENT_SUITE", "second-address-candidate");
+        vm.setEnv("DEPLOYMENT_SUITE", "second-address@0_0_2");
 
         // ## The key is REQUIRED, and it is READ
         //

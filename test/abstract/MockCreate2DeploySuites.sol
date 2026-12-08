@@ -3,7 +3,6 @@
 pragma solidity ^0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -106,9 +105,9 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
         DeploySuite[] memory released = new DeploySuite[](1);
         released[0] = mockRelease();
         LibRainDeployDeclaration.addReleased(d, released);
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({snapshot: mockCandidate(), unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        DeploySuite[] memory candidates = new DeploySuite[](1);
+        candidates[0] = mockCandidate();
+        LibRainDeployDeclaration.addReleased(d, candidates);
     }
 
     function externalMockRelease() external view returns (DeploySuite memory) {

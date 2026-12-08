@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DependencyCycle,
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -44,9 +43,9 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
     {
         DeployDeclaration memory d = declaration();
         d.released = released;
-        d.candidates = new DeployCandidate[](candidates.length);
+        d.candidates = new DeploySuite[](candidates.length);
         for (uint256 i = 0; i < candidates.length; i++) {
-            d.candidates[i] = DeployCandidate({snapshot: candidates[i], unanchorableReason: ""});
+            d.candidates[i] = candidates[i];
         }
         return d;
     }

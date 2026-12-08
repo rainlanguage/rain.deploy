@@ -18,10 +18,10 @@ contract ReversedSuitesDeploy is TwoMechanismDeploySuites, ExternalDeploySuites 
         LibMockSaltMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: saltCandidate(), unanchorableReason: ""});
-        candidates[1] = DeployCandidate({snapshot: create2Candidate(), unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        DeploySuite[] memory candidates = new DeploySuite[](2);
+        candidates[0] = saltCandidate();
+        candidates[1] = create2Candidate();
+        LibRainDeployDeclaration.addReleased(d, candidates);
         return d;
     }
 }

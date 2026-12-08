@@ -3,7 +3,6 @@
 pragma solidity =0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -53,10 +52,10 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: leafSuite("mock-deployable"), unanchorableReason: ""});
+        DeploySuite[] memory candidates = new DeploySuite[](2);
+        candidates[0] = leafSuite("mock-deployable");
         candidates[1] = DeployCandidate({snapshot: suite, unanchorableReason: "Hand-assembled bytecode."});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        LibRainDeployDeclaration.addReleased(d, candidates);
         d.externalDeployments = reachingExternalDeployments();
         return d;
     }
@@ -386,10 +385,10 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
             networks[i] = LibMockCreate2Mechanism.networkName(perNetworkChainId(i));
         }
         LibRainDeployDeclaration.setNetworks(d, networks);
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
+        DeploySuite[] memory candidates = new DeploySuite[](1);
         candidates[0] =
             DeployCandidate({snapshot: perNetworkSuite(recorded), unanchorableReason: "Hand-assembled bytecode."});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        LibRainDeployDeclaration.addReleased(d, candidates);
         return d;
     }
 

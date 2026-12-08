@@ -3,7 +3,6 @@
 pragma solidity =0.8.25;
 
 import {
-    DeployCandidate,
     DeployDependency,
     DeployDeclaration,
     DeploySuite,
@@ -36,7 +35,7 @@ contract SameLengthKeyDeploySuites is ExternalDeploySuites {
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.addReleased(d, declaredReleased());
-        LibRainDeployDeclaration.addCandidates(d, declaredCandidates());
+        LibRainDeployDeclaration.addReleased(d, moreReleased());
         return d;
     }
 
@@ -57,22 +56,19 @@ contract SameLengthKeyDeploySuites is ExternalDeploySuites {
         return suites;
     }
 
-    function declaredCandidates() internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({
-            snapshot: DeploySuite({
-                networks: new string[](0),
-                suite: "same-length-zzz",
-                creationCode: type(MockDeployableV2).creationCode,
-                storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode),
-                storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
-                storedRuntimeCode: type(MockDeployableV2).runtimeCode,
-                artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
-                dependencies: new DeployDependency[](0),
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-                describedByMeta: ""
-            }),
-            unanchorableReason: ""
+    function moreReleased() internal pure returns (DeploySuite[] memory) {
+        DeploySuite[] memory candidates = new DeploySuite[](1);
+        candidates[0] = DeploySuite({
+            networks: new string[](0),
+            suite: "same-length-zzz",
+            creationCode: type(MockDeployableV2).creationCode,
+            storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode),
+            storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
+            storedRuntimeCode: type(MockDeployableV2).runtimeCode,
+            artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
+            dependencies: new DeployDependency[](0),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            describedByMeta: ""
         });
         return candidates;
     }

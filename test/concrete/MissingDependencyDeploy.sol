@@ -4,7 +4,6 @@ pragma solidity =0.8.25;
 
 import {RainDeployBroadcast} from "../../src/abstract/RainDeployBroadcast.sol";
 import {
-    DeployCandidate,
     DeployDependency,
     DeployDeclaration,
     DeploySuite,
@@ -37,7 +36,7 @@ bytes constant ABSENT_DEPENDENCY_RUNTIME_CODE = hex"fe";
 ///
 /// One network, so the refusal names a chain that is the whole target set
 /// rather than the first of the default roster. Keyed
-/// `second-address-candidate` for the reason `StalePinDeploy` gives.
+/// `second-address@0_0_2` for the reason `StalePinDeploy` gives.
 contract MissingDependencyDeploy is RainDeployBroadcast {
     function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
@@ -47,7 +46,7 @@ contract MissingDependencyDeploy is RainDeployBroadcast {
         LibRainDeployDeclaration.setNetworks(d, networks);
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.addReleased(d, declaredReleased());
-        LibRainDeployDeclaration.addCandidates(d, declaredCandidates());
+        LibRainDeployDeclaration.addReleased(d, moreReleased());
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({
             deployedAddress: ABSENT_DEPENDENCY, codeHash: keccak256(ABSENT_DEPENDENCY_RUNTIME_CODE)
@@ -60,26 +59,23 @@ contract MissingDependencyDeploy is RainDeployBroadcast {
         return suites;
     }
 
-    function declaredCandidates() internal pure returns (DeployCandidate[] memory) {
+    function moreReleased() internal pure returns (DeploySuite[] memory) {
         DeployDependency[] memory dependencies = new DeployDependency[](1);
         dependencies[0] =
             DeployDependency({deployedAddress: ABSENT_DEPENDENCY, runtimeCode: ABSENT_DEPENDENCY_RUNTIME_CODE});
 
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({
-            snapshot: DeploySuite({
-                networks: new string[](0),
-                suite: "second-address-candidate",
-                creationCode: type(MockDeployable).creationCode,
-                storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode),
-                storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
-                storedRuntimeCode: type(MockDeployable).runtimeCode,
-                artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-                dependencies: dependencies,
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-                describedByMeta: ""
-            }),
-            unanchorableReason: ""
+        DeploySuite[] memory candidates = new DeploySuite[](1);
+        candidates[0] = DeploySuite({
+            networks: new string[](0),
+            suite: "second-address@0_0_2",
+            creationCode: type(MockDeployable).creationCode,
+            storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode),
+            storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
+            storedRuntimeCode: type(MockDeployable).runtimeCode,
+            artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
+            dependencies: dependencies,
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            describedByMeta: ""
         });
         return candidates;
     }

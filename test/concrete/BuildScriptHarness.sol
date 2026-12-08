@@ -6,7 +6,6 @@ import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.s
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {BuildScript, GeneratedContract} from "../../src/abstract/BuildScript.sol";
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite
@@ -73,23 +72,20 @@ contract BuildScriptHarness is BuildScript {
             LibRainDeployDeclaration.setNetworks(d, sNetworks);
         }
         LibRainDeployZoltuMechanism.extend(d);
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({
-            snapshot: DeploySuite({
-                networks: new string[](0),
-                describedByMeta: "",
-                suite: BUILD_SCRIPT_HARNESS_SUITE,
-                creationCode: type(MockDeployableV2).creationCode,
-                storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode),
-                storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
-                storedRuntimeCode: type(MockDeployableV2).runtimeCode,
-                artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
-                dependencies: new DeployDependency[](0),
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData()
-            }),
-            unanchorableReason: ""
+        DeploySuite[] memory candidates = new DeploySuite[](1);
+        candidates[0] = DeploySuite({
+            networks: new string[](0),
+            describedByMeta: "",
+            suite: BUILD_SCRIPT_HARNESS_SUITE,
+            creationCode: type(MockDeployableV2).creationCode,
+            storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode),
+            storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
+            storedRuntimeCode: type(MockDeployableV2).runtimeCode,
+            artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
+            dependencies: new DeployDependency[](0),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData()
         });
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        LibRainDeployDeclaration.addReleased(d, candidates);
         return d;
     }
 

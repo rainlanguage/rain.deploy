@@ -168,7 +168,7 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
     {
         DeployDeclaration memory d = declaration();
         bytes32 declarationBefore = declarationHash(d);
-        DeployCandidate[] memory candidates = checkedCandidateSuites(d);
+        DeploySuite[] memory candidates = checkedCandidateSuites(d);
         assertEq(keccak256(abi.encode(candidates)), keccak256(abi.encode(d.candidates)));
 
         candidates[0].snapshot.networks[0] = LibRainDeploy.BASE;
@@ -207,15 +207,15 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
     function testAddCandidatesLeavesTheCallersSnapshotsUnfilledAndUnshared() external pure {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: zoltuRelease(), unanchorableReason: ""});
+        DeploySuite[] memory candidates = new DeploySuite[](2);
+        candidates[0] = zoltuRelease();
         candidates[0].snapshot.networks = new string[](0);
-        candidates[1] = DeployCandidate({snapshot: zoltuRelease(), unanchorableReason: ""});
+        candidates[1] = zoltuRelease();
         string[] memory explicitNetworks = candidates[1].snapshot.networks;
         string memory explicitFirst = explicitNetworks[0];
-        DeployCandidate[] memory heldCandidates = d.candidates;
+        DeploySuite[] memory heldCandidates = d.candidates;
 
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        LibRainDeployDeclaration.addReleased(d, candidates);
 
         assertEq(candidates[0].snapshot.networks.length, 0);
         assertEq(d.candidates[0].snapshot.networks, d.networks);

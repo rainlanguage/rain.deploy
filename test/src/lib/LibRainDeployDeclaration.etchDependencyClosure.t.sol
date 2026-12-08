@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DependencyRuntimeCodeMismatch,
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -72,9 +71,9 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
             ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(type(MockBoundOwner).runtimeCode)});
         d.released = new DeploySuite[](1);
         d.released[0] = released;
-        d.candidates = new DeployCandidate[](2);
-        d.candidates[0] = DeployCandidate({snapshot: a, unanchorableReason: ""});
-        d.candidates[1] = DeployCandidate({snapshot: b, unanchorableReason: ""});
+        d.candidates = new DeploySuite[](2);
+        d.candidates[0] = a;
+        d.candidates[1] = b;
         return d;
     }
 

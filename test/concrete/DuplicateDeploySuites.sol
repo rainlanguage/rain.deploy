@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {
-    DeployCandidate,
     DeployDependency,
     DeployDeclaration,
     DeploySuite,
@@ -29,7 +28,7 @@ contract DuplicateDeploySuites is ExternalDeploySuites {
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.addReleased(d, declaredReleased());
-        LibRainDeployDeclaration.addCandidates(d, declaredCandidates());
+        LibRainDeployDeclaration.addReleased(d, moreReleased());
         return d;
     }
 
@@ -56,9 +55,9 @@ contract DuplicateDeploySuites is ExternalDeploySuites {
         return suites;
     }
 
-    function declaredCandidates() internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({snapshot: collidingSuite(), unanchorableReason: ""});
+    function moreReleased() internal pure returns (DeploySuite[] memory) {
+        DeploySuite[] memory candidates = new DeploySuite[](1);
+        candidates[0] = collidingSuite();
         return candidates;
     }
 }

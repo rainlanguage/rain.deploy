@@ -17,9 +17,9 @@ contract PerChainCodeDeploy is PerChainCodeDeploySuites, ExternalDeployBroadcast
         LibRainDeployDeclaration.extend(d);
         LibRainDeployDeclaration.setNetworks(d, perChainCodeNetworks());
         LibMockCreate2Mechanism.extend(d);
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({snapshot: perChainCodeSuite(perChainCodeChainIds()), unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        DeploySuite[] memory candidates = new DeploySuite[](1);
+        candidates[0] = perChainCodeSuite(perChainCodeChainIds());
+        LibRainDeployDeclaration.addReleased(d, candidates);
         return d;
     }
 

@@ -14,7 +14,6 @@ import {
     RetiredContract
 } from "../../../src/abstract/BuildScript.sol";
 import {
-    DeployCandidate,
     DeployDependency,
     DeploySuite,
     DuplicateDeploySuite,
@@ -50,7 +49,7 @@ contract BuildScriptGeneratedContractsTest is Test {
 
     function anchored(string memory key, string memory name) internal pure returns (DeployCandidate memory) {
         return
-            DeployCandidate({snapshot: suite(key, string.concat("src/", name, ".sol:", name)), unanchorableReason: ""});
+            suite(key, string.concat("src/", name, ".sol:", name));
     }
 
     function unanchorable(string memory key) internal pure returns (DeployCandidate memory) {
@@ -69,14 +68,14 @@ contract BuildScriptGeneratedContractsTest is Test {
         return RetiredContract({contractName: name, template: suite(string.concat("retired-", name), "src/R.sol:R")});
     }
 
-    function one(DeployCandidate memory a) internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory list = new DeployCandidate[](1);
+    function one(DeployCandidate memory a) internal pure returns (DeploySuite[] memory) {
+        DeploySuite[] memory list = new DeploySuite[](1);
         list[0] = a;
         return list;
     }
 
-    function two(DeployCandidate memory a, DeployCandidate memory b) internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory list = new DeployCandidate[](2);
+    function two(DeployCandidate memory a, DeployCandidate memory b) internal pure returns (DeploySuite[] memory) {
+        DeploySuite[] memory list = new DeploySuite[](2);
         list[0] = a;
         list[1] = b;
         return list;
@@ -104,7 +103,7 @@ contract BuildScriptGeneratedContractsTest is Test {
     }
 
     function harnessDeclaring(
-        DeployCandidate[] memory candidates,
+        DeploySuite[] memory candidates,
         GeneratedContract[] memory generatedList,
         RetiredContract[] memory retiredList
     ) internal returns (GeneratedContractsBuildScriptHarness) {
@@ -281,7 +280,7 @@ contract BuildScriptGeneratedContractsTest is Test {
 
     function testRefusesADeclarationWithNoCandidates() external {
         GeneratedContractsBuildScriptHarness harness =
-            harnessDeclaring(new DeployCandidate[](0), new GeneratedContract[](0), noRetired());
+            harnessDeclaring(new DeploySuite[](0), new GeneratedContract[](0), noRetired());
         vm.expectRevert(abi.encodeWithSelector(NoDeployCandidates.selector));
         harness.externalSnapshotContractNames();
     }

@@ -5,32 +5,17 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 
 import {
-    CandidateSourceCompiles,
-    CandidateSourceMismatch,
-    DeployCandidate,
     DeploySuite,
     DuplicateDeploySuite,
     InvalidDeploySuiteKey,
-    NoDeployCandidates,
-    UnknownDeploymentSuite,
-    UnqualifiedCandidateArtifactPath
+    UnknownDeploymentSuite
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {ExampleDeploy} from "../../concrete/ExampleDeploy.sol";
-import {CollidingCandidateDeploySuites} from "../../concrete/CollidingCandidateDeploySuites.sol";
 import {DuplicateDeploySuites} from "../../concrete/DuplicateDeploySuites.sol";
 import {EmptyKeyDeploySuites} from "../../concrete/EmptyKeyDeploySuites.sol";
-import {MisanchoredDeploy} from "../../concrete/MisanchoredDeploy.sol";
-import {NoCandidateDeploySuites} from "../../concrete/NoCandidateDeploySuites.sol";
 import {SameLengthKeyDeploySuites} from "../../concrete/SameLengthKeyDeploySuites.sol";
 import {SeparatorKeyDeploySuites} from "../../concrete/SeparatorKeyDeploySuites.sol";
 import {ShortestKeyDeploySuites} from "../../concrete/ShortestKeyDeploySuites.sol";
-import {UnanchorableDeploy, ASSEMBLED_CREATION_CODE} from "../../concrete/UnanchorableDeploy.sol";
-import {UnanchorableWithArtifactDeploySuites} from "../../concrete/UnanchorableWithArtifactDeploySuites.sol";
-import {UnanchorableWithStaleArtifactDeploySuites} from "../../concrete/UnanchorableWithStaleArtifactDeploySuites.sol";
-import {EmptyArtifactPathDeploySuites} from "../../concrete/EmptyArtifactPathDeploySuites.sol";
-import {UnqualifiedArtifactPathDeploySuites} from "../../concrete/UnqualifiedArtifactPathDeploySuites.sol";
-import {VersionQualifiedArtifactPathDeploySuites} from "../../concrete/VersionQualifiedArtifactPathDeploySuites.sol";
-import {MockDeployable} from "../../concrete/MockDeployable.sol";
 import {MockDeployableV2} from "../../concrete/MockDeployableV2.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 
@@ -51,18 +36,18 @@ contract RainDeploySuitesBaseTest is Test {
         sSuites = new ExampleDeploy();
     }
 
-    /// The registry MUST be the released suites followed by the candidates, in
+    /// The registry MUST be the released suites, in
     /// declaration order. Both sides of the repo read this one array, which is
     /// what makes deploying one thing and verifying another unrepresentable
     /// rather than merely unlikely.
-    function testAllSuitesIsReleasedThenCandidates() external view {
+    function testAllSuitesIsTheReleasedSuitesInOrder() external view {
         DeploySuite[] memory suites = sSuites.externalAllSuites();
 
         assertEq(suites.length, 4);
         assertEq(suites[0].suite, "config-registry@0_0_1");
         assertEq(suites[1].suite, "second-address");
-        assertEq(suites[2].suite, "config-registry-candidate");
-        assertEq(suites[3].suite, "second-address-candidate");
+        assertEq(suites[2].suite, "config-registry@0_0_2");
+        assertEq(suites[3].suite, "second-address@0_0_2");
     }
 
     /// Every declared key MUST select its own suite. A deploy is dispatched per
@@ -85,11 +70,11 @@ contract RainDeploySuitesBaseTest is Test {
     /// thing that distinguishes them.
     function testSuitesSharingCreationCodeSelectApart() external view {
         DeploySuite memory released = sSuites.externalSuiteByName("config-registry@0_0_1");
-        DeploySuite memory candidate = sSuites.externalSuiteByName("config-registry-candidate");
+        DeploySuite memory rereleased = sSuites.externalSuiteByName("config-registry@0_0_2");
 
-        assertEq(keccak256(released.creationCode), keccak256(candidate.creationCode));
-        assertEq(released.storedDeployedAddress, candidate.storedDeployedAddress);
-        assertNotEq(keccak256(bytes(released.suite)), keccak256(bytes(candidate.suite)));
+        assertEq(keccak256(released.creationCode), keccak256(rereleased.creationCode));
+        assertEq(released.storedDeployedAddress, rereleased.storedDeployedAddress);
+        assertNotEq(keccak256(bytes(released.suite)), keccak256(bytes(rereleased.suite)));
     }
 
     /// An unknown key MUST fail naming EVERY valid key. Not one hardcoded
@@ -100,7 +85,7 @@ contract RainDeploySuitesBaseTest is Test {
             abi.encodeWithSelector(
                 UnknownDeploymentSuite.selector,
                 "mock-deployable",
-                "config-registry@0_0_1, second-address, config-registry-candidate, second-address-candidate"
+                "config-registry@0_0_1, second-address, config-registry@0_0_2, second-address@0_0_2"
             )
         );
         sSuites.externalSuiteByName("mock-deployable");
@@ -133,7 +118,7 @@ contract RainDeploySuitesBaseTest is Test {
             abi.encodeWithSelector(
                 UnknownDeploymentSuite.selector,
                 "",
-                "config-registry@0_0_1, second-address, config-registry-candidate, second-address-candidate"
+                "config-registry@0_0_1, second-address, config-registry@0_0_2, second-address@0_0_2"
             )
         );
         sSuites.externalSuiteByName("");
@@ -152,13 +137,13 @@ contract RainDeploySuitesBaseTest is Test {
     ///
     /// Refused where the key rules already are rather than at the substitution,
     /// so the guarantee holds for every `suiteByName` caller and not only for
-    /// `run()` — the argument `NoDeployCandidates` is already made of. It is
+    /// `run()`. It is
     /// the key ALPHABET that refuses it, which admits no key of no bytes; a
     /// length check beside that alphabet would be a second rule for one
     /// property, and the two could disagree.
     ///
     /// The reported index is asserted, not just the refusal. It is 1, the
-    /// CANDIDATE, behind a released suite that is keyed properly: a check that
+    /// second suite, behind one that is keyed properly: a check that
     /// looked only at the head of the registry would answer this declaration as
     /// if nothing were wrong, and with the key empty the position is the only
     /// thing that can name which entry is at fault.
@@ -172,7 +157,7 @@ contract RainDeploySuitesBaseTest is Test {
         empty.externalSuiteNames();
 
         // The selection an unset `DEPLOYMENT_SUITE` makes. Without the refusal
-        // this returns the candidate — `MockDeployableV2`, a real deployable
+        // this returns the second suite — `MockDeployableV2`, a real deployable
         // entry — rather than reporting the valid set.
         vm.expectRevert(abi.encodeWithSelector(InvalidDeploySuiteKey.selector, 1, ""));
         empty.externalSuiteByName("");
@@ -206,16 +191,16 @@ contract RainDeploySuitesBaseTest is Test {
         DeploySuite memory released = shortest.externalSuiteByName("a");
         assertEq(released.artifactPath, "src/concrete/ConfigRegistry.sol:ConfigRegistry");
 
-        DeploySuite memory candidate = shortest.externalSuiteByName("z");
-        assertEq(candidate.artifactPath, "test/concrete/MockDeployableV2.sol:MockDeployableV2");
-        assertEq(candidate.storedDeployedAddress, LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode));
+        DeploySuite memory second = shortest.externalSuiteByName("z");
+        assertEq(second.artifactPath, "test/concrete/MockDeployableV2.sol:MockDeployableV2");
+        assertEq(second.storedDeployedAddress, LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode));
     }
 
     /// The reported key list MUST be exactly the registry, in order.
     function testSuiteNamesIsTheRegistry() external view {
         assertEq(
             sSuites.externalSuiteNames(),
-            "config-registry@0_0_1, second-address, config-registry-candidate, second-address-candidate"
+            "config-registry@0_0_1, second-address, config-registry@0_0_2, second-address@0_0_2"
         );
     }
 
@@ -231,212 +216,6 @@ contract RainDeploySuitesBaseTest is Test {
 
         vm.expectRevert(abi.encodeWithSelector(DuplicateDeploySuite.selector, "collides"));
         duplicates.externalSuiteByName("collides");
-    }
-
-    /// Two CANDIDATES under one key MUST fail exactly as a release colliding
-    /// with a candidate does. The uniqueness rule is about the registry, not
-    /// about which side of it an entry came from, and this is the collision
-    /// that only becomes representable once the candidate side is a list.
-    function testDuplicateCandidateKeyReverts() external {
-        CollidingCandidateDeploySuites candidates = new CollidingCandidateDeploySuites();
-
-        vm.expectRevert(abi.encodeWithSelector(DuplicateDeploySuite.selector, "collides"));
-        candidates.externalAllSuites();
-
-        vm.expectRevert(abi.encodeWithSelector(DuplicateDeploySuite.selector, "collides"));
-        candidates.externalSuiteByName("collides");
-
-        vm.expectRevert(abi.encodeWithSelector(DuplicateDeploySuite.selector, "collides"));
-        candidates.externalSuiteNames();
-    }
-
-    /// A declaration with NO candidate MUST be refused on every read.
-    ///
-    /// An empty candidate list reads as a repo with nothing left to declare and
-    /// is a repo whose source anchor — the only check that catches a snapshot
-    /// of the wrong contract — has been handed nothing to run over. It is
-    /// refused rather than tolerated, and refused on EVERY reader, because a
-    /// reader that answers from an empty declaration is a reader through which
-    /// the whole registry can be empty and green.
-    function testNoCandidateReverts() external {
-        NoCandidateDeploySuites none = new NoCandidateDeploySuites();
-
-        vm.expectRevert(abi.encodeWithSelector(NoDeployCandidates.selector));
-        none.externalAllSuites();
-
-        vm.expectRevert(abi.encodeWithSelector(NoDeployCandidates.selector));
-        none.externalSuiteNames();
-
-        // Refused BEFORE the key is even looked for: an empty declaration
-        // cannot answer "no such suite" either, because it has no valid set to
-        // report and the answer would send the reader after a typo.
-        vm.expectRevert(abi.encodeWithSelector(NoDeployCandidates.selector));
-        none.externalSuiteByName("config-registry@0_0_1");
-
-        // And at the source of the refusal itself, which is what the
-        // source-anchored check reads through — a loop over an empty list
-        // passes, so that check cannot be the thing that catches this.
-        vm.expectRevert(abi.encodeWithSelector(NoDeployCandidates.selector));
-        none.externalCheckedCandidateSuites();
-
-        // Including through the anchor itself, which the BROADCAST runs. An
-        // empty declaration that reached it would be a deploy whose only
-        // wrong-contract check ran over nothing and passed.
-        vm.expectRevert(abi.encodeWithSelector(NoDeployCandidates.selector));
-        none.externalCheckCandidatesAnchoredToSource();
-    }
-
-    /// The refusal MUST be discriminating: a declaration that DOES name a
-    /// candidate answers every reader rather than reverting, so the test above
-    /// is about emptiness and not about the fixture.
-    function testCandidatesPresentAnswers() external view {
-        assertEq(sSuites.externalCheckedCandidateSuites().length, 2);
-        sSuites.externalCheckCandidatesAnchoredToSource();
-    }
-
-    /// A candidate naming its contract by BARE name MUST be refused, on every
-    /// reader, naming which candidate.
-    ///
-    /// The bare name here RESOLVES, and to exactly the contract the snapshot
-    /// records — asserted below rather than assumed — so with the refusal
-    /// deleted the anchor passes this declaration green. `vm.getCode` answers a
-    /// name matching several with whichever artifact comes first and never
-    /// reports that there were several, so the day a second contract of this
-    /// name exists the candidate is anchored to whichever wins, with nothing
-    /// anywhere saying which.
-    ///
-    /// The index is asserted, not just the refusal. It is 1, the second
-    /// candidate, behind one spelled properly: a refusal reporting a fixed
-    /// position would still pass a test that only asked whether it reverted.
-    function testUnqualifiedCandidateArtifactPathReverts() external {
-        UnqualifiedArtifactPathDeploySuites unqualified = new UnqualifiedArtifactPathDeploySuites();
-
-        assertEq(keccak256(vm.getCode("MockDeployableV2")), keccak256(type(MockDeployableV2).creationCode));
-
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, "MockDeployableV2"));
-        unqualified.externalCheckedCandidateSuites();
-
-        // The reader the BROADCAST runs, and the one check that catches a
-        // snapshot of the wrong contract.
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, "MockDeployableV2"));
-        unqualified.externalCheckCandidatesAnchoredToSource();
-
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, "MockDeployableV2"));
-        unqualified.externalAllSuites();
-
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, "MockDeployableV2"));
-        unqualified.externalSuiteNames();
-
-        // And the key this declaration DOES spell properly: one bad path makes
-        // the whole registry unreadable rather than leaving the sibling entry
-        // quietly selectable.
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, "MockDeployableV2"));
-        unqualified.externalSuiteByName("qualified-candidate");
-    }
-
-    /// The EMPTY artifact path MUST be refused too, on every reader.
-    function testEmptyCandidateArtifactPathReverts() external {
-        EmptyArtifactPathDeploySuites emptyPath = new EmptyArtifactPathDeploySuites();
-
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, ""));
-        emptyPath.externalCheckedCandidateSuites();
-
-        // The reader the BROADCAST runs, and the one check that catches a
-        // snapshot of the wrong contract.
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, ""));
-        emptyPath.externalCheckCandidatesAnchoredToSource();
-
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, ""));
-        emptyPath.externalAllSuites();
-
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, ""));
-        emptyPath.externalSuiteNames();
-
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, ""));
-        emptyPath.externalSuiteByName("qualified-candidate");
-    }
-
-    /// A colon is not a file. forge reads `Name:0.8.25` as a contract name plus
-    /// a compiler version, so this form resolves exactly as the bare name does
-    /// and carries the same ambiguity.
-    function testVersionQualifiedCandidateArtifactPathReverts() external {
-        VersionQualifiedArtifactPathDeploySuites versioned = new VersionQualifiedArtifactPathDeploySuites();
-
-        assertEq(keccak256(vm.getCode("MockDeployableV2:0.8.25")), keccak256(type(MockDeployableV2).creationCode));
-
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, "MockDeployableV2:0.8.25"));
-        versioned.externalCheckedCandidateSuites();
-
-        vm.expectRevert(abi.encodeWithSelector(UnqualifiedCandidateArtifactPath.selector, 1, "MockDeployableV2:0.8.25"));
-        versioned.externalCheckCandidatesAnchoredToSource();
-    }
-
-    function testCandidateThatNamesAnotherContractIsRefused() external {
-        MisanchoredDeploy misanchored = new MisanchoredDeploy();
-
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                CandidateSourceMismatch.selector,
-                "misanchored-candidate",
-                keccak256(type(MockDeployableV2).creationCode),
-                keccak256(type(MockDeployable).creationCode)
-            )
-        );
-        misanchored.externalCheckCandidatesAnchoredToSource();
-    }
-
-    /// The anchor passes over a candidate declaring a reason, for a qualified
-    /// path naming no file, and the entries stay keyed, listed and selectable.
-    function testUnanchorableCandidateIsAnchoredByNothing() external {
-        UnanchorableDeploy unanchorable = new UnanchorableDeploy();
-
-        unanchorable.externalCheckCandidatesAnchoredToSource();
-
-        DeployCandidate[] memory candidates = unanchorable.externalCheckedCandidateSuites();
-        assertEq(candidates.length, 3);
-        assertEq(candidates[0].unanchorableReason, "");
-        assertGt(bytes(candidates[1].unanchorableReason).length, 0);
-        assertEq(candidates[1].snapshot.artifactPath, "test/concrete/VendoredDeployable.sol:VendoredDeployable");
-        assertGt(bytes(candidates[2].unanchorableReason).length, 0);
-        assertEq(candidates[2].snapshot.artifactPath, "test/concrete/AssembledTables.sol:AssembledTables");
-
-        assertEq(unanchorable.externalSuiteNames(), "compiled-candidate, vendored-candidate, generated-candidate");
-        assertEq(
-            unanchorable.externalSuiteByName("generated-candidate").storedDeployedAddress,
-            LibRainDeploy.zoltuAddress(ASSEMBLED_CREATION_CODE)
-        );
-    }
-
-    /// A reason declared over a contract that compiles is refused, naming the
-    /// candidate and the path. It is second in the list, so this also pins that
-    /// the loop passes over an exemption rather than stopping at it.
-    function testUnanchorableCandidateThatCompilesIsRefused() external {
-        UnanchorableWithArtifactDeploySuites compiled = new UnanchorableWithArtifactDeploySuites();
-
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                CandidateSourceCompiles.selector,
-                "current-source-candidate",
-                "test/concrete/MockDeployableV2.sol:MockDeployableV2"
-            )
-        );
-        compiled.externalCheckCandidatesAnchoredToSource();
-    }
-
-    /// Over a stale snapshot of a contract that compiles, the refusal is
-    /// `CandidateSourceCompiles`, not `CandidateSourceMismatch` — so the claim
-    /// is refused on its own terms rather than caught by the comparison.
-    function testUnanchorableCandidateOverAStaleSnapshotIsRefused() external {
-        UnanchorableWithStaleArtifactDeploySuites stale = new UnanchorableWithStaleArtifactDeploySuites();
-
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                CandidateSourceCompiles.selector,
-                "stale-source-candidate",
-                "test/concrete/MockDeployable.sol:MockDeployable"
-            )
-        );
-        stale.externalCheckCandidatesAnchoredToSource();
     }
 
     /// A key is the whole string, not its length. Two DIFFERENT keys of the
@@ -489,10 +268,6 @@ contract RainDeploySuitesBaseTest is Test {
     /// declaration is refused rather than rendered, because a list that reads
     /// back as a different set than the one it names is the hardcoded string
     /// this registry replaces, spelled differently.
-    ///
-    /// The offending key is the RELEASED one here and the CANDIDATE in
-    /// `testEmptySuiteKeyReverts`, so between them a check that ran over either
-    /// side of the registry alone is caught.
     function testSeparatorKeyIsRefused() external {
         SeparatorKeyDeploySuites separated = new SeparatorKeyDeploySuites();
 

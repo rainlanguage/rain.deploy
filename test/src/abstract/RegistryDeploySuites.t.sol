@@ -51,7 +51,7 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
     /// code — and it fails at dispatch, per network, after the fork, where
     /// nothing in this suite is watching.
     function testCandidatesDeclareNoDependencies() external view {
-        DeployCandidate[] memory candidates = checkedCandidateSuites(declaration());
+        DeploySuite[] memory candidates = checkedCandidateSuites(declaration());
         for (uint256 i = 0; i < candidates.length; i++) {
             assertEq(
                 candidates[i].snapshot.dependencies.length,
@@ -300,7 +300,7 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
     /// release missing from the options cannot be deployed to a network added
     /// after it was cut.
     function testEverySuiteKeyIsADispatchOption() external view {
-        DeployCandidate[] memory candidates = declaration().candidates;
+        DeploySuite[] memory candidates = declaration().candidates;
         assertEq(candidates.length, 2);
         assertEq(candidates[0].snapshot.suite, "config-registry");
         assertEq(candidates[1].snapshot.suite, "migration-registry");

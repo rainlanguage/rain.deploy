@@ -3,7 +3,6 @@
 pragma solidity =0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -39,10 +38,10 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
         LibMockCreate2Mechanism.extend(d);
         DeploySuite memory dependent = mockSingleSuite(DEPENDENT_SUITE);
         dependent.dependencies = dependencies;
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: perChainCodeSuite(perChainCodeChainIds()), unanchorableReason: ""});
-        candidates[1] = DeployCandidate({snapshot: dependent, unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        DeploySuite[] memory candidates = new DeploySuite[](2);
+        candidates[0] = perChainCodeSuite(perChainCodeChainIds());
+        candidates[1] = dependent;
+        LibRainDeployDeclaration.addReleased(d, candidates);
         return d;
     }
 

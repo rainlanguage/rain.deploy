@@ -58,10 +58,10 @@ contract LibDeploySuiteCopyTest is Test {
     }
 
     function testCopyCandidatesCarriesEveryCandidate() external pure {
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: suiteWith(hex"06"), unanchorableReason: ""});
+        DeploySuite[] memory candidates = new DeploySuite[](2);
+        candidates[0] = suiteWith(hex"06");
         candidates[1] = DeployCandidate({snapshot: suiteWith(hex"07"), unanchorableReason: "reason"});
-        DeployCandidate[] memory copied = LibDeploySuiteCopy.copy(candidates);
+        DeploySuite[] memory copied = LibDeploySuiteCopy.copy(candidates);
         assertEq(abi.encode(copied), abi.encode(candidates), "candidates");
         copied[1].snapshot.dependencies[0].deployedAddress = address(0xBEEF);
         assertEq(candidates[1].snapshot.dependencies[0].deployedAddress, address(0xD0), "original");
@@ -69,14 +69,14 @@ contract LibDeploySuiteCopyTest is Test {
 
     function addCandidatesAllocation(uint256 codeLength) internal pure returns (uint256) {
         bytes memory code = new bytes(codeLength);
-        DeployCandidate[] memory candidates = new DeployCandidate[](50);
+        DeploySuite[] memory candidates = new DeploySuite[](50);
         for (uint256 i = 0; i < candidates.length; i++) {
-            candidates[i] = DeployCandidate({snapshot: suiteWith(code), unanchorableReason: ""});
+            candidates[i] = suiteWith(code);
         }
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         uint256 start = freePointer();
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        LibRainDeployDeclaration.addReleased(d, candidates);
         return freePointer() - start;
     }
 

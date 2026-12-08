@@ -4,7 +4,6 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeployMechanismHandler,
@@ -183,11 +182,11 @@ contract LibRainDeployDeclarationTest is Test {
     function testAddCandidatesFillsUnsetNetworksWithAFreshCopy() external pure {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.setNetworks(d, twoNetworks());
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: suiteNamed("a", new string[](0)), unanchorableReason: ""});
+        DeploySuite[] memory candidates = new DeploySuite[](2);
+        candidates[0] = suiteNamed("a", new string[](0));
         string[] memory own = oneNetwork("gamma");
         candidates[1] = DeployCandidate({snapshot: suiteNamed("b", own), unanchorableReason: "why"});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        LibRainDeployDeclaration.addReleased(d, candidates);
 
         assertEq(d.candidates.length, 2);
         assertEq(d.candidates[0].snapshot.suite, "a");
@@ -206,12 +205,12 @@ contract LibRainDeployDeclarationTest is Test {
     function testAddCandidatesAppendsInOrder() external pure {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.setNetworks(d, twoNetworks());
-        DeployCandidate[] memory first = new DeployCandidate[](1);
-        first[0] = DeployCandidate({snapshot: suiteNamed("a", new string[](0)), unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, first);
-        DeployCandidate[] memory second = new DeployCandidate[](1);
-        second[0] = DeployCandidate({snapshot: suiteNamed("b", new string[](0)), unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, second);
+        DeploySuite[] memory first = new DeploySuite[](1);
+        first[0] = suiteNamed("a", new string[](0));
+        LibRainDeployDeclaration.addReleased(d, first);
+        DeploySuite[] memory second = new DeploySuite[](1);
+        second[0] = suiteNamed("b", new string[](0));
+        LibRainDeployDeclaration.addReleased(d, second);
 
         assertEq(d.candidates.length, 2);
         assertEq(d.candidates[0].snapshot.suite, "a");

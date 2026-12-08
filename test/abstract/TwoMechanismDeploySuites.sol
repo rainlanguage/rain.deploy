@@ -3,7 +3,6 @@
 pragma solidity ^0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -77,9 +76,9 @@ abstract contract TwoMechanismDeploySuites is RainDeploySuitesBase {
     /// Adds `create2Candidate()` and `saltCandidate()` to `d`.
     /// @param d The declaration, mutated.
     function addTwoMechanismCandidates(DeployDeclaration memory d) internal pure {
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: create2Candidate(), unanchorableReason: ""});
-        candidates[1] = DeployCandidate({snapshot: saltCandidate(), unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        DeploySuite[] memory candidates = new DeploySuite[](2);
+        candidates[0] = create2Candidate();
+        candidates[1] = saltCandidate();
+        LibRainDeployDeclaration.addReleased(d, candidates);
     }
 }

@@ -6,7 +6,6 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeployMechanismHandler,
@@ -85,8 +84,7 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         LibRainDeployDeclaration.addMechanism(d, closureSnapshotMechanism());
         d.released = new DeploySuite[](1);
         d.released[0] = suiteAt("a@0_0_1", A, new DeployDependency[](0));
-        d.candidates = new DeployCandidate[](2);
-        d.candidates[0] = DeployCandidate({
+        d.candidates = new DeploySuite[](2);
             snapshot: suiteAt("b", B, deps(placedAt(A), type(MockDeployable).runtimeCode)), unanchorableReason: ""
         });
         d.candidates[1] = DeployCandidate({

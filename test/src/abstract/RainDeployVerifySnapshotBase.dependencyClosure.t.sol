@@ -3,7 +3,6 @@
 pragma solidity =0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -53,7 +52,7 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(EXTERNAL_CODE)});
         d.released = new DeploySuite[](released);
-        d.candidates = new DeployCandidate[](candidates);
+        d.candidates = new DeploySuite[](candidates);
         DeployDependency memory previous = DeployDependency({deployedAddress: EXTERNAL, runtimeCode: EXTERNAL_CODE});
         for (uint256 i = 0; i < released + candidates; i++) {
             bytes memory data = bytes.concat(abi.encode(i), new bytes(size));
@@ -72,7 +71,7 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
             if (i < released) {
                 d.released[i] = suite;
             } else {
-                d.candidates[i - released] = DeployCandidate({snapshot: suite, unanchorableReason: ""});
+                d.candidates[i - released] = suite;
             }
         }
         return d;

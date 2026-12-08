@@ -3,7 +3,6 @@
 pragma solidity ^0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -85,10 +84,10 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
         return suites;
     }
 
-    function reachingCandidates() internal view returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: leafSuite("mock-deployable"), unanchorableReason: ""});
-        candidates[1] = DeployCandidate({snapshot: reachingSuite("mock-reaching-deployable"), unanchorableReason: ""});
+    function reachingCandidates() internal view returns (DeploySuite[] memory) {
+        DeploySuite[] memory candidates = new DeploySuite[](2);
+        candidates[0] = leafSuite("mock-deployable");
+        candidates[1] = reachingSuite("mock-reaching-deployable");
 
         DeploySuite memory leaf = candidates[0].snapshot;
         DeploySuite memory reaching = candidates[1].snapshot;

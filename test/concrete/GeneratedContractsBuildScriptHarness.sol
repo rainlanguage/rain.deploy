@@ -29,7 +29,7 @@ contract GeneratedContractsBuildScriptHarness is BuildScript {
     constructor(string memory root, string memory libDirectory) {
         sRoot = root;
         sLibDir = libDirectory;
-        sCandidates = abi.encode(new DeployCandidate[](0));
+        sCandidates = abi.encode(new DeploySuite[](0));
         sGenerated = abi.encode(new GeneratedContract[](0));
         sRetired = abi.encode(new RetiredContract[](0));
     }
@@ -52,7 +52,7 @@ contract GeneratedContractsBuildScriptHarness is BuildScript {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
-        LibRainDeployDeclaration.addCandidates(d, abi.decode(sCandidates, (DeployCandidate[])));
+        LibRainDeployDeclaration.addReleased(d, abi.decode(sCandidates, (DeploySuite[])));
         return d;
     }
 

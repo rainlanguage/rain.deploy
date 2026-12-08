@@ -3,7 +3,6 @@
 pragma solidity ^0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -25,9 +24,9 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
         DeploySuite[] memory released = new DeploySuite[](1);
         released[0] = siblingSuite();
         LibRainDeployDeclaration.addReleased(d, released);
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({snapshot: dependentSuite(), unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        DeploySuite[] memory candidates = new DeploySuite[](1);
+        candidates[0] = dependentSuite();
+        LibRainDeployDeclaration.addReleased(d, candidates);
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({
             deployedAddress: READ_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
