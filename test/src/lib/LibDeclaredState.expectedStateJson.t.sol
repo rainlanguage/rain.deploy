@@ -8,14 +8,14 @@ import {RoleSetDeclaration} from "../../../src/concrete/kind/RoleSetResourceKind
 import {AllResourceKindsFixture} from "../../abstract/AllResourceKindsFixture.sol";
 
 contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
-    function testExpectedStateJsonParsesChainIdAndEveryResource() external {
+    function testExpectedStateJsonParsesChainIdAndEveryResource() external view {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
         assertTrue(vm.keyExistsJson(json, ".resources[3]"));
         assertFalse(vm.keyExistsJson(json, ".resources[4]"));
     }
 
-    function testExpectedStateJsonResourcesAreObjects() external {
+    function testExpectedStateJsonResourcesAreObjects() external view {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
         for (uint256 i = 0; i < 4; i++) {
             string memory path = string.concat(".resources[", vm.toString(i), "]");
@@ -25,7 +25,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         }
     }
 
-    function testExpectedStateJsonOwnerResourceFields() external {
+    function testExpectedStateJsonOwnerResourceFields() external view {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "vault");
         assertEq(vm.parseJsonString(json, ".resources[0].kind"), "owner");
@@ -33,7 +33,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonAddress(json, ".resources[0].owner"), DECLARED_OWNER);
     }
 
-    function testExpectedStateJsonRoleSetResourceFields() external {
+    function testExpectedStateJsonRoleSetResourceFields() external view {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonString(json, ".resources[1].label"), "token");
         assertEq(vm.parseJsonString(json, ".resources[1].kind"), "role-set");
@@ -46,7 +46,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(parsed[1], MEMBER_B);
     }
 
-    function testExpectedStateJsonRegistryBindingResourceFields() external {
+    function testExpectedStateJsonRegistryBindingResourceFields() external view {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonString(json, ".resources[2].label"), BINDING_NAME);
         assertEq(vm.parseJsonString(json, ".resources[2].kind"), "registry-binding");
@@ -56,7 +56,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonBytes(json, ".resources[2].value"), abi.encode(DECLARED_OWNER));
     }
 
-    function testExpectedStateJsonBeaconImplementationResourceFields() external {
+    function testExpectedStateJsonBeaconImplementationResourceFields() external view {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonString(json, ".resources[3].label"), "vault-beacon");
         assertEq(vm.parseJsonString(json, ".resources[3].kind"), "beacon-implementation");
@@ -64,7 +64,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonAddress(json, ".resources[3].implementation"), declaredImplementation);
     }
 
-    function testExpectedStateJsonLabelWithQuoteRoundTrips() external {
+    function testExpectedStateJsonLabelWithQuoteRoundTrips() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("vault \"main\"");
         string memory json =
@@ -73,7 +73,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonAddress(json, ".resources[0].owner"), DECLARED_OWNER);
     }
 
-    function testExpectedStateJsonLabelThatIsJsonStaysAString() external {
+    function testExpectedStateJsonLabelThatIsJsonStaysAString() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("{\"a\":1}");
         string memory json =
@@ -81,7 +81,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "{\"a\":1}");
     }
 
-    function testExpectedStateJsonNumericLabelStaysAString() external {
+    function testExpectedStateJsonNumericLabelStaysAString() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("42");
         string memory json =
@@ -89,7 +89,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "42");
     }
 
-    function testExpectedStateJsonNumericRoleNameStaysAString() external {
+    function testExpectedStateJsonNumericRoleNameStaysAString() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = roleSetKind.resource(
             "token",
@@ -100,7 +100,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonString(json, ".resources[0].role"), "42");
     }
 
-    function testExpectedStateJsonNoResourcesIsEmptyArray() external {
+    function testExpectedStateJsonNoResourcesIsEmptyArray() external view {
         string memory json =
             LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: new Resource[](0)}));
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);

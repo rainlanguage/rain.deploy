@@ -14,8 +14,8 @@ contract LibDeclaredStatePlanTest is Test {
         kind = new MockPlannedCallsResourceKind();
     }
 
-    function externalPlan(DeclaredState memory state) external view returns (PlannedCall[] memory) {
-        return LibDeclaredState.plan(state);
+    function externalPlan(DeclaredState memory declared) external view returns (PlannedCall[] memory) {
+        return LibDeclaredState.plan(declared);
     }
 
     function call(CallOrdering ordering, uint160 id) internal pure returns (PlannedCall memory) {
@@ -149,8 +149,8 @@ contract LibDeclaredStatePlanTest is Test {
             )
         );
         uint160[] memory ids = new uint160[](6);
-        for (uint256 i = 0; i < 6; i++) {
-            ids[i] = uint160(i + 1);
+        for (uint160 i = 0; i < 6; i++) {
+            ids[i] = i + 1;
         }
         PlannedCall[] memory planned = this.externalPlan(declared);
         assertIds(planned, ids);
