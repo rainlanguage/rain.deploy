@@ -5,12 +5,13 @@ pragma solidity =0.8.25;
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 
+/// `startBroadcast` was given address zero, which means no broadcast is open.
+error ZeroBroadcaster();
+
 /// @title LocalForkVm
 /// @notice Forks each catalogue alias as the local EVM at its catalogue chain id, or at `sReportedChainId` once set,
 /// copying the storage and etching the code set for a fork each time it is selected, and formats addresses as the
 /// cheatcodes do.
-error ZeroBroadcaster();
-
 contract LocalForkVm {
     /// A storage copy made on selecting a fork.
     /// @param from The account copied.
