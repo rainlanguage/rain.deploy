@@ -5,9 +5,8 @@ pragma solidity =0.8.25;
 import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibConfigRegistryDeploy} from "../../lib/LibConfigRegistryDeploy.sol";
-import {ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
+import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
-import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
 
 struct RegistryBindingDeclaration {
     address authority;
@@ -40,27 +39,20 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
         if (declaration.authority == address(0)) {
             return "zero authority";
         }
-        bytes memory refusal = LibConfigRegistryRegister.bindingError(declaration.binding);
-        if (refusal.length == 0) {
-            return "";
-        }
-        ConfigBinding memory binding = declaration.binding;
-        bytes32 refusalHash = keccak256(refusal);
-        bytes memory nonCanonicalName =
-            abi.encodeWithSelector(LibConfigRegistryRegister.NonCanonicalName.selector, binding.name);
-        if (refusalHash == keccak256(nonCanonicalName)) {
+        BindingRefusal refusal = LibConfigRegistryRegister.bindingRefusal(declaration.binding);
+        if (refusal == BindingRefusal.NonCanonicalName) {
             return "non-canonical name";
         }
-        bytes32 hashed = keccak256(bytes(binding.name));
-        if (refusalHash == keccak256(abi.encodeWithSelector(IConfigRegistryV5.EmptyValue.selector, hashed))) {
+        if (refusal == BindingRefusal.EmptyValue) {
             return "empty value";
         }
-        bytes memory nonCanonicalValue =
-            abi.encodeWithSelector(LibConfigRegistryRegister.NonCanonicalValue.selector, binding.value);
-        if (refusalHash == keccak256(nonCanonicalValue)) {
+        if (refusal == BindingRefusal.NonCanonicalValue) {
             return "non-canonical value";
         }
-        return "empty value type";
+        if (refusal == BindingRefusal.EmptyValueType) {
+            return "empty value type";
+        }
+        return "";
     }
 
     function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
