@@ -7,7 +7,7 @@ import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {DeclaredState, LibDeclaredState, PlannedCall} from "../lib/LibDeclaredState.sol";
 
 abstract contract DeclaredStatePlanScript is Script {
-    function declaredState() internal view virtual returns (DeclaredState memory);
+    function declaredState() internal virtual returns (DeclaredState memory);
 
     function expectedStateDir() internal pure virtual returns (string memory);
 

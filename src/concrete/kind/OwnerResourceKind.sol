@@ -1,35 +1,43 @@
 // SPDX-License-Identifier: LicenseRef-DCL-1.0
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
-pragma solidity ^0.8.25;
+pragma solidity =0.8.25;
 
-import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {CallOrdering, PlannedCall, Resource, ResourceKind} from "./LibDeclaredState.sol";
+import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
 
 struct OwnerDeclaration {
     address target;
     address owner;
 }
 
-library LibOwnerResource {
+contract OwnerResourceKind is IResourceKind, CommonBase {
     function resource(string memory label, OwnerDeclaration memory declaration)
-        internal
-        pure
+        external
+        view
         returns (Resource memory)
     {
-        return Resource({kind: ResourceKind.Owner, label: label, data: abi.encode(declaration)});
+        return Resource({kind: this, label: label, data: abi.encode(declaration)});
+    }
+
+    function name() external pure returns (string memory) {
+        return "owner";
     }
 
     function decode(bytes memory data) internal pure returns (OwnerDeclaration memory) {
         return abi.decode(data, (OwnerDeclaration));
     }
 
-    function observe(OwnerDeclaration memory declaration) internal view returns (address) {
+    function observe(bytes memory data) external view returns (bytes memory) {
+        return abi.encode(observeOwner(decode(data)));
+    }
+
+    function observeOwner(OwnerDeclaration memory declaration) internal view returns (address) {
         return Ownable(declaration.target).owner();
     }
 
-    function check(bytes memory data) internal pure returns (string memory) {
+    function check(bytes memory data) external pure returns (string memory) {
         OwnerDeclaration memory declaration = decode(data);
         if (declaration.target == address(0)) {
             return "zero target";
@@ -40,9 +48,9 @@ library LibOwnerResource {
         return "";
     }
 
-    function plan(string memory label, bytes memory data) internal view returns (PlannedCall[] memory) {
+    function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
         OwnerDeclaration memory declaration = decode(data);
-        if (observe(declaration) == declaration.owner) {
+        if (observeOwner(declaration) == declaration.owner) {
             return new PlannedCall[](0);
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
@@ -51,12 +59,16 @@ library LibOwnerResource {
             timelocked: false,
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),
-            description: describe(label, declaration)
+            description: describeOwner(label, declaration)
         });
         return calls;
     }
 
-    function describe(string memory label, OwnerDeclaration memory declaration)
+    function describe(string memory label, bytes memory data) external pure returns (string memory) {
+        return describeOwner(label, decode(data));
+    }
+
+    function describeOwner(string memory label, OwnerDeclaration memory declaration)
         internal
         pure
         returns (string memory)
@@ -64,10 +76,9 @@ library LibOwnerResource {
         return string.concat("transfer ownership of ", label, " to ", Strings.toHexString(declaration.owner));
     }
 
-    function emitJson(Vm vm, bytes memory data) internal pure returns (string memory) {
+    function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
         OwnerDeclaration memory declaration = decode(data);
-        return string.concat(
-            "\"target\":\"", vm.toString(declaration.target), "\",\"owner\":\"", vm.toString(declaration.owner), "\""
-        );
+        vm.serializeAddress(objectKey, "target", declaration.target);
+        return vm.serializeAddress(objectKey, "owner", declaration.owner);
     }
 }

@@ -1,39 +1,48 @@
 // SPDX-License-Identifier: LicenseRef-DCL-1.0
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
-pragma solidity ^0.8.25;
+pragma solidity =0.8.25;
 
-import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {LibConfigRegistryDeploy} from "./LibConfigRegistryDeploy.sol";
-import {ConfigBinding, LibConfigRegistryRegister} from "./LibConfigRegistryRegister.sol";
-import {CallOrdering, PlannedCall, Resource, ResourceKind} from "./LibDeclaredState.sol";
+import {LibConfigRegistryDeploy} from "../../lib/LibConfigRegistryDeploy.sol";
+import {ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
+import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
 
 struct RegistryBindingDeclaration {
     address authority;
     ConfigBinding binding;
 }
 
-library LibRegistryBindingResource {
-    Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+contract RegistryBindingResourceKind is IResourceKind, CommonBase {
+    function resource(RegistryBindingDeclaration memory declaration) external view returns (Resource memory) {
+        return Resource({kind: this, label: declaration.binding.name, data: abi.encode(declaration)});
+    }
 
-    function resource(RegistryBindingDeclaration memory declaration) internal pure returns (Resource memory) {
-        return Resource({
-            kind: ResourceKind.RegistryBinding, label: declaration.binding.name, data: abi.encode(declaration)
-        });
+    function name() external pure returns (string memory) {
+        return "registry-binding";
     }
 
     function decode(bytes memory data) internal pure returns (RegistryBindingDeclaration memory) {
         return abi.decode(data, (RegistryBindingDeclaration));
     }
 
-    function observe(RegistryBindingDeclaration memory declaration) internal view returns (bytes memory, bytes32) {
+    function observe(bytes memory data) external view returns (bytes memory) {
+        (bytes memory value, bytes32 valueTypeHash) = observeBinding(decode(data));
+        return abi.encode(value, valueTypeHash);
+    }
+
+    function observeBinding(RegistryBindingDeclaration memory declaration)
+        internal
+        view
+        returns (bytes memory, bytes32)
+    {
         (bytes memory value,, bytes32 valueTypeHash) = LibConfigRegistryRegister.currentBinding(
             declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name)
         );
         return (value, valueTypeHash);
     }
 
-    function check(bytes memory data) internal pure returns (string memory) {
+    function check(bytes memory data) external pure returns (string memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
         if (declaration.authority == address(0)) {
             return "zero authority";
@@ -45,9 +54,9 @@ library LibRegistryBindingResource {
         return "";
     }
 
-    function plan(string memory label, bytes memory data) internal view returns (PlannedCall[] memory) {
+    function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
-        (bytes memory bound, bytes32 boundTypeHash) = observe(declaration);
+        (bytes memory bound, bytes32 boundTypeHash) = observeBinding(declaration);
         if (LibConfigRegistryRegister.isBound(bound, boundTypeHash, declaration.binding)) {
             return new PlannedCall[](0);
         }
@@ -59,12 +68,16 @@ library LibRegistryBindingResource {
             data: LibConfigRegistryRegister.registerCalldata(
                 declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name), declaration.binding
             ),
-            description: describe(label, declaration)
+            description: describeBinding(label, declaration)
         });
         return calls;
     }
 
-    function describe(string memory label, RegistryBindingDeclaration memory declaration)
+    function describe(string memory label, bytes memory data) external pure returns (string memory) {
+        return describeBinding(label, decode(data));
+    }
+
+    function describeBinding(string memory label, RegistryBindingDeclaration memory declaration)
         internal
         pure
         returns (string memory)
@@ -77,22 +90,15 @@ library LibRegistryBindingResource {
             " as ",
             declaration.binding.valueType,
             " ",
-            VM.toString(declaration.binding.value)
+            vm.toString(declaration.binding.value)
         );
     }
 
-    function emitJson(Vm vm, bytes memory data) internal pure returns (string memory) {
+    function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
-        return string.concat(
-            "\"authority\":\"",
-            vm.toString(declaration.authority),
-            "\",\"name\":\"",
-            declaration.binding.name,
-            "\",\"valueType\":\"",
-            declaration.binding.valueType,
-            "\",\"value\":\"",
-            vm.toString(declaration.binding.value),
-            "\""
-        );
+        vm.serializeAddress(objectKey, "authority", declaration.authority);
+        vm.serializeString(objectKey, "name", declaration.binding.name);
+        vm.serializeString(objectKey, "valueType", declaration.binding.valueType);
+        return vm.serializeBytes(objectKey, "value", declaration.binding.value);
     }
 }

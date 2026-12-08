@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-DCL-1.0
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
-pragma solidity ^0.8.25;
+pragma solidity =0.8.25;
 
-import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {CallOrdering, PlannedCall, Resource, ResourceKind} from "./LibDeclaredState.sol";
+import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
 
 struct RoleSetDeclaration {
     address target;
@@ -14,20 +14,28 @@ struct RoleSetDeclaration {
     address[] members;
 }
 
-library LibRoleSetResource {
+contract RoleSetResourceKind is IResourceKind, CommonBase {
     function resource(string memory label, RoleSetDeclaration memory declaration)
-        internal
-        pure
+        external
+        view
         returns (Resource memory)
     {
-        return Resource({kind: ResourceKind.RoleSet, label: label, data: abi.encode(declaration)});
+        return Resource({kind: this, label: label, data: abi.encode(declaration)});
+    }
+
+    function name() external pure returns (string memory) {
+        return "role-set";
     }
 
     function decode(bytes memory data) internal pure returns (RoleSetDeclaration memory) {
         return abi.decode(data, (RoleSetDeclaration));
     }
 
-    function observe(RoleSetDeclaration memory declaration) internal view returns (bool[] memory) {
+    function observe(bytes memory data) external view returns (bytes memory) {
+        return abi.encode(observeHeld(decode(data)));
+    }
+
+    function observeHeld(RoleSetDeclaration memory declaration) internal view returns (bool[] memory) {
         bool[] memory held = new bool[](declaration.members.length);
         for (uint256 i = 0; i < declaration.members.length; i++) {
             held[i] = IAccessControl(declaration.target).hasRole(declaration.role, declaration.members[i]);
@@ -35,7 +43,7 @@ library LibRoleSetResource {
         return held;
     }
 
-    function check(bytes memory data) internal pure returns (string memory) {
+    function check(bytes memory data) external pure returns (string memory) {
         RoleSetDeclaration memory declaration = decode(data);
         if (declaration.target == address(0)) {
             return "zero target";
@@ -50,9 +58,9 @@ library LibRoleSetResource {
         return "";
     }
 
-    function plan(string memory label, bytes memory data) internal view returns (PlannedCall[] memory) {
+    function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        bool[] memory held = observe(declaration);
+        bool[] memory held = observeHeld(declaration);
         uint256 missing = 0;
         for (uint256 i = 0; i < held.length; i++) {
             if (!held[i]) missing++;
@@ -66,13 +74,22 @@ library LibRoleSetResource {
                 timelocked: false,
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.grantRole, (declaration.role, declaration.members[i])),
-                description: describe(label, declaration, declaration.members[i])
+                description: describeGrant(label, declaration, declaration.members[i])
             });
         }
         return calls;
     }
 
-    function describe(string memory label, RoleSetDeclaration memory declaration, address member)
+    function describe(string memory label, bytes memory data) external pure returns (string memory) {
+        RoleSetDeclaration memory declaration = decode(data);
+        string memory members = "";
+        for (uint256 i = 0; i < declaration.members.length; i++) {
+            members = string.concat(members, i == 0 ? "" : ", ", Strings.toHexString(declaration.members[i]));
+        }
+        return string.concat(declaration.roleName, " on ", label, " held by [", members, "]");
+    }
+
+    function describeGrant(string memory label, RoleSetDeclaration memory declaration, address member)
         internal
         pure
         returns (string memory)
@@ -80,22 +97,11 @@ library LibRoleSetResource {
         return string.concat("grant ", declaration.roleName, " on ", label, " to ", Strings.toHexString(member));
     }
 
-    function emitJson(Vm vm, bytes memory data) internal pure returns (string memory) {
+    function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        string memory members = "";
-        for (uint256 i = 0; i < declaration.members.length; i++) {
-            members = string.concat(members, i == 0 ? "\"" : ",\"", vm.toString(declaration.members[i]), "\"");
-        }
-        return string.concat(
-            "\"target\":\"",
-            vm.toString(declaration.target),
-            "\",\"role\":\"",
-            declaration.roleName,
-            "\",\"roleHash\":\"",
-            vm.toString(declaration.role),
-            "\",\"members\":[",
-            members,
-            "]"
-        );
+        vm.serializeAddress(objectKey, "target", declaration.target);
+        vm.serializeString(objectKey, "role", declaration.roleName);
+        vm.serializeBytes32(objectKey, "roleHash", declaration.role);
+        return vm.serializeAddress(objectKey, "members", declaration.members);
     }
 }

@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: LicenseRef-DCL-1.0
+// SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
+pragma solidity ^0.8.25;
+
+enum CallOrdering {
+    Init,
+    Upgrade,
+    Bind,
+    Grant,
+    Revoke,
+    Transfer
+}
+
+struct PlannedCall {
+    CallOrdering ordering;
+    bool timelocked;
+    address target;
+    bytes data;
+    string description;
+}
+
+struct Resource {
+    IResourceKind kind;
+    string label;
+    bytes data;
+}
+
+/// Implemented by script-side kind contracts that are never deployed on chain.
+interface IResourceKind {
+    function name() external pure returns (string memory);
+
+    function check(bytes memory data) external view returns (string memory);
+
+    function observe(bytes memory data) external view returns (bytes memory);
+
+    function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory);
+
+    function describe(string memory label, bytes memory data) external view returns (string memory);
+
+    function emitJson(string memory objectKey, bytes memory data) external returns (string memory);
+}
