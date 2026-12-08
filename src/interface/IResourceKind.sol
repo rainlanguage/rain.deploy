@@ -19,6 +19,11 @@ struct PlannedCall {
     string description;
 }
 
+struct Observation {
+    address target;
+    bytes data;
+}
+
 struct Resource {
     IResourceKind kind;
     string label;
@@ -31,9 +36,13 @@ interface IResourceKind {
 
     function check(bytes memory data) external view returns (string memory);
 
-    function observe(bytes memory data) external view returns (bytes memory);
+    function observe(bytes memory data) external view returns (Observation[] memory);
 
-    function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory);
+    /// `results` are the return data of `observe(data)`'s staticcalls, in order.
+    function plan(string memory label, bytes memory data, bytes[] memory results)
+        external
+        view
+        returns (PlannedCall[] memory);
 
     function describe(string memory label, bytes memory data) external view returns (string memory);
 

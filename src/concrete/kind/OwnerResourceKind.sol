@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {CallOrdering, IResourceKind, Observation, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
 
 struct OwnerDeclaration {
     address target;
@@ -28,8 +28,10 @@ contract OwnerResourceKind is IResourceKind {
         return abi.decode(data, (OwnerDeclaration));
     }
 
-    function observe(bytes memory data) external view returns (bytes memory) {
-        return abi.encode(Ownable(decode(data).target).owner());
+    function observe(bytes memory data) external pure returns (Observation[] memory) {
+        Observation[] memory observations = new Observation[](1);
+        observations[0] = Observation({target: decode(data).target, data: abi.encodeCall(Ownable.owner, ())});
+        return observations;
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -43,9 +45,13 @@ contract OwnerResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
+    function plan(string memory label, bytes memory data, bytes[] memory results)
+        external
+        pure
+        returns (PlannedCall[] memory)
+    {
         OwnerDeclaration memory declaration = decode(data);
-        if (abi.decode(this.observe(data), (address)) == declaration.owner) {
+        if (abi.decode(results[0], (address)) == declaration.owner) {
             return new PlannedCall[](0);
         }
         PlannedCall[] memory calls = new PlannedCall[](1);

@@ -3,7 +3,8 @@
 pragma solidity ^0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {CallOrdering, PlannedCall, Resource} from "../interface/IResourceKind.sol";
+import {CallOrdering, Observation, PlannedCall, Resource} from "../interface/IResourceKind.sol";
+import {PreStateCheck} from "../interface/IPreStateChecker.sol";
 
 struct DeclaredState {
     uint256 chainId;
@@ -13,6 +14,42 @@ struct DeclaredState {
 library LibDeclaredState {
     error DeclaredStateWrongChain(uint256 declared, uint256 actual);
     error ResourceCheckFailed(string label, string reason);
+    error ObservationFailed(address target, bytes data, bytes result);
+
+    function observe(Observation[] memory observations) internal view returns (bytes[] memory) {
+        bytes[] memory results = new bytes[](observations.length);
+        for (uint256 i = 0; i < observations.length; i++) {
+            // slither-disable-next-line calls-loop
+            (bool success, bytes memory result) = observations[i].target.staticcall(observations[i].data);
+            if (!success) {
+                revert ObservationFailed(observations[i].target, observations[i].data, result);
+            }
+            results[i] = result;
+        }
+        return results;
+    }
+
+    function preStateChecks(DeclaredState memory state) internal view returns (PreStateCheck[] memory) {
+        Observation[][] memory perResource = new Observation[][](state.resources.length);
+        uint256 total = 0;
+        for (uint256 i = 0; i < state.resources.length; i++) {
+            perResource[i] = state.resources[i].kind.observe(state.resources[i].data);
+            total += perResource[i].length;
+        }
+        PreStateCheck[] memory checks = new PreStateCheck[](total);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < perResource.length; i++) {
+            bytes[] memory results = observe(perResource[i]);
+            for (uint256 j = 0; j < results.length; j++) {
+                checks[cursor++] = PreStateCheck({
+                    target: perResource[i][j].target,
+                    data: perResource[i][j].data,
+                    expectedReturnHash: keccak256(results[j])
+                });
+            }
+        }
+        return checks;
+    }
 
     function plan(DeclaredState memory state) internal view returns (PlannedCall[] memory) {
         if (state.chainId != block.chainid) {
@@ -22,7 +59,9 @@ library LibDeclaredState {
         uint256 total = 0;
         for (uint256 i = 0; i < state.resources.length; i++) {
             check(state.resources[i]);
-            perResource[i] = state.resources[i].kind.plan(state.resources[i].label, state.resources[i].data);
+            Resource memory resource = state.resources[i];
+            perResource[i] =
+                resource.kind.plan(resource.label, resource.data, observe(resource.kind.observe(resource.data)));
             total += perResource[i].length;
         }
         PlannedCall[] memory calls = new PlannedCall[](total);
