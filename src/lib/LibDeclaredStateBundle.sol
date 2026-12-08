@@ -47,10 +47,10 @@ library LibDeclaredStateBundle {
         });
         descriptions[0] = "pre-state guard";
         for (uint256 i = 0; i < planned.calls.length; i++) {
-            PlannedCall memory call = planned.calls[i];
-            if (call.timelocked) revert TimelockedCallUnsupported(i, call.target, call.data);
-            txs[i + 1] = SafeTx({to: call.target, value: 0, data: call.data, operation: Enum.Operation.Call});
-            descriptions[i + 1] = call.description;
+            PlannedCall memory plannedCall = planned.calls[i];
+            if (plannedCall.timelocked) revert TimelockedCallUnsupported(i, plannedCall.target, plannedCall.data);
+            txs[i + 1] = SafeTx({to: plannedCall.target, value: 0, data: plannedCall.data, operation: Enum.Operation.Call});
+            descriptions[i + 1] = plannedCall.description;
         }
         address registry = LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS;
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
