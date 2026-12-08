@@ -167,9 +167,18 @@ library LibConfigRegistryRegister {
     /// the `<org>` every consumer's name is qualified by.
     /// @param name The name as given.
     function checkName(string memory name) internal pure {
+        revertWith(nameError(name));
+    }
+
+    /// The revert data `checkName` raises for `name`, empty when it is
+    /// canonical.
+    /// @param name The name as given.
+    /// @return The `NonCanonicalName` revert data, or empty.
+    function nameError(string memory name) internal pure returns (bytes memory) {
+        bytes memory refusal = abi.encodeWithSelector(NonCanonicalName.selector, name);
         bytes memory raw = bytes(name);
         if (raw.length == 0) {
-            revert NonCanonicalName(name);
+            return refusal;
         }
         bool afterSeparator = false;
         bool qualified = false;
@@ -177,11 +186,11 @@ library LibConfigRegistryRegister {
             bytes1 c = raw[i];
             bool letter = c >= "a" && c <= "z";
             if (i == 0 && !letter) {
-                revert NonCanonicalName(name);
+                return refusal;
             }
             if (c == "." || c == "-") {
                 if (afterSeparator) {
-                    revert NonCanonicalName(name);
+                    return refusal;
                 }
                 afterSeparator = true;
                 if (c == ".") {
@@ -190,11 +199,42 @@ library LibConfigRegistryRegister {
             } else if (letter || (c >= "0" && c <= "9")) {
                 afterSeparator = false;
             } else {
-                revert NonCanonicalName(name);
+                return refusal;
             }
         }
         if (afterSeparator || !qualified) {
-            revert NonCanonicalName(name);
+            return refusal;
+        }
+        return "";
+    }
+
+    /// The revert data of the first refusal of `binding` — the name, the
+    /// value, then the value type — empty when it has none.
+    /// @param binding The binding to make.
+    /// @return The revert data, or empty.
+    function bindingError(ConfigBinding memory binding) internal pure returns (bytes memory) {
+        bytes memory refusal = nameError(binding.name);
+        if (refusal.length != 0) {
+            return refusal;
+        }
+        bytes32 hashed = keccak256(bytes(binding.name));
+        if (binding.value.length == 0) {
+            return abi.encodeWithSelector(IConfigRegistryV5.EmptyValue.selector, hashed);
+        }
+        if (binding.value.length % 32 != 0) {
+            return abi.encodeWithSelector(NonCanonicalValue.selector, binding.value);
+        }
+        if (bytes(binding.valueType).length == 0) {
+            return abi.encodeWithSelector(IConfigRegistryV5.EmptyValueType.selector, hashed);
+        }
+        return "";
+    }
+
+    function revertWith(bytes memory refusal) internal pure {
+        if (refusal.length != 0) {
+            assembly ("memory-safe") {
+                revert(add(refusal, 0x20), mload(refusal))
+            }
         }
     }
 
@@ -459,16 +499,8 @@ library LibConfigRegistryRegister {
         address authority,
         ConfigBinding memory binding
     ) internal pure returns (bytes32, SupportedNetwork[] memory, string memory) {
-        bytes32 hashed = nameHash(binding.name);
-        if (binding.value.length == 0) {
-            revert IConfigRegistryV5.EmptyValue(hashed);
-        }
-        if (binding.value.length % 32 != 0) {
-            revert NonCanonicalValue(binding.value);
-        }
-        if (bytes(binding.valueType).length == 0) {
-            revert IConfigRegistryV5.EmptyValueType(hashed);
-        }
+        revertWith(bindingError(binding));
+        bytes32 hashed = keccak256(bytes(binding.name));
         SupportedNetwork[] memory networks = selectNetworks(selected, declared);
         return (hashed, networks, describeInputs(vm, binding, sender, authority));
     }

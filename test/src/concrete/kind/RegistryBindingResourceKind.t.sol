@@ -142,14 +142,28 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(kind.check(data(address(0), declared())), "zero authority");
     }
 
-    function testCheckRevertsNonCanonicalName() external {
-        vm.expectRevert(abi.encodeWithSelector(LibConfigRegistryRegister.NonCanonicalName.selector, "Rain.Owner"));
-        kind.check(data(AUTHORITY, binding("Rain.Owner", "address", abi.encode(DECLARED_VALUE))));
+    function testCheckRefusesNonCanonicalName() external view {
+        assertEq(
+            kind.check(data(AUTHORITY, binding("Rain.Owner", "address", abi.encode(DECLARED_VALUE)))),
+            "non-canonical name"
+        );
     }
 
-    function testCheckRevertsUnqualifiedName() external {
-        vm.expectRevert(abi.encodeWithSelector(LibConfigRegistryRegister.NonCanonicalName.selector, "owner"));
-        kind.check(data(AUTHORITY, binding("owner", "address", abi.encode(DECLARED_VALUE))));
+    function testCheckRefusesUnqualifiedName() external view {
+        assertEq(
+            kind.check(data(AUTHORITY, binding("owner", "address", abi.encode(DECLARED_VALUE)))), "non-canonical name"
+        );
+    }
+
+    function testCheckRefusesEmptyValue() external view {
+        assertEq(kind.check(data(AUTHORITY, binding(NAME, "address", ""))), "empty value");
+    }
+
+    function testCheckRefusesPartialWordValue() external view {
+        assertEq(
+            kind.check(data(AUTHORITY, binding(NAME, "address", abi.encodePacked(DECLARED_VALUE)))),
+            "non-canonical value"
+        );
     }
 
     function testCheckRefusesEmptyValueType() external view {

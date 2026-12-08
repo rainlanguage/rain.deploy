@@ -7,6 +7,8 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibConfigRegistryDeploy} from "../../lib/LibConfigRegistryDeploy.sol";
 import {ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
+import {LibDeclaredState} from "../../lib/LibDeclaredState.sol";
 
 struct RegistryBindingDeclaration {
     address authority;
@@ -27,19 +29,11 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
     }
 
     function observe(bytes memory data) external view returns (bytes memory) {
-        (bytes memory value, uint256 registeredAt, bytes32 valueTypeHash) = observeBinding(decode(data));
-        return abi.encode(value, registeredAt, valueTypeHash);
-    }
-
-    function observeBinding(RegistryBindingDeclaration memory declaration)
-        internal
-        view
-        returns (bytes memory, uint256, bytes32)
-    {
+        RegistryBindingDeclaration memory declaration = decode(data);
         (bytes memory value, uint256 registeredAt, bytes32 valueTypeHash) = LibConfigRegistryRegister.currentBinding(
             declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name)
         );
-        return (value, registeredAt, valueTypeHash);
+        return abi.encode(value, registeredAt, valueTypeHash);
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -47,16 +41,26 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
         if (declaration.authority == address(0)) {
             return "zero authority";
         }
-        LibConfigRegistryRegister.checkName(declaration.binding.name);
-        if (bytes(declaration.binding.valueType).length == 0) {
-            return "empty value type";
+        bytes memory refusal = LibConfigRegistryRegister.bindingError(declaration.binding);
+        if (refusal.length == 0) {
+            return "";
         }
-        return "";
+        bytes4 selector = bytes4(refusal);
+        if (selector == LibConfigRegistryRegister.NonCanonicalName.selector) {
+            return "non-canonical name";
+        }
+        if (selector == IConfigRegistryV5.EmptyValue.selector) {
+            return "empty value";
+        }
+        if (selector == LibConfigRegistryRegister.NonCanonicalValue.selector) {
+            return "non-canonical value";
+        }
+        return "empty value type";
     }
 
     function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
-        (bytes memory bound,, bytes32 boundTypeHash) = observeBinding(declaration);
+        (bytes memory bound,, bytes32 boundTypeHash) = abi.decode(this.observe(data), (bytes, uint256, bytes32));
         if (LibConfigRegistryRegister.isBound(bound, boundTypeHash, declaration.binding)) {
             return new PlannedCall[](0);
         }
@@ -98,7 +102,7 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
         RegistryBindingDeclaration memory declaration = decode(data);
         string memory json = vm.serializeAddress(objectKey, "authority", declaration.authority);
         json = vm.serializeString(objectKey, "name", declaration.binding.name);
-        json = vm.serializeString(objectKey, "valueType", declaration.binding.valueType);
+        json = LibDeclaredState.serializeStringValue(vm, objectKey, "valueType", declaration.binding.valueType);
         json = vm.serializeBytes(objectKey, "value", declaration.binding.value);
         return json;
     }
