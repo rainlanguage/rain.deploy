@@ -37,25 +37,61 @@ abstract contract ExternalDeployBroadcast is ExternalDeploySuites, RainDeployBro
         return broadcastSuite(declaration(), suite, networks, deployerPrivateKey);
     }
 
-    /// @param suite The suite to check.
-    /// @param chainIds The chain ids to deploy under.
-    /// @param deployer The deploy key's address.
-    function externalCheckSeatsNoDeployKey(DeploySuite memory suite, uint256[] memory chainIds, address deployer)
-        external
-    {
-        checkSeatsNoDeployKey(declaration(), suite, chainIds, deployer);
+    /// @param forkVm The Vm to fork and broadcast with.
+    /// @param suite The suite to broadcast.
+    /// @param networks The networks to broadcast to.
+    /// @param deployerPrivateKey The key to broadcast as.
+    /// @return Where the suite is on each network.
+    /// @return The fork each network was deployed on.
+    function externalBroadcastSuite(
+        Vm forkVm,
+        DeploySuite memory suite,
+        string[] memory networks,
+        uint256 deployerPrivateKey
+    ) external returns (address[] memory, uint256[] memory) {
+        return broadcastSuite(declaration(), forkVm, suite, networks, deployerPrivateKey);
     }
 
+    /// `checkSeatsNoDeployKey` on a fresh fork of each of `networks`.
+    /// @param forkVm The Vm to fork with.
     /// @param suite The suite to check.
-    /// @param chainIds The chain ids to deploy under.
+    /// @param networks The networks to deploy on.
+    /// @param deployer The deploy key's address.
+    function externalCheckSeatsNoDeployKey(
+        Vm forkVm,
+        DeploySuite memory suite,
+        string[] memory networks,
+        address deployer
+    ) external {
+        checkSeatsNoDeployKey(
+            declaration(),
+            forkVm,
+            suite,
+            LibRainDeploy.declaredNetworkConfigs(networks),
+            LibRainDeploy.createForks(forkVm, networks),
+            deployer
+        );
+    }
+
+    /// @param forkVm The Vm to fork with.
+    /// @param suite The suite to check.
+    /// @param networks The networks to deploy on.
     /// @param deployer The deploy key's address.
     /// @return The origin of a contract this deploy creates once the check returns.
     function externalCheckSeatsNoDeployKeyThenOrigin(
+        Vm forkVm,
         DeploySuite memory suite,
-        uint256[] memory chainIds,
+        string[] memory networks,
         address deployer
     ) external returns (address) {
-        checkSeatsNoDeployKey(declaration(), suite, chainIds, deployer);
+        checkSeatsNoDeployKey(
+            declaration(),
+            forkVm,
+            suite,
+            LibRainDeploy.declaredNetworkConfigs(networks),
+            LibRainDeploy.createForks(forkVm, networks),
+            deployer
+        );
         return new MockOriginOwned().owner();
     }
 
