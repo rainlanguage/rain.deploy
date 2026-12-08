@@ -144,8 +144,7 @@ abstract contract DeclaredStateBundleScript is Script {
         return true;
     }
 
-    /// Ready operations are executed and written out for anyone to send;
-    /// waiting ones are logged.
+    /// Ready operations are executed and written out for their declared senders; waiting ones are logged.
     function executeReady(DeclaredState memory state, TimelockBatch[] memory batches, string memory executePath)
         internal
         returns (bytes32)
@@ -162,7 +161,12 @@ abstract contract DeclaredStateBundleScript is Script {
                 console2.log("Ready at timestamp:", timelockController.getTimestamp(batches[i].id));
                 continue;
             }
-            execute(state, batches[i]);
+            address executor = execute(state, batches[i]);
+            if (executor == address(0)) {
+                console2.log("Executable by anyone:", vm.toString(batches[i].id));
+            } else {
+                console2.log("Executable only by the declared executors, e.g.", executor);
+            }
             if (executed == 0) first = batches[i].id;
             executes =
                 string.concat(executes, executed == 0 ? "" : ",", LibDeclaredStateBundle.executeJson(vm, batches[i]));
@@ -170,7 +174,7 @@ abstract contract DeclaredStateBundleScript is Script {
         }
         if (executed != 0) {
             vm.writeFile(executePath, string.concat(executes, "]"));
-            console2.log("Permissionless execute:", executePath);
+            console2.log("Execute calldata:", executePath);
         }
         if (!waiting) requireEmptyReplan(state);
         return first;
@@ -288,12 +292,13 @@ abstract contract DeclaredStateBundleScript is Script {
 
     /// Sent from this script when the declaration opens execution, otherwise
     /// pranked as the first declared executor holding the role.
-    function execute(DeclaredState memory state, TimelockBatch memory batch) internal {
+    function execute(DeclaredState memory state, TimelockBatch memory batch) internal returns (address) {
         address executor = declaredExecutor(state, batch.timelock);
         if (executor != address(0)) vm.prank(executor);
         // slither-disable-next-line low-level-calls
         (bool success, bytes memory reason) = batch.timelock.call(LibDeclaredStateBundle.executeCalldata(batch));
         if (!success) revert TimelockExecuteFailed(batch.id, reason);
+        return executor;
     }
 
     /// Zero when the declaration opens execution to anyone.
