@@ -160,12 +160,10 @@ library LibRainDeployZoltuMechanism {
     }
 
     /// Its one address covers every network, so there is nothing to add.
-    function addUnrecordedNetworks(
-        DeployDeclaration memory,
-        DeploySuite memory suite,
-        DeploySuite memory,
-        uint256[] memory
-    ) internal pure {
+    function addUnrecordedNetworks(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory)
+        internal
+        pure
+    {
         checkMechanismData(suite);
     }
 

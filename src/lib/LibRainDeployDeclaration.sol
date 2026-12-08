@@ -214,13 +214,11 @@ library LibRainDeployDeclaration {
         return mechanismById(d, mechanismIdOf(suite), suite.suite);
     }
 
-    function addUnrecordedNetworks(
-        DeployDeclaration memory d,
-        DeploySuite memory suite,
-        DeploySuite memory declared,
-        uint256[] memory chainIds
-    ) internal view {
-        mechanismOf(d, suite).addUnrecordedNetworks(d, suite, declared, chainIds);
+    function addUnrecordedNetworks(DeployDeclaration memory d, DeploySuite memory suite, uint256[] memory chainIds)
+        internal
+        view
+    {
+        mechanismOf(d, suite).addUnrecordedNetworks(d, suite, chainIds);
     }
 
     /// Adds to `suite` the networks among `chainIds` it declares and has no record on.
@@ -231,7 +229,7 @@ library LibRainDeployDeclaration {
         internal
         view
     {
-        addUnrecordedNetworks(d, suite, LibDeploySuiteCopy.copy(suite), chainIds);
+        addUnrecordedNetworks(d, suite, chainIds);
     }
 
     /// Refuses `InvalidDeploySuiteKey` for a key outside the registry's alphabet.
