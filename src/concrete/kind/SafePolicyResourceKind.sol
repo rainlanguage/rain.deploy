@@ -130,17 +130,7 @@ contract SafePolicyResourceKind is IResourceKind {
         PlannedCall[] memory calls = new PlannedCall[](
             2 * (declaration.owners.length + owners.length + declaration.modules.length + modules.length) + 2
         );
-        uint256 cursor = 0;
-        uint256 finalThreshold;
-        (cursor, finalThreshold) = planOwners(calls, cursor, label, declaration, owners, threshold);
-        if (finalThreshold != declaration.threshold) {
-            calls[cursor++] = selfCall(
-                CallOrdering.Revoke,
-                declaration.safe,
-                abi.encodeCall(ISafePolicy.changeThreshold, (declaration.threshold)),
-                string.concat("set threshold of ", label, " to ", Strings.toString(declaration.threshold))
-            );
-        }
+        uint256 cursor = planOwnersAndThreshold(calls, 0, label, declaration, owners, threshold);
         cursor = planModules(calls, cursor, label, declaration, modules);
         if (guard != declaration.guard) {
             calls[cursor++] = selfCall(
@@ -154,6 +144,27 @@ contract SafePolicyResourceKind is IResourceKind {
             mstore(calls, cursor)
         }
         return calls;
+    }
+
+    function planOwnersAndThreshold(
+        PlannedCall[] memory calls,
+        uint256 cursor,
+        string memory label,
+        SafePolicyDeclaration memory declaration,
+        address[] memory owners,
+        uint256 threshold
+    ) internal pure returns (uint256) {
+        uint256 finalThreshold;
+        (cursor, finalThreshold) = planOwners(calls, cursor, label, declaration, owners, threshold);
+        if (finalThreshold != declaration.threshold) {
+            calls[cursor++] = selfCall(
+                CallOrdering.Revoke,
+                declaration.safe,
+                abi.encodeCall(ISafePolicy.changeThreshold, (declaration.threshold)),
+                string.concat("set threshold of ", label, " to ", Strings.toString(declaration.threshold))
+            );
+        }
+        return cursor;
     }
 
     /// Simulates Safe's owner linked list: adds insert at the head, removes
