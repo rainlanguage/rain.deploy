@@ -60,7 +60,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(string memory label, bytes memory data, ObservationResult[] memory results)
+    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
