@@ -13,7 +13,7 @@ contract UndeclaredSiblingReleaseDeploySuites is DefectiveReleaseDeploySuites {
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.addReleased(d, defectiveReleased());
-        LibRainDeployDeclaration.addCandidates(d, reachingCandidates());
+        LibRainDeployDeclaration.addReleased(d, reachingDeclared());
         return d;
     }
 

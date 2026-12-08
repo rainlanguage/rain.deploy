@@ -41,7 +41,7 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.addReleased(d, reachingReleased());
-        LibRainDeployDeclaration.addCandidates(d, reachingCandidates());
+        LibRainDeployDeclaration.addReleased(d, reachingDeclared());
         extendReaching(d);
         return d;
     }
