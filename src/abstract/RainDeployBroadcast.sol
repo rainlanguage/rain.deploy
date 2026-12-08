@@ -400,7 +400,6 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         return deploys;
     }
 
-
     /// The networks `checkSeatsNoDeployKey` deploys on: `suite`'s networks, then `candidate`'s whose chain id is not
     /// among them, then `networks` whose chain id is not among those, so one network seating the deploy key refuses
     /// the broadcast to every network.
