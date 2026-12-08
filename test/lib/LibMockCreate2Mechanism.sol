@@ -59,7 +59,6 @@ library LibMockCreate2Mechanism {
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
             deployLocallyOnChain: deployLocallyOnChain,
-            addUnrecordedNetworks: addUnrecordedNetworks,
             addRecordedNetworks: addRecordedNetworks,
             checkNetworkFrozen: checkNetworkFrozen,
             checkOnChain: checkOnChain,
@@ -298,35 +297,6 @@ library LibMockCreate2Mechanism {
         own[0] = deployedAddress(d, suite, block.chainid);
         etchFactory(d, index, vm, suite, own);
         deployAt(vm, suite, salt(suite, block.chainid), own[0]);
-    }
-
-    /// Per-network: adds to `suite` each of `chainIds` it declares and records nothing on, at the address its own
-    /// salt derives there. A single-address suite has nothing to add.
-    function addUnrecordedNetworks(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
-        internal
-        pure
-    {
-        MockCreate2Mechanism memory mechanism = decode(suite);
-        if (!mechanism.perNetwork) {
-            return;
-        }
-        MockCreate2Mechanism memory declaredMechanism = decode(suite);
-        MockNetworkDeploy[] memory added = new MockNetworkDeploy[](chainIds.length);
-        uint256 count = 0;
-        for (uint256 i = 0; i < chainIds.length; i++) {
-            (bool recorded,) = networkIndex(mechanism, chainIds[i]);
-            (bool declaredHas, uint256 index) = networkIndex(declaredMechanism, chainIds[i]);
-            if (!recorded && declaredHas) {
-                added[count++] = network(
-                    mechanism.factory,
-                    mechanism.salt,
-                    suite.creationCode,
-                    chainIds[i],
-                    declaredMechanism.networks[index].data
-                );
-            }
-        }
-        addNetworks(suite, mechanism, added, count);
     }
 
     /// Probes, then per-network adds to `suite` the networks recorded for it under its `root`.

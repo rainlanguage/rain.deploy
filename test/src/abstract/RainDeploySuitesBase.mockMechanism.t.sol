@@ -224,15 +224,6 @@ contract RainDeploySuitesBaseMockMechanismTest is Test {
         assertEq(create2Address(MOCK_CREATE2_SALT).code, type(MockDeployable).runtimeCode);
     }
 
-    function testAddUnrecordedNetworksAddsNoNetworkTheSuiteDoesNotDeclare() external view {
-        uint256[] memory chainIds = new uint256[](1);
-        chainIds[0] = 8453;
-        DeploySuite memory release = sDeploy.externalMockRelease();
-        DeploySuite memory suite = sDeploy.externalAddUnrecordedNetworks(release, chainIds);
-        assertEq(keccak256(abi.encode(suite)), keccak256(abi.encode(release)));
-        assertEq(suite.networks.length, 2);
-    }
-
     /// The release under a key the declaration does not hold, so only the call under test probes for it.
     function undeclaredRelease() internal view returns (DeploySuite memory) {
         DeploySuite memory release = sDeploy.externalMockRelease();

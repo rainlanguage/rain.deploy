@@ -46,12 +46,6 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
         return keccak256(abi.encode(d.released, d.networks));
     }
 
-    function chainIds(uint256 chainId) internal pure returns (uint256[] memory) {
-        uint256[] memory ids = new uint256[](1);
-        ids[0] = chainId;
-        return ids;
-    }
-
     function testAddRecordedNetworksWidensTheCallersMockSuiteAndNotTheDeclaration() external {
         string memory root = "test/generated-snapshot/mock-create2-caller-held";
         //forge-lint: disable-next-line(unsafe-cheatcode)
@@ -82,32 +76,6 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
         bytes32 declarationBefore = declarationHash(d);
 
         addRecordedNetworks(d, suite);
-
-        assertEq(keccak256(abi.encode(suite)), suiteBefore);
-        assertEq(declarationHash(d), declarationBefore);
-    }
-
-    function testAddUnrecordedNetworksLeavesTheDeclarationUnchanged() external view {
-        DeployDeclaration memory d = declaration();
-        DeploySuite memory suite = mockRelease();
-        uint256[] memory ids = chainIds(8453);
-        bytes32 idsBefore = keccak256(abi.encode(ids));
-        bytes32 declarationBefore = declarationHash(d);
-
-        addUnrecordedNetworks(d, suite, ids);
-
-        assertEq(suite.networks.length, 2);
-        assertEq(keccak256(abi.encode(ids)), idsBefore);
-        assertEq(declarationHash(d), declarationBefore);
-    }
-
-    function testAddUnrecordedNetworksLeavesEveryZoltuValueUnchanged() external view {
-        DeployDeclaration memory d = declaration();
-        DeploySuite memory suite = zoltuRelease();
-        bytes32 suiteBefore = keccak256(abi.encode(suite));
-        bytes32 declarationBefore = declarationHash(d);
-
-        addUnrecordedNetworks(d, suite, chainIds(8453));
 
         assertEq(keccak256(abi.encode(suite)), suiteBefore);
         assertEq(declarationHash(d), declarationBefore);
