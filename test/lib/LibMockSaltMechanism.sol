@@ -35,7 +35,6 @@ library LibMockSaltMechanism {
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
             deployLocallyOnChain: deployLocallyOnChain,
-            addUnrecordedNetworks: addUnrecordedNetworks,
             addRecordedNetworks: addRecordedNetworks,
             checkNetworkFrozen: checkNetworkFrozen,
             checkOnChain: checkOnChain,
@@ -132,10 +131,6 @@ library LibMockSaltMechanism {
     ) internal {
         deployLocally(d, index, vm, suite);
     }
-
-    function addUnrecordedNetworks(DeployDeclaration memory, DeploySuite memory, DeploySuite memory, uint256[] memory)
-        internal
-        pure {}
 
     function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal view {
         LibMockMechanismProbe.addRecordedNetworks(MOCK_SALT_MECHANISM_ID, suite.suite);

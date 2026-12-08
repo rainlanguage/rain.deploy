@@ -14,8 +14,7 @@ import {
     MOCK_CREATE2_FACTORY,
     MOCK_CREATE2_MECHANISM_ID,
     MOCK_CREATE2_SALT,
-    MockCreate2Mechanism,
-    MockCreate2NetworkUnfrozen
+    MockCreate2Mechanism
 } from "../../lib/LibMockCreate2Mechanism.sol";
 import {IMockMechanismProbe, MOCK_MECHANISM_PROBE} from "../../lib/LibMockMechanismProbe.sol";
 import {MockCreate2Deploy} from "../../concrete/MockCreate2Deploy.sol";
@@ -87,8 +86,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         string[] memory networks = names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON);
         vm.expectEmit(address(sDeploy));
         emit MockCreate2Verification(networks, release.suite, expected);
-        (address[] memory deployed,) =
-            sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), networks, 1, release, release);
+        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), networks, 1, release);
         assertEq(deployed.length, 2);
         assertEq(deployed[0], expected[0]);
         assertEq(deployed[1], expected[1]);
@@ -101,28 +99,11 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         DeploySuite memory release = sDeploy.externalMockRelease();
         vm.expectCall(address(sForkVm), abi.encodeWithSignature("toString(address)", networkAddress(42161)), 0);
         sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
+            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release
         );
     }
 
-    /// A network the declared copy adds but the release does not record is refused before any fork, at the address the
-    /// release's derivation gives it there.
-    function testBroadcastRefusesAnUnfrozenDeclaredNetworkBeforeAnyFork() external {
-        DeploySuite memory release = sDeploy.externalMockRelease();
-        DeploySuite memory declared = sDeploy.externalMockExtendedRelease();
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                MockCreate2NetworkUnfrozen.selector, release.suite, LibRainDeploy.BASE, networkAddress(8453)
-            )
-        );
-        sDeploy.externalDeployAndBroadcast(
-            vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.BASE), 1, release, declared
-        );
-        assertFalse(anyForkExists());
-    }
-
-    /// A network the release lists but records nothing on, which its declared copy does not add, is refused before any
-    /// fork.
+    /// A network the release lists but records nothing on is refused before any fork.
     function testBroadcastRefusesAListedNetworkTheReleaseRecordsNothingOnBeforeAnyFork() external {
         DeploySuite memory release = sDeploy.externalMockRelease();
         MockCreate2Mechanism memory mechanism = LibMockCreate2Mechanism.decode(release);
@@ -131,9 +112,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         mechanism.networks = first;
         release.mechanismData = LibMockCreate2Mechanism.encode(mechanism);
         vm.expectRevert(abi.encodeWithSelector(UnrecordedOnNetwork.selector, release.suite, uint256(137)));
-        sDeploy.externalDeployAndBroadcast(
-            vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
-        );
+        sDeploy.externalDeployAndBroadcast(vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release);
         assertFalse(anyForkExists());
     }
 
@@ -159,11 +138,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(root, true);
         (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)),
-            names(LibRainDeploy.BASE, LibRainDeploy.POLYGON),
-            1,
-            frozen,
-            sDeploy.externalMockExtendedRelease()
+            Vm(address(sForkVm)), names(LibRainDeploy.BASE, LibRainDeploy.POLYGON), 1, frozen
         );
         assertEq(deployed[0], networkAddress(8453));
         assertEq(deployed[1], networkAddress(137));
@@ -181,9 +156,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
                 LibRainDeploy.UnexpectedDeployedAddress.selector, address(0x5a1e), networkAddress(137)
             )
         );
-        sDeploy.externalDeployAndBroadcast(
-            vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
-        );
+        sDeploy.externalDeployAndBroadcast(vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release);
         assertFalse(anyForkExists());
     }
 
@@ -306,7 +279,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
             1
         );
         sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
+            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release
         );
     }
 
@@ -334,7 +307,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
             1
         );
         sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
+            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release
         );
     }
 
@@ -351,7 +324,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         );
         vm.expectRevert(abi.encode("refused"));
         sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
+            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release
         );
         assertEq(networkAddress(137).code.length, 0);
     }
@@ -366,7 +339,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         );
         vm.expectRevert(abi.encode("refused"));
         sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release, release
+            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, release
         );
         assertFalse(anyForkExists());
     }

@@ -59,8 +59,7 @@ contract RainDeployBroadcastPreDeployCheckTest is Test {
         string[] memory networks = new string[](2);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         networks[1] = LibRainDeploy.POLYGON;
-        (address[] memory deployed,) =
-            sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), networks, 1, release, release);
+        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), networks, 1, release);
         return deployed;
     }
 
