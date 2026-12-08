@@ -307,7 +307,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
                     dir,
                     generated[i].contractName,
                     generated[i].constantPrefix,
-                    LibRainDeploySnapshot.CANDIDATE,
+                    LibRainDeploySnapshot.aliasDir(vm, recordRoot(), generated[i].contractName),
                     spdxLicenseIdentifier,
                     copyrightText
                 );

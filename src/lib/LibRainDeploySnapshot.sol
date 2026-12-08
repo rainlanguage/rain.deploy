@@ -1092,7 +1092,7 @@ library LibRainDeploySnapshot {
     /// @param contractName The contract the snapshot describes.
     /// @param constantPrefix The prefix for the emitted constants, e.g.
     /// `ADDRESS_REGISTRY`.
-    /// @param dir The snapshot directory to alias — ordinarily `CANDIDATE`.
+    /// @param dir The snapshot directory to alias, as `aliasDir` names it.
     /// @param spdxLicenseIdentifier The SPDX licence identifier the written lib
     /// declares.
     /// @param copyrightText The copyright text the written lib declares.
@@ -1141,6 +1141,24 @@ library LibRainDeploySnapshot {
         return writeAliasLib(
             vm, libDir, contractName, constantPrefix, dir, RAIN_SPDX_LICENSE_IDENTIFIER, RAIN_COPYRIGHT_TEXT
         );
+    }
+
+    /// The snapshot directory a contract's alias lib names: its newest frozen
+    /// release, or `CANDIDATE` before its first release.
+    /// @param vm The Vm instance for file operations.
+    /// @param recordRoot The record root to read releases from.
+    /// @param contractName The contract the alias lib is written for.
+    /// @return The snapshot directory.
+    function aliasDir(Vm vm, string memory recordRoot, string memory contractName)
+        internal
+        view
+        returns (string memory)
+    {
+        string[] memory paths = recordPathsForContract(vm, recordRoot, contractName);
+        if (paths.length == 0) {
+            return CANDIDATE;
+        }
+        return tagForRecordPath(vm, paths[paths.length - 1]);
     }
 
     /// The release tag a record path sits under.

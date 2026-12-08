@@ -12,15 +12,17 @@ import {
 import {LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../lib/LibRainDeployZoltuMechanism.sol";
 import {
+    DEPLOYED_ADDRESS as CONFIG_REGISTRY_DEPLOYED_ADDRESS_CANDIDATE,
+    BYTECODE_HASH as CONFIG_REGISTRY_BYTECODE_HASH_CANDIDATE,
     CREATION_CODE as CONFIG_REGISTRY_CREATION_CODE_CANDIDATE,
     RUNTIME_CODE as CONFIG_REGISTRY_RUNTIME_CODE_CANDIDATE
 } from "../generated/candidate/ConfigRegistry.sol";
 import {
+    DEPLOYED_ADDRESS as MIGRATION_REGISTRY_DEPLOYED_ADDRESS_CANDIDATE,
+    BYTECODE_HASH as MIGRATION_REGISTRY_BYTECODE_HASH_CANDIDATE,
     CREATION_CODE as MIGRATION_REGISTRY_CREATION_CODE_CANDIDATE,
     RUNTIME_CODE as MIGRATION_REGISTRY_RUNTIME_CODE_CANDIDATE
 } from "../generated/candidate/MigrationRegistry.sol";
-import {LibConfigRegistryDeploy} from "../lib/LibConfigRegistryDeploy.sol";
-import {LibMigrationRegistryDeploy} from "../lib/LibMigrationRegistryDeploy.sol";
 import {LibReleasedSuites} from "../lib/LibReleasedSuites.sol";
 import {LibTimelockController} from "../lib/LibTimelockController.sol";
 
@@ -141,8 +143,8 @@ abstract contract RegistryDeploySuites is RainDeploySuitesBase {
 
     /// This repo's rolling `ConfigRegistry` candidate.
     ///
-    /// The pins in `LibConfigRegistryDeploy` are aliased from the generated
-    /// snapshot, and they are what the internal group checks the derivation
+    /// The pins are read from the rolling `candidate/` snapshot
+    /// directly, and they are what the internal group checks the derivation
     /// against and what the broadcast asserts against before it forks anything.
     ///
     /// The creation code and runtime code are RECORDED, read from the rolling
@@ -168,8 +170,8 @@ abstract contract RegistryDeploySuites is RainDeploySuitesBase {
                 describedByMeta: "",
                 suite: "config-registry",
                 creationCode: CONFIG_REGISTRY_CREATION_CODE_CANDIDATE,
-                storedDeployedAddress: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
-                storedBytecodeHash: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_CODEHASH,
+                storedDeployedAddress: CONFIG_REGISTRY_DEPLOYED_ADDRESS_CANDIDATE,
+                storedBytecodeHash: CONFIG_REGISTRY_BYTECODE_HASH_CANDIDATE,
                 storedRuntimeCode: CONFIG_REGISTRY_RUNTIME_CODE_CANDIDATE,
                 artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
                 dependencies: new DeployDependency[](0),
@@ -199,8 +201,8 @@ abstract contract RegistryDeploySuites is RainDeploySuitesBase {
                 describedByMeta: "",
                 suite: "migration-registry",
                 creationCode: MIGRATION_REGISTRY_CREATION_CODE_CANDIDATE,
-                storedDeployedAddress: LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS,
-                storedBytecodeHash: LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_CODEHASH,
+                storedDeployedAddress: MIGRATION_REGISTRY_DEPLOYED_ADDRESS_CANDIDATE,
+                storedBytecodeHash: MIGRATION_REGISTRY_BYTECODE_HASH_CANDIDATE,
                 storedRuntimeCode: MIGRATION_REGISTRY_RUNTIME_CODE_CANDIDATE,
                 artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
                 dependencies: new DeployDependency[](0),

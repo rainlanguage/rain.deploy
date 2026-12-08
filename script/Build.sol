@@ -12,8 +12,9 @@ import {LibRainDeploySnapshot} from "../src/lib/LibRainDeploySnapshot.sol";
 /// deploys. `run()`, `cutRelease()` and every generated lib are inherited from
 /// `BuildScript`.
 ///
-/// Alias libs always point at `candidate`, so `LibConfigRegistry` and
-/// `LibMigrationRegistry` resolve against what this repo currently compiles.
+/// Alias libs point at each contract's newest frozen `<tag>/` release, so
+/// `LibConfigRegistry` and `LibMigrationRegistry` resolve against what is
+/// deployed; the registry candidates read `candidate/` directly.
 /// The frozen `<tag>/` directories are what
 /// `RegistryDeploySuites.releasedSuites()` enumerates.
 ///
