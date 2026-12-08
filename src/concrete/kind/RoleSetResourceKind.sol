@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
@@ -14,7 +13,7 @@ struct RoleSetDeclaration {
     address[] members;
 }
 
-contract RoleSetResourceKind is IResourceKind, CommonBase {
+contract RoleSetResourceKind is IResourceKind {
     function resource(string memory label, RoleSetDeclaration memory declaration)
         external
         view
@@ -96,12 +95,24 @@ contract RoleSetResourceKind is IResourceKind, CommonBase {
         return string.concat("grant ", declaration.roleName, " on ", label, " to ", Strings.toHexString(member));
     }
 
-    function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
+    function emitJson(bytes memory data) external pure returns (string memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        string memory json = vm.serializeAddress(objectKey, "target", declaration.target);
-        json = vm.serializeJsonType(objectKey, "role", "string", abi.encode(declaration.roleName));
-        json = vm.serializeBytes32(objectKey, "roleHash", declaration.role);
-        json = vm.serializeAddress(objectKey, "members", declaration.members);
-        return json;
+        string memory members = "";
+        for (uint256 i = 0; i < declaration.members.length; i++) {
+            members = string.concat(
+                members, i == 0 ? "\"" : ",\"", Strings.toChecksumHexString(declaration.members[i]), "\""
+            );
+        }
+        return string.concat(
+            "\"target\":\"",
+            Strings.toChecksumHexString(declaration.target),
+            "\",\"role\":\"",
+            Strings.escapeJSON(declaration.roleName),
+            "\",\"roleHash\":\"",
+            Strings.toHexString(uint256(declaration.role), 32),
+            "\",\"members\":[",
+            members,
+            "]"
+        );
     }
 }

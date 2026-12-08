@@ -37,5 +37,6 @@ interface IResourceKind {
 
     function describe(string memory label, bytes memory data) external view returns (string memory);
 
-    function emitJson(string memory objectKey, bytes memory data) external returns (string memory);
+    /// JSON object members without braces, every string value escaped.
+    function emitJson(bytes memory data) external pure returns (string memory);
 }

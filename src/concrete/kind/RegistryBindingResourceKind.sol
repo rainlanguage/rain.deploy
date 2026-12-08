@@ -97,12 +97,18 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
         );
     }
 
-    function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
+    function emitJson(bytes memory data) external pure returns (string memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
-        string memory json = vm.serializeAddress(objectKey, "authority", declaration.authority);
-        json = vm.serializeJsonType(objectKey, "name", "string", abi.encode(declaration.binding.name));
-        json = vm.serializeJsonType(objectKey, "valueType", "string", abi.encode(declaration.binding.valueType));
-        json = vm.serializeBytes(objectKey, "value", declaration.binding.value);
-        return json;
+        return string.concat(
+            "\"authority\":\"",
+            Strings.toChecksumHexString(declaration.authority),
+            "\",\"name\":\"",
+            Strings.escapeJSON(declaration.binding.name),
+            "\",\"valueType\":\"",
+            Strings.escapeJSON(declaration.binding.valueType),
+            "\",\"value\":\"",
+            Strings.toHexString(declaration.binding.value),
+            "\""
+        );
     }
 }

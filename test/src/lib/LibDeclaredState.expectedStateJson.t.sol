@@ -9,14 +9,14 @@ import {AllResourceKindsFixture} from "../../abstract/AllResourceKindsFixture.so
 
 contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
     function testExpectedStateJsonParsesChainIdAndEveryResource() external {
-        string memory json = LibDeclaredState.expectedStateJson(vm, driftedState());
+        string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
         assertTrue(vm.keyExistsJson(json, ".resources[3]"));
         assertFalse(vm.keyExistsJson(json, ".resources[4]"));
     }
 
     function testExpectedStateJsonResourcesAreObjects() external {
-        string memory json = LibDeclaredState.expectedStateJson(vm, driftedState());
+        string memory json = LibDeclaredState.expectedStateJson(driftedState());
         for (uint256 i = 0; i < 4; i++) {
             string memory path = string.concat(".resources[", vm.toString(i), "]");
             assertGt(vm.parseJsonKeys(json, path).length, 2);
@@ -26,7 +26,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
     }
 
     function testExpectedStateJsonOwnerResourceFields() external {
-        string memory json = LibDeclaredState.expectedStateJson(vm, driftedState());
+        string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "vault");
         assertEq(vm.parseJsonString(json, ".resources[0].kind"), "owner");
         assertEq(vm.parseJsonAddress(json, ".resources[0].target"), address(ownable));
@@ -34,7 +34,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
     }
 
     function testExpectedStateJsonRoleSetResourceFields() external {
-        string memory json = LibDeclaredState.expectedStateJson(vm, driftedState());
+        string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonString(json, ".resources[1].label"), "token");
         assertEq(vm.parseJsonString(json, ".resources[1].kind"), "role-set");
         assertEq(vm.parseJsonAddress(json, ".resources[1].target"), address(accessControl));
@@ -47,7 +47,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
     }
 
     function testExpectedStateJsonRegistryBindingResourceFields() external {
-        string memory json = LibDeclaredState.expectedStateJson(vm, driftedState());
+        string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonString(json, ".resources[2].label"), BINDING_NAME);
         assertEq(vm.parseJsonString(json, ".resources[2].kind"), "registry-binding");
         assertEq(vm.parseJsonAddress(json, ".resources[2].authority"), AUTHORITY);
@@ -57,7 +57,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
     }
 
     function testExpectedStateJsonBeaconImplementationResourceFields() external {
-        string memory json = LibDeclaredState.expectedStateJson(vm, driftedState());
+        string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonString(json, ".resources[3].label"), "vault-beacon");
         assertEq(vm.parseJsonString(json, ".resources[3].kind"), "beacon-implementation");
         assertEq(vm.parseJsonAddress(json, ".resources[3].beacon"), address(beacon));
@@ -68,7 +68,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("vault \"main\"");
         string memory json =
-            LibDeclaredState.expectedStateJson(vm, DeclaredState({chainId: block.chainid, resources: resources}));
+            LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: resources}));
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "vault \"main\"");
         assertEq(vm.parseJsonAddress(json, ".resources[0].owner"), DECLARED_OWNER);
     }
@@ -77,7 +77,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("{\"a\":1}");
         string memory json =
-            LibDeclaredState.expectedStateJson(vm, DeclaredState({chainId: block.chainid, resources: resources}));
+            LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: resources}));
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "{\"a\":1}");
     }
 
@@ -85,7 +85,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("42");
         string memory json =
-            LibDeclaredState.expectedStateJson(vm, DeclaredState({chainId: block.chainid, resources: resources}));
+            LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: resources}));
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "42");
     }
 
@@ -96,14 +96,13 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
             RoleSetDeclaration({target: address(accessControl), roleName: "42", role: ROLE, members: members()})
         );
         string memory json =
-            LibDeclaredState.expectedStateJson(vm, DeclaredState({chainId: block.chainid, resources: resources}));
+            LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: resources}));
         assertEq(vm.parseJsonString(json, ".resources[0].role"), "42");
     }
 
     function testExpectedStateJsonNoResourcesIsEmptyArray() external {
-        string memory json = LibDeclaredState.expectedStateJson(
-            vm, DeclaredState({chainId: block.chainid, resources: new Resource[](0)})
-        );
+        string memory json =
+            LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: new Resource[](0)}));
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
         assertTrue(vm.keyExistsJson(json, ".resources"));
         assertFalse(vm.keyExistsJson(json, ".resources[0]"));

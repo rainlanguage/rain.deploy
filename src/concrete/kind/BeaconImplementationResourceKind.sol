@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
@@ -12,7 +11,7 @@ struct BeaconImplementationDeclaration {
     address implementation;
 }
 
-contract BeaconImplementationResourceKind is IResourceKind, CommonBase {
+contract BeaconImplementationResourceKind is IResourceKind {
     function resource(string memory label, BeaconImplementationDeclaration memory declaration)
         external
         view
@@ -72,10 +71,14 @@ contract BeaconImplementationResourceKind is IResourceKind, CommonBase {
         return string.concat("upgrade beacon ", label, " to ", Strings.toHexString(declaration.implementation));
     }
 
-    function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
+    function emitJson(bytes memory data) external pure returns (string memory) {
         BeaconImplementationDeclaration memory declaration = decode(data);
-        string memory json = vm.serializeAddress(objectKey, "beacon", declaration.beacon);
-        json = vm.serializeAddress(objectKey, "implementation", declaration.implementation);
-        return json;
+        return string.concat(
+            "\"beacon\":\"",
+            Strings.toChecksumHexString(declaration.beacon),
+            "\",\"implementation\":\"",
+            Strings.toChecksumHexString(declaration.implementation),
+            "\""
+        );
     }
 }

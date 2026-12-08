@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
@@ -12,7 +11,7 @@ struct OwnerDeclaration {
     address owner;
 }
 
-contract OwnerResourceKind is IResourceKind, CommonBase {
+contract OwnerResourceKind is IResourceKind {
     function resource(string memory label, OwnerDeclaration memory declaration)
         external
         view
@@ -72,10 +71,14 @@ contract OwnerResourceKind is IResourceKind, CommonBase {
         return string.concat("transfer ownership of ", label, " to ", Strings.toHexString(declaration.owner));
     }
 
-    function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
+    function emitJson(bytes memory data) external pure returns (string memory) {
         OwnerDeclaration memory declaration = decode(data);
-        string memory json = vm.serializeAddress(objectKey, "target", declaration.target);
-        json = vm.serializeAddress(objectKey, "owner", declaration.owner);
-        return json;
+        return string.concat(
+            "\"target\":\"",
+            Strings.toChecksumHexString(declaration.target),
+            "\",\"owner\":\"",
+            Strings.toChecksumHexString(declaration.owner),
+            "\""
+        );
     }
 }

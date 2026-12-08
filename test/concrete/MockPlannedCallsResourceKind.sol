@@ -2,13 +2,13 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
+import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IResourceKind, PlannedCall, Resource} from "../../src/interface/IResourceKind.sol";
 
 /// @title MockPlannedCallsResourceKind
 /// @notice A kind whose check reason and planned calls are whatever its
 /// resource data says, so the engine can be driven with any ordering class.
-contract MockPlannedCallsResourceKind is IResourceKind, CommonBase {
+contract MockPlannedCallsResourceKind is IResourceKind {
     function resource(string memory label, string memory reason, PlannedCall[] memory calls)
         external
         view
@@ -39,8 +39,8 @@ contract MockPlannedCallsResourceKind is IResourceKind, CommonBase {
         return label;
     }
 
-    function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
+    function emitJson(bytes memory data) external pure returns (string memory) {
         (, PlannedCall[] memory calls) = abi.decode(data, (string, PlannedCall[]));
-        return vm.serializeUint(objectKey, "calls", calls.length);
+        return string.concat("\"calls\":", Strings.toString(calls.length));
     }
 }

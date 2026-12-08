@@ -3,6 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {CallOrdering, PlannedCall, Resource} from "../interface/IResourceKind.sol";
 
 struct DeclaredState {
@@ -55,20 +56,21 @@ library LibDeclaredState {
         return "transfer";
     }
 
-    function expectedStateJson(Vm vm, DeclaredState memory state) internal returns (string memory) {
-        string memory root = "declared-state";
-        string[] memory resources = new string[](state.resources.length);
+    function expectedStateJson(DeclaredState memory state) internal pure returns (string memory) {
+        string memory resources = "";
         for (uint256 i = 0; i < state.resources.length; i++) {
-            string memory key = string.concat(root, ".resources.", vm.toString(i));
-            string memory resourceJson =
-                vm.serializeJsonType(key, "label", "string", abi.encode(state.resources[i].label));
-            resourceJson = vm.serializeString(key, "kind", state.resources[i].kind.name());
-            resourceJson = state.resources[i].kind.emitJson(key, state.resources[i].data);
-            resources[i] = resourceJson;
+            resources = string.concat(
+                resources,
+                i == 0 ? "{\"label\":\"" : ",{\"label\":\"",
+                Strings.escapeJSON(state.resources[i].label),
+                "\",\"kind\":\"",
+                Strings.escapeJSON(state.resources[i].kind.name()),
+                "\",",
+                state.resources[i].kind.emitJson(state.resources[i].data),
+                "}"
+            );
         }
-        string memory json = vm.serializeUint(root, "chainId", state.chainId);
-        json = vm.serializeString(root, "resources", resources);
-        return json;
+        return string.concat("{\"chainId\":", Strings.toString(state.chainId), ",\"resources\":[", resources, "]}");
     }
 
     function describePlan(Vm vm, PlannedCall[] memory calls) internal pure returns (string memory) {

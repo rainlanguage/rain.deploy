@@ -15,7 +15,7 @@ abstract contract DeclaredStatePlanScript is Script {
         DeclaredState memory state = declaredState();
         vm.writeFile(
             string.concat(expectedStateDir(), "/", vm.toString(state.chainId), ".json"),
-            LibDeclaredState.expectedStateJson(vm, state)
+            LibDeclaredState.expectedStateJson(state)
         );
         PlannedCall[] memory calls = LibDeclaredState.plan(state);
         console2.log(LibDeclaredState.describePlan(vm, calls));
