@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {RoleSetDeclaration} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {AllResourceKindsFixture} from "../../abstract/AllResourceKindsFixture.sol";
 
 contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
@@ -78,6 +79,25 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         string memory json =
             LibDeclaredState.expectedStateJson(vm, DeclaredState({chainId: block.chainid, resources: resources}));
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "{\"a\":1}");
+    }
+
+    function testExpectedStateJsonNumericLabelStaysAString() external {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = ownerResource("42");
+        string memory json =
+            LibDeclaredState.expectedStateJson(vm, DeclaredState({chainId: block.chainid, resources: resources}));
+        assertEq(vm.parseJsonString(json, ".resources[0].label"), "42");
+    }
+
+    function testExpectedStateJsonNumericRoleNameStaysAString() external {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = roleSetKind.resource(
+            "token",
+            RoleSetDeclaration({target: address(accessControl), roleName: "42", role: ROLE, members: members()})
+        );
+        string memory json =
+            LibDeclaredState.expectedStateJson(vm, DeclaredState({chainId: block.chainid, resources: resources}));
+        assertEq(vm.parseJsonString(json, ".resources[0].role"), "42");
     }
 
     function testExpectedStateJsonNoResourcesIsEmptyArray() external {
