@@ -10,10 +10,15 @@ import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall
 struct TwoStepOwnerDeclaration {
     address target;
     address owner;
+    address rootSafe;
 }
 
-/// The declared owner must be the account executing the plan so it can accept.
+/// `rootSafe` executes the plan: it transfers while it owns `target` and
+/// accepts while it is the pending owner. A transfer pending to any other
+/// owner is in state; it awaits that owner's accept.
 contract TwoStepOwnerResourceKind is IResourceKind {
+    error OwnerOutOfReach(address target, address owner);
+
     function resource(string memory label, TwoStepOwnerDeclaration memory declaration)
         external
         view
@@ -46,6 +51,9 @@ contract TwoStepOwnerResourceKind is IResourceKind {
         if (declaration.owner == address(0)) {
             return "zero owner";
         }
+        if (declaration.rootSafe == address(0)) {
+            return "zero root safe";
+        }
         return "";
     }
 
@@ -60,27 +68,33 @@ contract TwoStepOwnerResourceKind is IResourceKind {
                 revert ObservationReverted(results[i].target, results[i].data, results[i].returnData);
             }
         }
-        if (abi.decode(results[0].returnData, (address)) == declaration.owner) {
+        address owner = abi.decode(results[0].returnData, (address));
+        if (owner == declaration.owner) {
             return new PlannedCall[](0);
         }
-        bool pending = abi.decode(results[1].returnData, (address)) == declaration.owner;
-        PlannedCall[] memory calls = new PlannedCall[](pending ? 1 : 2);
-        uint256 cursor = 0;
-        if (!pending) {
-            calls[cursor++] = PlannedCall({
+        PlannedCall[] memory calls = new PlannedCall[](1);
+        if (abi.decode(results[1].returnData, (address)) == declaration.owner) {
+            if (declaration.owner != declaration.rootSafe) {
+                return new PlannedCall[](0);
+            }
+            calls[0] = PlannedCall({
                 ordering: CallOrdering.Transfer,
                 timelocked: false,
                 target: declaration.target,
-                data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),
-                description: describeOwner(label, declaration)
+                data: abi.encodeCall(Ownable2Step.acceptOwnership, ()),
+                description: string.concat(Strings.toHexString(declaration.owner), " accepts ownership of ", label)
             });
+            return calls;
         }
-        calls[cursor] = PlannedCall({
+        if (owner != declaration.rootSafe) {
+            revert OwnerOutOfReach(declaration.target, owner);
+        }
+        calls[0] = PlannedCall({
             ordering: CallOrdering.Transfer,
             timelocked: false,
             target: declaration.target,
-            data: abi.encodeCall(Ownable2Step.acceptOwnership, ()),
-            description: string.concat(Strings.toHexString(declaration.owner), " accepts ownership of ", label)
+            data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),
+            description: describeOwner(label, declaration)
         });
         return calls;
     }
@@ -104,6 +118,8 @@ contract TwoStepOwnerResourceKind is IResourceKind {
             Strings.toChecksumHexString(declaration.target),
             "\",\"owner\":\"",
             Strings.toChecksumHexString(declaration.owner),
+            "\",\"rootSafe\":\"",
+            Strings.toChecksumHexString(declaration.rootSafe),
             "\""
         );
     }
