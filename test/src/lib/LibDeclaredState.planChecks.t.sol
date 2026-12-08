@@ -12,6 +12,8 @@ import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResou
 import {MockScriptedAnswer} from "../../concrete/MockScriptedAnswer.sol";
 
 contract LibDeclaredStatePlanChecksTest is Test {
+    address internal constant ROOT_SAFE = address(0x5AFE);
+
     MockObservationEchoResourceKind internal echoKind;
     MockPlannedCallsResourceKind internal callsKind;
     MockScriptedAnswer internal returning;
@@ -38,21 +40,21 @@ contract LibDeclaredStatePlanChecksTest is Test {
         lastObservations[0] = Observation({target: address(reverting), data: hex"03"});
         PlannedCall[] memory transfer = new PlannedCall[](1);
         transfer[0] = PlannedCall({
-            ordering: CallOrdering.Transfer, timelocked: false, target: address(0xE), data: hex"", description: "t"
+            ordering: CallOrdering.Transfer, timelock: address(0), target: address(0xE), data: hex"", description: "t"
         });
 
         Resource[] memory resources = new Resource[](3);
         resources[0] = echoKind.resource("first", firstObservations);
         resources[1] = callsKind.resource("unobserved", "", transfer);
         resources[2] = echoKind.resource("last", lastObservations);
-        return DeclaredState({chainId: block.chainid, resources: resources});
+        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
     }
 
     function testPlanNoObservationsIsNoChecks() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = callsKind.resource("a", "", new PlannedCall[](0));
         DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, resources: resources}));
+            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
         assertEq(planned.checks.length, 0);
     }
 
@@ -75,8 +77,9 @@ contract LibDeclaredStatePlanChecksTest is Test {
         assertEq(planned.calls.length, 4);
         assertEq(planned.calls[3].target, address(0xE));
         for (uint256 i = 0; i < 3; i++) {
-            (bytes memory data, bool success, bytes memory returnData) =
-                abi.decode(planned.calls[i].data, (bytes, bool, bytes));
+            (address rootSafe, bytes memory data, bool success, bytes memory returnData) =
+                abi.decode(planned.calls[i].data, (address, bytes, bool, bytes));
+            assertEq(rootSafe, ROOT_SAFE);
             assertEq(planned.checks[i].target, planned.calls[i].target);
             assertEq(planned.checks[i].data, data);
             assertEq(planned.checks[i].expectedResultHash, keccak256(abi.encode(success, returnData)));
@@ -100,5 +103,17 @@ contract LibDeclaredStatePlanChecksTest is Test {
             )
         );
         checker.check(planned.checks);
+    }
+
+    function testPlanPassesTheDeclaredRootSafeToEveryKind(address rootSafe) external view {
+        vm.assume(rootSafe != address(0));
+        DeclaredState memory declared = declaredState();
+        declared.rootSafe = rootSafe;
+        DeclaredStatePlan memory planned = this.externalPlan(declared);
+        assertEq(planned.calls.length, 4);
+        for (uint256 i = 0; i < 3; i++) {
+            (address passed,,,) = abi.decode(planned.calls[i].data, (address, bytes, bool, bytes));
+            assertEq(passed, rootSafe);
+        }
     }
 }

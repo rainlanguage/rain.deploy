@@ -18,6 +18,8 @@ import {MockAccessControl} from "../../../concrete/MockAccessControl.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract RoleSetResourceKindTest is Test {
+    address internal constant ROOT_SAFE = address(0x5AFE);
+
     address internal constant ADMIN = address(0xAD);
     address internal constant A = address(0xA1);
     address internal constant B = address(0xB2);
@@ -69,7 +71,7 @@ contract RoleSetResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declared) internal view returns (PlannedCall[] memory) {
-        return kind.plan(label, declared, LibDeclaredState.observe(kind.observe(declared)));
+        return kind.plan(ROOT_SAFE, label, declared, LibDeclaredState.observe(kind.observe(declared)));
     }
 
     function testObserveIsOneHasRolePerMemberInDeclarationOrder() external view {
@@ -99,7 +101,7 @@ contract RoleSetResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan("token", declared, results);
+        kind.plan(ROOT_SAFE, "token", declared, results);
     }
 
     function testPlanObservationRevertedCarriesTheRevertingResult() external {
@@ -109,7 +111,7 @@ contract RoleSetResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(0xBAD), hex"0102", hex"0304")
         );
-        kind.plan("token", declared, results);
+        kind.plan(ROOT_SAFE, "token", declared, results);
     }
 
     function testPlanAllHeldPlansNoCalls() external {
@@ -129,8 +131,8 @@ contract RoleSetResourceKindTest is Test {
         assertEq(calls.length, 2);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Grant));
         assertEq(uint256(calls[1].ordering), uint256(CallOrdering.Grant));
-        assertFalse(calls[0].timelocked);
-        assertFalse(calls[1].timelocked);
+        assertEq(calls[0].timelock, address(0));
+        assertEq(calls[1].timelock, address(0));
         assertEq(calls[0].target, address(target));
         assertEq(calls[1].target, address(target));
         assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, C)));

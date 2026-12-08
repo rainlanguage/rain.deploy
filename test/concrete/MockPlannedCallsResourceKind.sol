@@ -36,7 +36,7 @@ contract MockPlannedCallsResourceKind is IResourceKind {
         return new Observation[](0);
     }
 
-    function plan(string memory, bytes memory data, ObservationResult[] memory)
+    function plan(address, string memory, bytes memory data, ObservationResult[] memory)
         external
         pure
         returns (PlannedCall[] memory)

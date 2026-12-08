@@ -18,6 +18,8 @@ import {MockOwnable} from "../../../concrete/MockOwnable.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract OwnerResourceKindTest is Test {
+    address internal constant ROOT_SAFE = address(0x5AFE);
+
     address internal constant CURRENT = address(0xC0);
     address internal constant DECLARED = address(0xD0);
 
@@ -45,7 +47,7 @@ contract OwnerResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(label, declaration, LibDeclaredState.observe(kind.observe(declaration)));
+        return kind.plan(ROOT_SAFE, label, declaration, LibDeclaredState.observe(kind.observe(declaration)));
     }
 
     function testObserveIsOneOwnerReadOnTarget() external view {
@@ -68,7 +70,7 @@ contract OwnerResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan("vault", declaration, results);
+        kind.plan(ROOT_SAFE, "vault", declaration, results);
     }
 
     function testPlanObservationRevertedCarriesThePassedResult(
@@ -81,7 +83,7 @@ contract OwnerResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan("vault", data(address(target), DECLARED), results);
+        kind.plan(ROOT_SAFE, "vault", data(address(target), DECLARED), results);
     }
 
     function testPlanMatchedOwnerPlansNoCalls() external view {
@@ -92,7 +94,7 @@ contract OwnerResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved("vault", data(address(target), DECLARED));
         assertEq(calls.length, 1);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Transfer));
-        assertFalse(calls[0].timelocked);
+        assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(target));
         assertEq(calls[0].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED)));
         assertEq(calls[0].description, "transfer ownership of vault to 0x00000000000000000000000000000000000000d0");
