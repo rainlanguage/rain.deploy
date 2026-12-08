@@ -57,8 +57,8 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
         }
     }
 
-    /// Every declared suite is a release: `<key>@<tag>` of a generated contract or of the retired `AddressRegistry`,
-    /// and every generated contract has at least one release declared.
+    /// Every declared suite is a release: a generated contract's key or the retired `AddressRegistry` key, an at sign,
+    /// and a tag; every generated contract has at least one release declared.
     function testEveryDeclaredSuiteIsATaggedReleaseOfABuiltOrRetiredKey() external view {
         GeneratedContract[] memory generated = sBuild.externalGeneratedContracts();
         DeploySuite[] memory released = declaration().released;
