@@ -43,20 +43,20 @@ contract LibDeclaredStateBundleTest is Test {
         LibDeclaredStateBundle.requireAuthorised(vm, root, txs);
     }
 
-    function plannedCall(address target, bytes memory data, string memory description, bool timelocked)
+    function plannedCall(address target, bytes memory data, string memory description)
         internal
         pure
         returns (PlannedCall memory)
     {
         return PlannedCall({
-            ordering: CallOrdering.Init, timelocked: timelocked, target: target, data: data, description: description
+            ordering: CallOrdering.Init, timelock: address(0), target: target, data: data, description: description
         });
     }
 
     function twoCallPlan() internal pure returns (DeclaredStatePlan memory) {
         PlannedCall[] memory calls = new PlannedCall[](2);
-        calls[0] = plannedCall(address(0xA1), hex"aa01", "first call", false);
-        calls[1] = plannedCall(address(0xA2), hex"aa02", "second call", false);
+        calls[0] = plannedCall(address(0xA1), hex"aa01", "first call");
+        calls[1] = plannedCall(address(0xA2), hex"aa02", "second call");
         PreStateCheck[] memory checks = new PreStateCheck[](2);
         checks[0] = PreStateCheck({target: address(0xB1), data: hex"bb01", expectedResultHash: keccak256("one")});
         checks[1] = PreStateCheck({target: address(0xB2), data: hex"bb02", expectedResultHash: keccak256("two")});
@@ -146,9 +146,10 @@ contract LibDeclaredStateBundleTest is Test {
         assertTx(bundle.txs[1], address(registry), expectedRegistryData(MIGRATION_HEAD_GENESIS));
     }
 
-    function testBuildTimelockedCallRevertsWithIndexTargetAndData() external {
+    function testBuildNonZeroTimelockRevertsWithIndexTargetAndData(address timelock) external {
+        vm.assume(timelock != address(0));
         DeclaredStatePlan memory planned = twoCallPlan();
-        planned.calls[1].timelocked = true;
+        planned.calls[1].timelock = timelock;
         vm.expectRevert(
             abi.encodeWithSelector(
                 LibDeclaredStateBundle.TimelockedCallUnsupported.selector, 1, address(0xA2), hex"aa02"

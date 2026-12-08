@@ -158,7 +158,7 @@ contract DeclaredStateBundleScriptTest is Test {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
             ordering: CallOrdering.Init,
-            timelocked: false,
+            timelock: address(0),
             target: address(recorder),
             data: "again",
             description: "again"
