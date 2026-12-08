@@ -12,11 +12,20 @@ import {
     LibConfigRegistryRegister
 } from "../../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../../../src/lib/LibRainDeploy.sol";
-import {CallOrdering, PlannedCall, Resource} from "../../../../src/interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../../../src/interface/IResourceKind.sol";
+import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {
     RegistryBindingDeclaration,
     RegistryBindingResourceKind
 } from "../../../../src/concrete/kind/RegistryBindingResourceKind.sol";
+import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract RegistryBindingResourceKindTest is Test {
     address internal constant AUTHORITY = address(0xA11CE);
@@ -91,51 +100,158 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(kind.name(), "registry-binding");
     }
 
-    function testObserveUnboundIsEmpty() external view {
-        assertEq(kind.observe(data(AUTHORITY, declared())), abi.encode(bytes(""), uint256(0), bytes32(0)));
+    function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
+        return kind.plan(label, declaration, LibDeclaredState.observe(kind.observe(declaration)));
     }
 
-    function testObserveBoundReadsValueMomentAndTypeHash() external {
+    function getV5Call() internal pure returns (bytes memory) {
+        return abi.encodeCall(IConfigRegistryV5.getV5, (AUTHORITY, keccak256(bytes(NAME))));
+    }
+
+    function revertedResult(bytes memory returnData) internal pure returns (ObservationResult[] memory) {
+        ObservationResult[] memory results = new ObservationResult[](1);
+        results[0] = ObservationResult({
+            target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
+            data: getV5Call(),
+            success: false,
+            returnData: returnData
+        });
+        return results;
+    }
+
+    function expectObservationReverted(bytes memory returnData) internal {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector,
+                LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
+                getV5Call(),
+                returnData
+            )
+        );
+    }
+
+    function testObserveIsOneGetV5OnRegistry() external view {
+        Observation[] memory observations = kind.observe(data(AUTHORITY, declared()));
+        assertEq(observations.length, 1);
+        assertEq(observations[0].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
+        assertEq(observations[0].data, getV5Call());
+    }
+
+    function testObservedUnboundIsNameNotRegisteredRevert() external view {
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(data(AUTHORITY, declared())));
+        assertFalse(results[0].success);
+        assertEq(
+            results[0].returnData,
+            abi.encodeWithSelector(IConfigRegistryV5.NameNotRegistered.selector, AUTHORITY, keccak256(bytes(NAME)))
+        );
+    }
+
+    function testObservedBoundReadsValueMomentAndTypeHash() external {
         vm.warp(1000);
         bind(declared());
-        assertEq(
-            kind.observe(data(AUTHORITY, declared())),
-            abi.encode(abi.encode(DECLARED_VALUE), uint256(1000), keccak256("address"))
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(data(AUTHORITY, declared())));
+        assertTrue(results[0].success);
+        assertEq(results[0].returnData, abi.encode(abi.encode(DECLARED_VALUE), uint256(1000), keccak256("address")));
+    }
+
+    function testPlanNameNotRegisteredForDeclaredAuthorityAndNamePlansOneBind() external view {
+        assertOneBind(
+            kind.plan(
+                NAME,
+                data(AUTHORITY, declared()),
+                revertedResult(
+                    abi.encodeWithSelector(
+                        IConfigRegistryV5.NameNotRegistered.selector, AUTHORITY, keccak256(bytes(NAME))
+                    )
+                )
+            )
         );
+    }
+
+    function testPlanNameNotRegisteredForOtherAuthorityRaisesObservationReverted() external {
+        bytes memory returnData = abi.encodeWithSelector(
+            IConfigRegistryV5.NameNotRegistered.selector, address(0xB0B), keccak256(bytes(NAME))
+        );
+        expectObservationReverted(returnData);
+        kind.plan(NAME, data(AUTHORITY, declared()), revertedResult(returnData));
+    }
+
+    function testPlanNameNotRegisteredForOtherNameRaisesObservationReverted() external {
+        bytes memory returnData =
+            abi.encodeWithSelector(IConfigRegistryV5.NameNotRegistered.selector, AUTHORITY, keccak256("rain.other"));
+        expectObservationReverted(returnData);
+        kind.plan(NAME, data(AUTHORITY, declared()), revertedResult(returnData));
+    }
+
+    function testPlanNameNotRegisteredWithTrailingBytesRaisesObservationReverted() external {
+        bytes memory returnData = abi.encodePacked(
+            abi.encodeWithSelector(IConfigRegistryV5.NameNotRegistered.selector, AUTHORITY, keccak256(bytes(NAME))),
+            hex"00"
+        );
+        expectObservationReverted(returnData);
+        kind.plan(NAME, data(AUTHORITY, declared()), revertedResult(returnData));
+    }
+
+    function testPlanEmptyRevertRaisesObservationReverted() external {
+        expectObservationReverted("");
+        kind.plan(NAME, data(AUTHORITY, declared()), revertedResult(""));
+    }
+
+    function testPlanAnyOtherRevertRaisesObservationReverted(bytes memory returnData) external {
+        vm.assume(
+            keccak256(returnData)
+                != keccak256(
+                    abi.encodeWithSelector(
+                        IConfigRegistryV5.NameNotRegistered.selector, AUTHORITY, keccak256(bytes(NAME))
+                    )
+                )
+        );
+        expectObservationReverted(returnData);
+        kind.plan(NAME, data(AUTHORITY, declared()), revertedResult(returnData));
+    }
+
+    function testPlanRegistryRevertingForeignErrorRaisesObservationReverted() external {
+        bytes memory returnData = abi.encodeWithSignature("Error(string)", "paused");
+        vm.etch(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS, address(new MockScriptedAnswer()).code);
+        MockScriptedAnswer(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS).setAnswer(true, returnData);
+        bytes memory declaration = data(AUTHORITY, declared());
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declaration));
+        expectObservationReverted(returnData);
+        kind.plan(NAME, declaration, results);
     }
 
     function testPlanMatchedBindingPlansNoCalls() external {
         bind(declared());
-        assertEq(kind.plan(NAME, data(AUTHORITY, declared())).length, 0);
+        assertEq(planObserved(NAME, data(AUTHORITY, declared())).length, 0);
     }
 
     function testPlanUnboundPlansOneBind() external view {
-        assertOneBind(kind.plan(NAME, data(AUTHORITY, declared())));
+        assertOneBind(planObserved(NAME, data(AUTHORITY, declared())));
     }
 
     function testPlanOtherValuePlansOneBind() external {
         bind(binding(NAME, "address", abi.encode(OTHER_VALUE)));
-        assertOneBind(kind.plan(NAME, data(AUTHORITY, declared())));
+        assertOneBind(planObserved(NAME, data(AUTHORITY, declared())));
     }
 
     function testPlanSameValueOtherTypePlansOneBind() external {
         bind(binding(NAME, "uint256", abi.encode(DECLARED_VALUE)));
-        assertOneBind(kind.plan(NAME, data(AUTHORITY, declared())));
+        assertOneBind(planObserved(NAME, data(AUTHORITY, declared())));
     }
 
     function testPlanBindingUnderOtherAuthorityPlansOneBind() external {
         vm.prank(address(0xB0B));
         registry.registerV5(address(0xB0B), keccak256(bytes(NAME)), "address", abi.encode(DECLARED_VALUE), "");
-        assertOneBind(kind.plan(NAME, data(AUTHORITY, declared())));
+        assertOneBind(planObserved(NAME, data(AUTHORITY, declared())));
     }
 
     function testPlannedBindConvergesToNoCalls() external {
-        PlannedCall[] memory calls = kind.plan(NAME, data(AUTHORITY, declared()));
+        PlannedCall[] memory calls = planObserved(NAME, data(AUTHORITY, declared()));
         vm.warp(1000);
         vm.prank(AUTHORITY);
         (bool success,) = calls[0].target.call(calls[0].data);
         assertTrue(success);
-        assertEq(kind.plan(NAME, data(AUTHORITY, declared())).length, 0);
+        assertEq(planObserved(NAME, data(AUTHORITY, declared())).length, 0);
     }
 
     function testDescribeIsBindDescription() external view {

@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {CallOrdering, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 
 contract LibDeclaredStatePlanTest is Test {
@@ -14,7 +14,7 @@ contract LibDeclaredStatePlanTest is Test {
         kind = new MockPlannedCallsResourceKind();
     }
 
-    function externalPlan(DeclaredState memory declared) external view returns (PlannedCall[] memory) {
+    function externalPlan(DeclaredState memory declared) external view returns (DeclaredStatePlan memory) {
         return LibDeclaredState.plan(declared);
     }
 
@@ -92,13 +92,13 @@ contract LibDeclaredStatePlanTest is Test {
 
     function testPlanNoResourcesPlansNoCalls() external view {
         DeclaredState memory declared = DeclaredState({chainId: block.chainid, resources: new Resource[](0)});
-        assertEq(this.externalPlan(declared).length, 0);
+        assertEq(this.externalPlan(declared).calls.length, 0);
     }
 
     function testPlanResourcesWithNoCallsPlanNoCalls() external view {
         DeclaredState memory declared =
             state(kind.resource("a", "", new PlannedCall[](0)), kind.resource("b", "", new PlannedCall[](0)));
-        assertEq(this.externalPlan(declared).length, 0);
+        assertEq(this.externalPlan(declared).calls.length, 0);
     }
 
     function testPlanCheckRefusalRevertsWithLabelAndReason() external {
@@ -126,7 +126,7 @@ contract LibDeclaredStatePlanTest is Test {
             data: hex"deadbeef",
             description: "revoke something"
         });
-        PlannedCall[] memory planned = this.externalPlan(state(kind.resource("a", "", calls(only))));
+        PlannedCall[] memory planned = this.externalPlan(state(kind.resource("a", "", calls(only)))).calls;
         assertEq(planned.length, 1);
         assertEq(uint256(planned[0].ordering), uint256(CallOrdering.Revoke));
         assertTrue(planned[0].timelocked);
@@ -152,7 +152,7 @@ contract LibDeclaredStatePlanTest is Test {
         for (uint160 i = 0; i < 6; i++) {
             ids[i] = i + 1;
         }
-        PlannedCall[] memory planned = this.externalPlan(declared);
+        PlannedCall[] memory planned = this.externalPlan(declared).calls;
         assertIds(planned, ids);
         for (uint256 i = 0; i < 6; i++) {
             assertEq(uint256(planned[i].ordering), i);
@@ -179,6 +179,6 @@ contract LibDeclaredStatePlanTest is Test {
         ids[3] = 10;
         ids[4] = 11;
         ids[5] = 12;
-        assertIds(this.externalPlan(declared), ids);
+        assertIds(this.externalPlan(declared).calls, ids);
     }
 }
