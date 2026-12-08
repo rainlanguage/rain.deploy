@@ -31,9 +31,7 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
         DeploySuite memory suite = sDeploy.externalDependentSuite();
         address sibling = sDeploy.externalSiblingSuite().storedDeployedAddress;
 
-        sDeploy.externalCheckSeatsNoDeployKey(
-            suite, LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks)), vm.addr(1)
-        );
+        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(new LocalForkVm())), suite, suite.networks, vm.addr(1));
 
         assertEq(sibling.code.length, 0);
         assertEq(READ_DEPENDENCY.code.length, 0);
@@ -91,7 +89,7 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
         DeploySuite memory suite = reachingSuite();
 
         (bytes memory declared, bytes memory checked) = sDeploy.externalDeclaredSuitesAroundCheckSeatsNoDeployKey(
-            suite, LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks)), vm.addr(1)
+            Vm(address(new LocalForkVm())), suite, suite.networks, vm.addr(1)
         );
 
         assertEq(checked, declared);

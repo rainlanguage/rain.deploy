@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {ExternalDeployBroadcast} from "../abstract/ExternalDeployBroadcast.sol";
 import {TransitiveDependencyDeploySuites} from "../abstract/TransitiveDependencyDeploySuites.sol";
@@ -36,13 +37,21 @@ contract TransitiveDependencyDeploy is TransitiveDependencyDeploySuites, Externa
 
     /// @return The declaration's released suites and candidates, encoded before and after `checkSeatsNoDeployKey`.
     function externalDeclaredSuitesAroundCheckSeatsNoDeployKey(
+        Vm forkVm,
         DeploySuite memory suite,
-        uint256[] memory chainIds,
+        string[] memory networks,
         address deployer
     ) external returns (bytes memory, bytes memory) {
         DeployDeclaration memory d = declaration();
         bytes memory declared = declaredSuites(d);
-        checkSeatsNoDeployKey(d, suite, chainIds, deployer);
+        checkSeatsNoDeployKey(
+            d,
+            forkVm,
+            suite,
+            LibRainDeploy.declaredNetworkConfigs(networks),
+            LibRainDeploy.createForks(forkVm, networks),
+            deployer
+        );
         return (declared, declaredSuites(d));
     }
 }

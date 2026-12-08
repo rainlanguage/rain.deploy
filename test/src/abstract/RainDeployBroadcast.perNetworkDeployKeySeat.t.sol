@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {DeployDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {SuiteSeatsDeployKey} from "../../../src/abstract/RainDeployBroadcast.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
@@ -14,6 +15,7 @@ import {
     MockCreate2Mechanism
 } from "../../lib/LibMockCreate2Mechanism.sol";
 import {MockBoundOwner} from "../../concrete/MockBoundOwner.sol";
+import {LocalForkVm} from "../../concrete/LocalForkVm.sol";
 import {OWNER_BOUND_SUITE, PerNetworkOwnerDeploy} from "../../concrete/PerNetworkOwnerDeploy.sol";
 
 /// @title RainDeployBroadcastPerNetworkDeployKeySeatTest
@@ -24,9 +26,11 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
     uint256 constant DEPLOYER_KEY = 1;
 
     PerNetworkOwnerDeploy internal sDeploy;
+    LocalForkVm internal sForkVm;
 
     function setUp() external {
         sDeploy = new PerNetworkOwnerDeploy();
+        sForkVm = new LocalForkVm();
     }
 
     function chainIds() internal pure returns (uint256[] memory) {
@@ -110,10 +114,10 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
                 SuiteSeatsDeployKey.selector, OWNER_BOUND_SUITE, boundAddress(chainIds()[seated], deployer)
             )
         );
-        sDeploy.externalCheckSeatsNoDeployKey(suite, chainIds(), deployer);
+        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), suite, networks(), deployer);
     }
 
-    /// The broadcast refuses before forking when one network's own data seats the deploy key.
+    /// The broadcast refuses before broadcasting to any network when one network's own data seats the deploy key.
     /// @param seated The network seating the deploy key.
     function testBroadcastRefusesANetworkWhoseOwnDataSeatsTheDeployKey(uint256 seated) external {
         seated = bound(seated, 0, 1);
@@ -124,7 +128,7 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
                 SuiteSeatsDeployKey.selector, OWNER_BOUND_SUITE, boundAddress(chainIds()[seated], vm.addr(DEPLOYER_KEY))
             )
         );
-        sDeploy.externalBroadcastSuite(suite, networks(), DEPLOYER_KEY);
+        sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), suite, networks(), DEPLOYER_KEY);
     }
 
     /// No network's own data seating the deploy key passes the seat check.
@@ -136,6 +140,6 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
         owners[0] = OTHER_OWNER;
         owners[1] = owner;
 
-        sDeploy.externalCheckSeatsNoDeployKey(ownerBoundSuite(owners), chainIds(), deployer);
+        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), ownerBoundSuite(owners), networks(), deployer);
     }
 }
