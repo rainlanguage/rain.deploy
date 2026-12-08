@@ -22,7 +22,6 @@ struct DeclaredStateBundle {
 }
 
 library LibDeclaredStateBundle {
-    error EmptyPlan();
     error TimelockedCallUnsupported(uint256 index, address target, bytes data);
     error CallNotAuthorisedByRootSafe(uint256 index, address target, bytes data, bytes reason);
 
@@ -34,7 +33,6 @@ library LibDeclaredStateBundle {
         bytes32 expectedStateHash,
         uint256 pinnedBlock
     ) internal view returns (DeclaredStateBundle memory) {
-        if (planned.calls.length == 0) revert EmptyPlan();
         bytes32 migration = keccak256(abi.encode(expectedStateHash, pinnedBlock));
         uint256 length = planned.calls.length + 2;
         SafeTx[] memory txs = new SafeTx[](length);

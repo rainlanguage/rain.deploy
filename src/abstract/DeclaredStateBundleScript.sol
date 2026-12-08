@@ -17,6 +17,7 @@ abstract contract DeclaredStateBundleScript is Script {
 
     function rootSafe() internal view virtual returns (Safe);
 
+    /// Comes from the generated PreStateChecker deploy lib once W1 cuts it.
     function preStateChecker() internal view virtual returns (address);
 
     function migrationNamespace() internal pure virtual returns (bytes32);
@@ -35,6 +36,10 @@ abstract contract DeclaredStateBundleScript is Script {
 
         Safe safe = rootSafe();
         DeclaredStatePlan memory planned = LibDeclaredState.plan(state);
+        if (planned.calls.length == 0) {
+            console2.log("Plan is empty: chain matches the declaration.");
+            return bytes32(0);
+        }
         DeclaredStateBundle memory bundle = LibDeclaredStateBundle.build(
             planned,
             preStateChecker(),
