@@ -7,6 +7,7 @@ import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySu
 import {DeployDependency} from "../../../src/lib/LibRainDeploy.sol";
 import {LibDeploySuiteCopy} from "../../../src/lib/LibDeploySuiteCopy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 
 contract LibDeploySuiteCopyTest is Test {
     function pointer(bytes memory b) internal pure returns (uint256 p) {
@@ -62,9 +63,11 @@ contract LibDeploySuiteCopyTest is Test {
         DeploySuite[] memory suites = new DeploySuite[](50);
         for (uint256 i = 0; i < suites.length; i++) {
             suites[i] = suiteWith(code);
+            suites[i].mechanismData = LibRainDeployZoltuMechanism.mechanismData();
         }
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
+        LibRainDeployZoltuMechanism.extend(d);
         uint256 start = freePointer();
         LibRainDeployDeclaration.addReleased(d, suites);
         return freePointer() - start;

@@ -50,8 +50,16 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
 
     function declarationWith(DeploySuite memory suite) internal view returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
-        LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
+        return declarationOver(d, suite);
+    }
+
+    function declarationOver(DeployDeclaration memory d, DeploySuite memory suite)
+        internal
+        view
+        returns (DeployDeclaration memory)
+    {
+        LibRainDeployDeclaration.extend(d);
         DeploySuite[] memory suites = new DeploySuite[](2);
         suites[0] = leafSuite("mock-deployable");
         suites[1] = suite;
@@ -239,9 +247,10 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function mockCreate2DeclarationWith(DeploySuite memory suite) internal view returns (DeployDeclaration memory) {
-        DeployDeclaration memory d = declarationWith(suite);
+        DeployDeclaration memory d;
+        LibRainDeployZoltuMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
-        return d;
+        return declarationOver(d, suite);
     }
 
     function externalMockCreate2Check(DeploySuite memory suite) external view {
@@ -463,10 +472,11 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         );
         DeploySuite[] memory suites = allSuites(d);
         address[][] memory siblings = siblingDeployments(d, suites);
-        assertEq(suites[0].suite, PER_NETWORK_RELEASE);
-        assertEq(suites[0].networks.length, 2);
-        assertEq(siblings[0].length, 1);
-        assertEq(siblings[0][0], PER_NETWORK_ADDRESS);
+        uint256 last = suites.length - 1;
+        assertEq(suites[last].suite, PER_NETWORK_RELEASE);
+        assertEq(suites[last].networks.length, 2);
+        assertEq(siblings[last].length, 1);
+        assertEq(siblings[last][0], PER_NETWORK_ADDRESS);
     }
 
     function testPerNetworkReleaseListingANetworkItRecordsNothingOnPasses() external view {
@@ -514,10 +524,11 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         checkDependencyRuntimeCodeIsKnown(d);
         DeploySuite[] memory suites = allSuites(d);
         address[][] memory siblings = siblingDeployments(d, suites);
-        assertEq(suites[0].suite, PER_NETWORK_RELEASE);
-        assertEq(siblings[0].length, 2);
-        assertEq(siblings[0][0], PER_NETWORK_ADDRESS);
-        assertEq(siblings[0][1], LATER_NETWORK_ADDRESS);
+        uint256 last = suites.length - 1;
+        assertEq(suites[last].suite, PER_NETWORK_RELEASE);
+        assertEq(siblings[last].length, 2);
+        assertEq(siblings[last][0], PER_NETWORK_ADDRESS);
+        assertEq(siblings[last][1], LATER_NETWORK_ADDRESS);
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(root, true);
     }
