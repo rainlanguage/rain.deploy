@@ -24,8 +24,8 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
         return suiteByName(declaration(), requested);
     }
 
-    /// No generated contract declares a deploy-time dependency, in what Build builds or in any release of it: a declared
-    /// dependency takes the suite off every network where that address lacks the exact code.
+    /// No generated contract declares a deploy-time dependency, in what Build builds or in any release of it: a
+    /// declared dependency takes the suite off every network where that address lacks the exact code.
     function testNoGeneratedContractOrReleaseDeclaresADependency() external view {
         GeneratedContract[] memory generated = sBuild.externalGeneratedContracts();
         for (uint256 i = 0; i < generated.length; i++) {
@@ -51,8 +51,8 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
     }
 
     /// Every declared suite is a release: a generated contract's key or the retired `AddressRegistry` key, an at sign,
-    /// and a tag; every generated contract has one release declared per frozen release it appears in, so one added since
-    /// the last release has none.
+    /// and a tag; every generated contract has one release declared per frozen release it appears in, so one added
+    /// since the last release has none.
     function testEveryDeclaredSuiteIsATaggedReleaseOfABuiltOrRetiredKey() external view {
         GeneratedContract[] memory generated = sBuild.externalGeneratedContracts();
         DeploySuite[] memory released = declaration().released;
