@@ -12,7 +12,7 @@ import {LibMockSaltMechanism} from "../lib/LibMockSaltMechanism.sol";
 
 /// `TwoMechanismDeploy`'s declaration with its mechanisms in reverse order.
 contract ReversedMechanismsDeploy is TwoMechanismDeploySuites, ExternalDeploySuites {
-    function declaration() internal pure override returns (DeployDeclaration memory) {
+    function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
