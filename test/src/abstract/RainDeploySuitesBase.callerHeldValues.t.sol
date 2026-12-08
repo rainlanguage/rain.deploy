@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployCandidate, DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibMockNetworkRecord, MockNetworkDeploy} from "../../lib/LibMockNetworkRecord.sol";
@@ -43,7 +43,7 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
     }
 
     function declarationHash(DeployDeclaration memory d) internal pure returns (bytes32) {
-        return keccak256(abi.encode(d.released, d.candidates, d.networks));
+        return keccak256(abi.encode(d.released, d.networks));
     }
 
     function chainIds(uint256 chainId) internal pure returns (uint256[] memory) {
@@ -55,18 +55,18 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
     function testAddUnrecordedNetworksWidensTheCallersMockSuiteAndNothingElse() external view {
         DeployDeclaration memory d = declaration();
         DeploySuite memory suite = mockRelease();
-        DeploySuite memory candidate = mockCandidate();
+        DeploySuite memory declared = mockCandidate();
         uint256[] memory ids = chainIds(8453);
-        bytes32 candidateBefore = keccak256(abi.encode(candidate));
+        bytes32 declaredBefore = keccak256(abi.encode(declared));
         bytes32 idsBefore = keccak256(abi.encode(ids));
         bytes32 declarationBefore = declarationHash(d);
 
-        addUnrecordedNetworks(d, suite, candidate, ids);
+        addUnrecordedNetworks(d, suite, declared, ids);
 
         assertEq(suite.networks.length, 3);
         assertEq(suite.networks[2], LibRainDeploy.BASE);
         assertEq(LibMockCreate2Mechanism.decode(suite).networks.length, 3);
-        assertEq(keccak256(abi.encode(candidate)), candidateBefore);
+        assertEq(keccak256(abi.encode(declared)), declaredBefore);
         assertEq(keccak256(abi.encode(ids)), idsBefore);
         assertEq(declarationHash(d), declarationBefore);
     }
@@ -74,17 +74,17 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
     function testAddUnrecordedNetworksLeavesEveryZoltuValueUnchanged() external view {
         DeployDeclaration memory d = declaration();
         DeploySuite memory suite = zoltuRelease();
-        DeploySuite memory candidate = zoltuRelease();
-        candidate.networks = LibRainDeploy.supportedNetworks();
+        DeploySuite memory declared = zoltuRelease();
+        declared.networks = LibRainDeploy.supportedNetworks();
         uint256[] memory ids = chainIds(8453);
         bytes32 suiteBefore = keccak256(abi.encode(suite));
-        bytes32 candidateBefore = keccak256(abi.encode(candidate));
+        bytes32 declaredBefore = keccak256(abi.encode(declared));
         bytes32 declarationBefore = declarationHash(d);
 
-        addUnrecordedNetworks(d, suite, candidate, ids);
+        addUnrecordedNetworks(d, suite, declared, ids);
 
         assertEq(keccak256(abi.encode(suite)), suiteBefore);
-        assertEq(keccak256(abi.encode(candidate)), candidateBefore);
+        assertEq(keccak256(abi.encode(declared)), declaredBefore);
         assertEq(declarationHash(d), declarationBefore);
     }
 
@@ -123,59 +123,29 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
         assertEq(declarationHash(d), declarationBefore);
     }
 
-    function testAddCandidateNetworksWidensTheCallersMockSuiteAndNotTheDeclaredCandidate() external view {
+    function testAddDeclaredNetworksLeavesTheDeclarationUnchanged() external view {
         DeployDeclaration memory d = declaration();
         DeploySuite memory suite = mockRelease();
         uint256[] memory ids = chainIds(8453);
         bytes32 idsBefore = keccak256(abi.encode(ids));
         bytes32 declarationBefore = declarationHash(d);
 
-        addCandidateNetworks(d, suite, ids);
+        addDeclaredNetworks(d, suite, ids);
 
-        assertEq(suite.networks.length, 3);
-        assertEq(suite.networks[2], LibRainDeploy.BASE);
+        assertEq(suite.networks.length, 2);
         assertEq(keccak256(abi.encode(ids)), idsBefore);
         assertEq(declarationHash(d), declarationBefore);
     }
 
-    function testAddCandidateNetworksLeavesEveryZoltuValueUnchanged() external view {
+    function testAddDeclaredNetworksLeavesEveryZoltuValueUnchanged() external view {
         DeployDeclaration memory d = declaration();
         DeploySuite memory suite = zoltuRelease();
         bytes32 suiteBefore = keccak256(abi.encode(suite));
         bytes32 declarationBefore = declarationHash(d);
 
-        addCandidateNetworks(d, suite, chainIds(8453));
+        addDeclaredNetworks(d, suite, chainIds(8453));
 
         assertEq(keccak256(abi.encode(suite)), suiteBefore);
-        assertEq(declarationHash(d), declarationBefore);
-    }
-
-    function testCandidateOfReturnsACandidateTheCallerCanChangeWithoutChangingTheDeclaration() external view {
-        DeployDeclaration memory d = declaration();
-        bytes32 declarationBefore = declarationHash(d);
-        (DeploySuite memory candidate, bool found) = candidateOf(d, "mock-create-two@0_0_1");
-        assertTrue(found);
-
-        candidate.networks[0] = LibRainDeploy.BASE;
-        candidate.suite = "changed";
-
-        assertEq(declarationHash(d), declarationBefore);
-    }
-
-    function testCheckedCandidateSuitesReturnsCandidatesTheCallerCanChangeWithoutChangingTheDeclaration()
-        external
-        view
-    {
-        DeployDeclaration memory d = declaration();
-        bytes32 declarationBefore = declarationHash(d);
-        DeploySuite[] memory candidates = checkedCandidateSuites(d);
-        assertEq(keccak256(abi.encode(candidates)), keccak256(abi.encode(d.candidates)));
-
-        candidates[0].snapshot.networks[0] = LibRainDeploy.BASE;
-        candidates[0].snapshot.suite = "changed";
-        candidates[0].unanchorableReason = "changed";
-        candidates[0] = candidates[candidates.length - 1];
-
         assertEq(declarationHash(d), declarationBefore);
     }
 
@@ -202,29 +172,5 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
         assertEq(d.released[1].networks[0], explicitFirst);
         assertEq(heldReleased.length, 0);
         assertEq(d.released.length, 2);
-    }
-
-    function testAddCandidatesLeavesTheCallersSnapshotsUnfilledAndUnshared() external pure {
-        DeployDeclaration memory d;
-        LibRainDeployDeclaration.extend(d);
-        DeploySuite[] memory candidates = new DeploySuite[](2);
-        candidates[0] = zoltuRelease();
-        candidates[0].snapshot.networks = new string[](0);
-        candidates[1] = zoltuRelease();
-        string[] memory explicitNetworks = candidates[1].snapshot.networks;
-        string memory explicitFirst = explicitNetworks[0];
-        DeploySuite[] memory heldCandidates = d.candidates;
-
-        LibRainDeployDeclaration.addReleased(d, candidates);
-
-        assertEq(candidates[0].snapshot.networks.length, 0);
-        assertEq(d.candidates[0].snapshot.networks, d.networks);
-        d.networks[0] = "changed";
-        assertEq(d.candidates[0].snapshot.networks[0], LibRainDeploy.supportedNetworks()[0]);
-        assertEq(candidates[1].snapshot.networks, explicitNetworks);
-        explicitNetworks[0] = "changed";
-        assertEq(d.candidates[1].snapshot.networks[0], explicitFirst);
-        assertEq(heldCandidates.length, 0);
-        assertEq(d.candidates.length, 2);
     }
 }
