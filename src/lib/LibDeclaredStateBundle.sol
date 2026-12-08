@@ -50,21 +50,7 @@ library LibDeclaredStateBundle {
         TimelockBatch[] memory batches,
         bytes32[][] memory staleOperations
     ) internal view returns (DeclaredStateBundle memory) {
-        bytes32 migration = keccak256(abi.encode(expectedStateHash, pinnedBlock));
-        uint256 direct = 0;
-        for (uint256 i = 0; i < planned.calls.length; i++) {
-            address gate = planned.calls[i].timelock;
-            if (gate == address(0)) {
-                direct++;
-            } else if (!hasBatch(batches, gate)) {
-                revert TimelockedCallWithoutBatch(i, gate, planned.calls[i].target, planned.calls[i].data);
-            }
-        }
-        uint256 scheduled = batches.length;
-        for (uint256 i = 0; i < staleOperations.length; i++) {
-            scheduled += staleOperations[i].length;
-        }
-        uint256 length = direct + scheduled + 2;
+        uint256 length = txCount(planned, batches, staleOperations);
         SafeTx[] memory txs = new SafeTx[](length);
         string[] memory descriptions = new string[](length);
         txs[0] = SafeTx({
@@ -83,61 +69,10 @@ library LibDeclaredStateBundle {
             descriptions[cursor++] = plannedCall.description;
         }
         for (uint256 b = 0; b < batches.length; b++) {
-            TimelockBatch memory batch = batches[b];
-            for (uint256 i = 0; i < staleOperations[b].length; i++) {
-                txs[cursor] = SafeTx({
-                    to: batch.timelock,
-                    value: 0,
-                    data: abi.encodeCall(TimelockController.cancel, (staleOperations[b][i])),
-                    operation: Enum.Operation.Call
-                });
-                descriptions[cursor++] = string.concat(
-                    "cancel stale operation ",
-                    Strings.toHexString(uint256(staleOperations[b][i]), 32),
-                    " on timelock ",
-                    Strings.toChecksumHexString(batch.timelock)
-                );
-            }
-            txs[cursor] = SafeTx({
-                to: batch.timelock,
-                value: 0,
-                data: abi.encodeCall(
-                    TimelockController.scheduleBatch,
-                    (
-                        batch.targets,
-                        batch.values,
-                        batch.payloads,
-                        bytes32(0),
-                        batch.salt,
-                        TimelockController(payable(batch.timelock)).getMinDelay()
-                    )
-                ),
-                operation: Enum.Operation.Call
-            });
-            descriptions[cursor++] = string.concat(
-                "schedule operation ",
-                Strings.toHexString(uint256(batch.id), 32),
-                " on timelock ",
-                Strings.toChecksumHexString(batch.timelock),
-                ": ",
-                joinDescriptions(batch.descriptions)
-            );
+            cursor = appendBatch(txs, descriptions, cursor, batches[b], staleOperations[b]);
         }
-        address registry = LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS;
-        Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] = Prerequisite({
-            writer: rootSafe,
-            namespace: namespace,
-            migration: IMigrationRegistryV5(registry).headV5(rootSafe, namespace)
-        });
-        txs[length - 1] = SafeTx({
-            to: registry,
-            value: 0,
-            data: abi.encodeCall(
-                IMigrationRegistryV5.applyMigrationV5, (rootSafe, namespace, migration, prerequisites, "")
-            ),
-            operation: Enum.Operation.Call
-        });
+        bytes32 migration = keccak256(abi.encode(expectedStateHash, pinnedBlock));
+        txs[length - 1] = registryRecord(rootSafe, namespace, migration);
         descriptions[length - 1] = "migration registry record";
         return DeclaredStateBundle({
             txs: txs,
@@ -146,6 +81,98 @@ library LibDeclaredStateBundle {
             pinnedBlock: pinnedBlock,
             migration: migration,
             batches: batches
+        });
+    }
+
+    /// The guard, the direct calls, each batch's cancels and schedule, and the
+    /// registry record.
+    function txCount(
+        DeclaredStatePlan memory planned,
+        TimelockBatch[] memory batches,
+        bytes32[][] memory staleOperations
+    ) internal pure returns (uint256) {
+        uint256 count = batches.length + 2;
+        for (uint256 i = 0; i < planned.calls.length; i++) {
+            address gate = planned.calls[i].timelock;
+            if (gate == address(0)) {
+                count++;
+            } else if (!hasBatch(batches, gate)) {
+                revert TimelockedCallWithoutBatch(i, gate, planned.calls[i].target, planned.calls[i].data);
+            }
+        }
+        for (uint256 i = 0; i < staleOperations.length; i++) {
+            count += staleOperations[i].length;
+        }
+        return count;
+    }
+
+    function appendBatch(
+        SafeTx[] memory txs,
+        string[] memory descriptions,
+        uint256 cursor,
+        TimelockBatch memory batch,
+        bytes32[] memory stale
+    ) internal view returns (uint256) {
+        for (uint256 i = 0; i < stale.length; i++) {
+            txs[cursor] = SafeTx({
+                to: batch.timelock,
+                value: 0,
+                data: abi.encodeCall(TimelockController.cancel, (stale[i])),
+                operation: Enum.Operation.Call
+            });
+            descriptions[cursor++] = string.concat(
+                "cancel stale operation ",
+                Strings.toHexString(uint256(stale[i]), 32),
+                " on timelock ",
+                Strings.toChecksumHexString(batch.timelock)
+            );
+        }
+        txs[cursor] = SafeTx({
+            to: batch.timelock,
+            value: 0,
+            data: abi.encodeCall(
+                TimelockController.scheduleBatch,
+                (
+                    batch.targets,
+                    batch.values,
+                    batch.payloads,
+                    bytes32(0),
+                    batch.salt,
+                    TimelockController(payable(batch.timelock)).getMinDelay()
+                )
+            ),
+            operation: Enum.Operation.Call
+        });
+        descriptions[cursor++] = string.concat(
+            "schedule operation ",
+            Strings.toHexString(uint256(batch.id), 32),
+            " on timelock ",
+            Strings.toChecksumHexString(batch.timelock),
+            ": ",
+            joinDescriptions(batch.descriptions)
+        );
+        return cursor;
+    }
+
+    function registryRecord(address rootSafe, bytes32 namespace, bytes32 migration)
+        internal
+        view
+        returns (SafeTx memory)
+    {
+        address registry = LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS;
+        Prerequisite[] memory prerequisites = new Prerequisite[](1);
+        prerequisites[0] = Prerequisite({
+            writer: rootSafe,
+            namespace: namespace,
+            migration: IMigrationRegistryV5(registry).headV5(rootSafe, namespace)
+        });
+        return SafeTx({
+            to: registry,
+            value: 0,
+            data: abi.encodeCall(
+                IMigrationRegistryV5.applyMigrationV5, (rootSafe, namespace, migration, prerequisites, "")
+            ),
+            operation: Enum.Operation.Call
         });
     }
 
