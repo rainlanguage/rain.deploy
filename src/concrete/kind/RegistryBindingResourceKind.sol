@@ -27,19 +27,19 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
     }
 
     function observe(bytes memory data) external view returns (bytes memory) {
-        (bytes memory value, bytes32 valueTypeHash) = observeBinding(decode(data));
-        return abi.encode(value, valueTypeHash);
+        (bytes memory value, uint256 registeredAt, bytes32 valueTypeHash) = observeBinding(decode(data));
+        return abi.encode(value, registeredAt, valueTypeHash);
     }
 
     function observeBinding(RegistryBindingDeclaration memory declaration)
         internal
         view
-        returns (bytes memory, bytes32)
+        returns (bytes memory, uint256, bytes32)
     {
-        (bytes memory value,, bytes32 valueTypeHash) = LibConfigRegistryRegister.currentBinding(
+        (bytes memory value, uint256 registeredAt, bytes32 valueTypeHash) = LibConfigRegistryRegister.currentBinding(
             declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name)
         );
-        return (value, valueTypeHash);
+        return (value, registeredAt, valueTypeHash);
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -56,7 +56,7 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
 
     function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
-        (bytes memory bound, bytes32 boundTypeHash) = observeBinding(declaration);
+        (bytes memory bound,, bytes32 boundTypeHash) = observeBinding(declaration);
         if (LibConfigRegistryRegister.isBound(bound, boundTypeHash, declaration.binding)) {
             return new PlannedCall[](0);
         }
@@ -96,9 +96,10 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
 
     function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
-        vm.serializeAddress(objectKey, "authority", declaration.authority);
-        vm.serializeString(objectKey, "name", declaration.binding.name);
-        vm.serializeString(objectKey, "valueType", declaration.binding.valueType);
-        return vm.serializeBytes(objectKey, "value", declaration.binding.value);
+        string memory json = vm.serializeAddress(objectKey, "authority", declaration.authority);
+        json = vm.serializeString(objectKey, "name", declaration.binding.name);
+        json = vm.serializeString(objectKey, "valueType", declaration.binding.valueType);
+        json = vm.serializeBytes(objectKey, "value", declaration.binding.value);
+        return json;
     }
 }

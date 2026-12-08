@@ -78,7 +78,8 @@ contract OwnerResourceKind is IResourceKind, CommonBase {
 
     function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
         OwnerDeclaration memory declaration = decode(data);
-        vm.serializeAddress(objectKey, "target", declaration.target);
-        return vm.serializeAddress(objectKey, "owner", declaration.owner);
+        string memory json = vm.serializeAddress(objectKey, "target", declaration.target);
+        json = vm.serializeAddress(objectKey, "owner", declaration.owner);
+        return json;
     }
 }

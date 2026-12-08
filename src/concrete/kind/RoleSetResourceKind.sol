@@ -38,6 +38,8 @@ contract RoleSetResourceKind is IResourceKind, CommonBase {
     function observeHeld(RoleSetDeclaration memory declaration) internal view returns (bool[] memory) {
         bool[] memory held = new bool[](declaration.members.length);
         for (uint256 i = 0; i < declaration.members.length; i++) {
+            // Observing a role set is one hasRole read per member.
+            // slither-disable-next-line calls-loop
             held[i] = IAccessControl(declaration.target).hasRole(declaration.role, declaration.members[i]);
         }
         return held;
@@ -99,9 +101,10 @@ contract RoleSetResourceKind is IResourceKind, CommonBase {
 
     function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        vm.serializeAddress(objectKey, "target", declaration.target);
-        vm.serializeString(objectKey, "role", declaration.roleName);
-        vm.serializeBytes32(objectKey, "roleHash", declaration.role);
-        return vm.serializeAddress(objectKey, "members", declaration.members);
+        string memory json = vm.serializeAddress(objectKey, "target", declaration.target);
+        json = vm.serializeString(objectKey, "role", declaration.roleName);
+        json = vm.serializeBytes32(objectKey, "roleHash", declaration.role);
+        json = vm.serializeAddress(objectKey, "members", declaration.members);
+        return json;
     }
 }

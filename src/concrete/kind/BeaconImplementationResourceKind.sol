@@ -33,11 +33,7 @@ contract BeaconImplementationResourceKind is IResourceKind, CommonBase {
         return abi.encode(observeImplementation(decode(data)));
     }
 
-    function observeImplementation(BeaconImplementationDeclaration memory declaration)
-        internal
-        view
-        returns (address)
-    {
+    function observeImplementation(BeaconImplementationDeclaration memory declaration) internal view returns (address) {
         return UpgradeableBeacon(declaration.beacon).implementation();
     }
 
@@ -82,7 +78,8 @@ contract BeaconImplementationResourceKind is IResourceKind, CommonBase {
 
     function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
         BeaconImplementationDeclaration memory declaration = decode(data);
-        vm.serializeAddress(objectKey, "beacon", declaration.beacon);
-        return vm.serializeAddress(objectKey, "implementation", declaration.implementation);
+        string memory json = vm.serializeAddress(objectKey, "beacon", declaration.beacon);
+        json = vm.serializeAddress(objectKey, "implementation", declaration.implementation);
+        return json;
     }
 }
