@@ -65,7 +65,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sSafe = LibForkSafe.deploy(owners, 2);
         sChecker = new PreStateChecker();
         if (LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS.code.length == 0) {
-            LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.default.json"));
+            LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"));
         }
         sRegistry = IMigrationRegistryV5(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
         sOwnerKind = new OwnerResourceKind();
