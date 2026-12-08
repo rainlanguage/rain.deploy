@@ -15,13 +15,13 @@ import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.s
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {MockDeployable} from "./MockDeployable.sol";
 
-/// @dev The code the candidate declares belongs at the Zoltu factory, which is
+/// @dev The code the suite declares belongs at the Zoltu factory, which is
 /// not the code that is there. Non-empty and nothing like the factory's own, so
 /// the refusal can only be the comparison against the DECLARED bytes.
 bytes constant MISDECLARED_DEPENDENCY_RUNTIME_CODE = hex"fd";
 
 /// @title ChangedDependencyDeploy
-/// @notice A deploy script whose candidate declares the right dependency
+/// @notice A deploy script whose suite declares the right dependency
 /// ADDRESS and the wrong dependency CODE, so a broadcast that carries the
 /// declared pair to `deployToNetworks` refuses and one that carries only the
 /// addresses deploys.
@@ -72,8 +72,8 @@ contract ChangedDependencyDeploy is RainDeployBroadcast {
             deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: MISDECLARED_DEPENDENCY_RUNTIME_CODE
         });
 
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = DeploySuite({
+        DeploySuite[] memory more = new DeploySuite[](1);
+        more[0] = DeploySuite({
             networks: new string[](0),
             suite: "second-address@0_0_2",
             creationCode: type(MockDeployable).creationCode,
@@ -85,6 +85,6 @@ contract ChangedDependencyDeploy is RainDeployBroadcast {
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
-        return candidates;
+        return more;
     }
 }

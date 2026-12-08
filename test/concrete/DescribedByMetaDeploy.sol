@@ -82,9 +82,9 @@ contract DescribedByMetaDeploy is ExternalDeployBroadcast {
         LibRainDeployZoltuMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
         LibRainDeployDeclaration.setNetworks(d, arbitrumAndPolygon());
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = describedSuite("described", "");
-        LibRainDeployDeclaration.addReleased(d, candidates);
+        DeploySuite[] memory more = new DeploySuite[](1);
+        more[0] = describedSuite("described", "");
+        LibRainDeployDeclaration.addReleased(d, more);
         d.metaBoard = sMetaBoard;
         d.describedByMetaEmissions = sEmissions;
         return d;

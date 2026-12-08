@@ -13,12 +13,12 @@ import {
 } from "../../src/abstract/RainDeploySuitesBase.sol";
 import {MockDeployableV2} from "./MockDeployableV2.sol";
 
-/// @dev The address the candidate records, which its own creation code does not
+/// @dev The address the suite records, which its own creation code does not
 /// derive.
 address constant STALE_PIN_ADDRESS = address(0xdead);
 
 /// @title StalePinDeploy
-/// @notice A deploy script whose candidate records an address its creation code
+/// @notice A deploy script whose suite records an address its creation code
 /// does not derive: the snapshot whose pins went stale while its recorded bytes
 /// stayed current.
 ///
@@ -47,8 +47,8 @@ contract StalePinDeploy is RainDeployBroadcast {
     }
 
     function moreReleased() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = DeploySuite({
+        DeploySuite[] memory more = new DeploySuite[](1);
+        more[0] = DeploySuite({
             networks: new string[](0),
             suite: "second-address@0_0_2",
             creationCode: type(MockDeployableV2).creationCode,
@@ -60,6 +60,6 @@ contract StalePinDeploy is RainDeployBroadcast {
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
-        return candidates;
+        return more;
     }
 }
