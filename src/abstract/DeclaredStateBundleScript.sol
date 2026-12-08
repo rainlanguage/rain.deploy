@@ -17,7 +17,7 @@ abstract contract DeclaredStateBundleScript is Script {
 
     function rootSafe() internal view virtual returns (Safe);
 
-    /// Comes from the generated PreStateChecker deploy lib once W1 cuts it.
+    /// The deployed PreStateChecker on this chain.
     function preStateChecker() internal view virtual returns (address);
 
     function migrationNamespace() internal pure virtual returns (bytes32);
