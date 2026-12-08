@@ -19,6 +19,8 @@ import {LibRainDeployConfig} from "../../../src/lib/LibRainDeployConfig.sol";
 import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {GeneratedContractsBuildScriptHarness} from "../../concrete/GeneratedContractsBuildScriptHarness.sol";
+import {MockRuntimeAtEip170} from "../../concrete/MockRuntimeAtEip170.sol";
+import {MockRuntimeOverEip170} from "../../concrete/MockRuntimeOverEip170.sol";
 
 contract BuildScriptGeneratedContractsTest is Test {
     string constant ROOT = "test/generated-buildscript-generated-contracts";
@@ -180,7 +182,8 @@ contract BuildScriptGeneratedContractsTest is Test {
     }
 
     function testAnUnanchorableContractMayBeGeneratedUnderAnyName() external {
-        GeneratedContractsBuildScriptHarness harness = harnessGenerating(one(unanchorable("a", "Anything")), noRetired());
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(one(unanchorable("a", "Anything")), noRetired());
         string[] memory names = harness.externalSnapshotContractNames();
         assertEq(names.length, 1);
         assertEq(names[0], "Anything");
@@ -205,7 +208,7 @@ contract BuildScriptGeneratedContractsTest is Test {
     }
 
     function testRefusesRuntimeCodeOneByteOverEip170() external {
-        uint256 length = vm.getDeployedCode("test/concrete/MockRuntimeOverEip170.sol:MockRuntimeOverEip170").length;
+        uint256 length = type(MockRuntimeOverEip170).runtimeCode.length;
         assertEq(length, 0x6001, "fixture is not one byte over the limit");
         GeneratedContractsBuildScriptHarness harness =
             harnessGenerating(one(anchored("a", "MockRuntimeOverEip170")), noRetired());
@@ -216,7 +219,7 @@ contract BuildScriptGeneratedContractsTest is Test {
     }
 
     function testAcceptsRuntimeCodeExactlyAtEip170() external {
-        uint256 length = vm.getDeployedCode("test/concrete/MockRuntimeAtEip170.sol:MockRuntimeAtEip170").length;
+        uint256 length = type(MockRuntimeAtEip170).runtimeCode.length;
         assertEq(length, 0x6000, "fixture is not exactly at the limit");
         GeneratedContractsBuildScriptHarness harness =
             harnessGenerating(one(anchored("a", "MockRuntimeAtEip170")), noRetired());
