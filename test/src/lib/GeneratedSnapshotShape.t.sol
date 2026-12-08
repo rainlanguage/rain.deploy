@@ -3,10 +3,11 @@
 pragma solidity =0.8.25;
 
 import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
-import {DeployCandidate} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {GeneratedContract} from "../../../src/abstract/BuildScript.sol";
 import {ParameterisedContract, RegistryDeploySuites} from "../../../src/abstract/RegistryDeploySuites.sol";
 import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
 import {LibReleasedSuitesAggregate} from "../../lib/LibReleasedSuitesAggregate.sol";
+import {BuildHarness} from "../../concrete/BuildHarness.sol";
 import {LibMemoryKV, MemoryKV, MemoryKVKey, MemoryKVVal} from "rain-lib-memkv-0.2.0/src/lib/LibMemoryKV.sol";
 
 /// A rolling snapshot the released aggregate does not import.
@@ -165,21 +166,6 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
         return declarations;
     }
 
-    /// The contract a candidate describes, taken from the `<path>:<Name>`
-    /// artifact path it declares.
-    ///
-    /// That name is also the name of the candidate's rolling snapshot: the
-    /// generator writes `src/generated/candidate/<Name>.sol`, and the
-    /// declaration imports that exact file for its recorded creation code. A
-    /// declaration and a generator that disagree about the name are a
-    /// declaration whose snapshot is somebody else's.
-    /// @param candidate The candidate to name.
-    /// @return The contract name.
-    function candidateContractName(DeployCandidate memory candidate) internal pure returns (string memory) {
-        string[] memory components = vm.split(candidate.snapshot.artifactPath, ":");
-        return components[components.length - 1];
-    }
-
     /// Every rolling snapshot the walk found that is a deploy record — every
     /// one except the parameterised contracts' code records.
     /// @return One entry per deploy snapshot.
@@ -209,7 +195,7 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
     }
 
     /// PROPERTY: the rolling snapshots and the declared contracts — the
-    /// candidates and the parameterised contracts — are the same set, matched
+    /// generated contracts and the parameterised contracts — are the same set, matched
     /// by name.
     ///
     /// Every other assertion here loops over the snapshots the walk found, and
@@ -225,17 +211,17 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
     /// most likely to find. The counts are asserted as well, so two
     /// declarations naming one contract cannot pass by both matching its single
     /// snapshot.
-    function testEveryDeclaredContractHasASnapshot() external view {
+    function testEveryDeclaredContractHasASnapshot() external {
         string[] memory snapshots = snapshotContractNames();
-        DeploySuite[] memory candidates = checkedCandidateSuites(declaration());
+        GeneratedContract[] memory generated = new BuildHarness("").externalGeneratedContracts();
         ParameterisedContract[] memory parameterised = parameterisedContracts();
 
-        string[] memory declared = new string[](candidates.length + parameterised.length);
+        string[] memory declared = new string[](generated.length + parameterised.length);
         MemoryKV declaredSet = MemoryKV.wrap(0);
         for (uint256 i = 0; i < declared.length; i++) {
-            declared[i] = i < candidates.length
-                ? candidateContractName(candidates[i])
-                : parameterisedContractName(parameterised[i - candidates.length]);
+            declared[i] = i < generated.length
+                ? generated[i].contractName
+                : parameterisedContractName(parameterised[i - generated.length]);
             declaredSet = declaredSet.set(MemoryKVKey.wrap(keccak256(bytes(declared[i]))), MemoryKVVal.wrap(0));
         }
 
@@ -265,49 +251,32 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
         }
     }
 
-    /// PROPERTY: every declared artifact path RESOLVES — it is `<path>:<Name>`,
-    /// the path is a file this repo has, and the artifact that whole string
-    /// selects is the contract the candidate is anchored to.
+    /// PROPERTY: every generated contract's artifact path RESOLVES — it is
+    /// `<path>:<Name>`, the path is a file this repo has, `<Name>` is the
+    /// contract it generates, and foundry compiles that artifact.
     ///
     /// `bytecode_hash = "none"` and `cbor_metadata = false` mean moving a file
     /// changes no creation code, no address and no code hash, so the path itself
     /// is the only thing that can be wrong about a path.
     ///
-    /// Resolved through `vm.getCode`, which is foundry's own resolution of a
-    /// `<path>:<Name>` artifact id — the same form `forge verify-contract`
-    /// takes — rather than by searching the file's text for `contract <Name>`.
-    /// A text search asserts formatting: it is satisfied by the name occurring
-    /// in a comment or in a longer identifier, and defeated by a declaration
-    /// written with no space before its brace.
-    ///
-    /// `vm.isFile` on the path half AS WELL, because `vm.getCode` resolves an
-    /// artifact id by path SUFFIX while the printed command is run from the
-    /// repo root. `concrete/ConfigRegistry.sol:ConfigRegistry` resolves for
-    /// `vm.getCode` — uniquely, and to the right contract — and still names no
-    /// file anybody can point `forge verify-contract` at. That is the one shape
-    /// of wrong path nothing else in this repo goes red on.
-    ///
-    /// A path outside the `fs_permissions` roots fails here as a cheatcode
-    /// revert naming the path rather than as this assertion's own message,
-    /// which is foundry refusing to look rather than looking and not finding.
-    ///
-    /// Hashed rather than compared as bytes, for the reason
-    /// `CandidateSourceMismatch` gives for hashing: creation codes run to tens
-    /// of kilobytes, and a failure message carrying two of them is a failure
-    /// message nobody reads.
-    function testEveryCandidateArtifactPathResolves() external view {
-        DeploySuite[] memory candidates = checkedCandidateSuites(declaration());
-        for (uint256 i = 0; i < candidates.length; i++) {
-            string memory declared = candidates[i].snapshot.artifactPath;
+    /// `vm.isFile` on the path half AS WELL as `vm.getCode`, because
+    /// `vm.getCode` resolves an artifact id by path SUFFIX while the printed
+    /// `forge verify-contract` command is run from the repo root.
+    /// `concrete/ConfigRegistry.sol:ConfigRegistry` resolves for `vm.getCode`
+    /// and still names no file anybody can point `forge verify-contract` at.
+    function testEveryGeneratedArtifactPathResolves() external {
+        GeneratedContract[] memory generated = new BuildHarness("").externalGeneratedContracts();
+        assertGt(generated.length, 0);
+        for (uint256 i = 0; i < generated.length; i++) {
+            string memory declared = generated[i].artifactPath;
             string[] memory parts = vm.split(declared, ":");
 
             assertEq(parts.length, 2, string.concat("artifact path is not <path>:<Name>: ", declared));
             assertTrue(vm.isFile(parts[0]), string.concat("artifact path names no such file: ", declared));
             assertEq(
-                keccak256(vm.getCode(declared)),
-                keccak256(candidates[i].snapshot.creationCode),
-                string.concat("artifact path resolves to another contract: ", declared)
+                parts[1], generated[i].contractName, string.concat("artifact path names another contract: ", declared)
             );
+            assertGt(vm.getCode(declared).length, 0, string.concat("artifact path compiles to nothing: ", declared));
         }
     }
 
@@ -335,7 +304,7 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
     /// because a list here would be one more place to add a contract to and
     /// that is the whole finding. `testEveryDeclaredContractHasASnapshot` above pins
     /// that same set to the declaration, so the two together run the chain from
-    /// the declared candidates through the generator to what `releasedSuites()`
+    /// the generated contracts through the generator to what `releasedSuites()`
     /// returns.
     ///
     /// Both directions and no duplicates, for the reason the snapshot match
@@ -483,7 +452,7 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
     /// PROPERTY: every parameterised contract's artifact path is `<path>:<Name>`
     /// and resolves to compiled code.
     ///
-    /// No `vm.isFile` on the path half, unlike a candidate: a parameterised
+    /// No `vm.isFile` on the path half, unlike a generated contract: a parameterised
     /// contract is a dependency's, under `dependencies/`, outside the
     /// `fs_permissions` roots, and its path is not printed for
     /// `forge verify-contract`.
