@@ -282,11 +282,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
             );
         }
         for (uint256 i = 0; i < generated.length; i++) {
-            if (
-                bytes(generated[i].constantPrefix).length > 0
-                    && LibRainDeploySnapshot.recordPathsForContract(vm, recordRoot(), generated[i].contractName).length
-                        > 0
-            ) {
+            if (hasAliasLib(generated[i])) {
                 LibRainDeploySnapshot.writeAliasLib(
                     vm,
                     dir,
@@ -419,8 +415,17 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         return paths;
     }
 
-    /// The alias lib `regenerateLibs` writes for each generated contract with
-    /// a constant prefix.
+    /// Whether `regenerateLibs` writes an alias lib for `generated`: it has a
+    /// constant prefix and a frozen release to alias.
+    /// @param generated One of `checkedGeneratedContracts(d)`.
+    /// @return True when the alias lib is written.
+    function hasAliasLib(GeneratedContract memory generated) internal view returns (bool) {
+        return bytes(generated.constantPrefix).length > 0
+            && LibRainDeploySnapshot.recordPathsForContract(vm, recordRoot(), generated.contractName).length > 0;
+    }
+
+    /// The alias lib `regenerateLibs` writes for each generated contract that
+    /// `hasAliasLib`.
     /// @param generated `checkedGeneratedContracts(d)`.
     /// @return The paths.
     function aliasLibPaths(GeneratedContract[] memory generated) internal view returns (string[] memory) {
@@ -428,7 +433,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         string[] memory written = new string[](generated.length);
         uint256 count = 0;
         for (uint256 i = 0; i < generated.length; i++) {
-            if (bytes(generated[i].constantPrefix).length > 0) {
+            if (hasAliasLib(generated[i])) {
                 written[count++] = LibRainDeploySnapshot.pathForLib(
                     dir, LibRainDeploySnapshot.aliasLibraryName(generated[i].contractName)
                 );
