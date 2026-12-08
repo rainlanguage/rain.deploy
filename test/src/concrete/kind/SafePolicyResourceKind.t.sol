@@ -458,45 +458,47 @@ contract SafePolicyResourceKindTest is Test {
         return picked;
     }
 
-    function testPlanConvergesFromAnyPolicyToAnyPolicy(
-        uint8 observedOwnerMask,
-        uint8 declaredOwnerMask,
-        uint8 observedModuleMask,
-        uint8 declaredModuleMask,
-        uint256 observedThresholdSeed,
-        uint256 declaredThresholdSeed,
-        uint256 rotation,
-        bool observedGuard,
-        bool declaredGuard
-    ) external {
-        address[] memory ownerPool = new address[](6);
-        address[] memory modulePool = new address[](6);
+    struct PolicySeed {
+        uint8 ownerMask;
+        uint8 moduleMask;
+        uint256 thresholdSeed;
+        bool guarded;
+    }
+
+    function pool(uint256 base) internal pure returns (address[] memory) {
+        address[] memory addresses = new address[](6);
         for (uint256 i = 0; i < 6; i++) {
-            ownerPool[i] = address(uint160(0xA000 + i));
-            modulePool[i] = address(uint160(0xB000 + i));
+            addresses[i] = address(uint160(base + i));
         }
-        observedOwnerMask = uint8(bound(observedOwnerMask, 1, 63));
-        declaredOwnerMask = uint8(bound(declaredOwnerMask, 1, 63));
-        rotation = bound(rotation, 0, 5);
+        return addresses;
+    }
 
-        address[] memory observedOwners = pick(ownerPool, observedOwnerMask, 0);
-        safe = deploySafe(observedOwners, bound(observedThresholdSeed, 1, observedOwners.length));
-        enableModules(pick(modulePool, observedModuleMask & 63, rotation));
-        AcceptingGuard guard = new AcceptingGuard();
-        if (observedGuard) {
-            vm.prank(address(safe));
-            safe.setGuard(address(guard));
-        }
-
-        address[] memory declaredOwners = pick(ownerPool, declaredOwnerMask, rotation);
-        assertConverges(
-            declaration(
-                declaredOwners,
-                bound(declaredThresholdSeed, 1, declaredOwners.length),
-                pick(modulePool, declaredModuleMask & 63, 5 - rotation),
-                declaredGuard ? address(guard) : address(0)
-            )
+    function seededPolicy(PolicySeed memory seed, uint256 rotation, address guard)
+        internal
+        view
+        returns (SafePolicyDeclaration memory)
+    {
+        address[] memory owners = pick(pool(0xA000), bound(seed.ownerMask, 1, 63), rotation);
+        return declaration(
+            owners,
+            bound(seed.thresholdSeed, 1, owners.length),
+            pick(pool(0xB000), seed.moduleMask & 63, 5 - rotation),
+            seed.guarded ? guard : address(0)
         );
+    }
+
+    function testPlanConvergesFromAnyPolicyToAnyPolicy(
+        PolicySeed memory observedSeed,
+        PolicySeed memory declaredSeed,
+        uint256 rotation
+    ) external {
+        address guard = address(new AcceptingGuard());
+        SafePolicyDeclaration memory observed = seededPolicy(observedSeed, 0, guard);
+        safe = deploySafe(observed.owners, observed.threshold);
+        enableModules(observed.modules);
+        vm.prank(address(safe));
+        safe.setGuard(observed.guard);
+        assertConverges(seededPolicy(declaredSeed, bound(rotation, 0, 5), guard));
     }
 
     function testDescribeIsPolicySummary() external view {
