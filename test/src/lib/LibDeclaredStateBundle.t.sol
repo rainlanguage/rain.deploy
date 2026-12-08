@@ -128,7 +128,8 @@ contract LibDeclaredStateBundleTest is Test {
     function testBuildRegistryRecordAppliesFromRoot() external {
         DeclaredStateBundle memory bundle = this.externalBuild(twoCallPlan());
         vm.prank(root);
-        (bool success,) = bundle.txs[3].to.call(bundle.txs[3].data);
+        (bool success, bytes memory reason) = bundle.txs[3].to.call(bundle.txs[3].data);
+        assertEq(reason, "");
         assertTrue(success);
         bytes32 migration = keccak256(abi.encode(STATE_HASH, PINNED_BLOCK));
         assertEq(registry.headV5(root, NAMESPACE), migration);
