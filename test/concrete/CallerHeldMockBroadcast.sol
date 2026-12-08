@@ -19,11 +19,12 @@ contract CallerHeldMockBroadcast is MockCreate2Deploy {
         bytes32 suiteBefore = keccak256(abi.encode(suite));
         bytes32 declarationBefore = keccak256(abi.encode(d.released, d.networks));
         broadcastSuite(d, forkVm, suite, networks, key);
-        return (
-            suiteBefore,
-            keccak256(abi.encode(suite)),
-            declarationBefore,
-            keccak256(abi.encode(d.released, d.networks))
-        );
+        return
+            (
+                suiteBefore,
+                keccak256(abi.encode(suite)),
+                declarationBefore,
+                keccak256(abi.encode(d.released, d.networks))
+            );
     }
 }
