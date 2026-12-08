@@ -13,27 +13,28 @@ struct SafePolicyDeclaration {
     address guard;
 }
 
-/// The Safe 1.4.1 functions this kind observes and calls; 1.4.1 ships no interface.
+/// Safe 1.4.1 functions this kind calls; `abi.encodeCall` cannot take them via the `Safe` contract type (solc 9582).
 interface ISafePolicy {
     function getOwners() external view returns (address[] memory);
     function getThreshold() external view returns (uint256);
-    function getModulesPaginated(address start, uint256 pageSize) external view returns (address[] memory, address);
     function getStorageAt(uint256 offset, uint256 length) external view returns (bytes memory);
     function addOwnerWithThreshold(address owner, uint256 threshold) external;
     function removeOwner(address prevOwner, address owner, uint256 threshold) external;
     function changeThreshold(uint256 threshold) external;
     function enableModule(address module) external;
     function disableModule(address prevModule, address module) external;
+    function getModulesPaginated(address start, uint256 pageSize) external view returns (address[] memory, address);
     function setGuard(address guard) external;
 }
 
 /// Every planned call is a Safe self-call: target is the Safe itself.
 contract SafePolicyResourceKind is IResourceKind {
-    /// Safe's owner and module linked-list sentinel.
+    /// Mirrors Safe 1.4.1 `OwnerManager.SENTINEL_OWNERS` and `ModuleManager.SENTINEL_MODULES`.
     address internal constant SENTINEL = address(0x1);
     /// One page larger than any declaration this kind accepts, so a full page
     /// proves undeclared modules exist beyond the declared ones.
     uint256 internal constant MODULE_PAGE_SIZE = 64;
+    /// Mirrors Safe 1.4.1 `GuardManager.GUARD_STORAGE_SLOT`.
     bytes32 internal constant GUARD_STORAGE_SLOT = keccak256("guard_manager.guard.address");
 
     error TooManyModules(address safe);
