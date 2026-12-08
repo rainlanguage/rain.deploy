@@ -3,8 +3,6 @@
 pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/GuardManager.sol";
 import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
 
 struct SafePolicyDeclaration {
@@ -15,6 +13,20 @@ struct SafePolicyDeclaration {
     address guard;
 }
 
+/// The Safe 1.4.1 functions this kind observes and calls; 1.4.1 ships no interface.
+interface ISafePolicy {
+    function getOwners() external view returns (address[] memory);
+    function getThreshold() external view returns (uint256);
+    function getModulesPaginated(address start, uint256 pageSize) external view returns (address[] memory, address);
+    function getStorageAt(uint256 offset, uint256 length) external view returns (bytes memory);
+    function addOwnerWithThreshold(address owner, uint256 threshold) external;
+    function removeOwner(address prevOwner, address owner, uint256 threshold) external;
+    function changeThreshold(uint256 threshold) external;
+    function enableModule(address module) external;
+    function disableModule(address prevModule, address module) external;
+    function setGuard(address guard) external;
+}
+
 /// Every planned call is a Safe self-call: target is the Safe itself.
 contract SafePolicyResourceKind is IResourceKind {
     /// Safe's owner and module linked-list sentinel.
@@ -22,6 +34,7 @@ contract SafePolicyResourceKind is IResourceKind {
     /// One page larger than any declaration this kind accepts, so a full page
     /// proves undeclared modules exist beyond the declared ones.
     uint256 internal constant MODULE_PAGE_SIZE = 64;
+    bytes32 internal constant GUARD_STORAGE_SLOT = keccak256("guard_manager.guard.address");
 
     error TooManyModules(address safe);
 
@@ -44,13 +57,13 @@ contract SafePolicyResourceKind is IResourceKind {
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         address safe = decode(data).safe;
         Observation[] memory observations = new Observation[](4);
-        observations[0] = Observation({target: safe, data: abi.encodeCall(Safe.getOwners, ())});
-        observations[1] = Observation({target: safe, data: abi.encodeCall(Safe.getThreshold, ())});
+        observations[0] = Observation({target: safe, data: abi.encodeCall(ISafePolicy.getOwners, ())});
+        observations[1] = Observation({target: safe, data: abi.encodeCall(ISafePolicy.getThreshold, ())});
         observations[2] =
-            Observation({target: safe, data: abi.encodeCall(Safe.getModulesPaginated, (SENTINEL, MODULE_PAGE_SIZE))});
+            Observation({target: safe, data: abi.encodeCall(ISafePolicy.getModulesPaginated, (SENTINEL, MODULE_PAGE_SIZE))});
         observations[3] = Observation({
             target: safe,
-            data: abi.encodeCall(Safe.getStorageAt, (uint256(GuardManager.GUARD_STORAGE_SLOT), 1))
+            data: abi.encodeCall(ISafePolicy.getStorageAt, (uint256(GUARD_STORAGE_SLOT), 1))
         });
         return observations;
     }
@@ -123,7 +136,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Revoke,
                 declaration.safe,
-                abi.encodeCall(Safe.changeThreshold, (declaration.threshold)),
+                abi.encodeCall(ISafePolicy.changeThreshold, (declaration.threshold)),
                 string.concat("set threshold of ", label, " to ", Strings.toString(declaration.threshold))
             );
         }
@@ -132,7 +145,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Bind,
                 declaration.safe,
-                abi.encodeCall(Safe.setGuard, (declaration.guard)),
+                abi.encodeCall(ISafePolicy.setGuard, (declaration.guard)),
                 string.concat("set guard of ", label, " to ", Strings.toHexString(declaration.guard))
             );
         }
@@ -161,7 +174,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Grant,
                 declaration.safe,
-                abi.encodeCall(Safe.addOwnerWithThreshold, (owner, threshold)),
+                abi.encodeCall(ISafePolicy.addOwnerWithThreshold, (owner, threshold)),
                 string.concat("add owner ", Strings.toHexString(owner), " to ", label)
             );
         }
@@ -184,7 +197,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Revoke,
                 declaration.safe,
-                abi.encodeCall(Safe.removeOwner, (index == 0 ? SENTINEL : list[index - 1], owner, threshold)),
+                abi.encodeCall(ISafePolicy.removeOwner, (index == 0 ? SENTINEL : list[index - 1], owner, threshold)),
                 string.concat("remove owner ", Strings.toHexString(owner), " from ", label)
             );
             for (uint256 j = index; j + 1 < length; j++) {
@@ -212,7 +225,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Grant,
                 declaration.safe,
-                abi.encodeCall(Safe.enableModule, (module)),
+                abi.encodeCall(ISafePolicy.enableModule, (module)),
                 string.concat("enable module ", Strings.toHexString(module), " on ", label)
             );
         }
@@ -232,7 +245,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Revoke,
                 declaration.safe,
-                abi.encodeCall(Safe.disableModule, (index == 0 ? SENTINEL : list[index - 1], module)),
+                abi.encodeCall(ISafePolicy.disableModule, (index == 0 ? SENTINEL : list[index - 1], module)),
                 string.concat("disable module ", Strings.toHexString(module), " on ", label)
             );
             for (uint256 j = index; j + 1 < length; j++) {
