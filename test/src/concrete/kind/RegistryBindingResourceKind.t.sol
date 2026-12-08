@@ -6,7 +6,11 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {ConfigRegistry} from "../../../../src/concrete/ConfigRegistry.sol";
 import {IConfigRegistryV5} from "../../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistryDeploy} from "../../../../src/lib/LibConfigRegistryDeploy.sol";
-import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../../../src/lib/LibConfigRegistryRegister.sol";
+import {
+    BindingRefusal,
+    ConfigBinding,
+    LibConfigRegistryRegister
+} from "../../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../../../src/lib/LibRainDeploy.sol";
 import {CallOrdering, PlannedCall, Resource} from "../../../../src/interface/IResourceKind.sol";
 import {
@@ -213,7 +217,8 @@ contract RegistryBindingResourceKindTest is Test {
         ConfigBinding memory configBinding =
             binding(nameFrom(nameSeed), emptyValueType ? "" : "address", new bytes(valueLength));
         assertEq(
-            kind.check(data(authority, configBinding)), reasonFor(LibConfigRegistryRegister.bindingRefusal(configBinding))
+            kind.check(data(authority, configBinding)),
+            reasonFor(LibConfigRegistryRegister.bindingRefusal(configBinding))
         );
     }
 
@@ -223,7 +228,9 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(
             kind.check(data(AUTHORITY, binding(NAME, "", new bytes(1)))), reasonFor(BindingRefusal.NonCanonicalValue)
         );
-        assertEq(kind.check(data(AUTHORITY, binding(NAME, "", new bytes(32)))), reasonFor(BindingRefusal.EmptyValueType));
+        assertEq(
+            kind.check(data(AUTHORITY, binding(NAME, "", new bytes(32)))), reasonFor(BindingRefusal.EmptyValueType)
+        );
         assertEq(kind.check(data(AUTHORITY, binding(NAME, "address", new bytes(32)))), reasonFor(BindingRefusal.None));
     }
 }
