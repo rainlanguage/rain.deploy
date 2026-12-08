@@ -5,6 +5,7 @@ pragma solidity ^0.8.25;
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {LibSafeTx, SafeTx} from "./LibSafeTx.sol";
+import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 
 /// @title LibSafeTxBuilderJson
 /// @notice Writes a bundle as the JSON the Safe Transaction Builder imports,
@@ -24,6 +25,8 @@ library LibSafeTxBuilderJson {
 
     /// The bundle has no transactions.
     error NoTransactions();
+
+    error DescriptionsLengthMismatch(uint256 transactions, uint256 descriptions);
 
     /// A string written into the JSON contains `"`, `\` or a control
     /// character, which would have to be escaped.
@@ -54,7 +57,23 @@ library LibSafeTxBuilderJson {
         view
         returns (string memory)
     {
+        return toJson(vm, safe, chainId, name, txs, new string[](0));
+    }
+
+    /// As `toJson` above, with `descriptions[i]` written as transaction `i`'s
+    /// `description`. Empty `descriptions` writes none.
+    function toJson(
+        Vm vm,
+        address safe,
+        uint256 chainId,
+        string memory name,
+        SafeTx[] memory txs,
+        string[] memory descriptions
+    ) internal view returns (string memory) {
         if (txs.length == 0) revert NoTransactions();
+        if (descriptions.length != 0 && descriptions.length != txs.length) {
+            revert DescriptionsLengthMismatch(txs.length, descriptions.length);
+        }
         requireUnescaped(name);
         string memory transactions = "[";
         for (uint256 i = 0; i < txs.length; i++) {
@@ -68,6 +87,9 @@ library LibSafeTxBuilderJson {
                 field("value", quote(vm.toString(txs[i].value))),
                 ",",
                 field("data", quote(vm.toString(txs[i].data))),
+                descriptions.length == 0
+                    ? ""
+                    : string.concat(",", field("description", quote(Strings.escapeJSON(descriptions[i])))),
                 "}"
             );
         }
