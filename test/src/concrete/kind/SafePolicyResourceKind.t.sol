@@ -443,12 +443,16 @@ contract SafePolicyResourceKindTest is Test {
         kind.plan(address(safe), "root", encoded, results);
     }
 
-    function pick(address[] memory pool, uint256 mask, uint256 rotation) internal pure returns (address[] memory) {
-        address[] memory picked = new address[](pool.length);
+    function pick(address[] memory candidates, uint256 mask, uint256 rotation)
+        internal
+        pure
+        returns (address[] memory)
+    {
+        address[] memory picked = new address[](candidates.length);
         uint256 length = 0;
-        for (uint256 i = 0; i < pool.length; i++) {
-            address candidate = pool[(i + rotation) % pool.length];
-            if (mask & (1 << ((i + rotation) % pool.length)) != 0) {
+        for (uint256 i = 0; i < candidates.length; i++) {
+            address candidate = candidates[(i + rotation) % candidates.length];
+            if (mask & (1 << ((i + rotation) % candidates.length)) != 0) {
                 picked[length++] = candidate;
             }
         }
