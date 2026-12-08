@@ -93,13 +93,26 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         }
     }
 
-    /// Refuses `checkSeatsNoDeployKey`'s refusals before reading any network (so the suite's constructor MUST succeed
-    /// locally, with its dependency closure etched, under each chain id that check reads), then broadcasts the
-    /// selected suite by ITS mechanism, through the mechanism hooks — the same dispatch every verification group
-    /// derives through, so what is broadcast is what was verified. `suite` is not changed.
-    /// A suite carrying a described-by meta is refused `MetaBoardUndeclared` before any fork, and once deployed on
-    /// each network is skipped where its declared emission block holds the emission, refused where that block does
-    /// not, and emitted where no block is declared.
+    /// `broadcastSuite` forking through the script's own cheatcodes.
+    function broadcastSuite(
+        DeployDeclaration memory d,
+        DeploySuite memory suite,
+        string[] memory networks,
+        uint256 deployerPrivateKey
+    ) internal returns (address[] memory, uint256[] memory) {
+        return broadcastSuite(d, vm, suite, networks, deployerPrivateKey);
+    }
+
+    /// Broadcasts the selected suite by ITS mechanism, through the mechanism hooks — the same dispatch every
+    /// verification group derives through, so what is broadcast is what was verified. `suite` is not changed.
+    /// Before any fork, refuses every mechanism's `checkBroadcastSeat` on each of `seatTargets`, then a suite
+    /// carrying a described-by meta with no metaboard `MetaBoardUndeclared`. Then forks each of `seatTargets`
+    /// together, and refuses `checkSeatsNoDeployKey`'s refusals on those forks before broadcasting to any network, so
+    /// the suite's constructor runs against each network's real state, and one network seating the deploy key
+    /// refuses the broadcast to every network. Then deploys to each of `networks` on its fork from those, and once
+    /// deployed on each network skips the described-by meta where its declared emission block holds the emission,
+    /// refuses where that block does not, and emits where no block is declared.
+    /// @param forkVm The Vm to fork and broadcast with.
     /// @param suite The selected suite, as `DEPLOYMENT_SUITE` named it.
     /// @param networks The networks to broadcast to, as `d.deployNetworks` gave them.
     /// @param deployerPrivateKey The key from `DEPLOYMENT_KEY`.
@@ -107,6 +120,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
     /// @return The fork each network was deployed on.
     function broadcastSuite(
         DeployDeclaration memory d,
+        Vm forkVm,
         DeploySuite memory suite,
         string[] memory networks,
         uint256 deployerPrivateKey
@@ -119,18 +133,41 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         }
         DeploySuite memory seated = LibDeploySuiteCopy.copy(frozen);
         addUnrecordedNetworks(d, seated, candidate, suiteChainIds(candidate));
-        uint256[] memory targets = seatTargets(seated, candidate, networks);
+        SupportedNetwork[] memory targets = seatTargets(seated, candidate, networks);
         for (uint256 i = 0; i < targets.length; i++) {
-            checkBroadcastSeat(d, seated, targets[i], deployer);
+            checkBroadcastSeat(d, seated, targets[i].chainId, deployer);
         }
-        checkSeatsNoDeployKey(d, seated, targets, deployer);
         address board = checkedMetaBoard(d, frozen);
-        (address[] memory deployed, uint256[] memory forkIds) =
-            deployAndBroadcast(d, vm, networks, deployerPrivateKey, frozen, candidate);
+        uint256[] memory targetForkIds = LibRainDeploy.createForks(forkVm, LibRainDeploy.networkNames(targets));
+        checkSeatsNoDeployKey(d, forkVm, seated, targets, targetForkIds, deployer);
+        (address[] memory deployed, uint256[] memory forkIds) = deployAndBroadcastOnForks(
+            d, forkVm, networks, networkForkIds(targets, targetForkIds, networks), deployerPrivateKey, frozen, candidate
+        );
         if (frozen.describedByMeta.length != 0) {
-            emitDescribedByMeta(d, networks, board, forkIds, deployed, frozen, deployer);
+            emitDescribedByMeta(d, forkVm, networks, board, forkIds, deployed, frozen, deployer);
         }
         return (deployed, forkIds);
+    }
+
+    /// @param targets The networks forked.
+    /// @param targetForkIds Their forks, positionally paired with `targets`.
+    /// @param networks Networks each of whose chain id is one of `targets`'.
+    /// @return The fork of each of `networks`, positionally paired.
+    function networkForkIds(SupportedNetwork[] memory targets, uint256[] memory targetForkIds, string[] memory networks)
+        internal
+        pure
+        returns (uint256[] memory)
+    {
+        SupportedNetwork[] memory configs = LibRainDeploy.declaredNetworkConfigs(networks);
+        uint256[] memory forkIds = new uint256[](configs.length);
+        for (uint256 i = 0; i < configs.length; i++) {
+            uint256 j = 0;
+            while (targets[j].chainId != configs[i].chainId) {
+                j++;
+            }
+            forkIds[i] = targetForkIds[j];
+        }
+        return forkIds;
     }
 
     /// On each of `networks`, selects its fork and emits `frozen`'s described-by meta to `board` unless its declared
