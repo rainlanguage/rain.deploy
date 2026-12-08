@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {CallOrdering, PlannedCall, Resource} from "../interface/IResourceKind.sol";
 
@@ -73,7 +72,7 @@ library LibDeclaredState {
         return string.concat("{\"chainId\":", Strings.toString(state.chainId), ",\"resources\":[", resources, "]}");
     }
 
-    function describePlan(Vm vm, PlannedCall[] memory calls) internal pure returns (string memory) {
+    function describePlan(PlannedCall[] memory calls) internal pure returns (string memory) {
         if (calls.length == 0) {
             return "no changes";
         }
@@ -81,14 +80,14 @@ library LibDeclaredState {
         for (uint256 i = 0; i < calls.length; i++) {
             out = string.concat(
                 out,
-                vm.toString(i + 1),
+                Strings.toString(i + 1),
                 ". [",
                 orderingName(calls[i].ordering),
                 calls[i].timelocked ? ", timelocked" : "",
                 "] ",
                 calls[i].description,
                 " (",
-                vm.toString(calls[i].target),
+                Strings.toChecksumHexString(calls[i].target),
                 ")\n"
             );
         }

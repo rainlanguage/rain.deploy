@@ -58,12 +58,12 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         }
         PlannedCall[] memory remaining = this.externalPlan(driftedState());
         assertEq(remaining.length, 0);
-        assertEq(LibDeclaredState.describePlan(vm, remaining), "no changes");
+        assertEq(LibDeclaredState.describePlan(remaining), "no changes");
     }
 
     function testDescribePlanDriftedKindsIsNumberedLines() external view {
         assertEq(
-            LibDeclaredState.describePlan(vm, this.externalPlan(driftedState())),
+            LibDeclaredState.describePlan(this.externalPlan(driftedState())),
             string.concat(
                 "1. [upgrade] upgrade beacon vault-beacon to ",
                 vm.toLowercase(vm.toString(declaredImplementation)),

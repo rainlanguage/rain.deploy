@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibConfigRegistryDeploy} from "../../lib/LibConfigRegistryDeploy.sol";
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
@@ -13,7 +12,7 @@ struct RegistryBindingDeclaration {
     ConfigBinding binding;
 }
 
-contract RegistryBindingResourceKind is IResourceKind, CommonBase {
+contract RegistryBindingResourceKind is IResourceKind {
     function resource(RegistryBindingDeclaration memory declaration) external view returns (Resource memory) {
         return Resource({kind: this, label: declaration.binding.name, data: abi.encode(declaration)});
     }
@@ -91,7 +90,7 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
             " as ",
             declaration.binding.valueType,
             " ",
-            vm.toString(declaration.binding.value)
+            Strings.toHexString(declaration.binding.value)
         );
     }
 

@@ -18,14 +18,14 @@ contract LibDeclaredStateDescribePlanTest is Test {
     }
 
     function testDescribePlanNoCallsIsNoChanges() external pure {
-        assertEq(LibDeclaredState.describePlan(vm, new PlannedCall[](0)), "no changes");
+        assertEq(LibDeclaredState.describePlan(new PlannedCall[](0)), "no changes");
     }
 
     function testDescribePlanSingleCallIsOneNumberedLine() external pure {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = call(CallOrdering.Transfer, false, address(0xAbC), "transfer ownership of vault");
         assertEq(
-            LibDeclaredState.describePlan(vm, calls),
+            LibDeclaredState.describePlan(calls),
             "1. [transfer] transfer ownership of vault (0x0000000000000000000000000000000000000aBc)\n"
         );
     }
@@ -40,7 +40,7 @@ contract LibDeclaredStateDescribePlanTest is Test {
         calls[5] = call(CallOrdering.Transfer, false, address(6), "f");
         calls[6] = call(CallOrdering.Init, false, address(7), "g");
         assertEq(
-            LibDeclaredState.describePlan(vm, calls),
+            LibDeclaredState.describePlan(calls),
             string.concat(
                 "1. [init] a (0x0000000000000000000000000000000000000001)\n",
                 "2. [upgrade, timelocked] b (0x0000000000000000000000000000000000000002)\n",

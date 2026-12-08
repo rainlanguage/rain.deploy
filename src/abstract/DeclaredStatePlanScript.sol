@@ -18,6 +18,6 @@ abstract contract DeclaredStatePlanScript is Script {
             LibDeclaredState.expectedStateJson(state)
         );
         PlannedCall[] memory calls = LibDeclaredState.plan(state);
-        console2.log(LibDeclaredState.describePlan(vm, calls));
+        console2.log(LibDeclaredState.describePlan(calls));
     }
 }
