@@ -643,10 +643,9 @@ abstract contract RainDeploySuitesBase {
     /// Splitting the result on `", "` recovers exactly the declared keys,
     /// because the alphabet `allSuites` holds them to carries neither of those
     /// two characters anywhere but between two keys.
-    /// @return The released keys, the only deployable ones.
+    /// @return The declared keys.
     function suiteNames(DeployDeclaration memory d) internal pure returns (string memory) {
-        allSuites(d);
-        DeploySuite[] memory suites = d.released;
+        DeploySuite[] memory suites = allSuites(d);
         string memory names;
         for (uint256 i = 0; i < suites.length; i++) {
             names = i == 0 ? suites[i].suite : string.concat(names, ", ", suites[i].suite);
@@ -654,18 +653,7 @@ abstract contract RainDeploySuitesBase {
         return names;
     }
 
-    /// Refuses `UnknownDeploymentSuite` for a key that is not a released suite.
-    /// @param requested The key to deploy.
-    /// @return The index of `requested` in `d.released`.
-    function checkDeployable(DeployDeclaration memory d, string memory requested) internal pure returns (uint256) {
-        uint256 index = suiteIndex(allSuites(d), requested);
-        if (index >= d.released.length) {
-            revert UnknownDeploymentSuite(requested, suiteNames(d));
-        }
-        return index;
-    }
-
-    /// The released suite a key selects.
+    /// The declared suite a key selects, refusing `UnknownDeploymentSuite` for a key that is not declared.
     /// @param requested The key to select, from `DEPLOYMENT_SUITE`.
     /// @return A copy of the selected suite.
     function suiteByName(DeployDeclaration memory d, string memory requested)
@@ -673,7 +661,12 @@ abstract contract RainDeploySuitesBase {
         pure
         returns (DeploySuite memory)
     {
-        return LibDeploySuiteCopy.copy(d.released[checkDeployable(d, requested)]);
+        DeploySuite[] memory suites = allSuites(d);
+        uint256 index = suiteIndex(suites, requested);
+        if (index == suites.length) {
+            revert UnknownDeploymentSuite(requested, suiteNames(d));
+        }
+        return LibDeploySuiteCopy.copy(suites[index]);
     }
 
     /// @param suites The suites to search.

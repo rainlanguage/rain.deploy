@@ -121,7 +121,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         string[] memory networks,
         uint256 deployerPrivateKey
     ) internal returns (address[] memory, uint256[] memory) {
-        checkDeployable(d, suite.suite);
+        suiteByName(d, suite.suite);
         address deployer = vm.addr(deployerPrivateKey);
         DeploySuite memory frozen = suite;
         DeploySuite memory declared = LibDeploySuiteCopy.copy(frozen);
