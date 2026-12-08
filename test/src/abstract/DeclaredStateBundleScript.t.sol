@@ -87,7 +87,8 @@ contract DeclaredStateBundleScriptTest is Test {
         sScript.setResources(resources);
         writeStaleFiles();
 
-        DeclaredState memory state = DeclaredState({chainId: block.chainid, resources: resources});
+        DeclaredState memory state =
+            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
         bytes32 stateHash = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
         bytes32 migration = keccak256(abi.encode(stateHash, block.number));
         PreStateCheck[] memory checks = new PreStateCheck[](1);

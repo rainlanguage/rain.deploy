@@ -28,11 +28,9 @@ contract ExampleDeclaredStateBundleScript is DeclaredStateBundleScript {
     }
 
     function declaredState() internal view override returns (DeclaredState memory) {
-        return DeclaredState({chainId: block.chainid, resources: abi.decode(sResources, (Resource[]))});
-    }
-
-    function rootSafe() internal view override returns (Safe) {
-        return sSafe;
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: address(sSafe), resources: abi.decode(sResources, (Resource[]))
+        });
     }
 
     function preStateChecker() internal view override returns (address) {
