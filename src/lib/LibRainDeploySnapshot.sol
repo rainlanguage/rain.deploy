@@ -35,6 +35,10 @@ error UnreleasableVersion(string version);
 /// @param path The rolling path that was expected to exist.
 error NothingToFreeze(string path);
 
+/// Thrown when an alias lib is requested for a contract with no frozen release.
+/// @param contractName The contract.
+error NoReleaseToAlias(string contractName);
+
 /// Thrown when a release tag already has a frozen snapshot. Frozen snapshots
 /// are append-only: a release is cut once, and re-cutting one would replace the
 /// record consumers of that release pin against.
@@ -1144,7 +1148,7 @@ library LibRainDeploySnapshot {
     }
 
     /// The snapshot directory a contract's alias lib names: its newest frozen
-    /// release, or `CANDIDATE` before its first release.
+    /// release. Reverts before its first release.
     /// @param vm The Vm instance for file operations.
     /// @param recordRoot The record root to read releases from.
     /// @param contractName The contract the alias lib is written for.
@@ -1156,7 +1160,7 @@ library LibRainDeploySnapshot {
     {
         string[] memory paths = recordPathsForContract(vm, recordRoot, contractName);
         if (paths.length == 0) {
-            return CANDIDATE;
+            revert NoReleaseToAlias(contractName);
         }
         return tagForRecordPath(vm, paths[paths.length - 1]);
     }

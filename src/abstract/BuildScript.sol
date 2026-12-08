@@ -301,7 +301,11 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
             );
         }
         for (uint256 i = 0; i < generated.length; i++) {
-            if (bytes(generated[i].constantPrefix).length > 0) {
+            if (
+                bytes(generated[i].constantPrefix).length > 0
+                    && LibRainDeploySnapshot.recordPathsForContract(vm, recordRoot(), generated[i].contractName).length
+                        > 0
+            ) {
                 LibRainDeploySnapshot.writeAliasLib(
                     vm,
                     dir,
