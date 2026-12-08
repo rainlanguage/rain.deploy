@@ -149,7 +149,9 @@ library LibDeclaredState {
                 Strings.toString(i + 1),
                 ". [",
                 orderingName(calls[i].ordering),
-                calls[i].timelocked ? ", timelocked" : "",
+                calls[i].timelock == address(0)
+                    ? ""
+                    : string.concat(", timelock ", Strings.toChecksumHexString(calls[i].timelock)),
                 "] ",
                 calls[i].description,
                 " (",

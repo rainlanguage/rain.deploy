@@ -61,7 +61,7 @@ contract BeaconImplementationResourceKind is IResourceKind {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
             ordering: CallOrdering.Upgrade,
-            timelocked: false,
+            timelock: address(0),
             target: declaration.beacon,
             data: abi.encodeCall(UpgradeableBeacon.upgradeTo, (declaration.implementation)),
             description: describeUpgrade(label, declaration)
