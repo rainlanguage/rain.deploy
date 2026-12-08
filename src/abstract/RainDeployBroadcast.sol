@@ -93,7 +93,19 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         }
     }
 
-    /// `broadcastSuite` forking through the script's own cheatcodes.
+    /// A broadcast's networks, suite and deploys, checked before any of them is selected.
+    /// @param configs The networks, as catalogue entries.
+    /// @param suite The suite, on every network in `configs`.
+    /// @param deploys Its deploy step data and addresses on each network.
+    /// @param deployer The deploy key's address.
+    struct CheckedDeploy {
+        SupportedNetwork[] configs;
+        DeploySuite suite;
+        NetworkDeploys deploys;
+        address deployer;
+    }
+
+    /// `broadcastSuite` forking with the script's own cheatcodes.
     function broadcastSuite(
         DeployDeclaration memory d,
         DeploySuite memory suite,
@@ -106,12 +118,11 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
     /// Broadcasts the selected suite by ITS mechanism, through the mechanism hooks — the same dispatch every
     /// verification group derives through, so what is broadcast is what was verified. `suite` is not changed.
     /// Before any fork, refuses every mechanism's `checkBroadcastSeat` on each of `seatTargets`, then a suite
-    /// carrying a described-by meta with no metaboard `MetaBoardUndeclared`. Then forks each of `seatTargets`
-    /// together, and refuses `checkSeatsNoDeployKey`'s refusals on those forks before broadcasting to any network, so
-    /// the suite's constructor runs against each network's real state, and one network seating the deploy key
-    /// refuses the broadcast to every network. Then deploys to each of `networks` on its fork from those, and once
-    /// deployed on each network skips the described-by meta where its declared emission block holds the emission,
-    /// refuses where that block does not, and emits where no block is declared.
+    /// carrying a described-by meta with no metaboard `MetaBoardUndeclared`. Then forks every one of `seatTargets`
+    /// and refuses `checkSeatsNoDeployKey`'s refusals on those forks before broadcasting to any network, so one
+    /// network seating the deploy key refuses the broadcast to every network. Then deploys to each of `networks` on
+    /// its fork from those, and once deployed on each network skips the described-by meta where its declared
+    /// emission block holds the emission, refuses where that block does not, and emits where no block is declared.
     /// @param forkVm The Vm to fork and broadcast with.
     /// @param suite The selected suite, as `DEPLOYMENT_SUITE` named it.
     /// @param networks The networks to broadcast to, as `d.deployNetworks` gave them.
@@ -131,22 +142,43 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         if (!found) {
             candidate = LibDeploySuiteCopy.copy(frozen);
         }
+        uint256[] memory forkIds = seatForkIds(d, forkVm, frozen, candidate, networks, deployer);
+        address[] memory deployed;
+        (deployed, forkIds) =
+            deployAndBroadcastOnForks(d, forkVm, networks, forkIds, deployerPrivateKey, frozen, candidate);
+        if (frozen.describedByMeta.length != 0) {
+            emitDescribedByMeta(d, forkVm, networks, checkedMetaBoard(d, frozen), forkIds, deployed, frozen, deployer);
+        }
+        return (deployed, forkIds);
+    }
+
+    /// Before any fork, refuses every mechanism's `checkBroadcastSeat` on each of `seatTargets`, then
+    /// `checkedMetaBoard`'s refusal; then forks every one of `seatTargets` and refuses `checkSeatsNoDeployKey`'s
+    /// refusals on those forks.
+    /// @param forkVm The Vm to fork with.
+    /// @param frozen The release with its recorded networks.
+    /// @param candidate Its candidate, or a copy of `frozen` when it has none.
+    /// @param networks The networks to broadcast to.
+    /// @param deployer The deploy key's address.
+    /// @return The fork of each of `networks`, positionally paired.
+    function seatForkIds(
+        DeployDeclaration memory d,
+        Vm forkVm,
+        DeploySuite memory frozen,
+        DeploySuite memory candidate,
+        string[] memory networks,
+        address deployer
+    ) internal returns (uint256[] memory) {
         DeploySuite memory seated = LibDeploySuiteCopy.copy(frozen);
         addUnrecordedNetworks(d, seated, candidate, suiteChainIds(candidate));
         SupportedNetwork[] memory targets = seatTargets(seated, candidate, networks);
         for (uint256 i = 0; i < targets.length; i++) {
             checkBroadcastSeat(d, seated, targets[i].chainId, deployer);
         }
-        address board = checkedMetaBoard(d, frozen);
+        checkedMetaBoard(d, frozen);
         uint256[] memory targetForkIds = LibRainDeploy.createForks(forkVm, LibRainDeploy.networkNames(targets));
         checkSeatsNoDeployKey(d, forkVm, seated, targets, targetForkIds, deployer);
-        (address[] memory deployed, uint256[] memory forkIds) = deployAndBroadcastOnForks(
-            d, forkVm, networks, networkForkIds(targets, targetForkIds, networks), deployerPrivateKey, frozen, candidate
-        );
-        if (frozen.describedByMeta.length != 0) {
-            emitDescribedByMeta(d, forkVm, networks, board, forkIds, deployed, frozen, deployer);
-        }
-        return (deployed, forkIds);
+        return networkForkIds(targets, targetForkIds, networks);
     }
 
     /// @param targets The networks forked.
@@ -173,6 +205,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
     /// On each of `networks`, selects its fork and emits `frozen`'s described-by meta to `board` unless its declared
     /// emission block holds the emission, refusing where that block does not.
     /// @param d The declaration.
+    /// @param forkVm The Vm to select forks and broadcast with.
     /// @param networks The networks broadcast to.
     /// @param board The metaboard.
     /// @param forkIds The fork each network was deployed on, positionally paired with `networks`.
@@ -181,6 +214,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
     /// @param deployer The deploy key's address.
     function emitDescribedByMeta(
         DeployDeclaration memory d,
+        Vm forkVm,
         string[] memory networks,
         address board,
         uint256[] memory forkIds,
@@ -190,10 +224,10 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
     ) internal {
         SupportedNetwork[] memory configs = LibRainDeploy.declaredNetworkConfigs(networks);
         for (uint256 i = 0; i < networks.length; i++) {
-            vm.selectFork(forkIds[i]);
+            forkVm.selectFork(forkIds[i]);
             (bool declared, uint256 blockNumber) = describedByMetaEmissionBlock(d, frozen.suite, configs[i].chainId);
             LibRainDeployDescribedByMeta.emitUnlessDeclared(
-                vm,
+                forkVm,
                 frozen.suite,
                 networks[i],
                 configs[i].chainId,
@@ -208,8 +242,9 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
     }
 
     /// Broadcasts `frozen`, with every network in play its candidate adds, to each of `networks` by its mechanism,
-    /// then logs how to verify it. `frozen` is not changed.
-    /// @param vm The Vm instance to broadcast with.
+    /// then logs how to verify it. `frozen` is not changed. Every refusal `checkedDeploy` makes comes before any
+    /// fork is created.
+    /// @param vm The Vm instance to fork and broadcast with.
     /// @param networks The networks to broadcast to.
     /// @param deployerPrivateKey The deploy key.
     /// @param frozen The release with its recorded networks.
@@ -224,6 +259,52 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         DeploySuite memory frozen,
         DeploySuite memory candidate
     ) internal returns (address[] memory, uint256[] memory) {
+        CheckedDeploy memory checked = checkedDeploy(d, vm, networks, deployerPrivateKey, frozen, candidate);
+        uint256[] memory forkIds = LibRainDeploy.createForks(vm, LibRainDeploy.networkNames(checked.configs));
+        broadcastOnForks(d, vm, networks, forkIds, checked);
+        return (checked.deploys.expectedAddresses, forkIds);
+    }
+
+    /// `deployAndBroadcast` on forks already created.
+    /// @param vm The Vm instance to select forks and broadcast with.
+    /// @param networks The networks to broadcast to.
+    /// @param forkIds The fork of each of `networks`, positionally paired.
+    /// @param deployerPrivateKey The deploy key.
+    /// @param frozen The release with its recorded networks.
+    /// @param candidate Its candidate, or a copy of `frozen` when it has none.
+    /// @return Where the suite is on each network, positionally paired with `networks`.
+    /// @return `forkIds`.
+    function deployAndBroadcastOnForks(
+        DeployDeclaration memory d,
+        Vm vm,
+        string[] memory networks,
+        uint256[] memory forkIds,
+        uint256 deployerPrivateKey,
+        DeploySuite memory frozen,
+        DeploySuite memory candidate
+    ) internal returns (address[] memory, uint256[] memory) {
+        CheckedDeploy memory checked = checkedDeploy(d, vm, networks, deployerPrivateKey, frozen, candidate);
+        broadcastOnForks(d, vm, networks, forkIds, checked);
+        return (checked.deploys.expectedAddresses, forkIds);
+    }
+
+    /// Refuses `NoNetworks` for no `networks`, then `checkNetworksFrozen`'s and `checkNetworkDeploys`' refusals,
+    /// then remembers the deploy key, then refuses every mechanism's `checkNetworks`.
+    /// @param vm The Vm instance to remember the deploy key with.
+    /// @param networks The networks to broadcast to.
+    /// @param deployerPrivateKey The deploy key.
+    /// @param frozen The release with its recorded networks.
+    /// @param candidate Its candidate, or a copy of `frozen` when it has none.
+    /// @return `networks`' catalogue entries, `frozen` with every network in play its candidate adds, its deploys on
+    /// each network, and the deploy key's address.
+    function checkedDeploy(
+        DeployDeclaration memory d,
+        Vm vm,
+        string[] memory networks,
+        uint256 deployerPrivateKey,
+        DeploySuite memory frozen,
+        DeploySuite memory candidate
+    ) internal returns (CheckedDeploy memory) {
         if (networks.length == 0) {
             revert LibRainDeploy.NoNetworks();
         }
@@ -232,44 +313,39 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         addUnrecordedNetworks(d, suite, candidate, LibRainDeploy.networkChainIds(configs));
         checkNetworksFrozen(d, frozen, suite, networks);
         NetworkDeploys memory deploys = networkDeploys(d, suite, configs);
-        uint256[] memory forkIds = deployToConfigs(d, vm, configs, deployerPrivateKey, suite, deploys);
-        logVerification(d, vm, networks, suite, deploys.expectedAddresses);
-        return (deploys.expectedAddresses, forkIds);
-    }
-
-    /// `LibRainDeploy.deployStepToNetworks` with every mechanism's `checkNetworks` run before any fork, and on each
-    /// network's fork, after its chain id and dependency checks and before its step, every mechanism's `checkNetwork`,
-    /// the suite's `checkOnChain` at its address there, then `preDeployCheck`. A refusal aborts the broadcast.
-    /// @param d The declaration.
-    /// @param vm The Vm instance to broadcast with.
-    /// @param configs The networks.
-    /// @param deployerPrivateKey The deploy key.
-    /// @param suite The suite, on every network in `configs`.
-    /// @param deploys Its deploy step data and addresses on each network.
-    /// @return The fork each network was deployed on.
-    function deployToConfigs(
-        DeployDeclaration memory d,
-        Vm vm,
-        SupportedNetwork[] memory configs,
-        uint256 deployerPrivateKey,
-        DeploySuite memory suite,
-        NetworkDeploys memory deploys
-    ) internal returns (uint256[] memory) {
         LibRainDeploy.checkNetworkDeploys(configs, deploys);
         address deployer = LibRainDeploy.rememberDeployer(vm, deployerPrivateKey);
         for (uint256 k = 0; k < d.mechanisms.length; k++) {
             d.mechanisms[k].checkNetworks(d, configs);
         }
-        function(Vm, string memory, address, bytes memory) internal returns (address) step = deployStep(d, suite);
-        uint256[] memory forkIds = LibRainDeploy.createForks(vm, LibRainDeploy.networkNames(configs));
+        return CheckedDeploy({configs: configs, suite: suite, deploys: deploys, deployer: deployer});
+    }
+
+    /// On each network's fork, after its chain id and dependency checks and before its step, every mechanism's
+    /// `checkNetwork`, the suite's `checkOnChain` at its address there, then `preDeployCheck`; then the step; then
+    /// logs how to verify it. A refusal aborts the broadcast.
+    /// @param d The declaration.
+    /// @param vm The Vm instance to select forks and broadcast with.
+    /// @param networks The networks, by name.
+    /// @param forkIds The fork of each network, positionally paired.
+    /// @param checked What `checkedDeploy` returned for `networks`.
+    function broadcastOnForks(
+        DeployDeclaration memory d,
+        Vm vm,
+        string[] memory networks,
+        uint256[] memory forkIds,
+        CheckedDeploy memory checked
+    ) internal {
+        function(Vm, string memory, address, bytes memory) internal returns (address) step =
+            deployStep(d, checked.suite);
         DeployDependency[] memory closure = LibRainDeployDeclaration.dependencyClosure(
-            d, LibRainDeployDeclaration.emptyIndex(), suite, deploys.expectedAddresses
+            d, LibRainDeployDeclaration.emptyIndex(), checked.suite, checked.deploys.expectedAddresses
         );
-        for (uint256 i = 0; i < configs.length; i++) {
-            LibRainDeploy.selectCheckedFork(vm, configs[i], forkIds[i], closure);
-            deployToSelectedFork(d, vm, suite, configs[i], deployer, step, deploys, i);
+        for (uint256 i = 0; i < checked.configs.length; i++) {
+            LibRainDeploy.selectCheckedFork(vm, checked.configs[i], forkIds[i], closure);
+            deployToSelectedFork(d, vm, checked.suite, checked.configs[i], checked.deployer, step, checked.deploys, i);
         }
-        return forkIds;
+        logVerification(d, vm, networks, checked.suite, checked.deploys.expectedAddresses);
     }
 
     function deployToSelectedFork(
@@ -324,38 +400,39 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         return deploys;
     }
 
-    /// The chain ids `checkSeatsNoDeployKey` deploys under: those of `suite`'s networks, then of `candidate`'s not
-    /// among them, then of `networks` not among those, so one network seating the deploy key refuses the broadcast
-    /// to every network.
+
+    /// The networks `checkSeatsNoDeployKey` deploys on: `suite`'s networks, then `candidate`'s whose chain id is not
+    /// among them, then `networks` whose chain id is not among those, so one network seating the deploy key refuses
+    /// the broadcast to every network.
     /// @param suite The suite to broadcast, with its recorded networks and every network its candidate adds.
     /// @param candidate Its candidate.
     /// @param networks The networks this broadcast reaches.
-    /// @return The chain ids.
+    /// @return The networks, as catalogue entries, one per chain id.
     function seatTargets(DeploySuite memory suite, DeploySuite memory candidate, string[] memory networks)
         internal
         pure
-        returns (uint256[] memory)
+        returns (SupportedNetwork[] memory)
     {
-        uint256[] memory own = suiteChainIds(suite);
-        uint256[] memory candidates = suiteChainIds(candidate);
-        uint256[] memory dispatched = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(networks));
-        uint256[] memory targets = new uint256[](own.length + candidates.length + dispatched.length);
+        SupportedNetwork[] memory own = LibRainDeploy.declaredNetworkConfigs(suite.networks);
+        SupportedNetwork[] memory candidates = LibRainDeploy.declaredNetworkConfigs(candidate.networks);
+        SupportedNetwork[] memory dispatched = LibRainDeploy.declaredNetworkConfigs(networks);
+        SupportedNetwork[] memory targets = new SupportedNetwork[](own.length + candidates.length + dispatched.length);
         uint256 count = 0;
         for (uint256 i = 0; i < targets.length; i++) {
-            uint256 chainId = i < own.length
+            SupportedNetwork memory network = i < own.length
                 ? own[i]
                 : i < own.length + candidates.length
                     ? candidates[i - own.length]
                     : dispatched[i - own.length - candidates.length];
             bool seen = false;
             for (uint256 j = 0; j < count; j++) {
-                if (targets[j] == chainId) {
+                if (targets[j].chainId == network.chainId) {
                     seen = true;
                     break;
                 }
             }
             if (!seen) {
-                targets[count++] = chainId;
+                targets[count++] = network;
             }
         }
         assembly ("memory-safe") {
@@ -364,38 +441,43 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         return targets;
     }
 
-    /// Deploys `deployStepData` for each of `chainIds` locally, under that chain id, through the local twin of the
-    /// suite's deploy step with `deployer` as sender and origin, and refuses
-    /// `SuiteSeatsDeployKey` when the address deployed for that chain id answers `owner()` with a first word whose
-    /// low 160 bits are `deployer`. The suite's constructor runs on the local EVM with its dependency closure
-    /// etched, so it MUST succeed there under each chain id: one that reverts locally (say, by calling an undeclared
-    /// contract under one chain id) refuses the broadcast to every network with its revert.
+    /// On each of `targets`' forks, refuses `NetworkChainIdMismatch` unless the fork is that network's chain, then
+    /// deploys `deployStepData` for its chain id through the local twin of the suite's deploy step with `deployer`
+    /// as sender and origin, and refuses `SuiteSeatsDeployKey` when the address deployed answers `owner()` with a
+    /// first word whose low 160 bits are `deployer`. Each deploy is reverted before the next fork is selected. The
+    /// suite's constructor runs against the network's own state, with any dependency not in place there etched, so
+    /// it MUST succeed on each network: one that reverts (say, by calling an undeclared contract on one network)
+    /// refuses the broadcast to every network with its revert.
+    /// @param forkVm The Vm to select forks with.
     /// @param suite The suite to broadcast, with its recorded networks and every network its candidate adds.
-    /// @param chainIds The chain ids to deploy under.
+    /// @param targets The networks to deploy on, as catalogue entries.
+    /// @param forkIds Their forks, positionally paired with `targets`.
     /// @param deployer The deploy key's address.
     function checkSeatsNoDeployKey(
         DeployDeclaration memory d,
+        Vm forkVm,
         DeploySuite memory suite,
-        uint256[] memory chainIds,
+        SupportedNetwork[] memory targets,
+        uint256[] memory forkIds,
         address deployer
     ) internal {
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
-        for (uint256 i = 0; i < chainIds.length; i++) {
+        for (uint256 i = 0; i < targets.length; i++) {
+            forkVm.selectFork(forkIds[i]);
+            LibRainDeploy.checkNetworkChainId(targets[i]);
             uint256 snapshotId = vm.snapshotState();
-            vm.chainId(chainIds[i]);
             vm.startPrank(deployer, deployer);
-            address deployed = deployStepDataLocally(d, index, vm, suite, chainIds[i], deployer);
+            address deployed = deployStepDataLocally(d, index, vm, suite, targets[i].chainId, deployer);
             vm.stopPrank();
             // slither-disable-next-line low-level-calls
             (bool answered, bytes memory owner) = deployed.staticcall(abi.encodeCall(IERC5313.owner, ()));
             bool hasCode = deployed.code.length > 0;
-            // Restores the chain id with the state.
             if (!vm.revertToState(snapshotId)) {
                 revert DerivationSnapshotRevertFailed(suite.suite, snapshotId);
             }
             // A revert is a suite without `owner()`; an empty success is unreadable.
             if (!hasCode || (answered && owner.length < 0x20)) {
-                revert SuiteOwnerUnreadable(suite.suite, deployed, chainIds[i]);
+                revert SuiteOwnerUnreadable(suite.suite, deployed, targets[i].chainId);
             }
             if (answered && address(uint160(abi.decode(owner, (uint256)))) == deployer) {
                 revert SuiteSeatsDeployKey(suite.suite, deployed);
