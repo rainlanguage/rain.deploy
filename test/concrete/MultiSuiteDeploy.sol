@@ -25,7 +25,7 @@ import {MockDeployableV2} from "./MockDeployableV2.sol";
 /// NOT name is a second contract, at its own permanent `CREATE2` address, that
 /// a run reaching it would deploy to every network the dispatch targets.
 ///
-/// Both candidates are anchored to their own source and record pins their own
+/// Both suites are anchored to their own source and record pins their own
 /// creation code derives, so nothing about either is stale: the difference a
 /// run can show is which of them it deployed, and nothing else.
 ///
@@ -50,8 +50,8 @@ contract MultiSuiteDeploy is RainDeployBroadcast {
     }
 
     function moreReleased() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory candidates = new DeploySuite[](2);
-        candidates[0] = DeploySuite({
+        DeploySuite[] memory more = new DeploySuite[](2);
+        more[0] = DeploySuite({
             networks: new string[](0),
             suite: "second-address@0_0_2",
             creationCode: type(MockDeployableV2).creationCode,
@@ -63,7 +63,7 @@ contract MultiSuiteDeploy is RainDeployBroadcast {
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
-        candidates[1] = DeploySuite({
+        more[1] = DeploySuite({
             networks: new string[](0),
             suite: "unselected@0_0_1",
             creationCode: type(MockDeployable).creationCode,
@@ -75,6 +75,6 @@ contract MultiSuiteDeploy is RainDeployBroadcast {
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
-        return candidates;
+        return more;
     }
 }
