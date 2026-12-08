@@ -20,7 +20,7 @@ import {
 } from "../../src/generated/candidate/ConfigRegistry.sol";
 
 /// @title DuplicateDeploySuites
-/// A declaration whose released suite and candidate share a key — the one thing
+/// A declaration whose two released suites share a key — the one thing
 /// a registry must refuse, because the key is what selects what gets broadcast.
 contract DuplicateDeploySuites is ExternalDeploySuites {
     function declaration() internal view override returns (DeployDeclaration memory) {
@@ -56,8 +56,8 @@ contract DuplicateDeploySuites is ExternalDeploySuites {
     }
 
     function moreReleased() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = collidingSuite();
-        return candidates;
+        DeploySuite[] memory more = new DeploySuite[](1);
+        more[0] = collidingSuite();
+        return more;
     }
 }

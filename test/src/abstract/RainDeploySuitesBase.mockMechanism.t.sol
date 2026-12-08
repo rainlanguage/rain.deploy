@@ -228,7 +228,7 @@ contract RainDeploySuitesBaseMockMechanismTest is Test {
     /// in play, and those the release records, are not.
     function testAddUnrecordedNetworksAddsTheCandidatesNetworksInPlay() external view {
         DeploySuite memory release = sDeploy.externalMockRelease();
-        DeploySuite memory candidate = sDeploy.externalMockCandidate();
+        DeploySuite memory candidate = sDeploy.externalMockExtendedRelease();
         uint256[] memory chainIds = new uint256[](3);
         chainIds[0] = 8453;
         chainIds[1] = 137;
@@ -243,12 +243,13 @@ contract RainDeploySuitesBaseMockMechanismTest is Test {
         assertEq(sDeploy.externalDeployedAddress(suite, 8453), networkAddress(8453));
     }
 
-    function testAddCandidateNetworksTakesTheCandidateByKeyName() external view {
+    function testAddDeclaredNetworksAddsNoNetworkTheSuiteDoesNotDeclare() external view {
         uint256[] memory chainIds = new uint256[](1);
         chainIds[0] = 8453;
-        DeploySuite memory suite = sDeploy.externalAddCandidateNetworks(sDeploy.externalMockRelease(), chainIds);
-        assertEq(suite.networks.length, 3);
-        assertEq(sDeploy.externalRecordedAddress(suite, 8453), networkAddress(8453));
+        DeploySuite memory release = sDeploy.externalMockRelease();
+        DeploySuite memory suite = sDeploy.externalAddDeclaredNetworks(release, chainIds);
+        assertEq(keccak256(abi.encode(suite)), keccak256(abi.encode(release)));
+        assertEq(suite.networks.length, 2);
     }
 
     /// The release under a key the declaration does not hold, so only the call under test probes for it.

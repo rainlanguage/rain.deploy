@@ -109,7 +109,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
     /// release's derivation gives it there.
     function testBroadcastRefusesAnUnfrozenCandidateNetworkBeforeAnyFork() external {
         DeploySuite memory release = sDeploy.externalMockRelease();
-        DeploySuite memory candidate = sDeploy.externalMockCandidate();
+        DeploySuite memory candidate = sDeploy.externalMockExtendedRelease();
         vm.expectRevert(
             abi.encodeWithSelector(
                 MockCreate2NetworkUnfrozen.selector, release.suite, LibRainDeploy.BASE, networkAddress(8453)
@@ -163,7 +163,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
             names(LibRainDeploy.BASE, LibRainDeploy.POLYGON),
             1,
             frozen,
-            sDeploy.externalMockCandidate()
+            sDeploy.externalMockExtendedRelease()
         );
         assertEq(deployed[0], networkAddress(8453));
         assertEq(deployed[1], networkAddress(137));

@@ -11,12 +11,12 @@ import {LibMockSaltMechanism} from "../lib/LibMockSaltMechanism.sol";
 
 /// `TwoMechanismDeploy`'s declaration without Zoltu.
 contract NoZoltuDeploy is TwoMechanismDeploySuites, ExternalDeploySuites {
-    function declaration() internal pure override returns (DeployDeclaration memory) {
+    function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibMockSaltMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
-        addTwoMechanismCandidates(d);
+        addTwoMechanismSuites(d);
         return d;
     }
 }

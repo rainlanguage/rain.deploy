@@ -19,7 +19,7 @@ import {
 import {MockDeployable} from "../concrete/MockDeployable.sol";
 
 /// @title MockCreate2DeploySuites
-/// @notice Test-only `LibMockCreate2Mechanism` suites: a per-network release and its candidate, whose payloads read
+/// @notice Test-only `LibMockCreate2Mechanism` suites: a per-network release and its extension to Base, whose payloads read
 /// their recorded networks under a root set from outside.
 abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
     /// The record root every mock suite's payload names; empty reads no records.
@@ -90,8 +90,8 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
         return mockSuite("mock-create-two@0_0_1", networks);
     }
 
-    /// The release's candidate, on Arbitrum One, Polygon and Base.
-    function mockCandidate() internal view returns (DeploySuite memory) {
+    /// The release extended to Base: on Arbitrum One, Polygon and Base.
+    function mockExtendedRelease() internal view returns (DeploySuite memory) {
         MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](3);
         networks[0] = mockNetwork(42161);
         networks[1] = mockNetwork(137);
@@ -99,22 +99,20 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
         return mockSuite("mock-create-two", networks);
     }
 
-    /// Adds `mockRelease()` and `mockCandidate()` to `d`.
+    /// Adds `mockRelease()` and `mockExtendedRelease()` to `d`.
     /// @param d The declaration, mutated.
     function addMockCreate2(DeployDeclaration memory d) internal view {
-        DeploySuite[] memory released = new DeploySuite[](1);
+        DeploySuite[] memory released = new DeploySuite[](2);
         released[0] = mockRelease();
+        released[1] = mockExtendedRelease();
         LibRainDeployDeclaration.addReleased(d, released);
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = mockCandidate();
-        LibRainDeployDeclaration.addReleased(d, candidates);
     }
 
     function externalMockRelease() external view returns (DeploySuite memory) {
         return mockRelease();
     }
 
-    function externalMockCandidate() external view returns (DeploySuite memory) {
-        return mockCandidate();
+    function externalMockExtendedRelease() external view returns (DeploySuite memory) {
+        return mockExtendedRelease();
     }
 }

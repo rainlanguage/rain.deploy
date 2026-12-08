@@ -14,12 +14,12 @@ import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.s
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {MockDeployableV2} from "./MockDeployableV2.sol";
 
-/// @dev The code hash the candidate records, which the code it deploys does not
+/// @dev The code hash the suite records, which the code it deploys does not
 /// produce.
 bytes32 constant STALE_CODE_HASH = bytes32(uint256(0xdead));
 
 /// @title StaleCodeHashDeploy
-/// @notice A deploy script whose candidate records a code hash that is neither
+/// @notice A deploy script whose suite records a code hash that is neither
 /// the hash of the runtime code it records nor the hash of what it puts on
 /// chain: the second half of a stale snapshot, where `StalePinDeploy` is the
 /// first.
@@ -31,7 +31,7 @@ bytes32 constant STALE_CODE_HASH = bytes32(uint256(0xdead));
 /// the recorded one would compare a value against itself and let this through.
 ///
 /// One network, so the refusal is reached on the only fork rather than partway
-/// down the default roster. Keyed `second-address@0_0_2` for the reason
+/// down the default roster. Keyed release `0_0_2` of `second-address` for the reason
 /// `StalePinDeploy` gives.
 contract StaleCodeHashDeploy is RainDeployBroadcast {
     function declaration() internal view override returns (DeployDeclaration memory) {
@@ -52,8 +52,8 @@ contract StaleCodeHashDeploy is RainDeployBroadcast {
     }
 
     function moreReleased() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = DeploySuite({
+        DeploySuite[] memory more = new DeploySuite[](1);
+        more[0] = DeploySuite({
             networks: new string[](0),
             suite: "second-address@0_0_2",
             creationCode: type(MockDeployableV2).creationCode,
@@ -65,6 +65,6 @@ contract StaleCodeHashDeploy is RainDeployBroadcast {
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
-        return candidates;
+        return more;
     }
 }

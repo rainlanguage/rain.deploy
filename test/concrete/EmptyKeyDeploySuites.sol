@@ -21,7 +21,7 @@ import {
 } from "../../src/generated/candidate/ConfigRegistry.sol";
 
 /// @title EmptyKeyDeploySuites
-/// A declaration whose CANDIDATE is keyed on the empty string — the value an
+/// A declaration whose second suite is keyed on the empty string — the value an
 /// unset `DEPLOYMENT_SUITE` arrives at `suiteByName` as.
 ///
 /// Unique, anchored to source and correctly pinned; the key is the only thing
@@ -64,8 +64,8 @@ contract EmptyKeyDeploySuites is ExternalDeploySuites {
     }
 
     function moreReleased() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = DeploySuite({
+        DeploySuite[] memory more = new DeploySuite[](1);
+        more[0] = DeploySuite({
             networks: new string[](0),
             suite: "",
             creationCode: type(MockDeployableV2).creationCode,
@@ -77,6 +77,6 @@ contract EmptyKeyDeploySuites is ExternalDeploySuites {
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
-        return candidates;
+        return more;
     }
 }

@@ -11,13 +11,13 @@ import {LibMockCreate2Mechanism} from "../lib/LibMockCreate2Mechanism.sol";
 import {LibMockSaltMechanism} from "../lib/LibMockSaltMechanism.sol";
 
 contract TwoMechanismDeploy is TwoMechanismDeploySuites, ExternalDeployBroadcast {
-    function declaration() internal pure override returns (DeployDeclaration memory) {
+    function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibMockSaltMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
-        addTwoMechanismCandidates(d);
+        addTwoMechanismSuites(d);
         return d;
     }
 }

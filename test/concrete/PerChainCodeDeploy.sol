@@ -2,14 +2,14 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {DeployCandidate, DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {ExternalDeployBroadcast} from "../abstract/ExternalDeployBroadcast.sol";
 import {PerChainCodeDeploySuites} from "../abstract/PerChainCodeDeploySuites.sol";
 import {LibMockCreate2Mechanism} from "../lib/LibMockCreate2Mechanism.sol";
 
 /// @title PerChainCodeDeploy
-/// @notice Broadcasts `PER_CHAIN_CODE_SUITE` as its candidate, deploying each chain's own data and expecting each
+/// @notice Broadcasts `PER_CHAIN_CODE_SUITE` as its release, deploying each chain's own data and expecting each
 /// chain's own code.
 contract PerChainCodeDeploy is PerChainCodeDeploySuites, ExternalDeployBroadcast {
     function declaration() internal view override returns (DeployDeclaration memory) {
@@ -17,9 +17,9 @@ contract PerChainCodeDeploy is PerChainCodeDeploySuites, ExternalDeployBroadcast
         LibRainDeployDeclaration.extend(d);
         LibRainDeployDeclaration.setNetworks(d, perChainCodeNetworks());
         LibMockCreate2Mechanism.extend(d);
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = perChainCodeSuite(perChainCodeChainIds());
-        LibRainDeployDeclaration.addReleased(d, candidates);
+        DeploySuite[] memory released = new DeploySuite[](1);
+        released[0] = perChainCodeSuite(perChainCodeChainIds());
+        LibRainDeployDeclaration.addReleased(d, released);
         return d;
     }
 
