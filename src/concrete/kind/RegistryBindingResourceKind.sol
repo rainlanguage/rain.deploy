@@ -8,7 +8,6 @@ import {LibConfigRegistryDeploy} from "../../lib/LibConfigRegistryDeploy.sol";
 import {ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
 import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
-import {LibDeclaredState} from "../../lib/LibDeclaredState.sol";
 
 struct RegistryBindingDeclaration {
     address authority;
@@ -102,7 +101,7 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
         RegistryBindingDeclaration memory declaration = decode(data);
         string memory json = vm.serializeAddress(objectKey, "authority", declaration.authority);
         json = vm.serializeString(objectKey, "name", declaration.binding.name);
-        json = LibDeclaredState.serializeStringValue(vm, objectKey, "valueType", declaration.binding.valueType);
+        json = vm.serializeJsonType(objectKey, "valueType", "string", abi.encode(declaration.binding.valueType));
         json = vm.serializeBytes(objectKey, "value", declaration.binding.value);
         return json;
     }

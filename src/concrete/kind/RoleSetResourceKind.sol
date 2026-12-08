@@ -6,7 +6,6 @@ import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../lib/LibDeclaredState.sol";
 
 struct RoleSetDeclaration {
     address target;
@@ -100,7 +99,7 @@ contract RoleSetResourceKind is IResourceKind, CommonBase {
     function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
         RoleSetDeclaration memory declaration = decode(data);
         string memory json = vm.serializeAddress(objectKey, "target", declaration.target);
-        json = LibDeclaredState.serializeStringValue(vm, objectKey, "role", declaration.roleName);
+        json = vm.serializeJsonType(objectKey, "role", "string", abi.encode(declaration.roleName));
         json = vm.serializeBytes32(objectKey, "roleHash", declaration.role);
         json = vm.serializeAddress(objectKey, "members", declaration.members);
         return json;
