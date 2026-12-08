@@ -20,7 +20,7 @@ contract LibConfigRegistryRegisterIsCanonicalNameTest is Test {
         return string(name);
     }
 
-    function assertAgreesWithCheckName(string memory name) internal {
+    function assertAgreesWithCheckName(string memory name) internal view {
         bool canonical = LibConfigRegistryRegister.isCanonicalName(name);
         try this.externalCheckName(name) {
             assertTrue(canonical);
@@ -45,11 +45,11 @@ contract LibConfigRegistryRegisterIsCanonicalNameTest is Test {
         assertFalse(LibConfigRegistryRegister.isCanonicalName("1a.b"));
     }
 
-    function testIsCanonicalNameIffCheckNameAccepts(string memory name) external {
+    function testIsCanonicalNameIffCheckNameAccepts(string memory name) external view {
         assertAgreesWithCheckName(name);
     }
 
-    function testIsCanonicalNameIffCheckNameAcceptsNearAlphabet(bytes memory seed) external {
+    function testIsCanonicalNameIffCheckNameAcceptsNearAlphabet(bytes memory seed) external view {
         assertAgreesWithCheckName(nameFrom(seed));
     }
 }

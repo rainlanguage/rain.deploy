@@ -70,7 +70,7 @@ contract LibConfigRegistryRegisterCheckBindingTest is Test {
         return abi.encodeWithSelector(IConfigRegistryV5.EmptyValueType.selector, keccak256(bytes(configBinding.name)));
     }
 
-    function testRevertsIffRefused(bytes memory nameSeed, bool emptyValueType, uint8 valueLength) external {
+    function testRevertsIffRefused(bytes memory nameSeed, bool emptyValueType, uint8 valueLength) external view {
         ConfigBinding memory configBinding =
             binding(nameFrom(nameSeed), emptyValueType ? "" : "address", new bytes(valueLength));
         BindingRefusal refusal = LibConfigRegistryRegister.bindingRefusal(configBinding);
