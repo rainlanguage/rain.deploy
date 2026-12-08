@@ -6,7 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {ConfigRegistry} from "../../../../src/concrete/ConfigRegistry.sol";
 import {IConfigRegistryV5} from "../../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistryDeploy} from "../../../../src/lib/LibConfigRegistryDeploy.sol";
-import {ConfigBinding, LibConfigRegistryRegister} from "../../../../src/lib/LibConfigRegistryRegister.sol";
+import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../../../src/lib/LibRainDeploy.sol";
 import {CallOrdering, PlannedCall, Resource} from "../../../../src/interface/IResourceKind.sol";
 import {
@@ -176,5 +176,54 @@ contract RegistryBindingResourceKindTest is Test {
 
     function testCheckAcceptsCanonicalBinding() external view {
         assertEq(kind.check(data(AUTHORITY, declared())), "");
+    }
+
+    function reasonFor(BindingRefusal refusal) internal pure returns (string memory) {
+        if (refusal == BindingRefusal.NonCanonicalName) {
+            return "non-canonical name";
+        }
+        if (refusal == BindingRefusal.EmptyValue) {
+            return "empty value";
+        }
+        if (refusal == BindingRefusal.NonCanonicalValue) {
+            return "non-canonical value";
+        }
+        if (refusal == BindingRefusal.EmptyValueType) {
+            return "empty value type";
+        }
+        return "";
+    }
+
+    function nameFrom(bytes memory seed) internal pure returns (string memory) {
+        bytes memory alphabet = "ab0.-A";
+        bytes memory name = new bytes(seed.length);
+        for (uint256 i = 0; i < seed.length; i++) {
+            name[i] = alphabet[uint8(seed[i]) % alphabet.length];
+        }
+        return string(name);
+    }
+
+    function testCheckReasonIsTheBindingRefusal(
+        address authority,
+        bytes memory nameSeed,
+        bool emptyValueType,
+        uint8 valueLength
+    ) external view {
+        vm.assume(authority != address(0));
+        ConfigBinding memory configBinding =
+            binding(nameFrom(nameSeed), emptyValueType ? "" : "address", new bytes(valueLength));
+        assertEq(
+            kind.check(data(authority, configBinding)), reasonFor(LibConfigRegistryRegister.bindingRefusal(configBinding))
+        );
+    }
+
+    function testCheckReasonForEveryRefusal() external view {
+        assertEq(kind.check(data(AUTHORITY, binding("A", "", ""))), reasonFor(BindingRefusal.NonCanonicalName));
+        assertEq(kind.check(data(AUTHORITY, binding(NAME, "", ""))), reasonFor(BindingRefusal.EmptyValue));
+        assertEq(
+            kind.check(data(AUTHORITY, binding(NAME, "", new bytes(1)))), reasonFor(BindingRefusal.NonCanonicalValue)
+        );
+        assertEq(kind.check(data(AUTHORITY, binding(NAME, "", new bytes(32)))), reasonFor(BindingRefusal.EmptyValueType));
+        assertEq(kind.check(data(AUTHORITY, binding(NAME, "address", new bytes(32)))), reasonFor(BindingRefusal.None));
     }
 }
