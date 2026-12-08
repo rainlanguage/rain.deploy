@@ -31,7 +31,7 @@ bytes32 constant STALE_CODE_HASH = bytes32(uint256(0xdead));
 /// the recorded one would compare a value against itself and let this through.
 ///
 /// One network, so the refusal is reached on the only fork rather than partway
-/// down the default roster. Keyed `second-address@0_0_2` for the reason
+/// down the default roster. Keyed release `0_0_2` of `second-address` for the reason
 /// `StalePinDeploy` gives.
 contract StaleCodeHashDeploy is RainDeployBroadcast {
     function declaration() internal view override returns (DeployDeclaration memory) {

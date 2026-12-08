@@ -27,7 +27,7 @@ address constant STALE_PIN_ADDRESS = address(0xdead);
 /// describes nothing, which is the state the pre-fork address comparison exists
 /// for.
 ///
-/// Keyed `second-address@0_0_2` so it answers to the `DEPLOYMENT_SUITE` the
+/// Keyed release `0_0_2` of `second-address` so it answers to the `DEPLOYMENT_SUITE` the
 /// broadcast test has already set: that variable is process-wide and forge runs
 /// tests concurrently, so every write to it stays inside the one test that owns
 /// it.

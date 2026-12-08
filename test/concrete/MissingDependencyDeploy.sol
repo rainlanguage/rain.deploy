@@ -36,7 +36,7 @@ bytes constant ABSENT_DEPENDENCY_RUNTIME_CODE = hex"fe";
 ///
 /// One network, so the refusal names a chain that is the whole target set
 /// rather than the first of the default roster. Keyed
-/// `second-address@0_0_2` for the reason `StalePinDeploy` gives.
+/// release `0_0_2` of `second-address` for the reason `StalePinDeploy` gives.
 contract MissingDependencyDeploy is RainDeployBroadcast {
     function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;

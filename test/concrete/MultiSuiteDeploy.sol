@@ -29,7 +29,7 @@ import {MockDeployableV2} from "./MockDeployableV2.sol";
 /// creation code derives, so nothing about either is stale: the difference a
 /// run can show is which of them it deployed, and nothing else.
 ///
-/// One network, and the selected suite is keyed `second-address@0_0_2` for
+/// One network, and the selected suite is keyed release `0_0_2` of `second-address` for
 /// the reason `StalePinDeploy` gives.
 contract MultiSuiteDeploy is RainDeployBroadcast {
     function declaration() internal view override returns (DeployDeclaration memory) {
