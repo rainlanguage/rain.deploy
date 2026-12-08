@@ -371,6 +371,63 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(LibRainDeploySnapshot.frozenSnapshotPaths(vm, MISSING_FIXTURE_ROOT).length, 0);
     }
 
+    string constant ALIAS_NEWEST_FIXTURE_ROOT = "test/generated-snapshot/lib-snapshot/alias-newest";
+
+    function testAliasDirIsTheNewestReleaseInTagOrder() external {
+        writeFixture(string.concat(ALIAS_NEWEST_FIXTURE_ROOT, "/0_0_9/MockDeployable.sol"));
+        writeFixture(string.concat(ALIAS_NEWEST_FIXTURE_ROOT, "/0_0_10/MockDeployable.sol"));
+        writeFixture(string.concat(ALIAS_NEWEST_FIXTURE_ROOT, "/0_0_2/MockDeployable.sol"));
+        writeFixture(
+            string.concat(ALIAS_NEWEST_FIXTURE_ROOT, "/", LibRainDeploySnapshot.CANDIDATE, "/MockDeployable.sol")
+        );
+
+        string memory dir = LibRainDeploySnapshot.aliasDir(vm, ALIAS_NEWEST_FIXTURE_ROOT, "MockDeployable");
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(ALIAS_NEWEST_FIXTURE_ROOT, true);
+
+        assertEq(dir, "0_0_10");
+    }
+
+    string constant ALIAS_UNRELEASED_FIXTURE_ROOT = "test/generated-snapshot/lib-snapshot/alias-unreleased";
+
+    function testAliasDirIsCandidateBeforeAFirstRelease() external {
+        assertEq(
+            LibRainDeploySnapshot.aliasDir(vm, MISSING_FIXTURE_ROOT, "MockDeployable"), LibRainDeploySnapshot.CANDIDATE
+        );
+
+        writeFixture(
+            string.concat(ALIAS_UNRELEASED_FIXTURE_ROOT, "/", LibRainDeploySnapshot.CANDIDATE, "/MockDeployable.sol")
+        );
+        writeFixture(string.concat(ALIAS_UNRELEASED_FIXTURE_ROOT, "/0_0_3-rc1/MockDeployable.sol"));
+
+        string memory dir = LibRainDeploySnapshot.aliasDir(vm, ALIAS_UNRELEASED_FIXTURE_ROOT, "MockDeployable");
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(ALIAS_UNRELEASED_FIXTURE_ROOT, true);
+
+        assertEq(dir, LibRainDeploySnapshot.CANDIDATE);
+    }
+
+    string constant ALIAS_PER_CONTRACT_FIXTURE_ROOT = "test/generated-snapshot/lib-snapshot/alias-per-contract";
+
+    function testAliasDirIsEachContractsOwnNewestRelease() external {
+        writeFixture(string.concat(ALIAS_PER_CONTRACT_FIXTURE_ROOT, "/0_0_1/Released.sol"));
+        writeFixture(string.concat(ALIAS_PER_CONTRACT_FIXTURE_ROOT, "/0_0_2/Released.sol"));
+        writeFixture(string.concat(ALIAS_PER_CONTRACT_FIXTURE_ROOT, "/0_0_3/Other.sol"));
+        writeFixture(
+            string.concat(ALIAS_PER_CONTRACT_FIXTURE_ROOT, "/", LibRainDeploySnapshot.CANDIDATE, "/Unreleased.sol")
+        );
+
+        string memory released = LibRainDeploySnapshot.aliasDir(vm, ALIAS_PER_CONTRACT_FIXTURE_ROOT, "Released");
+        string memory other = LibRainDeploySnapshot.aliasDir(vm, ALIAS_PER_CONTRACT_FIXTURE_ROOT, "Other");
+        string memory unreleased = LibRainDeploySnapshot.aliasDir(vm, ALIAS_PER_CONTRACT_FIXTURE_ROOT, "Unreleased");
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(ALIAS_PER_CONTRACT_FIXTURE_ROOT, true);
+
+        assertEq(released, "0_0_2");
+        assertEq(other, "0_0_3");
+        assertEq(unreleased, LibRainDeploySnapshot.CANDIDATE);
+    }
+
     /// The rolling snapshot MUST NOT be in this repo's own record. It is the
     /// only directory in `src/generated/` today, and a walk that returned it
     /// would make the candidate a release that has to be declared and deployed.
@@ -1174,7 +1231,9 @@ contract LibRainDeploySnapshotTest is Test {
             string.concat(
                 generatedFilePrefix(),
                 LibRainDeploySnapshot.aliasImportBlock(
-                    "ConfigRegistry", "CONFIG_REGISTRY", LibRainDeploySnapshot.CANDIDATE
+                    "ConfigRegistry",
+                    "CONFIG_REGISTRY",
+                    LibRainDeploySnapshot.aliasDir(vm, LibRainDeploySnapshot.LIB_FS_ROOT, "ConfigRegistry")
                 ),
                 LibRainDeploySnapshot.aliasLibraryBlock("ConfigRegistry", "CONFIG_REGISTRY", "LibConfigRegistryDeploy")
             )

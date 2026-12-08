@@ -47,6 +47,10 @@ contract BuildHarness is Build {
         regenerateLibs(d, checkedGeneratedContracts(d));
     }
 
+    function externalRecordRoot() external view returns (string memory) {
+        return recordRoot();
+    }
+
     function externalGeneratedContracts() external view returns (GeneratedContract[] memory) {
         return checkedGeneratedContracts(declaration());
     }

@@ -49,7 +49,9 @@ contract BuildTest is Test {
                     LibCodeGen.filePrefix(),
                     "\n",
                     LibRainDeploySnapshot.aliasImportBlock(
-                        generated[i].contractName, generated[i].constantPrefix, LibRainDeploySnapshot.CANDIDATE
+                        generated[i].contractName,
+                        generated[i].constantPrefix,
+                        LibRainDeploySnapshot.aliasDir(vm, sBuild.externalRecordRoot(), generated[i].contractName)
                     ),
                     LibRainDeploySnapshot.aliasLibraryBlock(
                         generated[i].contractName, generated[i].constantPrefix, libraryName
