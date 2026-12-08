@@ -84,7 +84,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
             ordering: CallOrdering.Bind,
-            timelocked: false,
+            timelock: address(0),
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
             data: LibConfigRegistryRegister.registerCalldata(
                 declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name), declaration.binding
