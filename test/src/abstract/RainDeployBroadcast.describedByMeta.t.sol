@@ -49,7 +49,7 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
 
     function broadcast(DeploySuite memory suite, string[] memory networks) internal returns (address[] memory) {
         (address[] memory deployed,) =
-            sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), suite, networks, DEPLOYER_KEY);
+            sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), suite, networks, DEPLOYER_KEY);
         return deployed;
     }
 
