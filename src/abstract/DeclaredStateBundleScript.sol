@@ -15,8 +15,6 @@ abstract contract DeclaredStateBundleScript is Script {
 
     function declaredState() internal virtual returns (DeclaredState memory);
 
-    function rootSafe() internal view virtual returns (Safe);
-
     /// The deployed PreStateChecker on this chain.
     function preStateChecker() internal view virtual returns (address);
 
@@ -34,7 +32,7 @@ abstract contract DeclaredStateBundleScript is Script {
         if (vm.exists(bundlePath)) vm.removeFile(bundlePath);
         if (vm.exists(recordPath)) vm.removeFile(recordPath);
 
-        Safe safe = rootSafe();
+        Safe safe = Safe(payable(state.rootSafe));
         DeclaredStatePlan memory planned = LibDeclaredState.plan(state);
         if (planned.calls.length == 0) {
             console2.log("Plan is empty: chain matches the declaration.");
