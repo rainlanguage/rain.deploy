@@ -5,8 +5,8 @@ pragma solidity ^0.8.25;
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {
-    DeployCandidate,
     DeployDeclaration,
+    DeployDependency,
     DeploySuite,
     DuplicateDeploySuite,
     RainDeploySuitesBase
@@ -15,16 +15,23 @@ import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 import {LibRainDeployConfig} from "../lib/LibRainDeployConfig.sol";
 import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
 
-/// One contract a deploy repo generates pins for.
+/// One contract a deploy repo builds into `candidate/`: build-only input, carrying no code.
 struct GeneratedContract {
-    /// Names its rolling snapshot and every lib generated for it. For an
-    /// anchored candidate, the contract its `artifactPath` names.
+    /// Names its build output and every lib generated for it. For an anchored contract, the contract its
+    /// `artifactPath` names.
     string contractName;
-    /// Prefix for the constants its alias lib exports, e.g. `CONFIG_REGISTRY`.
-    /// Empty for no alias lib.
+    /// Prefix for the constants its alias lib exports, e.g. `CONFIG_REGISTRY`. Empty for no alias lib.
     string constantPrefix;
-    /// The declared candidate it is generated from.
-    DeployCandidate candidate;
+    /// The suite key its releases are cut under.
+    string suite;
+    /// `<path>:<Name>`, the artifact the build compiles.
+    string artifactPath;
+    /// What its code reaches, each address with the runtime code that MUST be at it.
+    DeployDependency[] dependencies;
+    /// What its mechanism needs.
+    bytes mechanismData;
+    /// Why no compiler produces its source. Empty for an ordinary contract.
+    string unanchorableReason;
 }
 
 /// A contract a repo no longer builds, whose released-suites lib is still
@@ -37,26 +44,11 @@ struct RetiredContract {
     DeploySuite template;
 }
 
-/// Thrown when a generated contract's key is no declared candidate's.
-/// @param contractName The generated contract.
-/// @param suite Its key.
-error GeneratedContractNotDeclared(string contractName, string suite);
-
-/// Thrown when a declared candidate is not generated, so no release would
-/// freeze it.
-/// @param suite The candidate's key.
-error DeclaredCandidateNotGenerated(string suite);
-
-/// Thrown when a generated contract carries something other than the candidate
-/// declared under its key.
-/// @param suite The key.
-error GeneratedCandidateNotDeclared(string suite);
-
-/// Thrown when an anchored candidate is generated under a name other than the
+/// Thrown when an anchored contract is generated under a name other than the
 /// contract its artifact path names, so its pins land in another contract's
 /// files.
 /// @param contractName The generated name.
-/// @param artifactPath The candidate's artifact path.
+/// @param artifactPath Its artifact path.
 error GeneratedContractNameNotArtifact(string contractName, string artifactPath);
 
 /// Thrown when two generated or retired contracts share a name, so one file is
@@ -104,30 +96,9 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
 
     /// Every contract this repo generates pins for, in the order its libs are
     /// aggregated. Read through `checkedGeneratedContracts`.
-    /// @param d The declaration whose candidates the entries take.
+    /// @param d The declaration.
     /// @return The generated contracts.
     function generatedContracts(DeployDeclaration memory d) internal view virtual returns (GeneratedContract[] memory);
-
-    /// The candidate `d` declares under `suite`, or an otherwise empty one
-    /// keyed `suite` that `checkedGeneratedContracts` refuses as undeclared.
-    /// @param d The declaration.
-    /// @param suite The candidate's key.
-    /// @return The candidate.
-    function declaredCandidate(DeployDeclaration memory d, string memory suite)
-        internal
-        pure
-        returns (DeployCandidate memory)
-    {
-        bytes32 key = keccak256(bytes(suite));
-        for (uint256 i = 0; i < d.candidates.length; i++) {
-            if (keccak256(bytes(d.candidates[i].snapshot.suite)) == key) {
-                return d.candidates[i];
-            }
-        }
-        DeployCandidate memory undeclared;
-        undeclared.snapshot.suite = suite;
-        return undeclared;
-    }
 
     /// Contracts this repo no longer builds whose frozen releases stay
     /// declared, in the order they were released. Defaults to none.
@@ -150,24 +121,20 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         return RAIN_COPYRIGHT_TEXT;
     }
 
-    /// `generatedContracts(d)`, refusing a list that is not exactly `d`'s
-    /// candidates, an anchored candidate named for another contract, a name
-    /// shared with another generated or retired contract, and a non-empty
-    /// constant prefix shared by two contracts.
+    /// `generatedContracts(d)`, refusing a repeated suite key, an anchored contract named for another contract, a
+    /// name shared with another generated or retired contract, and a non-empty constant prefix shared by two
+    /// contracts.
     /// @param d The declaration.
     /// @return The generated contracts.
     function checkedGeneratedContracts(DeployDeclaration memory d) internal view returns (GeneratedContract[] memory) {
         GeneratedContract[] memory generated = generatedContracts(d);
-        checkCandidates(d);
-        DeployCandidate[] memory candidates = d.candidates;
         for (uint256 i = 0; i < generated.length; i++) {
-            checkGeneratedContract(generated[i], candidates);
+            if (bytes(generated[i].unanchorableReason).length == 0) {
+                checkGeneratedContractName(generated[i]);
+            }
             for (uint256 j = i + 1; j < generated.length; j++) {
-                if (
-                    keccak256(bytes(generated[j].candidate.snapshot.suite))
-                        == keccak256(bytes(generated[i].candidate.snapshot.suite))
-                ) {
-                    revert DuplicateDeploySuite(generated[i].candidate.snapshot.suite);
+                if (keccak256(bytes(generated[j].suite)) == keccak256(bytes(generated[i].suite))) {
+                    revert DuplicateDeploySuite(generated[i].suite);
                 }
                 if (keccak256(bytes(generated[j].contractName)) == keccak256(bytes(generated[i].contractName))) {
                     revert DuplicateGeneratedContractName(generated[i].contractName);
@@ -179,19 +146,6 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
                 ) {
                     revert DuplicateConstantPrefix(generated[i].constantPrefix);
                 }
-            }
-        }
-        for (uint256 j = 0; j < candidates.length; j++) {
-            bytes32 suite = keccak256(bytes(candidates[j].snapshot.suite));
-            bool found = false;
-            for (uint256 i = 0; i < generated.length; i++) {
-                if (keccak256(bytes(generated[i].candidate.snapshot.suite)) == suite) {
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                revert DeclaredCandidateNotGenerated(candidates[j].snapshot.suite);
             }
         }
         RetiredContract[] memory retired = retiredContracts();
@@ -210,41 +164,33 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         return generated;
     }
 
-    /// Refuses a generated contract whose candidate is not the one declared
-    /// under its key, or whose anchored artifact path names another contract.
-    /// @param generated The generated contract.
-    /// @param candidates The declared candidates.
-    function checkGeneratedContract(GeneratedContract memory generated, DeployCandidate[] memory candidates)
-        internal
-        pure
-    {
-        bytes32 suite = keccak256(bytes(generated.candidate.snapshot.suite));
-        bool found = false;
-        for (uint256 j = 0; j < candidates.length; j++) {
-            if (keccak256(bytes(candidates[j].snapshot.suite)) == suite) {
-                if (keccak256(abi.encode(candidates[j])) != keccak256(abi.encode(generated.candidate))) {
-                    revert GeneratedCandidateNotDeclared(generated.candidate.snapshot.suite);
-                }
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            revert GeneratedContractNotDeclared(generated.contractName, generated.candidate.snapshot.suite);
-        }
-        if (bytes(generated.candidate.unanchorableReason).length == 0) {
-            checkGeneratedContractName(generated);
-        }
-    }
-
     /// Refuses a generated contract whose name is not the contract its
     /// artifact path names.
     /// @param generated The generated contract.
     function checkGeneratedContractName(GeneratedContract memory generated) internal pure {
-        string[] memory components = vm.split(generated.candidate.snapshot.artifactPath, ":");
+        string[] memory components = vm.split(generated.artifactPath, ":");
         if (keccak256(bytes(components[components.length - 1])) != keccak256(bytes(generated.contractName))) {
-            revert GeneratedContractNameNotArtifact(generated.contractName, generated.candidate.snapshot.artifactPath);
+            revert GeneratedContractNameNotArtifact(generated.contractName, generated.artifactPath);
         }
+    }
+
+    /// The template a generated contract's released entries are emitted with: its key, artifact path, dependencies
+    /// and mechanism data. Every other field is read from the record.
+    /// @param generated The generated contract.
+    /// @return The template.
+    function releaseTemplate(GeneratedContract memory generated) internal pure returns (DeploySuite memory) {
+        return DeploySuite({
+            suite: generated.suite,
+            creationCode: "",
+            storedDeployedAddress: address(0),
+            storedBytecodeHash: bytes32(0),
+            storedRuntimeCode: "",
+            artifactPath: generated.artifactPath,
+            dependencies: generated.dependencies,
+            mechanismData: generated.mechanismData,
+            networks: new string[](0),
+            describedByMeta: ""
+        });
     }
 
     /// The names of `generated`, in order: the contracts whose rolling
@@ -323,7 +269,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
                 generated[i].contractName,
                 spdxLicenseIdentifier,
                 copyrightText,
-                generated[i].candidate.snapshot,
+                releaseTemplate(generated[i]),
                 d
             );
         }
