@@ -5,12 +5,13 @@ pragma solidity ^0.8.25;
 import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
+import {ITimelockOperations} from "../interface/ITimelockOperations.sol";
 import {PlannedCall, Resource} from "../interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../lib/LibDeclaredState.sol";
 import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../lib/LibDeclaredStateBundle.sol";
 import {LibSafeFork} from "../lib/LibSafeFork.sol";
 import {LibSafeTxBuilderJson} from "../lib/LibSafeTxBuilderJson.sol";
+import {TimelockDeclaration} from "../concrete/kind/TimelockResourceKind.sol";
 
 abstract contract DeclaredStateBundleScript is Script {
     error ReplanNotEmpty(uint256 calls);
@@ -20,6 +21,7 @@ abstract contract DeclaredStateBundleScript is Script {
     error OperationsPartlyScheduled(bytes32 scheduled, bytes32 unscheduled);
     error OperationDoneButPlanNotEmpty(bytes32 id);
     error TimelockExecuteFailed(bytes32 id, bytes reason);
+    error TimelockExecutorsNotDeclared(address timelock);
 
     function declaredState() internal virtual returns (DeclaredState memory);
 
@@ -84,12 +86,12 @@ abstract contract DeclaredStateBundleScript is Script {
         if (batches.length != 0) {
             uint256 readyAt = 0;
             for (uint256 i = 0; i < batches.length; i++) {
-                uint256 timestamp = TimelockController(payable(batches[i].timelock)).getTimestamp(batches[i].id);
+                uint256 timestamp = ITimelockOperations(batches[i].timelock).getTimestamp(batches[i].id);
                 if (timestamp > readyAt) readyAt = timestamp;
             }
             vm.warp(readyAt);
             for (uint256 i = 0; i < batches.length; i++) {
-                execute(batches[i]);
+                execute(state, batches[i]);
             }
         }
         requireEmptyReplan(state);
@@ -124,10 +126,10 @@ abstract contract DeclaredStateBundleScript is Script {
         bool anyScheduled = false;
         bool anyUnscheduled = false;
         for (uint256 i = 0; i < batches.length; i++) {
-            TimelockController.OperationState status =
-                TimelockController(payable(batches[i].timelock)).getOperationState(batches[i].id);
-            if (status == TimelockController.OperationState.Done) revert OperationDoneButPlanNotEmpty(batches[i].id);
-            if (status == TimelockController.OperationState.Unset) {
+            ITimelockOperations.OperationState status =
+                ITimelockOperations(batches[i].timelock).getOperationState(batches[i].id);
+            if (status == ITimelockOperations.OperationState.Done) revert OperationDoneButPlanNotEmpty(batches[i].id);
+            if (status == ITimelockOperations.OperationState.Unset) {
                 anyUnscheduled = true;
                 unscheduled = batches[i].id;
             } else {
@@ -152,14 +154,14 @@ abstract contract DeclaredStateBundleScript is Script {
         bool waiting = false;
         bytes32 first = bytes32(0);
         for (uint256 i = 0; i < batches.length; i++) {
-            TimelockController timelockController = TimelockController(payable(batches[i].timelock));
-            if (timelockController.getOperationState(batches[i].id) == TimelockController.OperationState.Waiting) {
+            ITimelockOperations timelockController = ITimelockOperations(batches[i].timelock);
+            if (timelockController.getOperationState(batches[i].id) == ITimelockOperations.OperationState.Waiting) {
                 waiting = true;
                 console2.log("Timelock operation pending:", vm.toString(batches[i].id));
                 console2.log("Ready at timestamp:", timelockController.getTimestamp(batches[i].id));
                 continue;
             }
-            execute(batches[i]);
+            execute(state, batches[i]);
             if (executed == 0) first = batches[i].id;
             executes =
                 string.concat(executes, executed == 0 ? "" : ",", LibDeclaredStateBundle.executeJson(vm, batches[i]));
@@ -175,8 +177,8 @@ abstract contract DeclaredStateBundleScript is Script {
 
     /// One batch per timelock, each built from the state its guard will see at
     /// execution: the plan's direct calls already applied. A batch's guard
-    /// covers only the resources it changes and those no batch changes, so the
-    /// batches execute in any order.
+    /// covers only the resources it changes, so its id does not move when
+    /// another batch executes first.
     function timelockBatches(
         DeclaredState memory state,
         Safe safe,
@@ -209,7 +211,7 @@ abstract contract DeclaredStateBundleScript is Script {
         return batches;
     }
 
-    /// The resources gated by `timelock` and those with no remaining calls.
+    /// The resources gated by `timelock`.
     function gatedState(DeclaredState memory state, address[] memory gates, address timelock)
         internal
         pure
@@ -217,12 +219,12 @@ abstract contract DeclaredStateBundleScript is Script {
     {
         uint256 count = 0;
         for (uint256 i = 0; i < gates.length; i++) {
-            if (gates[i] == address(0) || gates[i] == timelock) count++;
+            if (gates[i] == timelock) count++;
         }
         Resource[] memory resources = new Resource[](count);
         uint256 cursor = 0;
         for (uint256 i = 0; i < gates.length; i++) {
-            if (gates[i] == address(0) || gates[i] == timelock) resources[cursor++] = state.resources[i];
+            if (gates[i] == timelock) resources[cursor++] = state.resources[i];
         }
         return DeclaredState({chainId: state.chainId, rootSafe: state.rootSafe, resources: resources});
     }
@@ -271,7 +273,7 @@ abstract contract DeclaredStateBundleScript is Script {
             uint256 count = 0;
             for (uint256 i = 0; i < known.length; i++) {
                 if (known[i] == batches[b].id) continue;
-                if (TimelockController(payable(batches[b].timelock)).isOperationPending(known[i])) {
+                if (ITimelockOperations(batches[b].timelock).isOperationPending(known[i])) {
                     pending[count++] = known[i];
                 }
             }
@@ -283,11 +285,35 @@ abstract contract DeclaredStateBundleScript is Script {
         return stale;
     }
 
-    /// Execution is permissionless, so it is sent from this script, not the Safe.
-    function execute(TimelockBatch memory batch) internal {
+    /// Sent from this script when the declaration opens execution, otherwise
+    /// pranked as the first declared executor holding the role.
+    function execute(DeclaredState memory state, TimelockBatch memory batch) internal {
+        address executor = declaredExecutor(state, batch.timelock);
+        if (executor != address(0)) vm.prank(executor);
         // slither-disable-next-line low-level-calls
         (bool success, bytes memory reason) = batch.timelock.call(LibDeclaredStateBundle.executeCalldata(batch));
         if (!success) revert TimelockExecuteFailed(batch.id, reason);
+    }
+
+    /// Zero when the declaration opens execution to anyone.
+    function declaredExecutor(DeclaredState memory state, address timelock) internal view returns (address) {
+        for (uint256 i = 0; i < state.resources.length; i++) {
+            if (keccak256(bytes(state.resources[i].kind.name())) != keccak256("timelock")) continue;
+            TimelockDeclaration memory declaration = abi.decode(state.resources[i].data, (TimelockDeclaration));
+            if (declaration.timelock != timelock) continue;
+            if (declaration.executors.length == 0) revert TimelockExecutorsNotDeclared(timelock);
+            for (uint256 j = 0; j < declaration.executors.length; j++) {
+                if (declaration.executors[j] == address(0)) return address(0);
+            }
+            bytes32 role = ITimelockOperations(timelock).EXECUTOR_ROLE();
+            for (uint256 j = 0; j < declaration.executors.length; j++) {
+                if (ITimelockOperations(timelock).hasRole(role, declaration.executors[j])) {
+                    return declaration.executors[j];
+                }
+            }
+            return declaration.executors[0];
+        }
+        revert TimelockExecutorsNotDeclared(timelock);
     }
 
     function requireEmptyReplan(DeclaredState memory state) internal view {

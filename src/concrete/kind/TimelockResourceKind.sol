@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
+import {ITimelockOperations} from "../../interface/ITimelockOperations.sol";
 import {
     CallOrdering,
     IResourceKind,
@@ -73,7 +73,7 @@ contract TimelockResourceKind is IResourceKind {
         (bytes32[] memory roles, address[] memory accounts) = members(declaration);
         Observation[] memory observations = new Observation[](roles.length + 1);
         observations[0] =
-            Observation({target: declaration.timelock, data: abi.encodeCall(TimelockController.getMinDelay, ())});
+            Observation({target: declaration.timelock, data: abi.encodeCall(ITimelockOperations.getMinDelay, ())});
         for (uint256 i = 0; i < roles.length; i++) {
             observations[i + 1] = Observation({
                 target: declaration.timelock, data: abi.encodeCall(IAccessControl.hasRole, (roles[i], accounts[i]))
@@ -140,7 +140,7 @@ contract TimelockResourceKind is IResourceKind {
                 ordering: CallOrdering.Transfer,
                 timelock: declaration.timelock,
                 target: declaration.timelock,
-                data: abi.encodeCall(TimelockController.updateDelay, (declaration.minDelay)),
+                data: abi.encodeCall(ITimelockOperations.updateDelay, (declaration.minDelay)),
                 description: string.concat("set minDelay on ", label, " to ", Strings.toString(declaration.minDelay))
             });
         }

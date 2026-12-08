@@ -6,7 +6,7 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
+import {ITimelockOperations} from "../interface/ITimelockOperations.sol";
 import {PlannedCall} from "../interface/IResourceKind.sol";
 import {IPreStateChecker} from "../interface/IPreStateChecker.sol";
 import {IMigrationRegistryV5, Prerequisite} from "../interface/IMigrationRegistryV5.sol";
@@ -117,7 +117,7 @@ library LibDeclaredStateBundle {
             txs[cursor] = SafeTx({
                 to: batch.timelock,
                 value: 0,
-                data: abi.encodeCall(TimelockController.cancel, (stale[i])),
+                data: abi.encodeCall(ITimelockOperations.cancel, (stale[i])),
                 operation: Enum.Operation.Call
             });
             descriptions[cursor++] = string.concat(
@@ -131,14 +131,14 @@ library LibDeclaredStateBundle {
             to: batch.timelock,
             value: 0,
             data: abi.encodeCall(
-                TimelockController.scheduleBatch,
+                ITimelockOperations.scheduleBatch,
                 (
                     batch.targets,
                     batch.values,
                     batch.payloads,
                     bytes32(0),
                     batch.salt,
-                    TimelockController(payable(batch.timelock)).getMinDelay()
+                    ITimelockOperations(batch.timelock).getMinDelay()
                 )
             ),
             operation: Enum.Operation.Call
@@ -212,7 +212,7 @@ library LibDeclaredStateBundle {
         }
         bytes32 salt = keccak256(abi.encode(expectedStateHash, timelock));
         bytes32 id =
-            TimelockController(payable(timelock)).hashOperationBatch(targets, values, payloads, bytes32(0), salt);
+            ITimelockOperations(timelock).hashOperationBatch(targets, values, payloads, bytes32(0), salt);
         return TimelockBatch({
             timelock: timelock,
             targets: targets,
@@ -226,7 +226,7 @@ library LibDeclaredStateBundle {
 
     function executeCalldata(TimelockBatch memory batch) internal pure returns (bytes memory) {
         return abi.encodeCall(
-            TimelockController.executeBatch, (batch.targets, batch.values, batch.payloads, bytes32(0), batch.salt)
+            ITimelockOperations.executeBatch, (batch.targets, batch.values, batch.payloads, bytes32(0), batch.salt)
         );
     }
 
