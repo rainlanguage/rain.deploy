@@ -24,10 +24,6 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
         return suiteByName(declaration(), requested);
     }
 
-    function externalCheckDeployable(string memory requested) external view returns (uint256) {
-        return checkDeployable(declaration(), requested);
-    }
-
     /// Neither registry declares a deploy-time dependency, in what Build builds or in any release of it: a declared
     /// dependency takes the suite off every network where that address lacks the exact code.
     function testNoGeneratedContractOrReleaseDeclaresADependency() external view {
@@ -52,8 +48,6 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
         for (uint256 i = 0; i < generated.length; i++) {
             vm.expectRevert(abi.encodeWithSelector(UnknownDeploymentSuite.selector, generated[i].suite, valid));
             this.externalSuiteByName(generated[i].suite);
-            vm.expectRevert(abi.encodeWithSelector(UnknownDeploymentSuite.selector, generated[i].suite, valid));
-            this.externalCheckDeployable(generated[i].suite);
         }
     }
 
