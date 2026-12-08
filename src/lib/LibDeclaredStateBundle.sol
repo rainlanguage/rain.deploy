@@ -191,7 +191,7 @@ library LibDeclaredStateBundle {
         address checker,
         DeclaredStatePlan memory planned,
         bytes32 expectedStateHash
-    ) internal view returns (TimelockBatch memory) {
+    ) internal pure returns (TimelockBatch memory) {
         uint256 length = planned.calls.length + 1;
         address[] memory targets = new address[](length);
         uint256[] memory values = new uint256[](length);
