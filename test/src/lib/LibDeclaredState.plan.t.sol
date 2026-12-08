@@ -8,6 +8,8 @@ import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/l
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 
 contract LibDeclaredStatePlanTest is Test {
+    address internal constant ROOT_SAFE = address(0x5AFE);
+
     MockPlannedCallsResourceKind internal kind;
 
     function setUp() public {
@@ -21,7 +23,7 @@ contract LibDeclaredStatePlanTest is Test {
     function call(CallOrdering ordering, uint160 id) internal pure returns (PlannedCall memory) {
         return PlannedCall({
             ordering: ordering,
-            timelocked: false,
+            timelock: address(0),
             target: address(id),
             data: abi.encode(id),
             description: vm.toString(uint256(id))
@@ -49,14 +51,14 @@ contract LibDeclaredStatePlanTest is Test {
     function state(Resource memory only) internal view returns (DeclaredState memory) {
         Resource[] memory resources = new Resource[](1);
         resources[0] = only;
-        return DeclaredState({chainId: block.chainid, resources: resources});
+        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
     }
 
     function state(Resource memory first, Resource memory second) internal view returns (DeclaredState memory) {
         Resource[] memory resources = new Resource[](2);
         resources[0] = first;
         resources[1] = second;
-        return DeclaredState({chainId: block.chainid, resources: resources});
+        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
     }
 
     function assertIds(PlannedCall[] memory planned, uint160[] memory ids) internal pure {
@@ -77,7 +79,7 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function testPlanWrongChainRevertsWithNoResources() external {
-        DeclaredState memory declared = DeclaredState({chainId: 1, resources: new Resource[](0)});
+        DeclaredState memory declared = DeclaredState({chainId: 1, rootSafe: ROOT_SAFE, resources: new Resource[](0)});
         vm.chainId(8453);
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DeclaredStateWrongChain.selector, 1, 8453));
         this.externalPlan(declared);
@@ -91,7 +93,8 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function testPlanNoResourcesPlansNoCalls() external view {
-        DeclaredState memory declared = DeclaredState({chainId: block.chainid, resources: new Resource[](0)});
+        DeclaredState memory declared =
+            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: new Resource[](0)});
         assertEq(this.externalPlan(declared).calls.length, 0);
     }
 
@@ -121,7 +124,7 @@ contract LibDeclaredStatePlanTest is Test {
     function testPlanKeepsEveryCallFieldOfASingleCall() external view {
         PlannedCall memory only = PlannedCall({
             ordering: CallOrdering.Revoke,
-            timelocked: true,
+            timelock: address(0x7100),
             target: address(0xABC),
             data: hex"deadbeef",
             description: "revoke something"
@@ -129,7 +132,7 @@ contract LibDeclaredStatePlanTest is Test {
         PlannedCall[] memory planned = this.externalPlan(state(kind.resource("a", "", calls(only)))).calls;
         assertEq(planned.length, 1);
         assertEq(uint256(planned[0].ordering), uint256(CallOrdering.Revoke));
-        assertTrue(planned[0].timelocked);
+        assertEq(planned[0].timelock, address(0x7100));
         assertEq(planned[0].target, address(0xABC));
         assertEq(planned[0].data, hex"deadbeef");
         assertEq(planned[0].description, "revoke something");
@@ -180,5 +183,60 @@ contract LibDeclaredStatePlanTest is Test {
         ids[4] = 11;
         ids[5] = 12;
         assertIds(this.externalPlan(declared).calls, ids);
+    }
+
+    function testPlanZeroRootSafeReverts() external {
+        DeclaredState memory declared = state(kind.resource("a", "", calls(call(CallOrdering.Init, 1))));
+        declared.rootSafe = address(0);
+        vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ZeroRootSafe.selector));
+        this.externalPlan(declared);
+    }
+
+    function testPlanZeroRootSafeRevertsWithNoResources() external {
+        DeclaredState memory declared =
+            DeclaredState({chainId: block.chainid, rootSafe: address(0), resources: new Resource[](0)});
+        vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ZeroRootSafe.selector));
+        this.externalPlan(declared);
+    }
+
+    function testPlanZeroRootSafeRevertsBeforeCheck() external {
+        DeclaredState memory declared = state(kind.resource("a", "refused", new PlannedCall[](0)));
+        declared.rootSafe = address(0);
+        vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ZeroRootSafe.selector));
+        this.externalPlan(declared);
+    }
+
+    function testPlanWrongChainRevertsBeforeZeroRootSafe() external {
+        DeclaredState memory declared = state(kind.resource("a", "", new PlannedCall[](0)));
+        declared.chainId = block.chainid + 1;
+        declared.rootSafe = address(0);
+        vm.expectRevert(
+            abi.encodeWithSelector(LibDeclaredState.DeclaredStateWrongChain.selector, block.chainid + 1, block.chainid)
+        );
+        this.externalPlan(declared);
+    }
+
+    function testPlanOrderingIgnoresTimelock() external view {
+        PlannedCall memory transfer = call(CallOrdering.Transfer, 3);
+        PlannedCall memory grant = call(CallOrdering.Grant, 2);
+        PlannedCall memory init = call(CallOrdering.Init, 1);
+        transfer.timelock = address(0x7100);
+        init.timelock = address(0x7200);
+        PlannedCall memory grantLater = call(CallOrdering.Grant, 4);
+        grantLater.timelock = address(0x7100);
+        DeclaredState memory declared = state(
+            kind.resource("first", "", calls(transfer, grant, init)), kind.resource("second", "", calls(grantLater))
+        );
+        PlannedCall[] memory planned = this.externalPlan(declared).calls;
+        uint160[] memory ids = new uint160[](4);
+        ids[0] = 1;
+        ids[1] = 2;
+        ids[2] = 4;
+        ids[3] = 3;
+        assertIds(planned, ids);
+        assertEq(planned[0].timelock, address(0x7200));
+        assertEq(planned[1].timelock, address(0));
+        assertEq(planned[2].timelock, address(0x7100));
+        assertEq(planned[3].timelock, address(0x7100));
     }
 }

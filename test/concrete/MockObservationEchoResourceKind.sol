@@ -13,8 +13,8 @@ import {
 
 /// @title MockObservationEchoResourceKind
 /// @notice Observes the calls its resource data lists and plans one Init call
-/// per result carrying `abi.encode(data, success, returnData)`, so a test can
-/// see exactly which results the engine planned from.
+/// per result carrying `abi.encode(rootSafe, data, success, returnData)`, so a
+/// test can see exactly which root Safe and results the engine planned from.
 contract MockObservationEchoResourceKind is IResourceKind {
     function resource(string memory label, Observation[] memory observations) external view returns (Resource memory) {
         return Resource({kind: this, label: label, data: abi.encode(observations)});
@@ -32,7 +32,7 @@ contract MockObservationEchoResourceKind is IResourceKind {
         return abi.decode(data, (Observation[]));
     }
 
-    function plan(string memory label, bytes memory, ObservationResult[] memory results)
+    function plan(address rootSafe, string memory label, bytes memory, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
@@ -41,9 +41,9 @@ contract MockObservationEchoResourceKind is IResourceKind {
         for (uint256 i = 0; i < results.length; i++) {
             calls[i] = PlannedCall({
                 ordering: CallOrdering.Init,
-                timelocked: false,
+                timelock: address(0),
                 target: results[i].target,
-                data: abi.encode(results[i].data, results[i].success, results[i].returnData),
+                data: abi.encode(rootSafe, results[i].data, results[i].success, results[i].returnData),
                 description: label
             });
         }
