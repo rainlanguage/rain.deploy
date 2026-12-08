@@ -81,11 +81,6 @@ library LibMockCreate2Mechanism {
         LibRainDeployDeclaration.addMechanism(d, handler());
     }
 
-    function isMockCreate2(DeploySuite memory suite) internal pure returns (bool) {
-        return
-            suite.mechanismData.length > 0x20 && abi.decode(suite.mechanismData, (bytes32)) == MOCK_CREATE2_MECHANISM_ID;
-    }
-
     function create2Address(address factory, bytes32 create2Salt, bytes memory creationCode)
         internal
         pure
@@ -305,19 +300,17 @@ library LibMockCreate2Mechanism {
         deployAt(vm, suite, salt(suite, block.chainid), own[0]);
     }
 
-    /// Per-network: adds to `suite` each of `chainIds` `declared` deploys to and it records nothing on, at the
-    /// address `suite`'s own salt derives there. A single-address suite has nothing to add.
-    function addUnrecordedNetworks(
-        DeployDeclaration memory,
-        DeploySuite memory suite,
-        DeploySuite memory declared,
-        uint256[] memory chainIds
-    ) internal pure {
+    /// Per-network: adds to `suite` each of `chainIds` it declares and records nothing on, at the address its own
+    /// salt derives there. A single-address suite has nothing to add.
+    function addUnrecordedNetworks(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
+        internal
+        pure
+    {
         MockCreate2Mechanism memory mechanism = decode(suite);
-        if (!mechanism.perNetwork || !isMockCreate2(declared)) {
+        if (!mechanism.perNetwork) {
             return;
         }
-        MockCreate2Mechanism memory declaredMechanism = decode(declared);
+        MockCreate2Mechanism memory declaredMechanism = decode(suite);
         MockNetworkDeploy[] memory added = new MockNetworkDeploy[](chainIds.length);
         uint256 count = 0;
         for (uint256 i = 0; i < chainIds.length; i++) {

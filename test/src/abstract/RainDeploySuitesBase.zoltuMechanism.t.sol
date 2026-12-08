@@ -70,7 +70,7 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, suite.suite));
         sDeploy.externalDeployLocally(vm, suite);
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, suite.suite));
-        sDeploy.externalDeployAndBroadcast(vm, networks, 1, suite, suite);
+        sDeploy.externalDeployAndBroadcast(vm, networks, 1, suite);
     }
 
     /// The Zoltu id followed by any payload dispatches to Zoltu, which refuses it.

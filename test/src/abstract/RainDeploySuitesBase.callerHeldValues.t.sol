@@ -52,42 +52,6 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
         return ids;
     }
 
-    function testAddUnrecordedNetworksWidensTheCallersMockSuiteAndNothingElse() external view {
-        DeployDeclaration memory d = declaration();
-        DeploySuite memory suite = mockRelease();
-        DeploySuite memory declared = mockExtendedRelease();
-        uint256[] memory ids = chainIds(8453);
-        bytes32 declaredBefore = keccak256(abi.encode(declared));
-        bytes32 idsBefore = keccak256(abi.encode(ids));
-        bytes32 declarationBefore = declarationHash(d);
-
-        addUnrecordedNetworks(d, suite, declared, ids);
-
-        assertEq(suite.networks.length, 3);
-        assertEq(suite.networks[2], LibRainDeploy.BASE);
-        assertEq(LibMockCreate2Mechanism.decode(suite).networks.length, 3);
-        assertEq(keccak256(abi.encode(declared)), declaredBefore);
-        assertEq(keccak256(abi.encode(ids)), idsBefore);
-        assertEq(declarationHash(d), declarationBefore);
-    }
-
-    function testAddUnrecordedNetworksLeavesEveryZoltuValueUnchanged() external view {
-        DeployDeclaration memory d = declaration();
-        DeploySuite memory suite = zoltuRelease();
-        DeploySuite memory declared = zoltuRelease();
-        declared.networks = LibRainDeploy.supportedNetworks();
-        uint256[] memory ids = chainIds(8453);
-        bytes32 suiteBefore = keccak256(abi.encode(suite));
-        bytes32 declaredBefore = keccak256(abi.encode(declared));
-        bytes32 declarationBefore = declarationHash(d);
-
-        addUnrecordedNetworks(d, suite, declared, ids);
-
-        assertEq(keccak256(abi.encode(suite)), suiteBefore);
-        assertEq(keccak256(abi.encode(declared)), declaredBefore);
-        assertEq(declarationHash(d), declarationBefore);
-    }
-
     function testAddRecordedNetworksWidensTheCallersMockSuiteAndNotTheDeclaration() external {
         string memory root = "test/generated-snapshot/mock-create2-caller-held";
         //forge-lint: disable-next-line(unsafe-cheatcode)
@@ -123,27 +87,27 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
         assertEq(declarationHash(d), declarationBefore);
     }
 
-    function testAddDeclaredNetworksLeavesTheDeclarationUnchanged() external view {
+    function testAddUnrecordedNetworksLeavesTheDeclarationUnchanged() external view {
         DeployDeclaration memory d = declaration();
         DeploySuite memory suite = mockRelease();
         uint256[] memory ids = chainIds(8453);
         bytes32 idsBefore = keccak256(abi.encode(ids));
         bytes32 declarationBefore = declarationHash(d);
 
-        addDeclaredNetworks(d, suite, ids);
+        addUnrecordedNetworks(d, suite, ids);
 
         assertEq(suite.networks.length, 2);
         assertEq(keccak256(abi.encode(ids)), idsBefore);
         assertEq(declarationHash(d), declarationBefore);
     }
 
-    function testAddDeclaredNetworksLeavesEveryZoltuValueUnchanged() external view {
+    function testAddUnrecordedNetworksLeavesEveryZoltuValueUnchanged() external view {
         DeployDeclaration memory d = declaration();
         DeploySuite memory suite = zoltuRelease();
         bytes32 suiteBefore = keccak256(abi.encode(suite));
         bytes32 declarationBefore = declarationHash(d);
 
-        addDeclaredNetworks(d, suite, chainIds(8453));
+        addUnrecordedNetworks(d, suite, chainIds(8453));
 
         assertEq(keccak256(abi.encode(suite)), suiteBefore);
         assertEq(declarationHash(d), declarationBefore);
