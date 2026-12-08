@@ -67,8 +67,9 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
     function testExpectedStateJsonLabelWithQuoteRoundTrips() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("vault \"main\"");
-        string memory json =
-            LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: resources}));
+        string memory json = LibDeclaredState.expectedStateJson(
+            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources})
+        );
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "vault \"main\"");
         assertEq(vm.parseJsonAddress(json, ".resources[0].owner"), DECLARED_OWNER);
     }
@@ -76,16 +77,18 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
     function testExpectedStateJsonLabelThatIsJsonStaysAString() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("{\"a\":1}");
-        string memory json =
-            LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: resources}));
+        string memory json = LibDeclaredState.expectedStateJson(
+            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources})
+        );
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "{\"a\":1}");
     }
 
     function testExpectedStateJsonNumericLabelStaysAString() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("42");
-        string memory json =
-            LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: resources}));
+        string memory json = LibDeclaredState.expectedStateJson(
+            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources})
+        );
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "42");
     }
 
@@ -95,16 +98,40 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
             "token",
             RoleSetDeclaration({target: address(accessControl), roleName: "42", role: ROLE, members: members()})
         );
-        string memory json =
-            LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: resources}));
+        string memory json = LibDeclaredState.expectedStateJson(
+            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources})
+        );
         assertEq(vm.parseJsonString(json, ".resources[0].role"), "42");
     }
 
     function testExpectedStateJsonNoResourcesIsEmptyArray() external view {
-        string memory json =
-            LibDeclaredState.expectedStateJson(DeclaredState({chainId: block.chainid, resources: new Resource[](0)}));
+        string memory json = LibDeclaredState.expectedStateJson(
+            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: new Resource[](0)})
+        );
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
         assertTrue(vm.keyExistsJson(json, ".resources"));
         assertFalse(vm.keyExistsJson(json, ".resources[0]"));
+    }
+
+    function testExpectedStateJsonRootSafeIsAChecksumString() external view {
+        string memory json = LibDeclaredState.expectedStateJson(driftedState());
+        assertEq(vm.parseJsonAddress(json, ".rootSafe"), ROOT_SAFE);
+        assertEq(vm.parseJsonString(json, ".rootSafe"), vm.toString(ROOT_SAFE));
+    }
+
+    function testExpectedStateJsonNoResourcesIsExact(address rootSafe) external view {
+        string memory json = LibDeclaredState.expectedStateJson(
+            DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: new Resource[](0)})
+        );
+        assertEq(
+            json,
+            string.concat(
+                "{\"chainId\":",
+                vm.toString(block.chainid),
+                ",\"rootSafe\":\"",
+                vm.toString(rootSafe),
+                "\",\"resources\":[]}"
+            )
+        );
     }
 }

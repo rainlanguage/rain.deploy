@@ -21,6 +21,8 @@ import {MockImplementation} from "../../../concrete/MockImplementation.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract BeaconImplementationResourceKindTest is Test {
+    address internal constant ROOT_SAFE = address(0x5AFE);
+
     address internal constant BEACON_OWNER = address(0xB0);
 
     BeaconImplementationResourceKind internal kind;
@@ -53,7 +55,7 @@ contract BeaconImplementationResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(label, declaration, LibDeclaredState.observe(kind.observe(declaration)));
+        return kind.plan(ROOT_SAFE, label, declaration, LibDeclaredState.observe(kind.observe(declaration)));
     }
 
     function testObserveIsOneImplementationReadOnBeacon() external view {
@@ -76,7 +78,7 @@ contract BeaconImplementationResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan("vault-beacon", declaration, results);
+        kind.plan(ROOT_SAFE, "vault-beacon", declaration, results);
     }
 
     function testPlanObservationRevertedCarriesThePassedResult(
@@ -89,7 +91,7 @@ contract BeaconImplementationResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan("vault-beacon", data(address(beacon), declared), results);
+        kind.plan(ROOT_SAFE, "vault-beacon", data(address(beacon), declared), results);
     }
 
     function testPlanMatchedImplementationPlansNoCalls() external view {
@@ -100,7 +102,7 @@ contract BeaconImplementationResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved("vault-beacon", data(address(beacon), declared));
         assertEq(calls.length, 1);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Upgrade));
-        assertFalse(calls[0].timelocked);
+        assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(beacon));
         assertEq(calls[0].data, abi.encodeCall(UpgradeableBeacon.upgradeTo, (declared)));
         assertEq(

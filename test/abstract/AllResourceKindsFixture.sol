@@ -29,6 +29,7 @@ import {MockImplementation} from "../concrete/MockImplementation.sol";
 /// declaration `driftedState` makes, declared transfer first and upgrade last.
 abstract contract AllResourceKindsFixture is Test {
     address internal constant ADMIN = address(0xAD);
+    address internal constant ROOT_SAFE = address(0x5AFE);
     address internal constant AUTHORITY = address(0xA11CE);
     address internal constant DECLARED_OWNER = address(0xD0);
     address internal constant MEMBER_A = address(0xA1);
@@ -105,6 +106,6 @@ abstract contract AllResourceKindsFixture is Test {
         resources[1] = roleSetResource("token");
         resources[2] = bindingResource();
         resources[3] = beaconResource("vault-beacon");
-        return DeclaredState({chainId: block.chainid, resources: resources});
+        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
     }
 }
