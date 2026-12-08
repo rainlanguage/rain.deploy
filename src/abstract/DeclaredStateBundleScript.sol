@@ -11,7 +11,8 @@ import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../lib/LibDecl
 import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../lib/LibDeclaredStateBundle.sol";
 import {LibSafeFork} from "../lib/LibSafeFork.sol";
 import {LibSafeTxBuilderJson} from "../lib/LibSafeTxBuilderJson.sol";
-import {TimelockDeclaration} from "../concrete/kind/TimelockResourceKind.sol";
+import {ERC165Checker} from "@openzeppelin-contracts-5.7.0/utils/introspection/ERC165Checker.sol";
+import {ITimelockResourceKind} from "../interface/ITimelockResourceKind.sol";
 
 abstract contract DeclaredStateBundleScript is Script {
     error ReplanNotEmpty(uint256 calls);
@@ -298,20 +299,22 @@ abstract contract DeclaredStateBundleScript is Script {
     /// Zero when the declaration opens execution to anyone.
     function declaredExecutor(DeclaredState memory state, address timelock) internal view returns (address) {
         for (uint256 i = 0; i < state.resources.length; i++) {
-            if (keccak256(bytes(state.resources[i].kind.name())) != keccak256("timelock")) continue;
-            TimelockDeclaration memory declaration = abi.decode(state.resources[i].data, (TimelockDeclaration));
-            if (declaration.timelock != timelock) continue;
-            if (declaration.executors.length == 0) revert TimelockExecutorsNotDeclared(timelock);
-            for (uint256 j = 0; j < declaration.executors.length; j++) {
-                if (declaration.executors[j] == address(0)) return address(0);
+            address kind = address(state.resources[i].kind);
+            if (!ERC165Checker.supportsInterface(kind, type(ITimelockResourceKind).interfaceId)) continue;
+            (bool declared, address[] memory executors) =
+                ITimelockResourceKind(kind).declaredExecutors(state.resources[i].data, timelock);
+            if (!declared) continue;
+            if (executors.length == 0) revert TimelockExecutorsNotDeclared(timelock);
+            for (uint256 j = 0; j < executors.length; j++) {
+                if (executors[j] == address(0)) return address(0);
             }
             bytes32 role = ITimelockOperations(timelock).EXECUTOR_ROLE();
-            for (uint256 j = 0; j < declaration.executors.length; j++) {
-                if (ITimelockOperations(timelock).hasRole(role, declaration.executors[j])) {
-                    return declaration.executors[j];
+            for (uint256 j = 0; j < executors.length; j++) {
+                if (ITimelockOperations(timelock).hasRole(role, executors[j])) {
+                    return executors[j];
                 }
             }
-            return declaration.executors[0];
+            return executors[0];
         }
         revert TimelockExecutorsNotDeclared(timelock);
     }

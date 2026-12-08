@@ -4,7 +4,9 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
+import {ERC165} from "@openzeppelin-contracts-5.7.0/utils/introspection/ERC165.sol";
 import {ITimelockOperations} from "../../interface/ITimelockOperations.sol";
+import {ITimelockResourceKind} from "../../interface/ITimelockResourceKind.sol";
 import {
     CallOrdering,
     IResourceKind,
@@ -23,7 +25,7 @@ struct TimelockDeclaration {
     address[] cancellers;
 }
 
-contract TimelockResourceKind is IResourceKind {
+contract TimelockResourceKind is IResourceKind, ITimelockResourceKind, ERC165 {
     bytes32 internal constant PROPOSER_ROLE = keccak256("PROPOSER_ROLE");
     bytes32 internal constant EXECUTOR_ROLE = keccak256("EXECUTOR_ROLE");
     bytes32 internal constant CANCELLER_ROLE = keccak256("CANCELLER_ROLE");
@@ -38,6 +40,16 @@ contract TimelockResourceKind is IResourceKind {
 
     function name() external pure returns (string memory) {
         return "timelock";
+    }
+
+    function supportsInterface(bytes4 interfaceId) public view override returns (bool) {
+        return interfaceId == type(ITimelockResourceKind).interfaceId || super.supportsInterface(interfaceId);
+    }
+
+    function declaredExecutors(bytes memory data, address timelock) external pure returns (bool, address[] memory) {
+        TimelockDeclaration memory declaration = decode(data);
+        if (declaration.timelock != timelock) return (false, new address[](0));
+        return (true, declaration.executors);
     }
 
     function decode(bytes memory data) internal pure returns (TimelockDeclaration memory) {
