@@ -149,7 +149,6 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         address deployer
     ) internal returns (uint256[] memory) {
         DeploySuite memory seated = LibDeploySuiteCopy.copy(frozen);
-        addUnrecordedNetworks(d, seated, suiteChainIds(frozen));
         SupportedNetwork[] memory targets = seatTargets(seated, networks);
         for (uint256 i = 0; i < targets.length; i++) {
             checkBroadcastSeat(d, seated, targets[i].chainId, deployer);
@@ -281,7 +280,6 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         }
         SupportedNetwork[] memory configs = LibRainDeploy.declaredNetworkConfigs(networks);
         DeploySuite memory suite = LibDeploySuiteCopy.copy(frozen);
-        addUnrecordedNetworks(d, suite, LibRainDeploy.networkChainIds(configs));
         checkNetworksFrozen(d, frozen, suite, networks);
         NetworkDeploys memory deploys = networkDeploys(d, suite, configs);
         LibRainDeploy.checkNetworkDeploys(configs, deploys);

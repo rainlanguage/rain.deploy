@@ -245,7 +245,6 @@ struct DeployMechanismHandler {
     function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory)
         internal returns (address[] memory) deployLocally;
     function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory) internal deployLocallyOnChain;
-    function(DeployDeclaration memory, DeploySuite memory, uint256[] memory) internal view addUnrecordedNetworks;
     function(DeployDeclaration memory, DeploySuite memory) internal view addRecordedNetworks;
     function(DeployDeclaration memory, DeploySuite memory, string memory, uint256, address) internal view
         checkNetworkFrozen;
@@ -483,14 +482,6 @@ abstract contract RainDeploySuitesBase {
         DeploySuite memory suite
     ) internal {
         mechanismOf(d, suite).deployLocallyOnChain(d, index, vm, suite);
-    }
-
-    /// Adds to `suite` the networks among `chainIds` it declares and has no record on.
-    function addUnrecordedNetworks(DeployDeclaration memory d, DeploySuite memory suite, uint256[] memory chainIds)
-        internal
-        view
-    {
-        LibRainDeployDeclaration.addUnrecordedNetworks(d, suite, chainIds);
     }
 
     function addRecordedNetworks(DeployDeclaration memory d, DeploySuite memory suite) internal view {

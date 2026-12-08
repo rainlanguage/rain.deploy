@@ -38,7 +38,6 @@ library LibRainDeployZoltuMechanism {
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
             deployLocallyOnChain: deployLocallyOnChain,
-            addUnrecordedNetworks: addUnrecordedNetworks,
             addRecordedNetworks: addRecordedNetworks,
             checkNetworkFrozen: checkNetworkFrozen,
             checkOnChain: checkOnChain,
@@ -157,14 +156,6 @@ library LibRainDeployZoltuMechanism {
         DeploySuite memory suite
     ) internal {
         deployLocally(d, index, vm, suite);
-    }
-
-    /// Its one address covers every network, so there is nothing to add.
-    function addUnrecordedNetworks(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory)
-        internal
-        pure
-    {
-        checkMechanismData(suite);
     }
 
     /// A Zoltu release records no networks beyond its declared ones.
