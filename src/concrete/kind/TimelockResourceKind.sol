@@ -5,7 +5,14 @@ pragma solidity =0.8.25;
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
-import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../interface/IResourceKind.sol";
 
 /// `executors` containing `address(0)` opens execution to anyone.
 struct TimelockDeclaration {
@@ -69,8 +76,7 @@ contract TimelockResourceKind is IResourceKind {
             Observation({target: declaration.timelock, data: abi.encodeCall(TimelockController.getMinDelay, ())});
         for (uint256 i = 0; i < roles.length; i++) {
             observations[i + 1] = Observation({
-                target: declaration.timelock,
-                data: abi.encodeCall(IAccessControl.hasRole, (roles[i], accounts[i]))
+                target: declaration.timelock, data: abi.encodeCall(IAccessControl.hasRole, (roles[i], accounts[i]))
             });
         }
         return observations;
@@ -166,11 +172,7 @@ contract TimelockResourceKind is IResourceKind {
         string memory out = "[";
         for (uint256 i = 0; i < accounts.length; i++) {
             out = string.concat(
-                out,
-                i == 0 ? "" : ",",
-                quoted ? "\"" : "",
-                Strings.toChecksumHexString(accounts[i]),
-                quoted ? "\"" : ""
+                out, i == 0 ? "" : ",", quoted ? "\"" : "", Strings.toChecksumHexString(accounts[i]), quoted ? "\"" : ""
             );
         }
         return string.concat(out, "]");

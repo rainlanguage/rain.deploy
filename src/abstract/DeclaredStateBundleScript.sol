@@ -71,9 +71,7 @@ abstract contract DeclaredStateBundleScript is Script {
             }
             if (status == TimelockController.OperationState.Waiting) {
                 console2.log("Timelock operation pending:", vm.toString(batch.id));
-                console2.log(
-                    "Ready at timestamp:", TimelockController(payable(batch.timelock)).getTimestamp(batch.id)
-                );
+                console2.log("Ready at timestamp:", TimelockController(payable(batch.timelock)).getTimestamp(batch.id));
                 return bytes32(0);
             }
             if (status == TimelockController.OperationState.Ready) {

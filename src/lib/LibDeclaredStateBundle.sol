@@ -84,8 +84,9 @@ library LibDeclaredStateBundle {
                     data: abi.encodeCall(TimelockController.cancel, (staleOperations[i])),
                     operation: Enum.Operation.Call
                 });
-                descriptions[cursor++] =
-                    string.concat("cancel stale timelock operation ", Strings.toHexString(uint256(staleOperations[i]), 32));
+                descriptions[cursor++] = string.concat(
+                    "cancel stale timelock operation ", Strings.toHexString(uint256(staleOperations[i]), 32)
+                );
             }
             txs[cursor] = SafeTx({
                 to: batch.timelock,
@@ -139,11 +140,12 @@ library LibDeclaredStateBundle {
     /// The guard comes first inside the batch so the pre-state is checked at
     /// execution, after the delay. Salt is the expected-state hash, so the id is
     /// recomputable from the declaration and the chain.
-    function timelockBatch(address timelock, address checker, DeclaredStatePlan memory planned, bytes32 expectedStateHash)
-        internal
-        view
-        returns (TimelockBatch memory)
-    {
+    function timelockBatch(
+        address timelock,
+        address checker,
+        DeclaredStatePlan memory planned,
+        bytes32 expectedStateHash
+    ) internal view returns (TimelockBatch memory) {
         uint256 length = planned.calls.length + 1;
         address[] memory targets = new address[](length);
         uint256[] memory values = new uint256[](length);
@@ -160,9 +162,8 @@ library LibDeclaredStateBundle {
             payloads[i + 1] = planned.calls[i].data;
             descriptions[i + 1] = planned.calls[i].description;
         }
-        bytes32 id = TimelockController(payable(timelock)).hashOperationBatch(
-            targets, values, payloads, bytes32(0), expectedStateHash
-        );
+        bytes32 id = TimelockController(payable(timelock))
+            .hashOperationBatch(targets, values, payloads, bytes32(0), expectedStateHash);
         return TimelockBatch({
             timelock: timelock,
             targets: targets,
