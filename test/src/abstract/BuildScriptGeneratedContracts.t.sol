@@ -302,12 +302,12 @@ contract BuildScriptGeneratedContractsTest is Test {
             harnessGeneratingAt(ROOT, dir, one(prefixed(anchored("a", "MockDeployable"), "MOCK")), noRetired());
         harness.externalRegenerateLibs();
 
-        bool alias = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibMockDeployableDeploy"));
+        bool aliasExists = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibMockDeployableDeploy"));
         bool released = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibMockDeployableReleased"));
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(dir, true);
 
-        assertFalse(alias);
+        assertFalse(aliasExists);
         assertTrue(released);
     }
 

@@ -38,10 +38,10 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
         LibMockCreate2Mechanism.extend(d);
         DeploySuite memory dependent = mockSingleSuite(DEPENDENT_SUITE);
         dependent.dependencies = dependencies;
-        DeploySuite[] memory candidates = new DeploySuite[](2);
-        candidates[0] = perChainCodeSuite(perChainCodeChainIds());
-        candidates[1] = dependent;
-        LibRainDeployDeclaration.addReleased(d, candidates);
+        DeploySuite[] memory released = new DeploySuite[](2);
+        released[0] = perChainCodeSuite(perChainCodeChainIds());
+        released[1] = dependent;
+        LibRainDeployDeclaration.addReleased(d, released);
         return d;
     }
 
