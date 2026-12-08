@@ -57,8 +57,8 @@ contract SameLengthKeyDeploySuites is ExternalDeploySuites {
     }
 
     function moreReleased() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = DeploySuite({
+        DeploySuite[] memory more = new DeploySuite[](1);
+        more[0] = DeploySuite({
             networks: new string[](0),
             suite: "same-length-zzz",
             creationCode: type(MockDeployableV2).creationCode,
@@ -70,6 +70,6 @@ contract SameLengthKeyDeploySuites is ExternalDeploySuites {
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
-        return candidates;
+        return more;
     }
 }

@@ -27,11 +27,11 @@ contract TransitiveDependencyDeploy is TransitiveDependencyDeploySuites, Externa
         string[] memory networks,
         uint256 deployerPrivateKey,
         DeploySuite memory frozen,
-        DeploySuite memory declaredSuite
+        DeploySuite memory subject
     ) external returns (bytes memory, bytes memory) {
         DeployDeclaration memory d = declaration();
         bytes memory declared = declaredSuites(d);
-        deployAndBroadcast(d, forkVm, networks, deployerPrivateKey, frozen, declaredSuite);
+        deployAndBroadcast(d, forkVm, networks, deployerPrivateKey, frozen, subject);
         return (declared, declaredSuites(d));
     }
 

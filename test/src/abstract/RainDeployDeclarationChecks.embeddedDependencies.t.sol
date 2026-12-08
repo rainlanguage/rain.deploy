@@ -40,7 +40,7 @@ address constant LATER_NETWORK_ADDRESS = address(uint160(uint256(keccak256("rain
 contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySuites {
     string constant SUITE = "mock-embedding";
 
-    function declaration() internal pure override returns (DeployDeclaration memory) {
+    function declaration() internal view override returns (DeployDeclaration memory) {
         return declarationWith(
             suiteOf(
                 bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
@@ -48,14 +48,14 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         );
     }
 
-    function declarationWith(DeploySuite memory suite) internal pure returns (DeployDeclaration memory) {
+    function declarationWith(DeploySuite memory suite) internal view returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
-        DeploySuite[] memory candidates = new DeploySuite[](2);
-        candidates[0] = leafSuite("mock-deployable");
-        candidates[1] = DeployCandidate({snapshot: suite, unanchorableReason: "Hand-assembled bytecode."});
-        LibRainDeployDeclaration.addReleased(d, candidates);
+        DeploySuite[] memory suites = new DeploySuite[](2);
+        suites[0] = leafSuite("mock-deployable");
+        suites[1] = suite;
+        LibRainDeployDeclaration.addReleased(d, suites);
         d.externalDeployments = reachingExternalDeployments();
         return d;
     }
@@ -66,7 +66,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
 
     function externalCheckBeforeItsSibling(DeploySuite memory suite) external view {
         DeployDeclaration memory d = declarationWith(suite);
-        (d.candidates[0], d.candidates[1]) = (d.candidates[1], d.candidates[0]);
+        (d.released[0], d.released[1]) = (d.released[1], d.released[0]);
         checkEmbeddedDeploymentsAreDependencies(d);
     }
 
@@ -238,7 +238,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         );
     }
 
-    function mockCreate2DeclarationWith(DeploySuite memory suite) internal pure returns (DeployDeclaration memory) {
+    function mockCreate2DeclarationWith(DeploySuite memory suite) internal view returns (DeployDeclaration memory) {
         DeployDeclaration memory d = declarationWith(suite);
         LibMockCreate2Mechanism.extend(d);
         return d;
@@ -261,7 +261,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         checkEmbeddedDeploymentsAreDependencies(mockCreate2DeclarationWith(suite));
     }
 
-    function testCandidateDeclaringADependencyNothingEmbedsPasses() external view {
+    function testSuiteDeclaringADependencyNothingEmbedsPasses() external view {
         this.externalCheck(suiteOf(STOP, only(siblingDependency())));
         this.externalCheck(suiteOf(STOP, only(externalDependency())));
         this.externalCheck(suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both()));
@@ -280,8 +280,8 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         return release;
     }
 
-    function externalCheckWithRelease(DeploySuite memory release, DeploySuite memory candidate) external view {
-        DeployDeclaration memory d = declarationWith(candidate);
+    function externalCheckWithRelease(DeploySuite memory release, DeploySuite memory suite) external view {
+        DeployDeclaration memory d = declarationWith(suite);
         DeploySuite[] memory released = new DeploySuite[](1);
         released[0] = release;
         LibRainDeployDeclaration.addReleased(d, released);
@@ -316,7 +316,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         );
     }
 
-    function testCandidateAndReleaseEachDeclaringADependencyNothingEmbedsPass() external view {
+    function testTwoReleasesEachDeclaringADependencyNothingEmbedsPass() external view {
         this.externalCheckWithRelease(
             releaseOf(STOP, only(siblingDependency())),
             suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both())
@@ -375,7 +375,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
 
     function perNetworkDeclarationWith(DeploySuite memory suite, address[] memory recorded)
         internal
-        pure
+        view
         returns (DeployDeclaration memory)
     {
         DeployDeclaration memory d = declarationWith(suite);
@@ -385,10 +385,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
             networks[i] = LibMockCreate2Mechanism.networkName(perNetworkChainId(i));
         }
         LibRainDeployDeclaration.setNetworks(d, networks);
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] =
-            DeployCandidate({snapshot: perNetworkSuite(recorded), unanchorableReason: "Hand-assembled bytecode."});
-        LibRainDeployDeclaration.addReleased(d, candidates);
+        DeploySuite[] memory suites = new DeploySuite[](1);
+        suites[0] = perNetworkSuite(recorded);
+        LibRainDeployDeclaration.addReleased(d, suites);
         return d;
     }
 
@@ -404,7 +403,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         );
     }
 
-    function testPerNetworkReleaseRecordingItsCandidatesAddressesPasses() external view {
+    function testTwoPerNetworkReleasesRecordingTheSameAddressPass() external view {
         bytes memory creationCode =
             bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP);
         DeployDeclaration memory d =
