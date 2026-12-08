@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {BuildScript, GeneratedContract} from "../../src/abstract/BuildScript.sol";
-import {DeployDeclaration} from "../../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {ExternalDeploySuites} from "../abstract/ExternalDeploySuites.sol";
@@ -12,7 +12,7 @@ import {LibMockCreate2Mechanism} from "../lib/LibMockCreate2Mechanism.sol";
 import {LibMockSaltMechanism} from "../lib/LibMockSaltMechanism.sol";
 
 contract TwoMechanismBuildScriptHarness is TwoMechanismDeploySuites, ExternalDeploySuites, BuildScript {
-    function declaration() internal pure override returns (DeployDeclaration memory) {
+    function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibMockSaltMechanism.extend(d);
@@ -22,22 +22,27 @@ contract TwoMechanismBuildScriptHarness is TwoMechanismDeploySuites, ExternalDep
         return d;
     }
 
-    function generatedContracts(DeployDeclaration memory d)
+    function generated(string memory contractName, DeploySuite memory suite)
         internal
         pure
-        override
-        returns (GeneratedContract[] memory)
+        returns (GeneratedContract memory)
     {
-        GeneratedContract[] memory generated = new GeneratedContract[](2);
-        generated[0] = GeneratedContract({
-            contractName: "MockDeployable",
+        return GeneratedContract({
+            contractName: contractName,
             constantPrefix: "",
-            candidate: declaredCandidate(d, create2Candidate().suite)
+            suite: suite.suite,
+            artifactPath: suite.artifactPath,
+            dependencies: suite.dependencies,
+            mechanismData: suite.mechanismData,
+            unanchorableReason: ""
         });
-        generated[1] = GeneratedContract({
-            contractName: "MockDeployableV2", constantPrefix: "", candidate: declaredCandidate(d, saltCandidate().suite)
-        });
-        return generated;
+    }
+
+    function generatedContracts(DeployDeclaration memory) internal pure override returns (GeneratedContract[] memory) {
+        GeneratedContract[] memory contracts = new GeneratedContract[](2);
+        contracts[0] = generated("MockDeployable", create2Candidate());
+        contracts[1] = generated("MockDeployableV2", saltCandidate());
+        return contracts;
     }
 
     function regenerateSnapshots() internal override {}
