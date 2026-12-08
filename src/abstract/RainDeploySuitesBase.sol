@@ -562,7 +562,7 @@ abstract contract RainDeploySuitesBase {
 
     /// `checkNetworkFrozen` on each of `networks` among `onNetworks`' networks, with its recorded address there.
     /// @param frozen The release with its recorded networks.
-    /// @param onNetworks The release as it would be broadcast, with its declared unrecorded networks.
+    /// @param onNetworks The release as it would be broadcast.
     /// @param networks The networks to broadcast to.
     function checkNetworksFrozen(
         DeployDeclaration memory d,
