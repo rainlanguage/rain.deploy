@@ -50,9 +50,7 @@ contract OwnerResourceKindTest is Test {
         assertFalse(calls[0].timelocked);
         assertEq(calls[0].target, address(target));
         assertEq(calls[0].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED)));
-        assertEq(
-            calls[0].description, "transfer ownership of vault to 0x00000000000000000000000000000000000000d0"
-        );
+        assertEq(calls[0].description, "transfer ownership of vault to 0x00000000000000000000000000000000000000d0");
     }
 
     function testPlannedTransferConvergesToNoCalls() external {

@@ -86,9 +86,7 @@ contract LibDeclaredStatePlanTest is Test {
     function testPlanWrongChainRevertsBeforeCheck() external {
         DeclaredState memory declared = state(kind.resource("a", "refused", new PlannedCall[](0)));
         declared.chainId = 0;
-        vm.expectRevert(
-            abi.encodeWithSelector(LibDeclaredState.DeclaredStateWrongChain.selector, 0, block.chainid)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DeclaredStateWrongChain.selector, 0, block.chainid));
         this.externalPlan(declared);
     }
 
@@ -105,9 +103,7 @@ contract LibDeclaredStatePlanTest is Test {
 
     function testPlanCheckRefusalRevertsWithLabelAndReason() external {
         DeclaredState memory declared = state(kind.resource("vault", "zero owner", calls(call(CallOrdering.Init, 1))));
-        vm.expectRevert(
-            abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "vault", "zero owner")
-        );
+        vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "vault", "zero owner"));
         this.externalPlan(declared);
     }
 
