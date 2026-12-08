@@ -21,12 +21,10 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
-        DeploySuite[] memory released = new DeploySuite[](1);
+        DeploySuite[] memory released = new DeploySuite[](2);
         released[0] = siblingSuite();
+        released[1] = dependentSuite();
         LibRainDeployDeclaration.addReleased(d, released);
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = dependentSuite();
-        LibRainDeployDeclaration.addReleased(d, candidates);
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({
             deployedAddress: READ_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
@@ -62,6 +60,6 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
     }
 
     function declaredDependentSuite() internal view returns (DeploySuite memory) {
-        return declaration().candidates[0].snapshot;
+        return declaration().released[1];
     }
 }

@@ -412,7 +412,7 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
     function testClosureRefusesACycleThroughAnAddressItsCandidateAddsANetworkAt() external {
         DeploySuite memory frozen = releaseDependingOn(deps(dep(A, hex"aa")));
         DeploySuite memory a = suiteAt("a", A, deps(dep(mockNetwork(8453).deployedAddress, hex"72")));
-        DeployDeclaration memory d = declarationOf(suites(frozen, a), suites(mockCandidate()));
+        DeployDeclaration memory d = declarationOf(suites(frozen, a), suites(mockExtendedRelease()));
         DeploySuite memory broadcast = copy(frozen);
         uint256[] memory chainIds = new uint256[](1);
         chainIds[0] = 8453;
@@ -421,7 +421,7 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         checkRefused(
             abi.encodeWithSelector(DependencyCycle.selector, frozen.suite),
             d.released,
-            suites(mockCandidate()),
+            suites(mockExtendedRelease()),
             broadcast
         );
     }

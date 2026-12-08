@@ -3,21 +3,20 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployCandidate} from "../../../src/abstract/RainDeploySuitesBase.sol";
-import {RegistryDeploySuites} from "../../../src/abstract/RegistryDeploySuites.sol";
+import {GeneratedContract} from "../../../src/abstract/BuildScript.sol";
+import {BuildHarness} from "../../concrete/BuildHarness.sol";
 
 /// @title RegistryDeploySuitesOptimizerRunsTest
-/// @notice Every candidate is pinned by exactly one `compilation_restrictions`
-/// entry in foundry.toml, and every first-party candidate's entry is the
-/// default optimizer runs.
-contract RegistryDeploySuitesOptimizerRunsTest is RegistryDeploySuites, Test {
-    function testEveryCandidateRestrictedToItsRuns() external view {
+/// @notice Every contract `script/Build.sol` builds is pinned by exactly one `compilation_restrictions` entry in
+/// foundry.toml, and every first-party one's entry is the default optimizer runs.
+contract RegistryDeploySuitesOptimizerRunsTest is Test {
+    function testEveryGeneratedContractRestrictedToItsRuns() external {
         string memory toml = vm.readFile("foundry.toml");
         uint256 defaultRuns = vm.parseTomlUint(toml, ".profile.default.optimizer_runs");
-        DeploySuite[] memory candidates = declaration().candidates;
-        assertGt(candidates.length, 0);
-        for (uint256 c = 0; c < candidates.length; c++) {
-            string memory source = vm.split(candidates[c].snapshot.artifactPath, ":")[0];
+        GeneratedContract[] memory generated = new BuildHarness("").externalGeneratedContracts();
+        assertGt(generated.length, 0);
+        for (uint256 c = 0; c < generated.length; c++) {
+            string memory source = vm.split(generated[c].artifactPath, ":")[0];
             uint256 matches = 0;
             for (uint256 i = 0;; i++) {
                 string memory key = string.concat(".profile.default.compilation_restrictions[", vm.toString(i), "]");

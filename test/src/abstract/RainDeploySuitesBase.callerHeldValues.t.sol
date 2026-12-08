@@ -55,7 +55,7 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
     function testAddUnrecordedNetworksWidensTheCallersMockSuiteAndNothingElse() external view {
         DeployDeclaration memory d = declaration();
         DeploySuite memory suite = mockRelease();
-        DeploySuite memory declared = mockCandidate();
+        DeploySuite memory declared = mockExtendedRelease();
         uint256[] memory ids = chainIds(8453);
         bytes32 declaredBefore = keccak256(abi.encode(declared));
         bytes32 idsBefore = keccak256(abi.encode(ids));

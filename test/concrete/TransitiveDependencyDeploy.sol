@@ -18,24 +18,24 @@ contract TransitiveDependencyDeploy is TransitiveDependencyDeploySuites, Externa
     }
 
     function declaredSuites(DeployDeclaration memory d) internal pure returns (bytes memory) {
-        return abi.encode(d.released, d.candidates);
+        return abi.encode(d.released);
     }
 
-    /// @return The declaration's released suites and candidates, encoded before and after `deployAndBroadcast`.
+    /// @return The declaration's released suites, encoded before and after `deployAndBroadcast`.
     function externalDeclaredSuitesAroundDeployAndBroadcast(
         Vm forkVm,
         string[] memory networks,
         uint256 deployerPrivateKey,
         DeploySuite memory frozen,
-        DeploySuite memory candidate
+        DeploySuite memory declaredSuite
     ) external returns (bytes memory, bytes memory) {
         DeployDeclaration memory d = declaration();
         bytes memory declared = declaredSuites(d);
-        deployAndBroadcast(d, forkVm, networks, deployerPrivateKey, frozen, candidate);
+        deployAndBroadcast(d, forkVm, networks, deployerPrivateKey, frozen, declaredSuite);
         return (declared, declaredSuites(d));
     }
 
-    /// @return The declaration's released suites and candidates, encoded before and after `checkSeatsNoDeployKey`.
+    /// @return The declaration's released suites, encoded before and after `checkSeatsNoDeployKey`.
     function externalDeclaredSuitesAroundCheckSeatsNoDeployKey(
         Vm forkVm,
         DeploySuite memory suite,

@@ -19,7 +19,7 @@ contract RainDeployVerifyDeclarationTwoMechanismsTest is TwoMechanismDeploySuite
         LibRainDeployDeclaration.extend(d);
         LibMockSaltMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
-        addTwoMechanismCandidates(d);
+        addTwoMechanismSuites(d);
         d.sourceCreationCode = twoMechanismSourceCreationCode;
         d.dispatchWorkflow = "test/fixture-dispatch/two-mechanisms.yaml";
         return d;
