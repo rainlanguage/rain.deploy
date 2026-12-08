@@ -60,7 +60,7 @@ library LibDeclaredState {
         string[] memory resources = new string[](state.resources.length);
         for (uint256 i = 0; i < state.resources.length; i++) {
             string memory key = string.concat(root, ".resources.", vm.toString(i));
-            string memory resourceJson = vm.serializeString(key, "label", state.resources[i].label);
+            string memory resourceJson = serializeStringValue(vm, key, "label", state.resources[i].label);
             resourceJson = vm.serializeString(key, "kind", state.resources[i].kind.name());
             resourceJson = state.resources[i].kind.emitJson(key, state.resources[i].data);
             resources[i] = resourceJson;
@@ -68,6 +68,17 @@ library LibDeclaredState {
         string memory json = vm.serializeUint(root, "chainId", state.chainId);
         json = vm.serializeString(root, "resources", resources);
         return json;
+    }
+
+    /// `serializeString` embeds a value that parses as JSON as that JSON; a
+    /// prefix stops the parse and is then stripped from the serialized text.
+    function serializeStringValue(Vm vm, string memory objectKey, string memory valueKey, string memory value)
+        internal
+        returns (string memory)
+    {
+        string memory field = string.concat("\"", valueKey, "\":\"");
+        string memory json = vm.serializeString(objectKey, valueKey, string.concat("_", value));
+        return vm.serializeJson(objectKey, vm.replace(json, string.concat(field, "_"), field));
     }
 
     function describePlan(Vm vm, PlannedCall[] memory calls) internal pure returns (string memory) {

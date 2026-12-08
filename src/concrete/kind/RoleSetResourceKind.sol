@@ -6,6 +6,7 @@ import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {LibDeclaredState} from "../../lib/LibDeclaredState.sol";
 
 struct RoleSetDeclaration {
     address target;
@@ -32,17 +33,14 @@ contract RoleSetResourceKind is IResourceKind, CommonBase {
     }
 
     function observe(bytes memory data) external view returns (bytes memory) {
-        return abi.encode(observeHeld(decode(data)));
-    }
-
-    function observeHeld(RoleSetDeclaration memory declaration) internal view returns (bool[] memory) {
+        RoleSetDeclaration memory declaration = decode(data);
         bool[] memory held = new bool[](declaration.members.length);
         for (uint256 i = 0; i < declaration.members.length; i++) {
             // Observing a role set is one hasRole read per member.
             // slither-disable-next-line calls-loop
             held[i] = IAccessControl(declaration.target).hasRole(declaration.role, declaration.members[i]);
         }
-        return held;
+        return abi.encode(held);
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -62,7 +60,7 @@ contract RoleSetResourceKind is IResourceKind, CommonBase {
 
     function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        bool[] memory held = observeHeld(declaration);
+        bool[] memory held = abi.decode(this.observe(data), (bool[]));
         uint256 missing = 0;
         for (uint256 i = 0; i < held.length; i++) {
             if (!held[i]) missing++;
@@ -102,7 +100,7 @@ contract RoleSetResourceKind is IResourceKind, CommonBase {
     function emitJson(string memory objectKey, bytes memory data) external returns (string memory) {
         RoleSetDeclaration memory declaration = decode(data);
         string memory json = vm.serializeAddress(objectKey, "target", declaration.target);
-        json = vm.serializeString(objectKey, "role", declaration.roleName);
+        json = LibDeclaredState.serializeStringValue(vm, objectKey, "role", declaration.roleName);
         json = vm.serializeBytes32(objectKey, "roleHash", declaration.role);
         json = vm.serializeAddress(objectKey, "members", declaration.members);
         return json;

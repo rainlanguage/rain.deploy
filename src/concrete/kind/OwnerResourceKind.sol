@@ -30,11 +30,7 @@ contract OwnerResourceKind is IResourceKind, CommonBase {
     }
 
     function observe(bytes memory data) external view returns (bytes memory) {
-        return abi.encode(observeOwner(decode(data)));
-    }
-
-    function observeOwner(OwnerDeclaration memory declaration) internal view returns (address) {
-        return Ownable(declaration.target).owner();
+        return abi.encode(Ownable(decode(data).target).owner());
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -50,7 +46,7 @@ contract OwnerResourceKind is IResourceKind, CommonBase {
 
     function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
         OwnerDeclaration memory declaration = decode(data);
-        if (observeOwner(declaration) == declaration.owner) {
+        if (abi.decode(this.observe(data), (address)) == declaration.owner) {
             return new PlannedCall[](0);
         }
         PlannedCall[] memory calls = new PlannedCall[](1);

@@ -30,11 +30,7 @@ contract BeaconImplementationResourceKind is IResourceKind, CommonBase {
     }
 
     function observe(bytes memory data) external view returns (bytes memory) {
-        return abi.encode(observeImplementation(decode(data)));
-    }
-
-    function observeImplementation(BeaconImplementationDeclaration memory declaration) internal view returns (address) {
-        return UpgradeableBeacon(declaration.beacon).implementation();
+        return abi.encode(UpgradeableBeacon(decode(data).beacon).implementation());
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -50,7 +46,7 @@ contract BeaconImplementationResourceKind is IResourceKind, CommonBase {
 
     function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
         BeaconImplementationDeclaration memory declaration = decode(data);
-        if (observeImplementation(declaration) == declaration.implementation) {
+        if (abi.decode(this.observe(data), (address)) == declaration.implementation) {
             return new PlannedCall[](0);
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
