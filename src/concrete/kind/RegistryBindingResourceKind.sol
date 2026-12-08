@@ -44,14 +44,20 @@ contract RegistryBindingResourceKind is IResourceKind, CommonBase {
         if (refusal.length == 0) {
             return "";
         }
-        bytes4 selector = bytes4(refusal);
-        if (selector == LibConfigRegistryRegister.NonCanonicalName.selector) {
+        ConfigBinding memory binding = declaration.binding;
+        bytes32 refusalHash = keccak256(refusal);
+        bytes memory nonCanonicalName =
+            abi.encodeWithSelector(LibConfigRegistryRegister.NonCanonicalName.selector, binding.name);
+        if (refusalHash == keccak256(nonCanonicalName)) {
             return "non-canonical name";
         }
-        if (selector == IConfigRegistryV5.EmptyValue.selector) {
+        bytes32 hashed = keccak256(bytes(binding.name));
+        if (refusalHash == keccak256(abi.encodeWithSelector(IConfigRegistryV5.EmptyValue.selector, hashed))) {
             return "empty value";
         }
-        if (selector == LibConfigRegistryRegister.NonCanonicalValue.selector) {
+        bytes memory nonCanonicalValue =
+            abi.encodeWithSelector(LibConfigRegistryRegister.NonCanonicalValue.selector, binding.value);
+        if (refusalHash == keccak256(nonCanonicalValue)) {
             return "non-canonical value";
         }
         return "empty value type";
