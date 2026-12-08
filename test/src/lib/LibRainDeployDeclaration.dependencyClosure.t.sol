@@ -475,8 +475,8 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         return suite;
     }
 
-    /// `subject` reaches `a`, whose dependency reaches `b@0_0_1`, whose dependency is `c@0_0_1`: past the subject's own,
-    /// every closure entry is one of the declaration's own dependencies.
+    /// `subject` reaches `a`, whose dependency reaches release `b`, whose dependency is release `c`: past the
+    /// subject's own, every closure entry is one of the declaration's own dependencies.
     function chainedDeclaration() internal pure returns (DeployDeclaration memory) {
         DeploySuite memory subject = suiteAt("subject", SUBJECT, deps(chainedDep("a")));
         subject.creationCode = type(MockDeployable).creationCode;
