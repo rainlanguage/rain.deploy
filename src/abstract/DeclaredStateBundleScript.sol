@@ -27,8 +27,7 @@ abstract contract DeclaredStateBundleScript is Script {
 
     function run() external returns (bytes32) {
         DeclaredState memory state = declaredState();
-        string memory base =
-            string.concat(bundleDir(), "/", vm.toString(state.chainId), "-", round());
+        string memory base = string.concat(bundleDir(), "/", vm.toString(state.chainId), "-", round());
         string memory bundlePath = string.concat(base, ".json");
         string memory recordPath = string.concat(base, ".record.json");
         if (vm.exists(bundlePath)) vm.removeFile(bundlePath);

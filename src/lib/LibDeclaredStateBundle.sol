@@ -49,7 +49,8 @@ library LibDeclaredStateBundle {
         for (uint256 i = 0; i < planned.calls.length; i++) {
             PlannedCall memory plannedCall = planned.calls[i];
             if (plannedCall.timelocked) revert TimelockedCallUnsupported(i, plannedCall.target, plannedCall.data);
-            txs[i + 1] = SafeTx({to: plannedCall.target, value: 0, data: plannedCall.data, operation: Enum.Operation.Call});
+            txs[i + 1] =
+                SafeTx({to: plannedCall.target, value: 0, data: plannedCall.data, operation: Enum.Operation.Call});
             descriptions[i + 1] = plannedCall.description;
         }
         address registry = LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS;
@@ -100,9 +101,8 @@ library LibDeclaredStateBundle {
     {
         string memory descriptions = "[";
         for (uint256 i = 0; i < bundle.descriptions.length; i++) {
-            descriptions = string.concat(
-                descriptions, i == 0 ? "" : ",", "\"", Strings.escapeJSON(bundle.descriptions[i]), "\""
-            );
+            descriptions =
+                string.concat(descriptions, i == 0 ? "" : ",", "\"", Strings.escapeJSON(bundle.descriptions[i]), "\"");
         }
         return string.concat(
             "{\"bundleHash\":\"",
