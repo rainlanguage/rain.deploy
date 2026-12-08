@@ -15,7 +15,6 @@ import {
     MIGRATION_HEAD_GENESIS,
     Prerequisite
 } from "../../../src/interface/IMigrationRegistryV5.sol";
-import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
@@ -43,7 +42,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     bytes32 internal constant CANCELLER_ROLE = keccak256("CANCELLER_ROLE");
 
     Safe internal sSafe;
-    PreStateChecker internal sChecker;
+    IPreStateChecker internal sChecker;
     IMigrationRegistryV5 internal sRegistry;
     OwnerResourceKind internal sOwnerKind;
     TimelockResourceKind internal sTimelockKind;
@@ -63,7 +62,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         owners[0] = makeAddr("owner0");
         owners[1] = makeAddr("owner1");
         sSafe = LibForkSafe.deploy(owners, 2);
-        sChecker = new PreStateChecker();
+        sChecker = IPreStateChecker(vm.deployCode("out/PreStateChecker.sol/PreStateChecker.json"));
         if (LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS.code.length == 0) {
             LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"));
         }
