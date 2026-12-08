@@ -63,6 +63,10 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         return networks;
     }
 
+    function arbitrumAndPolygon() internal pure returns (string[] memory) {
+        return names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON);
+    }
+
     function arbitrumAndPolygonIds() internal pure returns (uint256[] memory) {
         uint256[] memory chainIds = new uint256[](2);
         chainIds[0] = 42161;
@@ -192,7 +196,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
             1
         );
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        sDeploy.externalBroadcastSuite(release, new string[](0), 1);
+        sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), release, new string[](0), 1);
     }
 
     /// The candidate's networks widen copies; the declared release, its records added, and the declaration are what
@@ -252,7 +256,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, networkAddress(137, suite.creationCode))
         );
-        sDeploy.externalCheckSeatsNoDeployKey(suite, arbitrumAndPolygonIds(), deployer);
+        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), suite, arbitrumAndPolygon(), deployer);
     }
 
     /// The codeless address answers `owner()` with a whole word naming someone else, so only its missing code refuses
@@ -265,14 +269,14 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         bytes memory refusal =
             abi.encodeWithSelector(SuiteOwnerUnreadable.selector, suite.suite, deployed, uint256(42161));
         vm.expectRevert(refusal);
-        sDeploy.externalCheckSeatsNoDeployKey(suite, arbitrumAndPolygonIds(), vm.addr(1));
+        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), suite, arbitrumAndPolygon(), vm.addr(1));
         vm.expectRevert(refusal);
-        sDeploy.externalBroadcastSuite(suite, new string[](0), 1);
+        sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), suite, new string[](0), 1);
     }
 
     function testSeatCheckLeavesNothingDeployed() external {
         DeploySuite memory suite = originOwnedOnSuite(1);
-        sDeploy.externalCheckSeatsNoDeployKey(suite, arbitrumAndPolygonIds(), vm.addr(1));
+        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), suite, arbitrumAndPolygon(), vm.addr(1));
         assertEq(networkAddress(42161, suite.creationCode).code.length, 0);
         assertEq(networkAddress(137, suite.creationCode).code.length, 0);
     }
@@ -280,7 +284,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
     function testSeatCheckDeploysOnlyTheChainsOwnNetworkPerChain() external {
         DeploySuite memory suite = originOwnedOnSuite(1);
         vm.expectCall(MOCK_CREATE2_FACTORY, abi.encodeWithSelector(MockCreate2Factory.deploy.selector), 2);
-        sDeploy.externalCheckSeatsNoDeployKey(suite, arbitrumAndPolygonIds(), vm.addr(1));
+        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), suite, arbitrumAndPolygon(), vm.addr(1));
     }
 
     /// The broadcast runs the mechanism's `checkOnChain` once on each target's fork, at the suite's address there.
