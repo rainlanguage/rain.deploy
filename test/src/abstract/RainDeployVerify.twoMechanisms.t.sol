@@ -18,7 +18,7 @@ contract RainDeployVerifyTwoMechanismsTest is
     RainDeployVerifyChain,
     RainDeployVerifySnapshotBase
 {
-    function declaration() internal pure override returns (DeployDeclaration memory) {
+    function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibMockSaltMechanism.extend(d);
