@@ -270,7 +270,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         vm.expectRevert(refusal);
         sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), suite, arbitrumAndPolygon(), vm.addr(1));
         vm.expectRevert(refusal);
-        sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), suite, new string[](0), 1);
+        sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), suite, new string[](0), 1);
     }
 
     function testSeatCheckLeavesNothingDeployed() external {

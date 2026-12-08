@@ -493,11 +493,25 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         );
     }
 
+    function testBroadcastRefusesASuiteTheDeclarationDoesNotRelease() external {
+        ExampleDeploy deploy = new ExampleDeploy();
+        DeploySuite memory suite = declaredSuite(deploy, originOwnedSuite());
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                UnknownDeploymentSuite.selector,
+                "origin-owned@0_0_1",
+                "config-registry@0_0_1, second-address, config-registry@0_0_2, second-address@0_0_2"
+            )
+        );
+        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        assertEq(suite.storedDeployedAddress.code.length, 0);
+    }
+
     function testBroadcastRefusesASuiteThatSeatsTheDeployKey() external {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = declaredSuite(deploy, originOwnedSuite());
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastOfASuiteSeatingAnotherReachesTheNetworkRefusal() external {
@@ -505,7 +519,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         DeploySuite memory suite =
             declaredSuite(deploy, LibBeaconTest.beaconSuite("beacon@0_0_1", address(deploy), address(0xB0B)));
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastOfASuiteRevertingWithTheDeployKeyReachesTheNetworkRefusal() external {
@@ -520,7 +534,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
             )
         );
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testSeatCheckLeavesNothingDeployed() external {
@@ -553,7 +567,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
-        deploy.externalBroadcastSuite(localForkVm(), suite, networks, 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, networks, 1);
     }
 
     function chainOriginOwnedSuite(ExternalDeployBroadcast deploy, uint256 chainId)
@@ -576,21 +590,21 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = chainOriginOwnedSuite(deploy, 42161);
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastRefusesASuiteSeatingTheDeployKeyOnlyUnderTheLastNetworksChainId() external {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = chainOriginOwnedSuite(deploy, 4663);
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastOfASuiteSeatingTheDeployKeyOnlyOffEveryNetworkReachesTheNetworkRefusal() external {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = chainOriginOwnedSuite(deploy, 31337);
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function rawOwnerSuite(ExternalDeployBroadcast deploy, bytes memory answer)
@@ -613,14 +627,14 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = rawOwnerSuite(deploy, answer);
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function expectRawOwnerReachesTheNetworkRefusal(bytes memory answer) internal {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = rawOwnerSuite(deploy, answer);
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastRefusesAnOwnerAnswerLongerThanAWordNamingTheDeployKey() external {
@@ -639,7 +653,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
                 SuiteOwnerUnreadable.selector, suite.suite, suite.storedDeployedAddress, declaredChainIds(deploy)[0]
             )
         );
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastOfAnOwnerAnswerNamingTheDeployKeyInItsSecondWordReachesTheNetworkRefusal() external {
@@ -651,7 +665,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         DeploySuite memory suite = chainOriginOwnedSuite(deploy, 4663);
         string[] memory networks = deploy.externalDeployNetworks();
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, networks, 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, networks, 1);
     }
 
     function testBroadcastRefusesASuiteSeatingTheDeployKeyOnADispatchedNetworkOutsideItsNetworks() external {
@@ -661,14 +675,14 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         networks[1] = LibRainDeploy.BASE;
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, networks, 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, networks, 1);
     }
 
     function testBroadcastOfASuiteSeatingTheDeployKeyOffItsNetworksAndDispatchReachesTheNetworkRefusal() external {
         ExampleDeployArbitrumNetworks deploy = new ExampleDeployArbitrumNetworks();
         DeploySuite memory suite = chainOriginOwnedSuite(deploy, 8453);
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastRefusesASuiteSeatingTheDeployKeyOnItsNetworkBesideAnOutsideDispatch() external {
@@ -677,7 +691,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.BASE;
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, networks, 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, networks, 1);
     }
 
     function testSeatCheckLeavesNoPrank() external {
