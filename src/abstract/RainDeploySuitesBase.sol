@@ -308,16 +308,6 @@ abstract contract RainDeploySuitesBase {
         return LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks));
     }
 
-    /// Adds to `suite` the networks among `chainIds` it declares and has no record on.
-    /// @param suite The suite, mutated.
-    /// @param chainIds The chain ids in play.
-    function addDeclaredNetworks(DeployDeclaration memory d, DeploySuite memory suite, uint256[] memory chainIds)
-        internal
-        view
-    {
-        LibRainDeployDeclaration.addDeclaredNetworks(d, suite, chainIds);
-    }
-
     /// Refuses `MetaBoardUndeclared` when `suite` carries a described-by meta and `d.metaBoard` is zero.
     /// @param d The declaration.
     /// @param suite The suite.
@@ -495,6 +485,7 @@ abstract contract RainDeploySuitesBase {
         mechanismOf(d, suite).deployLocallyOnChain(d, index, vm, suite);
     }
 
+    /// Adds to `suite` the networks among `chainIds` it declares and has no record on.
     function addUnrecordedNetworks(DeployDeclaration memory d, DeploySuite memory suite, uint256[] memory chainIds)
         internal
         view
