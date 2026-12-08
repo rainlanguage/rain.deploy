@@ -13,7 +13,7 @@ enum CallOrdering {
 
 struct PlannedCall {
     CallOrdering ordering;
-    bool timelocked;
+    address timelock;
     address target;
     bytes data;
     string description;
