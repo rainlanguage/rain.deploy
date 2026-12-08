@@ -17,7 +17,7 @@ contract TwoMechanismDeploy is TwoMechanismDeploySuites, ExternalDeployBroadcast
         LibMockSaltMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
-        addTwoMechanismCandidates(d);
+        addTwoMechanismSuites(d);
         return d;
     }
 }

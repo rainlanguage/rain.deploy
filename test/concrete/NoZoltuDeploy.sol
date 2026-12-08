@@ -16,7 +16,7 @@ contract NoZoltuDeploy is TwoMechanismDeploySuites, ExternalDeploySuites {
         LibRainDeployDeclaration.extend(d);
         LibMockSaltMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
-        addTwoMechanismCandidates(d);
+        addTwoMechanismSuites(d);
         return d;
     }
 }

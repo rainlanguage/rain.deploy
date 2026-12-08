@@ -49,7 +49,7 @@ contract RainDeploySuitesBaseExtendChainTest is Test, TwoMechanismDeploySuites {
         DeploySuite[] memory released = new DeploySuite[](1);
         released[0] = zoltuSuite();
         LibRainDeployDeclaration.addReleased(d, released);
-        addTwoMechanismCandidates(d);
+        addTwoMechanismSuites(d);
         return d;
     }
 

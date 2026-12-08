@@ -18,7 +18,7 @@ contract ReversedMechanismsDeploy is TwoMechanismDeploySuites, ExternalDeploySui
         LibRainDeployZoltuMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
         LibMockSaltMechanism.extend(d);
-        addTwoMechanismCandidates(d);
+        addTwoMechanismSuites(d);
         return d;
     }
 }

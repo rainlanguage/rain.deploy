@@ -228,7 +228,7 @@ contract RainDeploySuitesBaseMockMechanismTest is Test {
     /// in play, and those the release records, are not.
     function testAddUnrecordedNetworksAddsTheCandidatesNetworksInPlay() external view {
         DeploySuite memory release = sDeploy.externalMockRelease();
-        DeploySuite memory candidate = sDeploy.externalMockCandidate();
+        DeploySuite memory candidate = sDeploy.externalMockExtendedRelease();
         uint256[] memory chainIds = new uint256[](3);
         chainIds[0] = 8453;
         chainIds[1] = 137;

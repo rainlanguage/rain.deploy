@@ -18,7 +18,7 @@ contract TwoMechanismBuildScriptHarness is TwoMechanismDeploySuites, ExternalDep
         LibMockSaltMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
-        addTwoMechanismCandidates(d);
+        addTwoMechanismSuites(d);
         return d;
     }
 
@@ -40,8 +40,8 @@ contract TwoMechanismBuildScriptHarness is TwoMechanismDeploySuites, ExternalDep
 
     function generatedContracts(DeployDeclaration memory) internal pure override returns (GeneratedContract[] memory) {
         GeneratedContract[] memory contracts = new GeneratedContract[](2);
-        contracts[0] = generated("MockDeployable", create2Candidate());
-        contracts[1] = generated("MockDeployableV2", saltCandidate());
+        contracts[0] = generated("MockDeployable", create2Suite());
+        contracts[1] = generated("MockDeployableV2", saltSuite());
         return contracts;
     }
 
