@@ -24,6 +24,12 @@ struct Observation {
     bytes data;
 }
 
+/// A reverting staticcall is an observed state, not an error.
+struct ObservationResult {
+    bool success;
+    bytes returnData;
+}
+
 struct Resource {
     IResourceKind kind;
     string label;
@@ -32,14 +38,16 @@ struct Resource {
 
 /// Implemented by script-side kind contracts that are never deployed on chain.
 interface IResourceKind {
+    error ObservationReverted(address target, bytes data, bytes returnData);
+
     function name() external pure returns (string memory);
 
     function check(bytes memory data) external view returns (string memory);
 
     function observe(bytes memory data) external view returns (Observation[] memory);
 
-    /// `results` are the return data of `observe(data)`'s staticcalls, in order.
-    function plan(string memory label, bytes memory data, bytes[] memory results)
+    /// `results` are the outcomes of `observe(data)`'s staticcalls, in order.
+    function plan(string memory label, bytes memory data, ObservationResult[] memory results)
         external
         view
         returns (PlannedCall[] memory);

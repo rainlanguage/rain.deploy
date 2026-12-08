@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {CallOrdering, IResourceKind, Observation, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
 
 struct OwnerDeclaration {
     address target;
@@ -45,13 +45,16 @@ contract OwnerResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(string memory label, bytes memory data, bytes[] memory results)
+    function plan(string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
     {
         OwnerDeclaration memory declaration = decode(data);
-        if (abi.decode(results[0], (address)) == declaration.owner) {
+        if (!results[0].success) {
+            revert ObservationReverted(declaration.target, abi.encodeCall(Ownable.owner, ()), results[0].returnData);
+        }
+        if (abi.decode(results[0].returnData, (address)) == declaration.owner) {
             return new PlannedCall[](0);
         }
         PlannedCall[] memory calls = new PlannedCall[](1);

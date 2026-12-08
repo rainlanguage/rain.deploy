@@ -3,7 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {CallOrdering, Observation, PlannedCall, Resource} from "../interface/IResourceKind.sol";
+import {CallOrdering, Observation, ObservationResult, PlannedCall, Resource} from "../interface/IResourceKind.sol";
 import {PreStateCheck} from "../interface/IPreStateChecker.sol";
 
 struct DeclaredState {
@@ -14,17 +14,13 @@ struct DeclaredState {
 library LibDeclaredState {
     error DeclaredStateWrongChain(uint256 declared, uint256 actual);
     error ResourceCheckFailed(string label, string reason);
-    error ObservationFailed(address target, bytes data, bytes result);
 
-    function observe(Observation[] memory observations) internal view returns (bytes[] memory) {
-        bytes[] memory results = new bytes[](observations.length);
+    function observe(Observation[] memory observations) internal view returns (ObservationResult[] memory) {
+        ObservationResult[] memory results = new ObservationResult[](observations.length);
         for (uint256 i = 0; i < observations.length; i++) {
             // slither-disable-next-line calls-loop
-            (bool success, bytes memory result) = observations[i].target.staticcall(observations[i].data);
-            if (!success) {
-                revert ObservationFailed(observations[i].target, observations[i].data, result);
-            }
-            results[i] = result;
+            (bool success, bytes memory returnData) = observations[i].target.staticcall(observations[i].data);
+            results[i] = ObservationResult({success: success, returnData: returnData});
         }
         return results;
     }
@@ -39,12 +35,12 @@ library LibDeclaredState {
         PreStateCheck[] memory checks = new PreStateCheck[](total);
         uint256 cursor = 0;
         for (uint256 i = 0; i < perResource.length; i++) {
-            bytes[] memory results = observe(perResource[i]);
+            ObservationResult[] memory results = observe(perResource[i]);
             for (uint256 j = 0; j < results.length; j++) {
                 checks[cursor++] = PreStateCheck({
                     target: perResource[i][j].target,
                     data: perResource[i][j].data,
-                    expectedReturnHash: keccak256(results[j])
+                    expectedResultHash: keccak256(abi.encode(results[j].success, results[j].returnData))
                 });
             }
         }

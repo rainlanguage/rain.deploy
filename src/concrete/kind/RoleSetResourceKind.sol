@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {CallOrdering, IResourceKind, Observation, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
 
 struct RoleSetDeclaration {
     address target;
@@ -57,7 +57,7 @@ contract RoleSetResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(string memory label, bytes memory data, bytes[] memory results)
+    function plan(string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
@@ -66,7 +66,14 @@ contract RoleSetResourceKind is IResourceKind {
         bool[] memory held = new bool[](results.length);
         uint256 missing = 0;
         for (uint256 i = 0; i < results.length; i++) {
-            held[i] = abi.decode(results[i], (bool));
+            if (!results[i].success) {
+                revert ObservationReverted(
+                    declaration.target,
+                    abi.encodeCall(IAccessControl.hasRole, (declaration.role, declaration.members[i])),
+                    results[i].returnData
+                );
+            }
+            held[i] = abi.decode(results[i].returnData, (bool));
         }
         for (uint256 i = 0; i < held.length; i++) {
             if (!held[i]) missing++;

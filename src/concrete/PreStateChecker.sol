@@ -8,13 +8,10 @@ contract PreStateChecker is IPreStateChecker {
     function check(PreStateCheck[] calldata checks) external view {
         for (uint256 i = 0; i < checks.length; i++) {
             // slither-disable-next-line calls-loop
-            (bool success, bytes memory result) = checks[i].target.staticcall(checks[i].data);
-            if (!success) {
-                revert PreStateCallFailed(i, checks[i].target, checks[i].data, result);
-            }
-            bytes32 actual = keccak256(result);
-            if (actual != checks[i].expectedReturnHash) {
-                revert PreStateMismatch(i, checks[i].target, checks[i].data, checks[i].expectedReturnHash, actual);
+            (bool success, bytes memory returnData) = checks[i].target.staticcall(checks[i].data);
+            bytes32 actual = keccak256(abi.encode(success, returnData));
+            if (actual != checks[i].expectedResultHash) {
+                revert PreStateMismatch(i, checks[i].target, checks[i].data, checks[i].expectedResultHash, actual);
             }
         }
     }

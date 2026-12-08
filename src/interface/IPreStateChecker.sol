@@ -5,11 +5,11 @@ pragma solidity ^0.8.25;
 struct PreStateCheck {
     address target;
     bytes data;
-    bytes32 expectedReturnHash;
+    /// keccak256(abi.encode(success, returnData)) of the staticcall.
+    bytes32 expectedResultHash;
 }
 
 interface IPreStateChecker {
-    error PreStateCallFailed(uint256 index, address target, bytes data, bytes result);
     error PreStateMismatch(uint256 index, address target, bytes data, bytes32 expected, bytes32 actual);
 
     function check(PreStateCheck[] calldata checks) external view;

@@ -6,7 +6,7 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibConfigRegistryDeploy} from "../../lib/LibConfigRegistryDeploy.sol";
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
-import {CallOrdering, IResourceKind, Observation, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
 
 struct RegistryBindingDeclaration {
     address authority;
@@ -60,15 +60,30 @@ contract RegistryBindingResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(string memory label, bytes memory data, bytes[] memory results)
+    function plan(string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
     {
         RegistryBindingDeclaration memory declaration = decode(data);
-        (bytes memory bound,, bytes32 boundTypeHash) = abi.decode(results[0], (bytes, uint256, bytes32));
-        if (LibConfigRegistryRegister.isBound(bound, boundTypeHash, declaration.binding)) {
-            return new PlannedCall[](0);
+        bytes32 nameHash = LibConfigRegistryRegister.nameHash(declaration.binding.name);
+        if (results[0].success) {
+            (bytes memory bound,, bytes32 boundTypeHash) =
+                abi.decode(results[0].returnData, (bytes, uint256, bytes32));
+            if (LibConfigRegistryRegister.isBound(bound, boundTypeHash, declaration.binding)) {
+                return new PlannedCall[](0);
+            }
+        } else if (
+            keccak256(results[0].returnData)
+                != keccak256(
+                    abi.encodeWithSelector(IConfigRegistryV5.NameNotRegistered.selector, declaration.authority, nameHash)
+                )
+        ) {
+            revert ObservationReverted(
+                LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
+                abi.encodeCall(IConfigRegistryV5.getV5, (declaration.authority, nameHash)),
+                results[0].returnData
+            );
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
