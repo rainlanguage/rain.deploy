@@ -1453,7 +1453,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// `EMITTED_CONTRACT` exactly as `writeReleasedSuitesLib` derives it.
     string constant EMITTED_LIBRARY = "LibAddressRegistryReleased";
 
-    /// The candidate declaration the emitted metadata comes from.
+    /// The template the emitted metadata comes from.
     ///
     /// Every CONSENSUS field is zero, so an emitter that took one of the four
     /// frozen fields from the template rather than from the record would emit a
@@ -1846,7 +1846,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// something that release never needed. Both say current source cannot move
     /// a released entry's list, so it is stated as invariance rather than as
     /// two examples — two examples is also what a partial re-read passes.
-    /// @param dependencies Whatever the candidate declaration now says.
+    /// @param dependencies Any template dependency list.
     function testReleasedEntriesIgnoreTheTemplateDependencies(DeployDependency[] memory dependencies) external view {
         DeploySuite memory declared = emitterTemplate();
         declared.dependencies = dependencies;

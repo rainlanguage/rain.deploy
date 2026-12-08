@@ -11,10 +11,7 @@ import {LibMemoryKV, MemoryKV, MemoryKVKey, MemoryKVVal} from "rain-lib-memkv-0.
 /// that a dispatch of this script reaches every network this repo is configured
 /// for, because nothing here narrows the inherited target set.
 ///
-/// The declaration half of that claim needs no test. `RegistryDeploySuites`
-/// spells `releasedSuites` and `candidateSuites` as `override` without
-/// `virtual`, so a script that tried to broadcast a different set of suites
-/// than the verification contracts check would not compile.
+/// The declaration half needs no test: `RegistryDeploySuites.declaration` is `override` without `virtual`.
 ///
 /// `deployNetworks` is the half that is left. It IS a declaration field — a repo
 /// bootstrapping onto one chain at a time narrows it — so this repo taking

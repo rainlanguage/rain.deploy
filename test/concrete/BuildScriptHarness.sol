@@ -15,7 +15,7 @@ import {MockDeployableV2} from "./MockDeployableV2.sol";
 string constant BUILD_SCRIPT_HARNESS_CONTRACT = "MockDeployableV2";
 
 /// @dev The suite key the harness's generated contract is released under.
-string constant BUILD_SCRIPT_HARNESS_SUITE = "harness-candidate";
+string constant BUILD_SCRIPT_HARNESS_SUITE = "harness";
 
 /// @title BuildScriptHarness
 /// @notice A `BuildScript` over a fixture record root generating one contract, so

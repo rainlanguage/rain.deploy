@@ -224,16 +224,16 @@ contract RainDeploySuitesBaseMockMechanismTest is Test {
         assertEq(create2Address(MOCK_CREATE2_SALT).code, type(MockDeployable).runtimeCode);
     }
 
-    /// The candidate's networks in play that the release lacks are added at the release's own derivation; those not
-    /// in play, and those the release records, are not.
-    function testAddUnrecordedNetworksAddsTheCandidatesNetworksInPlay() external view {
+    /// The declared suite's networks in play that the release lacks are added at the release's own derivation; those
+    /// not in play, and those the release records, are not.
+    function testAddUnrecordedNetworksAddsTheDeclaredNetworksInPlay() external view {
         DeploySuite memory release = sDeploy.externalMockRelease();
-        DeploySuite memory candidate = sDeploy.externalMockExtendedRelease();
+        DeploySuite memory declared = sDeploy.externalMockExtendedRelease();
         uint256[] memory chainIds = new uint256[](3);
         chainIds[0] = 8453;
         chainIds[1] = 137;
         chainIds[2] = 10;
-        DeploySuite memory suite = sDeploy.externalAddUnrecordedNetworks(release, candidate, chainIds);
+        DeploySuite memory suite = sDeploy.externalAddUnrecordedNetworks(release, declared, chainIds);
         assertEq(suite.networks.length, 3);
         assertEq(suite.networks[0], LibRainDeploy.ARBITRUM_ONE);
         assertEq(suite.networks[1], LibRainDeploy.POLYGON);
