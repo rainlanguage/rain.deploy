@@ -67,11 +67,7 @@ contract RoleSetResourceKind is IResourceKind {
         uint256 missing = 0;
         for (uint256 i = 0; i < results.length; i++) {
             if (!results[i].success) {
-                revert ObservationReverted(
-                    declaration.target,
-                    abi.encodeCall(IAccessControl.hasRole, (declaration.role, declaration.members[i])),
-                    results[i].returnData
-                );
+                revert ObservationReverted(results[i].target, results[i].data, results[i].returnData);
             }
             held[i] = abi.decode(results[i].returnData, (bool));
         }

@@ -53,9 +53,7 @@ contract BeaconImplementationResourceKind is IResourceKind {
     {
         BeaconImplementationDeclaration memory declaration = decode(data);
         if (!results[0].success) {
-            revert ObservationReverted(
-                declaration.beacon, abi.encodeCall(UpgradeableBeacon.implementation, ()), results[0].returnData
-            );
+            revert ObservationReverted(results[0].target, results[0].data, results[0].returnData);
         }
         if (abi.decode(results[0].returnData, (address)) == declaration.implementation) {
             return new PlannedCall[](0);

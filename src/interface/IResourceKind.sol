@@ -26,6 +26,8 @@ struct Observation {
 
 /// A reverting staticcall is an observed state, not an error.
 struct ObservationResult {
+    address target;
+    bytes data;
     bool success;
     bytes returnData;
 }

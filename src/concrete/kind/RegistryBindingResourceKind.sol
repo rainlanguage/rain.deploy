@@ -79,11 +79,7 @@ contract RegistryBindingResourceKind is IResourceKind {
                     abi.encodeWithSelector(IConfigRegistryV5.NameNotRegistered.selector, declaration.authority, nameHash)
                 )
         ) {
-            revert ObservationReverted(
-                LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
-                abi.encodeCall(IConfigRegistryV5.getV5, (declaration.authority, nameHash)),
-                results[0].returnData
-            );
+            revert ObservationReverted(results[0].target, results[0].data, results[0].returnData);
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({

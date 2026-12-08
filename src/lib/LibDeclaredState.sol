@@ -11,6 +11,11 @@ struct DeclaredState {
     Resource[] resources;
 }
 
+struct DeclaredStatePlan {
+    PlannedCall[] calls;
+    PreStateCheck[] checks;
+}
+
 library LibDeclaredState {
     error DeclaredStateWrongChain(uint256 declared, uint256 actual);
     error ResourceCheckFailed(string label, string reason);
@@ -20,46 +25,59 @@ library LibDeclaredState {
         for (uint256 i = 0; i < observations.length; i++) {
             // slither-disable-next-line calls-loop
             (bool success, bytes memory returnData) = observations[i].target.staticcall(observations[i].data);
-            results[i] = ObservationResult({success: success, returnData: returnData});
+            results[i] = ObservationResult({
+                target: observations[i].target,
+                data: observations[i].data,
+                success: success,
+                returnData: returnData
+            });
         }
         return results;
     }
 
-    function preStateChecks(DeclaredState memory state) internal view returns (PreStateCheck[] memory) {
-        Observation[][] memory perResource = new Observation[][](state.resources.length);
-        uint256 total = 0;
-        for (uint256 i = 0; i < state.resources.length; i++) {
-            perResource[i] = state.resources[i].kind.observe(state.resources[i].data);
-            total += perResource[i].length;
+    function plan(DeclaredState memory state) internal view returns (DeclaredStatePlan memory) {
+        if (state.chainId != block.chainid) {
+            revert DeclaredStateWrongChain(state.chainId, block.chainid);
         }
+        PlannedCall[][] memory perResource = new PlannedCall[][](state.resources.length);
+        ObservationResult[][] memory observed = new ObservationResult[][](state.resources.length);
+        uint256 total = 0;
+        uint256 totalObserved = 0;
+        for (uint256 i = 0; i < state.resources.length; i++) {
+            check(state.resources[i]);
+            Resource memory resource = state.resources[i];
+            observed[i] = observe(resource.kind.observe(resource.data));
+            perResource[i] = resource.kind.plan(resource.label, resource.data, observed[i]);
+            total += perResource[i].length;
+            totalObserved += observed[i].length;
+        }
+        return DeclaredStatePlan({calls: orderCalls(perResource, total), checks: toChecks(observed, totalObserved)});
+    }
+
+    function toChecks(ObservationResult[][] memory observed, uint256 total)
+        internal
+        pure
+        returns (PreStateCheck[] memory)
+    {
         PreStateCheck[] memory checks = new PreStateCheck[](total);
         uint256 cursor = 0;
-        for (uint256 i = 0; i < perResource.length; i++) {
-            ObservationResult[] memory results = observe(perResource[i]);
-            for (uint256 j = 0; j < results.length; j++) {
+        for (uint256 i = 0; i < observed.length; i++) {
+            for (uint256 j = 0; j < observed[i].length; j++) {
                 checks[cursor++] = PreStateCheck({
-                    target: perResource[i][j].target,
-                    data: perResource[i][j].data,
-                    expectedResultHash: keccak256(abi.encode(results[j].success, results[j].returnData))
+                    target: observed[i][j].target,
+                    data: observed[i][j].data,
+                    expectedResultHash: keccak256(abi.encode(observed[i][j].success, observed[i][j].returnData))
                 });
             }
         }
         return checks;
     }
 
-    function plan(DeclaredState memory state) internal view returns (PlannedCall[] memory) {
-        if (state.chainId != block.chainid) {
-            revert DeclaredStateWrongChain(state.chainId, block.chainid);
-        }
-        PlannedCall[][] memory perResource = new PlannedCall[][](state.resources.length);
-        uint256 total = 0;
-        for (uint256 i = 0; i < state.resources.length; i++) {
-            check(state.resources[i]);
-            Resource memory resource = state.resources[i];
-            perResource[i] =
-                resource.kind.plan(resource.label, resource.data, observe(resource.kind.observe(resource.data)));
-            total += perResource[i].length;
-        }
+    function orderCalls(PlannedCall[][] memory perResource, uint256 total)
+        internal
+        pure
+        returns (PlannedCall[] memory)
+    {
         PlannedCall[] memory calls = new PlannedCall[](total);
         uint256 cursor = 0;
         for (uint256 ordering = 0; ordering <= uint256(type(CallOrdering).max); ordering++) {

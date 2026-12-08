@@ -52,7 +52,7 @@ contract OwnerResourceKind is IResourceKind {
     {
         OwnerDeclaration memory declaration = decode(data);
         if (!results[0].success) {
-            revert ObservationReverted(declaration.target, abi.encodeCall(Ownable.owner, ()), results[0].returnData);
+            revert ObservationReverted(results[0].target, results[0].data, results[0].returnData);
         }
         if (abi.decode(results[0].returnData, (address)) == declaration.owner) {
             return new PlannedCall[](0);
