@@ -10,10 +10,9 @@ import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall
 struct TwoStepOwnerDeclaration {
     address target;
     address owner;
-    address rootSafe;
 }
 
-/// `rootSafe` executes the plan: it transfers while it owns `target` and
+/// The root Safe executes the plan: it transfers while it owns `target` and
 /// accepts while it is the pending owner. A transfer pending to any other
 /// owner is in state; it awaits that owner's accept.
 contract TwoStepOwnerResourceKind is IResourceKind {
@@ -51,13 +50,10 @@ contract TwoStepOwnerResourceKind is IResourceKind {
         if (declaration.owner == address(0)) {
             return "zero owner";
         }
-        if (declaration.rootSafe == address(0)) {
-            return "zero root safe";
-        }
         return "";
     }
 
-    function plan(string memory label, bytes memory data, ObservationResult[] memory results)
+    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
@@ -74,7 +70,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         if (abi.decode(results[1].returnData, (address)) == declaration.owner) {
-            if (declaration.owner != declaration.rootSafe) {
+            if (declaration.owner != rootSafe) {
                 return new PlannedCall[](0);
             }
             calls[0] = PlannedCall({
@@ -86,7 +82,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
             });
             return calls;
         }
-        if (owner != declaration.rootSafe) {
+        if (owner != rootSafe) {
             revert OwnerOutOfReach(declaration.target, owner);
         }
         calls[0] = PlannedCall({
@@ -118,8 +114,6 @@ contract TwoStepOwnerResourceKind is IResourceKind {
             Strings.toChecksumHexString(declaration.target),
             "\",\"owner\":\"",
             Strings.toChecksumHexString(declaration.owner),
-            "\",\"rootSafe\":\"",
-            Strings.toChecksumHexString(declaration.rootSafe),
             "\""
         );
     }
