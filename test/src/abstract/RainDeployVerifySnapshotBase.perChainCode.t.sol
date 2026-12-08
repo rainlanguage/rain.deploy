@@ -31,9 +31,9 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibMockCreate2Mechanism.extend(d);
-        DeploySuite[] memory candidates = new DeploySuite[](1);
-        candidates[0] = perChainCodeSuite(perChainCodeChainIds());
-        LibRainDeployDeclaration.addReleased(d, candidates);
+        DeploySuite[] memory suites = new DeploySuite[](1);
+        suites[0] = perChainCodeSuite(perChainCodeChainIds());
+        LibRainDeployDeclaration.addReleased(d, suites);
         return d;
     }
 
@@ -133,7 +133,7 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         this.externalCheckInternallyConsistent(perChainSuite());
     }
 
-    /// The declaration's candidate passes the group's own test.
+    /// The declaration's suite passes the group's own test.
     function testDeclaredPerChainCodeSuiteIsInternallyConsistent() external {
         this.testSnapshotInternallyConsistent();
     }
