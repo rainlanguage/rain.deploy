@@ -1,6 +1,6 @@
 name: Manual sol artifacts
 # The on-chain deploy, run by hand. Only released `<suite>@<tag>` keys deploy;
-# a candidate is refused with `CandidateNotDeployable`.
+# any other key is refused with `UnknownDeploymentSuite`.
 #
 # Deliberately `workflow_dispatch` only. Broadcasting is key custody and real
 # money; nothing about a merge or a tag should trigger it.

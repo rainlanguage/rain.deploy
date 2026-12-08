@@ -1323,7 +1323,7 @@ library LibRainDeploySnapshot {
         return sortedRecordPaths(vm, selected);
     }
 
-    /// The name of the alias lib that re-exports ONE contract's candidate pins.
+    /// The name of the alias lib that re-exports ONE contract's newest release pins.
     /// @param contractName The contract the alias lib describes.
     /// @return The library name, e.g. `LibConfigRegistryDeploy`.
     function aliasLibraryName(string memory contractName) internal pure returns (string memory) {
@@ -1976,7 +1976,7 @@ library LibRainDeploySnapshot {
     /// @param vm The Vm instance for file and string operations.
     /// @param i The entry's index.
     /// @param path The record file the entry aliases.
-    /// @param template The candidate declaration the key and the artifact path come from.
+    /// @param template The generated contract's template the key and the artifact path come from.
     /// @param d The declaration whose mechanism for the record gives the entry its `mechanismData`.
     /// @return The entry.
     function releasedSuiteEntry(
@@ -1994,7 +1994,7 @@ library LibRainDeploySnapshot {
     /// @param i The entry's index.
     /// @param path The record file the entry aliases.
     /// @param facts `recordedFacts` of `path`.
-    /// @param template The candidate declaration the key and the artifact path come from.
+    /// @param template The generated contract's template the key and the artifact path come from.
     /// @param d The declaration whose mechanism for the record gives the entry its `mechanismData`.
     /// @return The entry.
     function releasedSuiteEntry(
@@ -2045,7 +2045,7 @@ library LibRainDeploySnapshot {
     /// @param libraryName The generated library's name.
     /// @param contractName The contract the released record describes.
     /// @param paths The record's files, in the order they are emitted.
-    /// @param template The candidate declaration the metadata comes from.
+    /// @param template The generated contract's template the metadata comes from.
     /// @param d The declaration whose mechanism for each record gives its entry `mechanismData`.
     /// @return The library block.
     function releasedLibraryBlock(
@@ -2065,7 +2065,7 @@ library LibRainDeploySnapshot {
     /// @param contractName The contract the released record describes.
     /// @param paths The record's files, in the order they are emitted.
     /// @param facts `recordedFacts` of `paths`.
-    /// @param template The candidate declaration the metadata comes from.
+    /// @param template The generated contract's template the metadata comes from.
     /// @param d The declaration whose mechanism for each record gives its entry `mechanismData`.
     /// @return The library block.
     function releasedLibraryBlock(
@@ -2116,7 +2116,7 @@ library LibRainDeploySnapshot {
     /// @param paths The record's files, in the order they are emitted.
     /// @param libraryName The generated library's name.
     /// @param contractName The contract the released record describes.
-    /// @param template The candidate declaration the metadata comes from.
+    /// @param template The generated contract's template the metadata comes from.
     /// @param d The declaration whose mechanism for each record gives its import and entry.
     /// @param suitesImportPath The path the emitted lib reaches the suite types by.
     /// @return The body.
@@ -2144,7 +2144,7 @@ library LibRainDeploySnapshot {
     /// @param contractName The contract the released record describes.
     /// @param spdxLicenseIdentifier The SPDX licence identifier the written lib declares.
     /// @param copyrightText The copyright text the written lib declares.
-    /// @param template The candidate declaration the metadata comes from.
+    /// @param template The generated contract's template the metadata comes from.
     /// @param d The declaration whose mechanism for each record gives its entry `mechanismData`.
     /// @param suitesImportPath The path the emitted lib reaches the suite types by.
     /// @return The path written.
@@ -2220,7 +2220,7 @@ library LibRainDeploySnapshot {
     /// @param spdxLicenseIdentifier The SPDX licence identifier the written lib
     /// declares.
     /// @param copyrightText The copyright text the written lib declares.
-    /// @param template The candidate declaration the metadata comes from.
+    /// @param template The generated contract's template the metadata comes from.
     /// @param d The declaration whose mechanism for each record gives its entry `mechanismData`.
     /// @return The path written.
     function writeReleasedSuitesLib(
@@ -2379,7 +2379,7 @@ library LibRainDeploySnapshot {
     /// The concatenation is the LAST place a contract could be generated,
     /// aliased and frozen and still be absent from the declaration. Written by
     /// hand it is also the only one of those places nothing enforces: a
-    /// candidate with no snapshot and a snapshot with no candidate both fail
+    /// generated contract with no snapshot and a snapshot with no generated contract both fail
     /// the shape assertions, and a missing generated file fails to compile,
     /// while a released lib that exists and is concatenated nowhere compiles
     /// cleanly, is read by nothing, and leaves the whole suite green until the

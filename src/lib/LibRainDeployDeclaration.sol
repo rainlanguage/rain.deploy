@@ -217,10 +217,10 @@ library LibRainDeployDeclaration {
     function addUnrecordedNetworks(
         DeployDeclaration memory d,
         DeploySuite memory suite,
-        DeploySuite memory candidate,
+        DeploySuite memory declared,
         uint256[] memory chainIds
     ) internal view {
-        mechanismOf(d, suite).addUnrecordedNetworks(d, suite, candidate, chainIds);
+        mechanismOf(d, suite).addUnrecordedNetworks(d, suite, declared, chainIds);
     }
 
     /// Adds to `suite` the networks among `chainIds` it declares and has no record on.
