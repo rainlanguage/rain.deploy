@@ -2,24 +2,16 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {
-    CandidateSourceMismatch,
-    DeployDependency,
-    DeploySuite,
-    UnknownDeploymentSuite
-} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDependency, DeploySuite, UnknownDeploymentSuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {ExampleDeploy} from "../../concrete/ExampleDeploy.sol";
 import {ExampleDeployNarrowNetworks} from "../../concrete/ExampleDeployNarrowNetworks.sol";
 import {ExampleDeploySingleNetwork} from "../../concrete/ExampleDeploySingleNetwork.sol";
-import {MisanchoredDeploy} from "../../concrete/MisanchoredDeploy.sol";
-import {SourceMismatchDeploy} from "../../concrete/SourceMismatchDeploy.sol";
 import {StalePinDeploy, STALE_PIN_ADDRESS} from "../../concrete/StalePinDeploy.sol";
 import {MissingDependencyDeploy, ABSENT_DEPENDENCY} from "../../concrete/MissingDependencyDeploy.sol";
 import {ChangedDependencyDeploy, MISDECLARED_DEPENDENCY_RUNTIME_CODE} from "../../concrete/ChangedDependencyDeploy.sol";
 import {StaleCodeHashDeploy, STALE_CODE_HASH} from "../../concrete/StaleCodeHashDeploy.sol";
 import {MultiSuiteDeploy} from "../../concrete/MultiSuiteDeploy.sol";
-import {UnanchorableDeploy} from "../../concrete/UnanchorableDeploy.sol";
 import {MockDeployable} from "../../concrete/MockDeployable.sol";
 import {MockDeployableV2} from "../../concrete/MockDeployableV2.sol";
 import {ZoltuDeployOrAdopt} from "../../abstract/ZoltuDeployOrAdopt.sol";
@@ -176,7 +168,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
             abi.encodeWithSelector(
                 UnknownDeploymentSuite.selector,
                 "",
-                "config-registry@0_0_1, second-address, config-registry-candidate, second-address-candidate"
+                "config-registry@0_0_1, second-address, config-registry@0_0_2, second-address@0_0_2"
             )
         );
         sDeploy.run();
@@ -187,7 +179,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
             abi.encodeWithSelector(
                 UnknownDeploymentSuite.selector,
                 "config-registry",
-                "config-registry@0_0_1, second-address, config-registry-candidate, second-address-candidate"
+                "config-registry@0_0_1, second-address, config-registry@0_0_2, second-address@0_0_2"
             )
         );
         sDeploy.run();
@@ -209,7 +201,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         address expectedAddress = LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode);
         bytes32 expectedCodeHash = keccak256(type(MockDeployableV2).runtimeCode);
 
-        vm.setEnv("DEPLOYMENT_SUITE", "second-address-candidate");
+        vm.setEnv("DEPLOYMENT_SUITE", "second-address@0_0_2");
 
         // ## The key is REQUIRED, and it is READ
         //
@@ -258,7 +250,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         // of which entry it is. `MockDeployableV2` is a mock that exists on no
         // supported chain, so this address has code only because this run put
         // it there. The other address the declaration carries is the
-        // `ConfigRegistry` candidate, so a `run()` that ignored the selection
+        // `ConfigRegistry` release, so a `run()` that ignored the selection
         // and broadcast that instead would also SUCCEED — leaving this
         // assertion the only thing between the two outcomes.
         assertGt(expectedAddress.code.length, 0);
@@ -406,99 +398,6 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         assertEq(LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode).code.length, 0);
     }
 
-    /// The broadcast MUST refuse a candidate that is not the contract this repo
-    /// compiles, and refuse it BEFORE anything else happens.
-    ///
-    /// This is the whole reason the anchor is on the declaration rather than on
-    /// the verification abstract. `RainDeployBroadcast` cannot reach anything on
-    /// `RainDeployVerifySnapshot`, which inherits `Test`, so an anchor defined
-    /// there is an anchor the deploy does not run — and the only other guard
-    /// before the `CREATE2` goes out compares the recorded address against the
-    /// recorded creation code, both of which come out of the same generated
-    /// file. That catches a stale PIN and cannot catch a snapshot of the wrong
-    /// CONTRACT, so without this the bytes reaching every chain the dispatch
-    /// targets are whatever the generated file happens to hold. `CREATE2` at a
-    /// zero salt makes that permanent: the wrong bytes take the wrong bytes' own
-    /// address, on every chain the dispatch reached, and the dispatch is
-    /// `workflow_dispatch` on a ref with no required-green gate — so "CI was
-    /// red" is a signal a human may not have read.
-    ///
-    /// ## Before the suite, and therefore before the key
-    ///
-    /// This declaration names no suite anything sets `DEPLOYMENT_SUITE` to, so
-    /// selection is a revert waiting to happen whatever that variable holds —
-    /// asserted here rather than assumed. The revert that actually arrives from
-    /// `run()` is the anchor's instead, which is what says the anchor ran first;
-    /// an anchor placed after the selection would produce the other one. The key
-    /// is read after the suite, which
-    /// `testRunSelectsTheSuiteFromTheEnvBeforeTheKeyNeverDefaultsAndBroadcastsIt`
-    /// pins, so before the suite is before the key.
-    ///
-    /// Nothing here writes an env var. Both values are process-wide and forge
-    /// runs tests concurrently, so a second writer is a race, and this test does
-    /// not need one: the ordering is observable from a declaration that cannot
-    /// resolve any key at all.
-    ///
-    /// ## Discriminating
-    ///
-    /// That same env test is the passing case — `ExampleDeploy.run()` reaches
-    /// suite selection and fails there, which it can only do by getting past an
-    /// anchor that had nothing to say about a declaration whose candidates are
-    /// its source.
-    function testRunRefusesToBroadcastACandidateThatIsNotItsSource() external {
-        SourceMismatchDeploy mismatch = new SourceMismatchDeploy();
-
-        string memory requested = vm.envOr("DEPLOYMENT_SUITE", string(""));
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                UnknownDeploymentSuite.selector, requested, "anchored-candidate, mismatched-candidate"
-            )
-        );
-        mismatch.externalSuiteByName(requested);
-
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                CandidateSourceMismatch.selector,
-                "mismatched-candidate",
-                keccak256(type(MockDeployableV2).creationCode),
-                keccak256(type(MockDeployable).creationCode)
-            )
-        );
-        mismatch.run();
-    }
-
-    function testRunRefusesToBroadcastACandidateThatNamesAnotherContract() external {
-        MisanchoredDeploy misanchored = new MisanchoredDeploy();
-
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                CandidateSourceMismatch.selector,
-                "misanchored-candidate",
-                keccak256(type(MockDeployableV2).creationCode),
-                keccak256(type(MockDeployable).creationCode)
-            )
-        );
-        misanchored.run();
-    }
-
-    /// `run()` gets past the anchor — its first statement — for a candidate
-    /// whose source no compiler produces, so such a suite can be broadcast at
-    /// all. Reaching suite selection is the evidence; the declaration names no
-    /// key `DEPLOYMENT_SUITE` is set to.
-    function testRunReachesSelectionPastAnUnanchorableCandidate() external {
-        UnanchorableDeploy unanchorable = new UnanchorableDeploy();
-
-        string memory requested = vm.envOr("DEPLOYMENT_SUITE", string(""));
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                UnknownDeploymentSuite.selector,
-                requested,
-                "compiled-candidate, vendored-candidate, generated-candidate"
-            )
-        );
-        unanchorable.run();
-    }
-
     /// The default target set MUST be every supported network, so a
     /// deterministic deployment reaches one address on every chain from one
     /// dispatch and no repo restates the list.
@@ -590,11 +489,25 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         );
     }
 
+    function testBroadcastRefusesASuiteTheDeclarationDoesNotRelease() external {
+        ExampleDeploy deploy = new ExampleDeploy();
+        DeploySuite memory suite = declaredSuite(deploy, originOwnedSuite());
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                UnknownDeploymentSuite.selector,
+                "origin-owned@0_0_1",
+                "config-registry@0_0_1, second-address, config-registry@0_0_2, second-address@0_0_2"
+            )
+        );
+        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        assertEq(suite.storedDeployedAddress.code.length, 0);
+    }
+
     function testBroadcastRefusesASuiteThatSeatsTheDeployKey() external {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = declaredSuite(deploy, originOwnedSuite());
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastOfASuiteSeatingAnotherReachesTheNetworkRefusal() external {
@@ -602,7 +515,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         DeploySuite memory suite =
             declaredSuite(deploy, LibBeaconTest.beaconSuite("beacon@0_0_1", address(deploy), address(0xB0B)));
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastOfASuiteRevertingWithTheDeployKeyReachesTheNetworkRefusal() external {
@@ -617,7 +530,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
             )
         );
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testSeatCheckLeavesNothingDeployed() external {
@@ -650,7 +563,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
-        deploy.externalBroadcastSuite(localForkVm(), suite, networks, 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, networks, 1);
     }
 
     function chainOriginOwnedSuite(ExternalDeployBroadcast deploy, uint256 chainId)
@@ -673,21 +586,21 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = chainOriginOwnedSuite(deploy, 42161);
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastRefusesASuiteSeatingTheDeployKeyOnlyUnderTheLastNetworksChainId() external {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = chainOriginOwnedSuite(deploy, 4663);
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastOfASuiteSeatingTheDeployKeyOnlyOffEveryNetworkReachesTheNetworkRefusal() external {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = chainOriginOwnedSuite(deploy, 31337);
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function rawOwnerSuite(ExternalDeployBroadcast deploy, bytes memory answer)
@@ -710,14 +623,14 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = rawOwnerSuite(deploy, answer);
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function expectRawOwnerReachesTheNetworkRefusal(bytes memory answer) internal {
         ExampleDeploy deploy = new ExampleDeploy();
         DeploySuite memory suite = rawOwnerSuite(deploy, answer);
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastRefusesAnOwnerAnswerLongerThanAWordNamingTheDeployKey() external {
@@ -736,7 +649,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
                 SuiteOwnerUnreadable.selector, suite.suite, suite.storedDeployedAddress, declaredChainIds(deploy)[0]
             )
         );
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastOfAnOwnerAnswerNamingTheDeployKeyInItsSecondWordReachesTheNetworkRefusal() external {
@@ -748,7 +661,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         DeploySuite memory suite = chainOriginOwnedSuite(deploy, 4663);
         string[] memory networks = deploy.externalDeployNetworks();
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, networks, 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, networks, 1);
     }
 
     function testBroadcastRefusesASuiteSeatingTheDeployKeyOnADispatchedNetworkOutsideItsNetworks() external {
@@ -758,14 +671,14 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         networks[1] = LibRainDeploy.BASE;
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, networks, 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, networks, 1);
     }
 
     function testBroadcastOfASuiteSeatingTheDeployKeyOffItsNetworksAndDispatchReachesTheNetworkRefusal() external {
         ExampleDeployArbitrumNetworks deploy = new ExampleDeployArbitrumNetworks();
         DeploySuite memory suite = chainOriginOwnedSuite(deploy, 8453);
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, new string[](0), 1);
     }
 
     function testBroadcastRefusesASuiteSeatingTheDeployKeyOnItsNetworkBesideAnOutsideDispatch() external {
@@ -774,7 +687,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.BASE;
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        deploy.externalBroadcastSuite(localForkVm(), suite, networks, 1);
+        deploy.externalDeclareAndBroadcastSuite(localForkVm(), suite, networks, 1);
     }
 
     function testSeatCheckLeavesNoPrank() external {

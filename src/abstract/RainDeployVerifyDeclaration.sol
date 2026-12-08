@@ -11,10 +11,6 @@ abstract contract RainDeployVerifyDeclaration is RainDeployDeclarationChecks {
         checkDispatchChoicesAreTheSuiteKeys(declaration());
     }
 
-    function testCandidateArtifactPathsAreSource() external view {
-        checkCandidateArtifactPathsAreSource(declaration());
-    }
-
     function testDependenciesAreNonZeroAndUnique() external view {
         checkDependenciesAreNonZeroAndUnique(declaration());
     }
@@ -25,9 +21,5 @@ abstract contract RainDeployVerifyDeclaration is RainDeployDeclarationChecks {
 
     function testDependencyRuntimeCodeIsKnown() external view {
         checkDependencyRuntimeCodeIsKnown(declaration());
-    }
-
-    function testCandidateRuntimeCodeFitsEip170() external view {
-        checkCandidateRuntimeCodeFitsEip170(declaration());
     }
 }

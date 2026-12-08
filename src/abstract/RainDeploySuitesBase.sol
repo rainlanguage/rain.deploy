@@ -28,7 +28,7 @@ error DuplicateDeploySuite(string suite);
 /// at sign only, which is where a tag needs them and where nothing else does.
 ///
 /// That is the kebab case a repo declares by hand, and it is what
-/// `LibRainDeploySnapshot` emits a released entry as — the candidate key the
+/// `LibRainDeploySnapshot` emits a released entry as — the generated contract's key the
 /// release was cut from, the at sign, and the record directory's tag, which
 /// `isTag` already holds to `X_Y_Z` — so a generated declaration needs no
 /// exemption from the rule a hand written one is held to. The at sign cannot
@@ -51,12 +51,12 @@ error DuplicateDeploySuite(string suite);
 /// reached. An alphabet admitting no zero byte key already says that; a length
 /// check beside it would be a second rule for one property, free to drift.
 ///
-/// Held on the DECLARATION rather than beside the substitution, for the reason
-/// `NoDeployCandidates` is: a rule bound in the consumer is a rule most
+/// Held on the DECLARATION rather than beside the substitution, because
+/// a rule bound in the consumer is a rule most
 /// consumers do not run, and here every `suiteByName` caller pays for it rather
 /// than only `run()`.
 /// @param index Position in `allSuites()`: the released suites in declaration
-/// order, then the candidates. An empty key names nothing, so the position is
+/// order. An empty key names nothing, so the position is
 /// the only thing that can.
 /// @param suite The refused key.
 error InvalidDeploySuiteKey(uint256 index, string suite);
@@ -65,64 +65,8 @@ error InvalidDeploySuiteKey(uint256 index, string suite);
 /// keys, because the whole point of a registry is that the answer is not one
 /// hardcoded string the caller has to already know.
 /// @param requested The key that was asked for.
-/// @param validSuites The declared keys, comma separated.
+/// @param validSuites The released keys, comma separated.
 error UnknownDeploymentSuite(string requested, string validSuites);
-
-/// Thrown when a declaration names no candidate at all.
-///
-/// The source anchor is the ONLY check that catches a snapshot of the wrong
-/// contract, and it runs over the candidates and nothing else. A declaration
-/// with an empty candidate list is therefore not a repo with nothing to say —
-/// it is a declaration that has quietly opted out of that check while every
-/// other assertion stays green.
-///
-/// A deploy repo always compiles a current source, so there is always something
-/// to declare. When the candidate was a single struct this was true by
-/// construction; a list has to say it.
-///
-/// Raised from `checkedCandidateSuites` — see there for why the guard sits at
-/// that one read rather than at each reader.
-///
-/// `releasedSuites` is read directly by the snapshot checks and by the frozen
-/// record check, and is untouched by this: a repo with no release is an
-/// ordinary state, and it is the CANDIDATE that the source anchor needs.
-error NoDeployCandidates();
-
-/// Thrown when a candidate's `artifactPath` is not `<path>:<Name>`.
-///
-/// `vm.getCode` resolves a BARE contract name to whichever same-named artifact
-/// it finds first, and answers rather than reverting when several match. So a
-/// bare name anchors the candidate against a contract that merely shares a
-/// name, silently, and the only check that catches a snapshot of the wrong
-/// contract is the one it defeats. Refused on the path rather than detected
-/// afterwards, because a resolved artifact carries nothing saying which of the
-/// same-named files it came from.
-///
-/// Raised from `checkedCandidateSuites`, for the reason `NoDeployCandidates`
-/// is: every candidate reader goes through that one read. `.sol:` and not any
-/// colon: forge reads `Name:0.8.25` as a name plus a compiler version, which
-/// qualifies nothing.
-/// @param index Position in the candidate list. The path may be shared by two
-/// candidates, or empty, so the position is what names the entry.
-/// @param artifactPath The refused path.
-error UnqualifiedCandidateArtifactPath(uint256 index, string artifactPath);
-
-/// Thrown when a candidate's recorded creation code is not the creation code
-/// this repo currently compiles. Hashes rather than the bytes themselves, which
-/// run to tens of kilobytes.
-/// @param suite The candidate's key.
-/// @param storedCreationCodeHash Hash of the creation code the candidate
-/// records.
-/// @param sourceCreationCodeHash Hash of the creation code the contract the
-/// candidate NAMES — its `artifactPath` — currently compiles to.
-error CandidateSourceMismatch(string suite, bytes32 storedCreationCodeHash, bytes32 sourceCreationCodeHash);
-
-/// Thrown when a candidate declares an `unanchorableReason` and its
-/// `artifactPath` resolves anyway. An artifact is the claim being false, and
-/// taking it at its word would make the anchor opt-out for any candidate.
-/// @param suite The candidate's key.
-/// @param artifactPath The artifact id that resolved.
-error CandidateSourceCompiles(string suite, string artifactPath);
 
 /// Thrown when the state snapshot taken around a local deploy could not be
 /// reverted. A local deploy plants code at the derived address, clears its
@@ -204,15 +148,9 @@ struct DeploySuite {
     string suite;
     /// The creation code this suite is a snapshot of. The only parameter.
     ///
-    /// A generated `CREATION_CODE` constant: a frozen one for a released
-    /// snapshot, the rolling one for a candidate. Frozen matters: a released
+    /// A frozen generated `CREATION_CODE` constant. Frozen matters: a released
     /// suite broadcasts the exact bytes its audit covered, whatever the current
     /// source now compiles to.
-    ///
-    /// Spelling `type(X).creationCode` here puts both operands of
-    /// `checkCandidatesAnchoredToSource` on the source side and leaves the one
-    /// check that catches a snapshot of the wrong contract comparing source to
-    /// itself, green.
     bytes creationCode;
     /// The deploy address recorded for this suite, on every network.
     address storedDeployedAddress;
@@ -226,15 +164,6 @@ struct DeploySuite {
     /// Declared rather than derived from the contract name. `src/concrete/`
     /// holds only the flattest repos; a repo that groups concretes into
     /// subdirectories has paths no naming convention recovers.
-    ///
-    /// For a candidate this is load-bearing: `checkCandidatesAnchoredToSource`
-    /// resolves it through `vm.getCode`, so a path that resolves to no artifact
-    /// fails at the anchor before the broadcast, and a path that is not
-    /// `<path>:<Name>` is refused before that — see
-    /// `UnqualifiedCandidateArtifactPath`. A candidate declaring an
-    /// `unanchorableReason` inverts the anchor: resolving to no artifact is the
-    /// declared state, and resolving to one refuses it. It is still held to
-    /// `<path>:<Name>`, which it spells against the file it WOULD have.
     string artifactPath;
     /// What this suite's own code or mechanism data reaches, each address with the runtime code that MUST be at it;
     /// local deploys and broadcast fork checks hold the transitive closure of these.
@@ -261,8 +190,6 @@ struct SnapshotFile {
 struct DeployDeclaration {
     /// Every FROZEN released suite, in any order, never regenerated nor anchored to current source.
     DeploySuite[] released;
-    /// The rolling candidates, one per contract this repo compiles; MUST NOT be empty (`NoDeployCandidates`).
-    DeployCandidate[] candidates;
     /// The mechanisms its suites deploy through, in any order, ids unique.
     DeployMechanismHandler[] mechanisms;
     /// Every network this repo deals with, as `[rpc_endpoints]` aliases: what a broadcast targets, what every
@@ -279,8 +206,6 @@ struct DeployDeclaration {
     string[] deployNetworks;
     /// Every deterministic deployment outside this repo that a suite may embed.
     ExternalDeployment[] externalDeployments;
-    /// The creation code of the contract an anchored candidate's key names, from its type.
-    function(string memory) internal view returns (bytes memory) sourceCreationCode;
     /// The metaboard every suite's `describedByMeta` is emitted on and checked against, on every network. Zero
     /// unless declared; a declaration with a suite carrying a described-by meta MUST name one.
     address metaBoard;
@@ -300,23 +225,6 @@ struct DescribedByMetaEmission {
 struct ExternalDeployment {
     address deployedAddress;
     bytes32 codeHash;
-}
-
-/// The rolling candidate: a snapshot that tracks current source rather than a
-/// frozen release, and that MUST equal what the contract it names currently
-/// compiles to.
-struct DeployCandidate {
-    /// The candidate's own recorded snapshot, checked exactly as any other
-    /// suite is, and anchored to what its `artifactPath` compiles to.
-    DeploySuite snapshot;
-    /// Why no compiler produces this candidate's source — a vendored third
-    /// party deployment, or a data contract assembled from generated tables.
-    /// Empty for an ordinary candidate.
-    ///
-    /// Prose rather than a flag because the justification is the point.
-    /// Nothing checks what it says, only that it is non-empty, and it is
-    /// refused wherever `artifactPath` resolves.
-    string unanchorableReason;
 }
 
 /// A deploy mechanism, one function per mechanism step. It handles exactly the suites and records declaring its `id`
@@ -401,27 +309,14 @@ abstract contract RainDeploySuitesBase {
         return LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks));
     }
 
-    /// The candidate a suite key names.
-    /// @param suite The suite key.
-    /// @return The snapshot of the candidate whose key is `suite`'s name half, freshly read from the declaration.
-    /// @return Whether there is one.
-    function candidateOf(DeployDeclaration memory d, string memory suite)
-        internal
-        pure
-        returns (DeploySuite memory, bool)
-    {
-        return LibRainDeployDeclaration.candidateOf(d, suite);
-    }
-
-    /// Adds to `suite` the networks among `chainIds` its candidate takes it to, the candidate being a copy of `suite`
-    /// when its key names none.
+    /// Adds to `suite` the networks among `chainIds` it declares and has no record on.
     /// @param suite The suite, mutated.
     /// @param chainIds The chain ids in play.
-    function addCandidateNetworks(DeployDeclaration memory d, DeploySuite memory suite, uint256[] memory chainIds)
+    function addDeclaredNetworks(DeployDeclaration memory d, DeploySuite memory suite, uint256[] memory chainIds)
         internal
         view
     {
-        LibRainDeployDeclaration.addCandidateNetworks(d, suite, chainIds);
+        LibRainDeployDeclaration.addDeclaredNetworks(d, suite, chainIds);
     }
 
     /// Refuses `MetaBoardUndeclared` when `suite` carries a described-by meta and `d.metaBoard` is zero.
@@ -604,10 +499,10 @@ abstract contract RainDeploySuitesBase {
     function addUnrecordedNetworks(
         DeployDeclaration memory d,
         DeploySuite memory suite,
-        DeploySuite memory candidate,
+        DeploySuite memory declared,
         uint256[] memory chainIds
     ) internal view {
-        LibRainDeployDeclaration.addUnrecordedNetworks(d, suite, candidate, chainIds);
+        LibRainDeployDeclaration.addUnrecordedNetworks(d, suite, declared, chainIds);
     }
 
     function addRecordedNetworks(DeployDeclaration memory d, DeploySuite memory suite) internal view {
@@ -688,7 +583,7 @@ abstract contract RainDeploySuitesBase {
 
     /// `checkNetworkFrozen` on each of `networks` among `onNetworks`' networks, with its recorded address there.
     /// @param frozen The release with its recorded networks.
-    /// @param onNetworks The release as it would be broadcast, with its candidate's unrecorded networks.
+    /// @param onNetworks The release as it would be broadcast, with its declared unrecorded networks.
     /// @param networks The networks to broadcast to.
     function checkNetworksFrozen(
         DeployDeclaration memory d,
@@ -713,95 +608,6 @@ abstract contract RainDeploySuitesBase {
         return LibRainDeployDeclaration.suiteKeyName(suite);
     }
 
-    /// The declared candidates, refusing an empty list and an `artifactPath`
-    /// that is not `<path>:<Name>`.
-    ///
-    /// The ONE place `NoDeployCandidates` and
-    /// `UnqualifiedCandidateArtifactPath` are raised. `allSuites` goes through it, and so does
-    /// `checkCandidatesAnchoredToSource` — which matters, because the source
-    /// anchor loops over the candidates and a loop over an empty list passes.
-    /// Guarding each reader separately would be two spellings of one rule, and
-    /// the reader that got the second spelling wrong is the one that silently
-    /// stops asserting.
-    function checkCandidates(DeployDeclaration memory d) internal pure {
-        LibRainDeployDeclaration.checkCandidates(d);
-    }
-
-    /// @return A copy of the checked `d.candidates`.
-    function checkedCandidateSuites(DeployDeclaration memory d) internal pure returns (DeployCandidate[] memory) {
-        checkCandidates(d);
-        return LibDeploySuiteCopy.copy(d.candidates);
-    }
-
-    /// EVERY candidate MUST record the creation code the contract it NAMES
-    /// currently compiles to.
-    ///
-    /// This is the ONLY check that catches a snapshot of the wrong contract.
-    /// Everything else a snapshot is asked is internal to the snapshot — the
-    /// recorded address is what the recorded creation code derives, the
-    /// recorded code hash is what it produces — and a consistent snapshot of
-    /// the wrong thing satisfies all of it, because the wrong contract's bytes
-    /// agree with each other perfectly.
-    ///
-    /// It lives on the DECLARATION rather than on the verification abstract
-    /// because the broadcast runs it too. `RainDeployBroadcast` deploys the
-    /// bytes a candidate records, and the only guard between it and the Zoltu
-    /// factory is `LibRainDeploy`'s recorded-address-against-recorded-creation-
-    /// code comparison — both sides of which come out of the same generated
-    /// file, so it proves that file is internally consistent and nothing more.
-    /// A source anchor reachable only from a test contract is an anchor the
-    /// irreversible action does not run: broadcasting is `workflow_dispatch` on
-    /// a ref with no required-green gate, so "CI is red on that ref" is a
-    /// signal a human may not have read, and CREATE2 at a zero salt puts the
-    /// wrong bytes at their own permanent address on every chain the dispatch
-    /// reached. One definition, both callers, no way to deploy past it.
-    ///
-    /// EVERY candidate, because a candidate the loop never reaches is a
-    /// contract whose snapshot nothing anywhere anchors — and a repo with
-    /// several contracts is exactly where a snapshot generated from the wrong
-    /// one comes from.
-    ///
-    /// Read through `checkedCandidateSuites` rather than `candidateSuites`: a
-    /// loop over an empty list passes, so a declaration with no candidate at
-    /// all would turn this into a green check that asserts nothing.
-    ///
-    /// Candidates alone. A released suite is MEANT to diverge from current
-    /// source — it records bytes that are already on chain — so anchoring one
-    /// to source asserts something false by design.
-    ///
-    /// `unanchorableReason` is not an exemption from the comparison but a
-    /// declaration that there is no second operand to make one with, refused
-    /// wherever `vm.getCode` can make one.
-    function checkCandidatesAnchoredToSource(DeployDeclaration memory d) internal view {
-        checkCandidates(d);
-        DeployCandidate[] memory candidates = d.candidates;
-        for (uint256 i = 0; i < candidates.length; i++) {
-            if (bytes(candidates[i].unanchorableReason).length != 0) {
-                // `vm.getCode` reverts rather than answering, so reading the
-                // artifact is the only way to ask whether there is one.
-                bool compiles = true;
-                try StdConstants.VM.getCode(candidates[i].snapshot.artifactPath) returns (bytes memory) {}
-                catch {
-                    compiles = false;
-                }
-                if (compiles) {
-                    revert CandidateSourceCompiles(candidates[i].snapshot.suite, candidates[i].snapshot.artifactPath);
-                }
-                // The next candidate, not the end of the loop.
-                continue;
-            }
-            bytes32 stored = keccak256(candidates[i].snapshot.creationCode);
-            // Direct, not through the `try` above, so a path that resolves to
-            // nothing and claims nothing fails as the cheatcode's own revert —
-            // which is a NO match only: a name matching several resolves to
-            // whichever comes first, which `checkedCandidateSuites` refuses.
-            bytes32 source = keccak256(StdConstants.VM.getCode(candidates[i].snapshot.artifactPath));
-            if (stored != source) {
-                revert CandidateSourceMismatch(candidates[i].snapshot.suite, stored, source);
-            }
-        }
-    }
-
     /// Refuses a key the registry cannot carry — see `InvalidDeploySuiteKey`.
     ///
     /// Held against the WHOLE key rather than against a name a released key is
@@ -814,22 +620,20 @@ abstract contract RainDeploySuitesBase {
         LibRainDeployDeclaration.checkSuiteKey(index, suite);
     }
 
-    /// Every suite this repo declares: the released ones followed by the
-    /// candidates. This is the verification set and the deploy registry, which
+    /// Every suite this repo declares: the released ones. This is the verification set and the deploy registry, which
     /// are the same set because they are the same declaration.
     ///
     /// Keys are checked here rather than anywhere more specific, so both sides
     /// pay for the check and neither can be handed a registry that is ambiguous
-    /// or that answers the absent-sentinel. One pass over the whole set, so a
-    /// candidate colliding with another candidate is caught by the same code
-    /// that catches a candidate colliding with a release, and a key the
+    /// or that answers the absent-sentinel. One pass over the whole set, so a key
+    /// colliding with another is caught there, and a key the
     /// alphabet refuses is refused wherever in the declaration it was spelled —
     /// there is no second rule to keep in step.
     ///
     /// Unique AND in the alphabet, because neither implies the other: a lone
     /// unreadable key collides with nothing, and two keys can be spelled
     /// perfectly and still be the same key.
-    /// @return A fresh array: the released suites themselves, each candidate snapshot copied.
+    /// @return A fresh array of the released suites themselves.
     function allSuites(DeployDeclaration memory d) internal pure returns (DeploySuite[] memory) {
         return LibRainDeployDeclaration.allSuites(d);
     }
@@ -849,12 +653,7 @@ abstract contract RainDeploySuitesBase {
         return names;
     }
 
-    /// The suite a key selects.
-    ///
-    /// Iterating the registry rather than branching on a hash: a repo adds a
-    /// suite by adding an array entry, and the set of valid keys the failure
-    /// reports follows from the same array rather than from a string somebody
-    /// remembered to update.
+    /// The declared suite a key selects, refusing `UnknownDeploymentSuite` for a key that is not declared.
     /// @param requested The key to select, from `DEPLOYMENT_SUITE`.
     /// @return A copy of the selected suite.
     function suiteByName(DeployDeclaration memory d, string memory requested)

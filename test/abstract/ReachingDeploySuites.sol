@@ -3,7 +3,6 @@
 pragma solidity ^0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -23,7 +22,6 @@ bytes constant MOCK_EXTERNAL_RUNTIME_CODE = hex"00c0ffee";
 
 enum DeclarationDefect {
     None,
-    ArtifactPathOfOtherSource,
     ZeroDependency,
     RepeatedDependency,
     AdjacentRepeatedDependency,
@@ -32,15 +30,13 @@ enum DeclarationDefect {
     OverDeclaredDependency,
     UnknownDependency,
     SiblingRuntimeCode,
-    ExternalRuntimeCode,
-    RuntimeCodeAtEip170,
-    RuntimeCodeOverEip170
+    ExternalRuntimeCode
 }
 
 /// @title ReachingDeploySuites
 /// @notice A declaration whose suites embed a sibling and an external deployment
-/// with a leading zero byte, with one `DeclarationDefect` applied to its
-/// candidates.
+/// with a leading zero byte, with one `DeclarationDefect` applied to
+/// `reachingDeclared()`.
 abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
     DeclarationDefect internal sDefect;
     string internal sWorkflow = "test/fixture-dispatch/dispatchable.yaml";
@@ -85,17 +81,15 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
         return suites;
     }
 
-    function reachingCandidates() internal view returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: leafSuite("mock-deployable"), unanchorableReason: ""});
-        candidates[1] = DeployCandidate({snapshot: reachingSuite("mock-reaching-deployable"), unanchorableReason: ""});
+    function reachingDeclared() internal view returns (DeploySuite[] memory) {
+        DeploySuite[] memory suites = new DeploySuite[](2);
+        suites[0] = leafSuite("mock-deployable");
+        suites[1] = reachingSuite("mock-reaching-deployable");
 
-        DeploySuite memory leaf = candidates[0].snapshot;
-        DeploySuite memory reaching = candidates[1].snapshot;
+        DeploySuite memory leaf = suites[0];
+        DeploySuite memory reaching = suites[1];
         DeclarationDefect defect = sDefect;
-        if (defect == DeclarationDefect.ArtifactPathOfOtherSource) {
-            reaching.artifactPath = leaf.artifactPath;
-        } else if (defect == DeclarationDefect.ZeroDependency) {
+        if (defect == DeclarationDefect.ZeroDependency) {
             leaf.dependencies = new DeployDependency[](1);
         } else if (defect == DeclarationDefect.RepeatedDependency) {
             DeployDependency[] memory deps = new DeployDependency[](3);
@@ -129,19 +123,8 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
             reaching.dependencies[0].runtimeCode = type(MockReachingDeployable).runtimeCode;
         } else if (defect == DeclarationDefect.ExternalRuntimeCode) {
             reaching.dependencies[1].runtimeCode = hex"00";
-        } else if (defect == DeclarationDefect.RuntimeCodeAtEip170) {
-            leaf.storedRuntimeCode = new bytes(0x6000);
-        } else if (defect == DeclarationDefect.RuntimeCodeOverEip170) {
-            leaf.storedRuntimeCode = new bytes(0x6001);
         }
-        return candidates;
-    }
-
-    function reachingSourceCreationCode(string memory suite) internal pure returns (bytes memory) {
-        bytes32 key = keccak256(bytes(suite));
-        if (key == keccak256("mock-deployable")) return type(MockDeployable).creationCode;
-        if (key == keccak256("mock-reaching-deployable")) return type(MockReachingDeployable).creationCode;
-        revert(string.concat("no source for suite: ", suite));
+        return suites;
     }
 
     function reachingExternalDeployments() internal pure returns (ExternalDeployment[] memory) {
@@ -152,10 +135,9 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
         return externals;
     }
 
-    /// Sets `d`'s source creation code, external deployments and dispatch workflow to this fixture's.
+    /// Sets `d`'s external deployments and dispatch workflow to this fixture's.
     /// @param d The declaration, mutated.
     function extendReaching(DeployDeclaration memory d) internal view {
-        d.sourceCreationCode = reachingSourceCreationCode;
         d.externalDeployments = reachingExternalDeployments();
         d.dispatchWorkflow = sWorkflow;
     }

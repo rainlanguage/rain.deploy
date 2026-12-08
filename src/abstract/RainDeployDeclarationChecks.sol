@@ -7,7 +7,6 @@ import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtros
 import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -28,10 +27,6 @@ error DispatchChoiceRepeated(string choice);
 
 /// @param suite A declared suite the dispatch workflow does not offer.
 error SuiteNotDispatchable(string suite);
-
-/// @param suite The candidate.
-/// @param artifactPath Its artifact path, which compiles to other code than its source.
-error CandidateArtifactNotSource(string suite, string artifactPath);
 
 /// @param suite The suite declaring the zero address as a dependency.
 error ZeroDependency(string suite);
@@ -56,18 +51,12 @@ error DependencyRuntimeCodeMismatch(
     string suite, address dependency, bytes32 declaredCodeHash, bytes32 expectedCodeHash
 );
 
-/// @param suite The candidate.
-/// @param length Its runtime code length.
-error RuntimeCodeExceedsEip170(string suite, uint256 length);
-
 /// @title RainDeployDeclarationChecks
 /// @notice Offline checks of the declaration fields only a dispatch, a verifier
-/// or a broadcast reads: suite keys against the dispatch workflow, candidate
-/// artifact paths against source, and dependency lists against the addresses
+/// or a broadcast reads: suite keys against the dispatch workflow
+/// and dependency lists against the addresses
 /// each suite's code embeds.
 abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
-    uint256 constant EIP170_MAX_RUNTIME_CODE_SIZE = 0x6000;
-
     /// @param line A line of YAML.
     /// @return Its count of leading spaces.
     function indentation(string memory line) internal pure returns (uint256) {
@@ -156,21 +145,6 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
             }
             if (!offered) {
                 revert SuiteNotDispatchable(suites[i].suite);
-            }
-        }
-    }
-
-    /// Every anchored candidate's artifact path MUST compile to the source its key names.
-    function checkCandidateArtifactPathsAreSource(DeployDeclaration memory d) internal view {
-        checkCandidates(d);
-        DeployCandidate[] memory candidates = d.candidates;
-        for (uint256 i = 0; i < candidates.length; i++) {
-            if (bytes(candidates[i].unanchorableReason).length != 0) {
-                continue;
-            }
-            DeploySuite memory suite = candidates[i].snapshot;
-            if (keccak256(vm.getCode(suite.artifactPath)) != keccak256(d.sourceCreationCode(suite.suite))) {
-                revert CandidateArtifactNotSource(suite.suite, suite.artifactPath);
             }
         }
     }
@@ -313,18 +287,6 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     function checkCodeHash(string memory suite, address dependency, bytes32 declared, bytes32 expected) internal pure {
         if (declared != expected) {
             revert DependencyRuntimeCodeMismatch(suite, dependency, declared, expected);
-        }
-    }
-
-    /// Every candidate's runtime code MUST fit EIP-170.
-    function checkCandidateRuntimeCodeFitsEip170(DeployDeclaration memory d) internal pure {
-        checkCandidates(d);
-        DeployCandidate[] memory candidates = d.candidates;
-        for (uint256 i = 0; i < candidates.length; i++) {
-            uint256 length = candidates[i].snapshot.storedRuntimeCode.length;
-            if (length > EIP170_MAX_RUNTIME_CODE_SIZE) {
-                revert RuntimeCodeExceedsEip170(candidates[i].snapshot.suite, length);
-            }
         }
     }
 

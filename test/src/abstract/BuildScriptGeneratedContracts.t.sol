@@ -4,82 +4,91 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
-    DeclaredCandidateNotGenerated,
     DuplicateConstantPrefix,
     DuplicateGeneratedContractName,
-    GeneratedCandidateNotDeclared,
     GeneratedContract,
     GeneratedContractNameNotArtifact,
-    GeneratedContractNotDeclared,
-    RetiredContract
+    GeneratedRuntimeCodeExceedsEip170,
+    GeneratedSourceCompiles,
+    RetiredContract,
+    UnqualifiedGeneratedArtifactPath
 } from "../../../src/abstract/BuildScript.sol";
-import {
-    DeployCandidate,
-    DeployDependency,
-    DeploySuite,
-    DuplicateDeploySuite,
-    NoDeployCandidates
-} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDependency, DeploySuite, DuplicateDeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployConfig} from "../../../src/lib/LibRainDeployConfig.sol";
 import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {GeneratedContractsBuildScriptHarness} from "../../concrete/GeneratedContractsBuildScriptHarness.sol";
+import {MockRuntimeAtEip170} from "../../concrete/MockRuntimeAtEip170.sol";
+import {MockRuntimeOverEip170} from "../../concrete/MockRuntimeOverEip170.sol";
 
 contract BuildScriptGeneratedContractsTest is Test {
     string constant ROOT = "test/generated-buildscript-generated-contracts";
 
-    /// A committed record holding `AddressRegistry` releases.
+    /// A committed record holding `AddressRegistry` releases 0_0_1 and 0_0_2.
     string constant ZOLTU_RECORD_ROOT = "test/fixture-zoltu-record";
 
-    /// Networks named, so the declaration adds the candidate as the test built it.
-    function suite(string memory key, string memory artifactPath) internal pure returns (DeploySuite memory) {
-        return DeploySuite({
-            networks: LibRainDeploy.supportedNetworks(),
-            describedByMeta: "",
+    /// Resolves to no artifact.
+    string constant UNRESOLVED_ARTIFACT = "src/Shared.sol:Shared";
+
+    function anchored(string memory key, string memory name) internal pure returns (GeneratedContract memory) {
+        return GeneratedContract({
+            contractName: name,
+            constantPrefix: "",
             suite: key,
-            creationCode: "",
-            storedDeployedAddress: address(0),
-            storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
-            artifactPath: artifactPath,
+            artifactPath: string.concat("test/concrete/", name, ".sol:", name),
             dependencies: new DeployDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData()
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            unanchorableReason: ""
         });
     }
 
-    function anchored(string memory key, string memory name) internal pure returns (DeployCandidate memory) {
-        return
-            DeployCandidate({snapshot: suite(key, string.concat("src/", name, ".sol:", name)), unanchorableReason: ""});
+    function unanchorable(string memory key, string memory name) internal pure returns (GeneratedContract memory) {
+        return GeneratedContract({
+            contractName: name,
+            constantPrefix: "",
+            suite: key,
+            artifactPath: UNRESOLVED_ARTIFACT,
+            dependencies: new DeployDependency[](0),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            unanchorableReason: "shared artifact"
+        });
     }
 
-    function unanchorable(string memory key) internal pure returns (DeployCandidate memory) {
-        return DeployCandidate({snapshot: suite(key, "src/Shared.sol:Shared"), unanchorableReason: "shared artifact"});
-    }
-
-    function generated(string memory name, string memory prefix, DeployCandidate memory candidate)
+    function prefixed(GeneratedContract memory generated, string memory prefix)
         internal
         pure
         returns (GeneratedContract memory)
     {
-        return GeneratedContract({contractName: name, constantPrefix: prefix, candidate: candidate});
+        generated.constantPrefix = prefix;
+        return generated;
+    }
+
+    function atPath(GeneratedContract memory generated, string memory artifactPath)
+        internal
+        pure
+        returns (GeneratedContract memory)
+    {
+        generated.artifactPath = artifactPath;
+        return generated;
     }
 
     function retired(string memory name) internal pure returns (RetiredContract memory) {
-        return RetiredContract({contractName: name, template: suite(string.concat("retired-", name), "src/R.sol:R")});
-    }
-
-    function one(DeployCandidate memory a) internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory list = new DeployCandidate[](1);
-        list[0] = a;
-        return list;
-    }
-
-    function two(DeployCandidate memory a, DeployCandidate memory b) internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory list = new DeployCandidate[](2);
-        list[0] = a;
-        list[1] = b;
-        return list;
+        return RetiredContract({
+            contractName: name,
+            template: DeploySuite({
+                networks: LibRainDeploy.supportedNetworks(),
+                describedByMeta: "",
+                suite: string.concat("retired-", name),
+                creationCode: "",
+                storedDeployedAddress: address(0),
+                storedBytecodeHash: bytes32(0),
+                storedRuntimeCode: "",
+                artifactPath: "src/R.sol:R",
+                dependencies: new DeployDependency[](0),
+                mechanismData: LibRainDeployZoltuMechanism.mechanismData()
+            })
+        });
     }
 
     function one(GeneratedContract memory a) internal pure returns (GeneratedContract[] memory) {
@@ -103,85 +112,140 @@ contract BuildScriptGeneratedContractsTest is Test {
         return new RetiredContract[](0);
     }
 
-    function harnessDeclaring(
-        DeployCandidate[] memory candidates,
+    function harnessGenerating(GeneratedContract[] memory generatedList, RetiredContract[] memory retiredList)
+        internal
+        returns (GeneratedContractsBuildScriptHarness)
+    {
+        return harnessGeneratingAt(ROOT, ROOT, generatedList, retiredList);
+    }
+
+    function harnessGeneratingAt(
+        string memory root,
+        string memory dir,
         GeneratedContract[] memory generatedList,
         RetiredContract[] memory retiredList
     ) internal returns (GeneratedContractsBuildScriptHarness) {
-        GeneratedContractsBuildScriptHarness harness = new GeneratedContractsBuildScriptHarness(ROOT, ROOT);
-        harness.declare(abi.encode(candidates), abi.encode(generatedList), abi.encode(retiredList));
+        GeneratedContractsBuildScriptHarness harness = new GeneratedContractsBuildScriptHarness(root, dir);
+        harness.declare(abi.encode(generatedList), abi.encode(retiredList));
         return harness;
     }
 
-    function testRefusesAGeneratedContractWhoseKeyNoCandidateDeclares() external {
-        GeneratedContractsBuildScriptHarness harness = harnessDeclaring(
-            one(anchored("a", "A")),
-            two(generated("A", "", anchored("a", "A")), generated("B", "", anchored("b", "B"))),
-            noRetired()
+    function freshDir(string memory dir) internal {
+        if (vm.exists(dir)) {
+            //forge-lint: disable-next-line(unsafe-cheatcode)
+            vm.removeDir(dir, true);
+        }
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.createDir(dir, true);
+    }
+
+    function testAcceptsAnAnchoredContractWhoseQualifiedArtifactResolves() external {
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(one(anchored("a", "MockDeployable")), noRetired());
+        string[] memory names = harness.externalSnapshotContractNames();
+        assertEq(names.length, 1);
+        assertEq(names[0], "MockDeployable");
+    }
+
+    function checkRefusesUnqualifiedPath(GeneratedContract memory generated, string memory path) internal {
+        GeneratedContractsBuildScriptHarness harness = harnessGenerating(one(atPath(generated, path)), noRetired());
+        vm.expectRevert(abi.encodeWithSelector(UnqualifiedGeneratedArtifactPath.selector, generated.contractName, path));
+        harness.externalSnapshotContractNames();
+    }
+
+    function testRefusesABareContractNameAsArtifactPath() external {
+        checkRefusesUnqualifiedPath(anchored("a", "MockDeployable"), "MockDeployable");
+    }
+
+    function testRefusesAnEmptyArtifactPath() external {
+        checkRefusesUnqualifiedPath(anchored("a", "MockDeployable"), "");
+    }
+
+    function testRefusesAnArtifactPathQualifiedByCompilerVersionNotSource() external {
+        checkRefusesUnqualifiedPath(anchored("a", "MockDeployableV2"), "MockDeployableV2:0.8.25");
+    }
+
+    function testRefusesAnUnqualifiedArtifactPathOnAnUnanchorableContract() external {
+        checkRefusesUnqualifiedPath(unanchorable("a", "Anything"), "Shared");
+    }
+
+    function testRefusesAnUnanchorableContractWhoseArtifactCompiles() external {
+        GeneratedContract memory generated =
+            atPath(unanchorable("a", "MockDeployable"), "test/concrete/MockDeployable.sol:MockDeployable");
+        GeneratedContractsBuildScriptHarness harness = harnessGenerating(one(generated), noRetired());
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                GeneratedSourceCompiles.selector, "MockDeployable", "test/concrete/MockDeployable.sol:MockDeployable"
+            )
         );
-        vm.expectRevert(abi.encodeWithSelector(GeneratedContractNotDeclared.selector, "B", "b"));
         harness.externalSnapshotContractNames();
     }
 
-    function testRefusesADeclaredCandidateNothingGenerates() external {
-        GeneratedContractsBuildScriptHarness harness = harnessDeclaring(
-            two(anchored("a", "A"), anchored("b", "B")), one(generated("A", "", anchored("a", "A"))), noRetired()
-        );
-        vm.expectRevert(abi.encodeWithSelector(DeclaredCandidateNotGenerated.selector, "b"));
-        harness.externalSnapshotContractNames();
-    }
-
-    function testRefusesAGeneratedCandidateOtherThanTheOneDeclaredUnderItsKey() external {
-        DeployCandidate memory declared = anchored("a", "A");
-        DeployCandidate memory other = anchored("a", "A");
-        other.snapshot.creationCode = hex"00";
+    function testAnUnanchorableContractMayBeGeneratedUnderAnyName() external {
         GeneratedContractsBuildScriptHarness harness =
-            harnessDeclaring(one(declared), one(generated("A", "", other)), noRetired());
-        vm.expectRevert(abi.encodeWithSelector(GeneratedCandidateNotDeclared.selector, "a"));
-        harness.externalSnapshotContractNames();
-    }
-
-    function testRefusesAnAnchoredCandidateGeneratedUnderAnotherContractsName() external {
-        GeneratedContractsBuildScriptHarness harness =
-            harnessDeclaring(one(anchored("a", "A")), one(generated("Other", "", anchored("a", "A"))), noRetired());
-        vm.expectRevert(abi.encodeWithSelector(GeneratedContractNameNotArtifact.selector, "Other", "src/A.sol:A"));
-        harness.externalSnapshotContractNames();
-    }
-
-    function testAnUnanchorableCandidateMayBeGeneratedUnderAnyName() external {
-        GeneratedContractsBuildScriptHarness harness =
-            harnessDeclaring(one(unanchorable("a")), one(generated("Anything", "", unanchorable("a"))), noRetired());
+            harnessGenerating(one(unanchorable("a", "Anything")), noRetired());
         string[] memory names = harness.externalSnapshotContractNames();
         assertEq(names.length, 1);
         assertEq(names[0], "Anything");
     }
 
-    function testRefusesTwoGeneratedContractsUnderOneKey() external {
-        GeneratedContractsBuildScriptHarness harness = harnessDeclaring(
-            one(unanchorable("a")),
-            two(generated("A", "", unanchorable("a")), generated("B", "", unanchorable("a"))),
-            noRetired()
+    function testRefusesAnAnchoredContractGeneratedUnderAnotherContractsName() external {
+        GeneratedContract memory generated =
+            atPath(anchored("a", "Other"), "test/concrete/MockDeployable.sol:MockDeployable");
+        GeneratedContractsBuildScriptHarness harness = harnessGenerating(one(generated), noRetired());
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                GeneratedContractNameNotArtifact.selector, "Other", "test/concrete/MockDeployable.sol:MockDeployable"
+            )
         );
+        harness.externalSnapshotContractNames();
+    }
+
+    function testRefusesAnAnchoredContractWhoseArtifactDoesNotResolve() external {
+        GeneratedContractsBuildScriptHarness harness = harnessGenerating(one(anchored("a", "Missing")), noRetired());
+        vm.expectRevert();
+        harness.externalSnapshotContractNames();
+    }
+
+    function testRefusesRuntimeCodeOneByteOverEip170() external {
+        uint256 length = type(MockRuntimeOverEip170).runtimeCode.length;
+        assertEq(length, 0x6001, "fixture is not one byte over the limit");
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(one(anchored("a", "MockRuntimeOverEip170")), noRetired());
+        vm.expectRevert(
+            abi.encodeWithSelector(GeneratedRuntimeCodeExceedsEip170.selector, "MockRuntimeOverEip170", 0x6001)
+        );
+        harness.externalSnapshotContractNames();
+    }
+
+    function testAcceptsRuntimeCodeExactlyAtEip170() external {
+        uint256 length = type(MockRuntimeAtEip170).runtimeCode.length;
+        assertEq(length, 0x6000, "fixture is not exactly at the limit");
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(one(anchored("a", "MockRuntimeAtEip170")), noRetired());
+        assertEq(harness.externalSnapshotContractNames().length, 1);
+    }
+
+    function testRefusesTwoGeneratedContractsUnderOneKey() external {
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(two(unanchorable("a", "A"), unanchorable("a", "B")), noRetired());
         vm.expectRevert(abi.encodeWithSelector(DuplicateDeploySuite.selector, "a"));
         harness.externalSnapshotContractNames();
     }
 
     function testRefusesTwoGeneratedContractsUnderOneName() external {
-        GeneratedContractsBuildScriptHarness harness = harnessDeclaring(
-            two(unanchorable("a"), unanchorable("b")),
-            two(generated("X", "", unanchorable("a")), generated("X", "", unanchorable("b"))),
-            noRetired()
-        );
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(two(unanchorable("a", "X"), unanchorable("b", "X")), noRetired());
         vm.expectRevert(abi.encodeWithSelector(DuplicateGeneratedContractName.selector, "X"));
         harness.externalSnapshotContractNames();
     }
 
     function testRefusesARetiredContractUnderAGeneratedContractsName() external {
         RetiredContract[] memory retiredList = new RetiredContract[](1);
-        retiredList[0] = retired("A");
+        retiredList[0] = retired("MockDeployable");
         GeneratedContractsBuildScriptHarness harness =
-            harnessDeclaring(one(anchored("a", "A")), one(generated("A", "", anchored("a", "A"))), retiredList);
-        vm.expectRevert(abi.encodeWithSelector(DuplicateGeneratedContractName.selector, "A"));
+            harnessGenerating(one(anchored("a", "MockDeployable")), retiredList);
+        vm.expectRevert(abi.encodeWithSelector(DuplicateGeneratedContractName.selector, "MockDeployable"));
         harness.externalSnapshotContractNames();
     }
 
@@ -190,15 +254,14 @@ contract BuildScriptGeneratedContractsTest is Test {
         retiredList[0] = retired("R");
         retiredList[1] = retired("R");
         GeneratedContractsBuildScriptHarness harness =
-            harnessDeclaring(one(anchored("a", "A")), one(generated("A", "", anchored("a", "A"))), retiredList);
+            harnessGenerating(one(anchored("a", "MockDeployable")), retiredList);
         vm.expectRevert(abi.encodeWithSelector(DuplicateGeneratedContractName.selector, "R"));
         harness.externalSnapshotContractNames();
     }
 
     function testRefusesTwoAliasLibsUnderOnePrefix() external {
-        GeneratedContractsBuildScriptHarness harness = harnessDeclaring(
-            two(anchored("a", "A"), anchored("b", "B")),
-            two(generated("A", "P", anchored("a", "A")), generated("B", "P", anchored("b", "B"))),
+        GeneratedContractsBuildScriptHarness harness = harnessGenerating(
+            two(prefixed(anchored("a", "MockDeployable"), "P"), prefixed(anchored("b", "MockDeployableV2"), "P")),
             noRetired()
         );
         vm.expectRevert(abi.encodeWithSelector(DuplicateConstantPrefix.selector, "P"));
@@ -206,102 +269,113 @@ contract BuildScriptGeneratedContractsTest is Test {
     }
 
     function testSeveralContractsMayHaveNoAliasLib() external {
-        GeneratedContractsBuildScriptHarness harness = harnessDeclaring(
-            two(anchored("a", "A"), anchored("b", "B")),
-            two(generated("A", "", anchored("a", "A")), generated("B", "", anchored("b", "B"))),
-            noRetired()
-        );
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(two(anchored("a", "MockDeployable"), anchored("b", "MockDeployableV2")), noRetired());
         assertEq(harness.externalSnapshotContractNames().length, 2);
     }
 
-    function testRunRefusesABadDeclaration() external {
-        GeneratedContractsBuildScriptHarness harness = harnessDeclaring(
-            two(anchored("a", "A"), anchored("b", "B")), one(generated("A", "", anchored("a", "A"))), noRetired()
-        );
-        vm.expectRevert(abi.encodeWithSelector(DeclaredCandidateNotGenerated.selector, "b"));
+    function testRunRefusesARefusedGeneratedContract() external {
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(two(unanchorable("a", "A"), unanchorable("a", "B")), noRetired());
+        vm.expectRevert(abi.encodeWithSelector(DuplicateDeploySuite.selector, "a"));
         harness.run();
     }
 
-    function testCutReleaseRefusesABadDeclaration() external {
-        GeneratedContractsBuildScriptHarness harness = harnessDeclaring(
-            two(anchored("a", "A"), anchored("b", "B")), one(generated("A", "", anchored("a", "A"))), noRetired()
-        );
-        vm.expectRevert(abi.encodeWithSelector(DeclaredCandidateNotGenerated.selector, "b"));
+    function testCutReleaseRefusesARefusedGeneratedContract() external {
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(two(unanchorable("a", "A"), unanchorable("a", "B")), noRetired());
+        vm.expectRevert(abi.encodeWithSelector(DuplicateDeploySuite.selector, "a"));
         harness.cutRelease();
     }
 
     function testSnapshotContractNamesAreTheGeneratedNamesInOrder() external {
-        GeneratedContractsBuildScriptHarness harness = harnessDeclaring(
-            two(anchored("b", "B"), anchored("a", "A")),
-            two(generated("A", "", anchored("a", "A")), generated("B", "", anchored("b", "B"))),
-            noRetired()
-        );
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(two(anchored("b", "MockDeployableV2"), anchored("a", "MockDeployable")), noRetired());
         string[] memory names = harness.externalSnapshotContractNames();
         assertEq(names.length, 2);
-        assertEq(names[0], "A");
-        assertEq(names[1], "B");
+        assertEq(names[0], "MockDeployableV2");
+        assertEq(names[1], "MockDeployable");
     }
 
-    /// The alias lib is written for a prefixed contract only, and the
-    /// aggregate lists the retired contracts before the generated ones.
-    function testRegenerateLibsWritesAliasLibsForPrefixesAndAggregatesRetiredFirst() external {
-        string memory dir = "fixture-lib/buildscript-generated-contracts-libs";
-        if (vm.exists(dir)) {
-            //forge-lint: disable-next-line(unsafe-cheatcode)
-            vm.removeDir(dir, true);
-        }
+    /// An unreleased contract has nothing to alias, whatever its prefix.
+    function testRegenerateLibsWritesNoAliasLibForAnUnreleasedContract() external {
+        string memory dir = "fixture-lib/buildscript-generated-contracts-unreleased-alias";
+        freshDir(dir);
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGeneratingAt(ROOT, dir, one(prefixed(anchored("a", "MockDeployable"), "MOCK")), noRetired());
+        harness.externalRegenerateLibs();
+
+        bool aliasExists = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibMockDeployableDeploy"));
+        bool released = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibMockDeployableReleased"));
         //forge-lint: disable-next-line(unsafe-cheatcode)
-        vm.createDir(dir, true);
-        RetiredContract[] memory retiredList = new RetiredContract[](1);
-        retiredList[0] = retired("R");
-        GeneratedContractsBuildScriptHarness harness = new GeneratedContractsBuildScriptHarness(ROOT, dir);
-        harness.declare(
-            abi.encode(two(anchored("a", "A"), anchored("b", "B"))),
-            abi.encode(two(generated("A", "A_PREFIX", anchored("a", "A")), generated("B", "", anchored("b", "B")))),
-            abi.encode(retiredList)
+        vm.removeDir(dir, true);
+
+        assertFalse(aliasExists);
+        assertTrue(released);
+    }
+
+    /// A released contract's alias lib points at its newest frozen release.
+    function testRegenerateLibsWritesTheAliasLibOfAReleasedContractFromItsNewestRelease() external {
+        string memory dir = "fixture-lib/buildscript-generated-contracts-released-alias";
+        freshDir(dir);
+        GeneratedContractsBuildScriptHarness harness = harnessGeneratingAt(
+            ZOLTU_RECORD_ROOT,
+            dir,
+            one(prefixed(unanchorable("address-registry", "AddressRegistry"), "ADDRESS_REGISTRY")),
+            noRetired()
         );
         harness.externalRegenerateLibs();
 
-        bool aliasA = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibADeploy"));
-        bool aliasB = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibBDeploy"));
+        string memory aliasPath = LibRainDeploySnapshot.pathForLib(dir, "LibAddressRegistryDeploy");
+        bool aliasExists = vm.exists(aliasPath);
+        string memory aliasLib = aliasExists ? vm.readFile(aliasPath) : "";
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(dir, true);
+
+        assertTrue(aliasExists);
+        assertTrue(vm.contains(aliasLib, "/0_0_2/AddressRegistry.sol\""));
+        assertTrue(vm.contains(aliasLib, "ADDRESS_REGISTRY_ADDR"));
+    }
+
+    /// What `run()` declares and what `regenerateLibs` writes are the same
+    /// files, so an unreleased contract's alias lib is not declared.
+    function testGeneratedPathsDeclareNoAliasLibForAnUnreleasedContract() external {
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGenerating(one(prefixed(anchored("a", "MockDeployable"), "MOCK")), noRetired());
+        string[] memory paths = harness.externalGeneratedPaths();
+        string memory aliasPath = LibRainDeploySnapshot.pathForLib(ROOT, "LibMockDeployableDeploy");
+        for (uint256 i = 0; i < paths.length; i++) {
+            assertNotEq(paths[i], aliasPath);
+        }
+    }
+
+    /// The aggregate lists the retired contracts before the generated ones.
+    function testRegenerateLibsAggregatesRetiredBeforeGenerated() external {
+        string memory dir = "fixture-lib/buildscript-generated-contracts-libs";
+        freshDir(dir);
+        RetiredContract[] memory retiredList = new RetiredContract[](1);
+        retiredList[0] = retired("R");
+        GeneratedContractsBuildScriptHarness harness = harnessGeneratingAt(
+            ROOT, dir, two(anchored("a", "MockDeployable"), anchored("b", "MockDeployableV2")), retiredList
+        );
+        harness.externalRegenerateLibs();
+
         bool releasedR = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibRReleased"));
         string memory aggregate =
             vm.readFile(LibRainDeploySnapshot.pathForLib(dir, LibRainDeploySnapshot.RELEASED_SUITES_LIBRARY));
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(dir, true);
 
-        assertTrue(aliasA);
-        assertFalse(aliasB);
         assertTrue(releasedR);
         assertTrue(vm.contains(aggregate, "new DeploySuite[][](3)"));
         assertTrue(vm.contains(aggregate, "released[0] = LibRReleased.releasedSuites();"));
-        assertTrue(vm.contains(aggregate, "released[1] = LibAReleased.releasedSuites();"));
-        assertTrue(vm.contains(aggregate, "released[2] = LibBReleased.releasedSuites();"));
-    }
-
-    function testRefusesADeclarationWithNoCandidates() external {
-        GeneratedContractsBuildScriptHarness harness =
-            harnessDeclaring(new DeployCandidate[](0), new GeneratedContract[](0), noRetired());
-        vm.expectRevert(abi.encodeWithSelector(NoDeployCandidates.selector));
-        harness.externalSnapshotContractNames();
-    }
-
-    function testDeclaredCandidateOfAnUndeclaredKeyIsRefusedUnderThatKey() external {
-        GeneratedContractsBuildScriptHarness harness =
-            harnessDeclaring(one(anchored("a", "A")), new GeneratedContract[](0), noRetired());
-        DeployCandidate memory undeclared = harness.externalDeclaredCandidate("b");
-        harness.declare(
-            abi.encode(one(anchored("a", "A"))),
-            abi.encode(two(generated("A", "", anchored("a", "A")), generated("B", "", undeclared))),
-            abi.encode(noRetired())
-        );
-        vm.expectRevert(abi.encodeWithSelector(GeneratedContractNotDeclared.selector, "B", "b"));
-        harness.externalSnapshotContractNames();
+        assertTrue(vm.contains(aggregate, "released[1] = LibMockDeployableReleased.releasedSuites();"));
+        assertTrue(vm.contains(aggregate, "released[2] = LibMockDeployableV2Released.releasedSuites();"));
     }
 
     function testGeneratedPathsEndWithTheRepoOwnPaths() external {
         GeneratedContractsBuildScriptHarness harness =
-            harnessDeclaring(one(anchored("a", "A")), one(generated("A", "", anchored("a", "A"))), noRetired());
+            harnessGenerating(one(anchored("a", "MockDeployable")), noRetired());
         string[] memory own = new string[](2);
         own[0] = "src/lib/LibOwnOne.sol";
         own[1] = "src/lib/LibOwnTwo.sol";
@@ -317,21 +391,12 @@ contract BuildScriptGeneratedContractsTest is Test {
 
     function testRegenerateLibsWritesEachRetiredLibFromItsOwnTemplate() external {
         string memory dir = "fixture-lib/buildscript-generated-contracts-retired-templates";
-        if (vm.exists(dir)) {
-            //forge-lint: disable-next-line(unsafe-cheatcode)
-            vm.removeDir(dir, true);
-        }
-        //forge-lint: disable-next-line(unsafe-cheatcode)
-        vm.createDir(dir, true);
+        freshDir(dir);
         RetiredContract[] memory retiredList = new RetiredContract[](2);
         retiredList[0] = retired("Other");
         retiredList[1] = retired("AddressRegistry");
-        GeneratedContractsBuildScriptHarness harness = new GeneratedContractsBuildScriptHarness(ZOLTU_RECORD_ROOT, dir);
-        harness.declare(
-            abi.encode(one(anchored("a", "A"))),
-            abi.encode(one(generated("A", "", anchored("a", "A")))),
-            abi.encode(retiredList)
-        );
+        GeneratedContractsBuildScriptHarness harness =
+            harnessGeneratingAt(ZOLTU_RECORD_ROOT, dir, one(anchored("a", "MockDeployable")), retiredList);
         harness.externalRegenerateLibs();
 
         string memory released = vm.readFile(LibRainDeploySnapshot.pathForLib(dir, "LibAddressRegistryReleased"));

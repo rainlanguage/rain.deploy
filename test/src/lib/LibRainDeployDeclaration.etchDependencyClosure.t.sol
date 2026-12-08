@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DependencyRuntimeCodeMismatch,
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -59,8 +58,8 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         return dependentSuite("other", EXTERNAL, type(MockBoundOwner).runtimeCode);
     }
 
-    /// Release `released`, candidates `a` and `b`, and `EXTERNAL` as the one foreign deployment.
-    function declarationOf(DeploySuite memory released, DeploySuite memory a, DeploySuite memory b)
+    /// Releases `first`, `a` and `b`, and `EXTERNAL` as the one foreign deployment.
+    function declarationOf(DeploySuite memory first, DeploySuite memory a, DeploySuite memory b)
         internal
         pure
         returns (DeployDeclaration memory)
@@ -70,11 +69,10 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] =
             ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(type(MockBoundOwner).runtimeCode)});
-        d.released = new DeploySuite[](1);
-        d.released[0] = released;
-        d.candidates = new DeployCandidate[](2);
-        d.candidates[0] = DeployCandidate({snapshot: a, unanchorableReason: ""});
-        d.candidates[1] = DeployCandidate({snapshot: b, unanchorableReason: ""});
+        d.released = new DeploySuite[](3);
+        d.released[0] = first;
+        d.released[1] = a;
+        d.released[2] = b;
         return d;
     }
 

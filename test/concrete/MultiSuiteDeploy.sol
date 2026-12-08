@@ -4,7 +4,6 @@ pragma solidity =0.8.25;
 
 import {RainDeployBroadcast} from "../../src/abstract/RainDeployBroadcast.sol";
 import {
-    DeployCandidate,
     DeployDependency,
     DeployDeclaration,
     DeploySuite,
@@ -26,11 +25,11 @@ import {MockDeployableV2} from "./MockDeployableV2.sol";
 /// NOT name is a second contract, at its own permanent `CREATE2` address, that
 /// a run reaching it would deploy to every network the dispatch targets.
 ///
-/// Both candidates are anchored to their own source and record pins their own
+/// Both suites are anchored to their own source and record pins their own
 /// creation code derives, so nothing about either is stale: the difference a
 /// run can show is which of them it deployed, and nothing else.
 ///
-/// One network, and the selected suite is keyed `second-address-candidate` for
+/// One network, and the selected suite is keyed release `0_0_2` of `second-address` for
 /// the reason `StalePinDeploy` gives.
 contract MultiSuiteDeploy is RainDeployBroadcast {
     function declaration() internal view override returns (DeployDeclaration memory) {
@@ -41,7 +40,7 @@ contract MultiSuiteDeploy is RainDeployBroadcast {
         LibRainDeployDeclaration.setNetworks(d, networks);
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.addReleased(d, declaredReleased());
-        LibRainDeployDeclaration.addCandidates(d, declaredCandidates());
+        LibRainDeployDeclaration.addReleased(d, moreReleased());
         return d;
     }
 
@@ -50,38 +49,32 @@ contract MultiSuiteDeploy is RainDeployBroadcast {
         return suites;
     }
 
-    function declaredCandidates() internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({
-            snapshot: DeploySuite({
-                networks: new string[](0),
-                suite: "second-address-candidate",
-                creationCode: type(MockDeployableV2).creationCode,
-                storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode),
-                storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
-                storedRuntimeCode: type(MockDeployableV2).runtimeCode,
-                artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
-                dependencies: new DeployDependency[](0),
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-                describedByMeta: ""
-            }),
-            unanchorableReason: ""
+    function moreReleased() internal pure returns (DeploySuite[] memory) {
+        DeploySuite[] memory more = new DeploySuite[](2);
+        more[0] = DeploySuite({
+            networks: new string[](0),
+            suite: "second-address@0_0_2",
+            creationCode: type(MockDeployableV2).creationCode,
+            storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode),
+            storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
+            storedRuntimeCode: type(MockDeployableV2).runtimeCode,
+            artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
+            dependencies: new DeployDependency[](0),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            describedByMeta: ""
         });
-        candidates[1] = DeployCandidate({
-            snapshot: DeploySuite({
-                networks: new string[](0),
-                suite: "unselected-candidate",
-                creationCode: type(MockDeployable).creationCode,
-                storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode),
-                storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
-                storedRuntimeCode: type(MockDeployable).runtimeCode,
-                artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-                dependencies: new DeployDependency[](0),
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-                describedByMeta: ""
-            }),
-            unanchorableReason: ""
+        more[1] = DeploySuite({
+            networks: new string[](0),
+            suite: "unselected@0_0_1",
+            creationCode: type(MockDeployable).creationCode,
+            storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode),
+            storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
+            storedRuntimeCode: type(MockDeployable).runtimeCode,
+            artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
+            dependencies: new DeployDependency[](0),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            describedByMeta: ""
         });
-        return candidates;
+        return more;
     }
 }

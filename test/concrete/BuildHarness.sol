@@ -47,6 +47,10 @@ contract BuildHarness is Build {
         regenerateLibs(d, checkedGeneratedContracts(d));
     }
 
+    function externalRecordRoot() external view returns (string memory) {
+        return recordRoot();
+    }
+
     function externalGeneratedContracts() external view returns (GeneratedContract[] memory) {
         return checkedGeneratedContracts(declaration());
     }
@@ -65,7 +69,7 @@ contract BuildHarness is Build {
     }
 
     /// The rolling snapshot name of every parameterised contract, which the
-    /// regeneration writes beside the candidates' and a release does not
+    /// regeneration writes beside the build output and a release does not
     /// freeze.
     /// @return The parameterised contract names.
     function externalParameterisedContractNames() external pure returns (string[] memory) {

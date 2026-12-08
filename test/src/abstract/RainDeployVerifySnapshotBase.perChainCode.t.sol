@@ -3,7 +3,6 @@
 pragma solidity =0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeploySuite,
     DeployStepAddressMismatch,
@@ -32,9 +31,9 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibMockCreate2Mechanism.extend(d);
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({snapshot: perChainCodeSuite(perChainCodeChainIds()), unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+        DeploySuite[] memory suites = new DeploySuite[](1);
+        suites[0] = perChainCodeSuite(perChainCodeChainIds());
+        LibRainDeployDeclaration.addReleased(d, suites);
         return d;
     }
 
@@ -134,7 +133,7 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         this.externalCheckInternallyConsistent(perChainSuite());
     }
 
-    /// The declaration's candidate passes the group's own test.
+    /// The declaration's suite passes the group's own test.
     function testDeclaredPerChainCodeSuiteIsInternallyConsistent() external {
         this.testSnapshotInternallyConsistent();
     }

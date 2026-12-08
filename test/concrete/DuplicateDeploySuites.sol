@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {
-    DeployCandidate,
     DeployDependency,
     DeployDeclaration,
     DeploySuite,
@@ -21,7 +20,7 @@ import {
 } from "../../src/generated/candidate/ConfigRegistry.sol";
 
 /// @title DuplicateDeploySuites
-/// A declaration whose released suite and candidate share a key — the one thing
+/// A declaration whose two released suites share a key — the one thing
 /// a registry must refuse, because the key is what selects what gets broadcast.
 contract DuplicateDeploySuites is ExternalDeploySuites {
     function declaration() internal view override returns (DeployDeclaration memory) {
@@ -29,7 +28,7 @@ contract DuplicateDeploySuites is ExternalDeploySuites {
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.addReleased(d, declaredReleased());
-        LibRainDeployDeclaration.addCandidates(d, declaredCandidates());
+        LibRainDeployDeclaration.addReleased(d, moreReleased());
         return d;
     }
 
@@ -56,9 +55,9 @@ contract DuplicateDeploySuites is ExternalDeploySuites {
         return suites;
     }
 
-    function declaredCandidates() internal pure returns (DeployCandidate[] memory) {
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({snapshot: collidingSuite(), unanchorableReason: ""});
-        return candidates;
+    function moreReleased() internal pure returns (DeploySuite[] memory) {
+        DeploySuite[] memory more = new DeploySuite[](1);
+        more[0] = collidingSuite();
+        return more;
     }
 }

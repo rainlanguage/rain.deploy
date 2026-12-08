@@ -5,26 +5,20 @@ pragma solidity =0.8.25;
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {BuildScript, GeneratedContract} from "../../src/abstract/BuildScript.sol";
-import {
-    DeployCandidate,
-    DeployDeclaration,
-    DeployDependency,
-    DeploySuite
-} from "../../src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
+import {DeployDeclaration, DeployDependency} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployConfig} from "../../src/lib/LibRainDeployConfig.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
 import {MockDeployable} from "./MockDeployable.sol";
 import {MockDeployableV2} from "./MockDeployableV2.sol";
 
-/// @dev The contract the harness's one candidate snapshots.
+/// @dev The contract the harness generates.
 string constant BUILD_SCRIPT_HARNESS_CONTRACT = "MockDeployableV2";
 
-/// @dev The harness's one candidate's key.
-string constant BUILD_SCRIPT_HARNESS_SUITE = "harness-candidate";
+/// @dev The suite key the harness's generated contract is released under.
+string constant BUILD_SCRIPT_HARNESS_SUITE = "harness";
 
 /// @title BuildScriptHarness
-/// @notice A `BuildScript` over a fixture record root with one candidate, so
+/// @notice A `BuildScript` over a fixture record root generating one contract, so
 /// `run()` and `cutRelease()` can be called and what each one wrote read back.
 /// Its libs go under `fixture-lib/`, which nothing compiles; the test that runs
 /// it creates and removes that directory.
@@ -73,38 +67,20 @@ contract BuildScriptHarness is BuildScript {
             LibRainDeployDeclaration.setNetworks(d, sNetworks);
         }
         LibRainDeployZoltuMechanism.extend(d);
-        DeployCandidate[] memory candidates = new DeployCandidate[](1);
-        candidates[0] = DeployCandidate({
-            snapshot: DeploySuite({
-                networks: new string[](0),
-                describedByMeta: "",
-                suite: BUILD_SCRIPT_HARNESS_SUITE,
-                creationCode: type(MockDeployableV2).creationCode,
-                storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode),
-                storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
-                storedRuntimeCode: type(MockDeployableV2).runtimeCode,
-                artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
-                dependencies: new DeployDependency[](0),
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData()
-            }),
-            unanchorableReason: ""
-        });
-        LibRainDeployDeclaration.addCandidates(d, candidates);
         return d;
     }
 
     /// @inheritdoc BuildScript
-    function generatedContracts(DeployDeclaration memory d)
-        internal
-        pure
-        override
-        returns (GeneratedContract[] memory)
-    {
+    function generatedContracts(DeployDeclaration memory) internal pure override returns (GeneratedContract[] memory) {
         GeneratedContract[] memory generated = new GeneratedContract[](1);
         generated[0] = GeneratedContract({
             contractName: BUILD_SCRIPT_HARNESS_CONTRACT,
             constantPrefix: "",
-            candidate: declaredCandidate(d, BUILD_SCRIPT_HARNESS_SUITE)
+            suite: BUILD_SCRIPT_HARNESS_SUITE,
+            artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
+            dependencies: new DeployDependency[](0),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            unanchorableReason: ""
         });
         return generated;
     }
@@ -220,7 +196,7 @@ contract BuildScriptHarness is BuildScript {
         );
     }
 
-    /// Where `regenerateLibs` writes the candidate's released-suites lib.
+    /// Where `regenerateLibs` writes the generated contract's released-suites lib.
     /// @return The released lib path.
     function releasedLibPath() external view returns (string memory) {
         return LibRainDeploySnapshot.pathForLib(

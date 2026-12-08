@@ -3,7 +3,6 @@
 pragma solidity ^0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -24,10 +23,10 @@ import {MockDeployableV2} from "../concrete/MockDeployableV2.sol";
 bytes32 constant TWO_MECHANISM_SALT = keccak256("rain.deploy.mock.salt");
 
 /// @title TwoMechanismDeploySuites
-/// @notice Candidates over two non-Zoltu mechanisms: a per-network `LibMockCreate2Mechanism` candidate on Arbitrum
-/// One and Polygon, and a `LibMockSaltMechanism` candidate.
+/// @notice Suites over two non-Zoltu mechanisms: a per-network `LibMockCreate2Mechanism` suite on Arbitrum
+/// One and Polygon, and a `LibMockSaltMechanism` suite.
 abstract contract TwoMechanismDeploySuites is RainDeploySuitesBase {
-    function create2Candidate() internal pure returns (DeploySuite memory) {
+    function create2Suite() internal pure returns (DeploySuite memory) {
         MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](2);
         networks[0] = LibMockCreate2Mechanism.network(
             MOCK_CREATE2_FACTORY, MOCK_CREATE2_SALT, type(MockDeployable).creationCode, 42161, abi.encode(42161)
@@ -57,7 +56,7 @@ abstract contract TwoMechanismDeploySuites is RainDeploySuitesBase {
         });
     }
 
-    function saltCandidate() internal pure returns (DeploySuite memory) {
+    function saltSuite() internal pure returns (DeploySuite memory) {
         return DeploySuite({
             networks: new string[](0),
             suite: "mock-salt",
@@ -74,12 +73,12 @@ abstract contract TwoMechanismDeploySuites is RainDeploySuitesBase {
         });
     }
 
-    /// Adds `create2Candidate()` and `saltCandidate()` to `d`.
+    /// Adds `create2Suite()` and `saltSuite()` to `d`.
     /// @param d The declaration, mutated.
-    function addTwoMechanismCandidates(DeployDeclaration memory d) internal pure {
-        DeployCandidate[] memory candidates = new DeployCandidate[](2);
-        candidates[0] = DeployCandidate({snapshot: create2Candidate(), unanchorableReason: ""});
-        candidates[1] = DeployCandidate({snapshot: saltCandidate(), unanchorableReason: ""});
-        LibRainDeployDeclaration.addCandidates(d, candidates);
+    function addTwoMechanismSuites(DeployDeclaration memory d) internal view {
+        DeploySuite[] memory released = new DeploySuite[](2);
+        released[0] = create2Suite();
+        released[1] = saltSuite();
+        LibRainDeployDeclaration.addReleased(d, released);
     }
 }

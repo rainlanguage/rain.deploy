@@ -3,7 +3,6 @@
 pragma solidity =0.8.25;
 
 import {
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -41,21 +40,16 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
         return string(abi.encodePacked("s", bytes1(uint8(0x61 + i / 26)), bytes1(uint8(0x61 + i % 26))));
     }
 
-    /// `released` then `candidates` Zoltu suites on Arbitrum One, each with `size` bytes of code past its index and
-    /// depending on the external, or with `chained` on the suite before it where there is one.
-    function synthetic(uint256 released, uint256 candidates, uint256 size, bool chained)
-        internal
-        pure
-        returns (DeployDeclaration memory)
-    {
+    /// `count` Zoltu suites on Arbitrum One, each with `size` bytes of code past its index and depending on the
+    /// external, or with `chained` on the suite before it where there is one.
+    function synthetic(uint256 count, uint256 size, bool chained) internal pure returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployZoltuMechanism.extend(d);
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(EXTERNAL_CODE)});
-        d.released = new DeploySuite[](released);
-        d.candidates = new DeployCandidate[](candidates);
+        d.released = new DeploySuite[](count);
         DeployDependency memory previous = DeployDependency({deployedAddress: EXTERNAL, runtimeCode: EXTERNAL_CODE});
-        for (uint256 i = 0; i < released + candidates; i++) {
+        for (uint256 i = 0; i < count; i++) {
             bytes memory data = bytes.concat(abi.encode(i), new bytes(size));
             DeploySuite memory suite = LibBeaconTest.zoltuSuite(
                 key(i), dataContract(data), bytes.concat(hex"00", data), "test/synthetic.sol:Synthetic"
@@ -69,11 +63,7 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
                     deployedAddress: suite.storedDeployedAddress, runtimeCode: suite.storedRuntimeCode
                 });
             }
-            if (i < released) {
-                d.released[i] = suite;
-            } else {
-                d.candidates[i - released] = DeployCandidate({snapshot: suite, unanchorableReason: ""});
-            }
+            d.released[i] = suite;
         }
         return d;
     }
@@ -86,9 +76,9 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
         return pointer;
     }
 
-    /// The memory `testSnapshotInternallyConsistent`'s loop allocates over `count` candidates of `size` bytes of code.
+    /// The memory `testSnapshotInternallyConsistent`'s loop allocates over `count` suites of `size` bytes of code.
     function perSuiteCheckMemory(uint256 count, uint256 size) internal returns (uint256) {
-        DeployDeclaration memory d = synthetic(0, count, size, false);
+        DeployDeclaration memory d = synthetic(count, size, false);
         DeploySuite[] memory suites = allSuites(d);
         uint256 start = freeMemoryPointer();
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
@@ -107,15 +97,14 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
     }
 
     function testPerSuiteCheckLeavesTheDeclaredSuitesUnchanged() external {
-        DeployDeclaration memory d = synthetic(1, 2, 0, true);
-        bytes memory declared = abi.encode(d.released, d.candidates);
+        DeployDeclaration memory d = synthetic(3, 0, true);
+        bytes memory declared = abi.encode(d.released);
 
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
-        checkInternallyConsistent(d, index, d.released[0]);
-        for (uint256 i = 0; i < d.candidates.length; i++) {
-            checkInternallyConsistent(d, index, d.candidates[i].snapshot);
+        for (uint256 i = 0; i < d.released.length; i++) {
+            checkInternallyConsistent(d, index, d.released[i]);
         }
 
-        assertEq(abi.encode(d.released, d.candidates), declared);
+        assertEq(abi.encode(d.released), declared);
     }
 }

@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {GeneratedContract, RetiredContract} from "../../src/abstract/BuildScript.sol";
+import {DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
 import {BuildHarness, BuildHarnessWouldWriteTheCommittedLibs} from "../concrete/BuildHarness.sol";
@@ -23,6 +24,23 @@ contract BuildTest is Test {
 
     function setUp() external {
         sBuild = new BuildHarness("");
+    }
+
+    /// The suite a generated contract's released entries are emitted with: its
+    /// build-time key, artifact path, dependencies and mechanism data.
+    function template(GeneratedContract memory generated) internal pure returns (DeploySuite memory) {
+        return DeploySuite({
+            suite: generated.suite,
+            creationCode: "",
+            storedDeployedAddress: address(0),
+            storedBytecodeHash: bytes32(0),
+            storedRuntimeCode: "",
+            artifactPath: generated.artifactPath,
+            dependencies: generated.dependencies,
+            mechanismData: generated.mechanismData,
+            networks: new string[](0),
+            describedByMeta: ""
+        });
     }
 
     /// PROPERTY: EVERY generated contract's committed alias lib is byte-exactly
@@ -49,7 +67,9 @@ contract BuildTest is Test {
                     LibCodeGen.filePrefix(),
                     "\n",
                     LibRainDeploySnapshot.aliasImportBlock(
-                        generated[i].contractName, generated[i].constantPrefix, LibRainDeploySnapshot.CANDIDATE
+                        generated[i].contractName,
+                        generated[i].constantPrefix,
+                        LibRainDeploySnapshot.aliasDir(vm, sBuild.externalRecordRoot(), generated[i].contractName)
                     ),
                     LibRainDeploySnapshot.aliasLibraryBlock(
                         generated[i].contractName, generated[i].constantPrefix, libraryName
@@ -91,7 +111,7 @@ contract BuildTest is Test {
                     "\n",
                     sBuild.externalReleasedImportBlock(paths),
                     sBuild.externalReleasedLibraryBlock(
-                        libraryName, generated[i].contractName, paths, generated[i].candidate.snapshot
+                        libraryName, generated[i].contractName, paths, template(generated[i])
                     )
                 ),
                 string.concat("committed released lib is not what the generator emits: ", generated[i].contractName)

@@ -3,8 +3,6 @@
 pragma solidity =0.8.25;
 
 import {
-    CandidateSourceMismatch,
-    DeployCandidate,
     DeployDeclaration,
     DeployDependency,
     DeployStepAddressMismatch,
@@ -31,9 +29,6 @@ import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {ExampleDeploySuites} from "../../abstract/ExampleDeploySuites.sol";
-import {MockDeployable} from "../../concrete/MockDeployable.sol";
-import {MockDeployableV2} from "../../concrete/MockDeployableV2.sol";
-import {SourceMismatchDeploy} from "../../concrete/SourceMismatchDeploy.sol";
 import {LibForeignLineBreaks} from "../../lib/LibForeignLineBreaks.sol";
 import {
     BYTECODE_HASH as CONFIG_REGISTRY_BYTECODE_HASH,
@@ -57,10 +52,8 @@ import {
 /// @title RainDeployVerifySnapshotBaseTest
 /// @notice `RainDeployVerifySnapshotBase` inherited by a exemplar repo, so the
 /// inherited tests themselves are the passing case: `ExampleDeploySuites`
-/// declares two frozen releases and two candidates, and
-/// `testSnapshotInternallyConsistent` /
-/// `testSnapshotMatchesSource` run over them here exactly as they
-/// would in a consumer.
+/// declares four released suites, and `testSnapshotInternallyConsistent`
+/// runs over them here exactly as it would in a consumer.
 ///
 /// The base rather than `RainDeployVerifySnapshot`, because that one adds
 /// `testEveryFrozenSnapshotIsReleased`, whose subject is THIS repo's real
@@ -75,16 +68,11 @@ import {
 /// every shape of declaration, because `checkFrozenSnapshotsReleased` takes the
 /// record as an argument and so can be handed one this contract builds.
 ///
-/// The rest is what each group CATCHES, and — for the internal group — what it
-/// provably does not. Every case drives the same internal functions the
-/// inherited tests do, at a call depth `vm.expectRevert` lands at.
+/// The rest is what each group CATCHES. Every case drives the same internal
+/// functions the inherited tests do, at a call depth `vm.expectRevert` lands at.
 ///
-/// The groups that take their subject as an argument are driven with the
-/// exemplar data deliberately broken one field at a time. The source anchor
-/// takes none: it reads the declaration, because `RainDeployBroadcast` runs it
-/// with nothing to hand it. Its negative case is therefore a whole broken
-/// DECLARATION — `SourceMismatchDeploy` — which is also the shape a repo holding
-/// a stale generated file is actually in.
+/// Each group is driven with the exemplar data deliberately broken one field at
+/// a time.
 contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVerifySnapshotBase {
     function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
@@ -92,20 +80,6 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         LibRainDeployZoltuMechanism.extend(d);
         addExample(d);
         return d;
-    }
-
-    /// A declaration whose second candidate is a consistent snapshot of the
-    /// wrong contract.
-    ///
-    /// A whole declaration rather than a candidate built here, because the
-    /// source anchor reads the declaration itself — it has to, so that the
-    /// broadcast can run the same definition without being handed anything.
-    /// A set passed in as an argument would be a set only a test can supply.
-    SourceMismatchDeploy internal sMismatch;
-
-    /// The broken declaration, as a repo holding a stale generated file has it.
-    function setUp() external {
-        sMismatch = new SourceMismatchDeploy();
     }
 
     /// External wrapper for `checkInternallyConsistent` so `vm.expectRevert`
@@ -635,10 +609,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
 
     /// A record with no files at all is a repo that has released nothing —
     /// which is this repo's own state — and MUST pass rather than fail on a
-    /// declaration it has nothing to check against. This is the deliberate
-    /// opposite of the source anchor, which refuses an empty candidate list:
-    /// there, an empty list is a repo whose snapshots nothing anchors; here, it
-    /// is a repo that has frozen nothing yet.
+    /// declaration it has nothing to check against.
     function testFrozenSnapshotEmptyRecordPasses() external view {
         this.externalCheckFrozenSnapshotsReleased(new string[](0), declaration().released);
         this.externalCheckFrozenSnapshotsReleased(new string[](0), new DeploySuite[](0));
@@ -716,66 +687,6 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
             )
         );
         this.externalCheckInternallyConsistent(suite);
-    }
-
-    /// The internal group MUST NOT catch a consistent snapshot of the wrong
-    /// contract, and this pins that it does not. It is not a gap to be closed
-    /// there: every internal check asks the recorded bytes to agree with each
-    /// other, and the wrong contract's bytes agree with each other perfectly.
-    ///
-    /// Pinning the miss is what stops the internal group from being read as
-    /// covering the source-anchored one, and what makes the next test the only
-    /// thing standing between a stale snapshot and a green suite.
-    function testWrongContractSnapshotPassesInternalConsistency() external {
-        DeployCandidate memory candidate = sMismatch.externalCheckedCandidateSuites()[1];
-
-        // It really is the wrong contract: the snapshot records `MockDeployableV2`
-        // while the contract it NAMES is `MockDeployable`.
-        assertEq(keccak256(candidate.snapshot.creationCode), keccak256(type(MockDeployableV2).creationCode));
-        assertEq(candidate.snapshot.artifactPath, "test/concrete/MockDeployable.sol:MockDeployable");
-        assertEq(keccak256(vm.getCode(candidate.snapshot.artifactPath)), keccak256(type(MockDeployable).creationCode));
-        assertNotEq(keccak256(candidate.snapshot.creationCode), keccak256(vm.getCode(candidate.snapshot.artifactPath)));
-
-        // Every internal check passes anyway.
-        this.externalCheckInternallyConsistent(candidate.snapshot);
-    }
-
-    /// The source-anchored group MUST catch exactly the snapshot the internal
-    /// group just let through, MUST reach every candidate to do it, and MUST
-    /// name the one that failed. This is the only check in the whole suite that
-    /// can catch any of it.
-    ///
-    /// The broken candidate is the LAST one, behind a genuinely anchored one. A
-    /// loop that stops early is invisible while a repo declares one candidate
-    /// and silently stops anchoring the moment it declares two — and a repo with
-    /// several contracts is precisely where a snapshot generated from the wrong
-    /// one comes from. The failure naming the SECOND key is what separates a
-    /// loop that reached it from one that reported a fixed entry or the first.
-    ///
-    /// The inherited `testSnapshotMatchesSource` is the passing case: it runs
-    /// this same function over `ExampleDeploySuites`.
-    function testWrongContractSnapshotCaughtBySource() external {
-        DeployCandidate[] memory candidates = sMismatch.externalCheckedCandidateSuites();
-        assertEq(candidates.length, 2);
-
-        // The first is genuinely anchored, so nothing fails before the loop has
-        // to advance, and it is a different contract at a different address
-        // rather than the same entry under two keys.
-        assertEq(candidates[0].snapshot.suite, "anchored-candidate");
-        assertEq(
-            keccak256(candidates[0].snapshot.creationCode), keccak256(vm.getCode(candidates[0].snapshot.artifactPath))
-        );
-        assertNotEq(candidates[0].snapshot.storedDeployedAddress, candidates[1].snapshot.storedDeployedAddress);
-
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                CandidateSourceMismatch.selector,
-                "mismatched-candidate",
-                keccak256(type(MockDeployableV2).creationCode),
-                keccak256(type(MockDeployable).creationCode)
-            )
-        );
-        sMismatch.externalCheckCandidatesAnchoredToSource();
     }
 
     /// Two suites that record the SAME creation code MUST both derive, which

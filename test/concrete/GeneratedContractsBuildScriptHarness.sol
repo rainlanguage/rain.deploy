@@ -3,20 +3,18 @@
 pragma solidity =0.8.25;
 
 import {BuildScript, GeneratedContract, RetiredContract} from "../../src/abstract/BuildScript.sol";
-import {DeployCandidate, DeployDeclaration} from "../../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 
 /// @title GeneratedContractsBuildScriptHarness
-/// @notice A `BuildScript` whose candidates, generated contracts and retired
-/// contracts are set by the test, abi-encoded because storage cannot hold the
-/// memory arrays the hooks return.
+/// @notice A `BuildScript` whose generated and retired contracts are set by the
+/// test, abi-encoded because storage cannot hold the memory arrays the hooks
+/// return.
 contract GeneratedContractsBuildScriptHarness is BuildScript {
     string internal sRoot;
 
     string internal sLibDir;
-
-    bytes internal sCandidates;
 
     bytes internal sGenerated;
 
@@ -29,16 +27,13 @@ contract GeneratedContractsBuildScriptHarness is BuildScript {
     constructor(string memory root, string memory libDirectory) {
         sRoot = root;
         sLibDir = libDirectory;
-        sCandidates = abi.encode(new DeployCandidate[](0));
         sGenerated = abi.encode(new GeneratedContract[](0));
         sRetired = abi.encode(new RetiredContract[](0));
     }
 
-    /// @param candidates `abi.encode` of the candidates `declaration` adds.
     /// @param generated `abi.encode` of what `generatedContracts` returns.
     /// @param retired `abi.encode` of what `retiredContracts` returns.
-    function declare(bytes memory candidates, bytes memory generated, bytes memory retired) external {
-        sCandidates = candidates;
+    function declare(bytes memory generated, bytes memory retired) external {
         sGenerated = generated;
         sRetired = retired;
     }
@@ -48,11 +43,10 @@ contract GeneratedContractsBuildScriptHarness is BuildScript {
         sOwnPaths = paths;
     }
 
-    function declaration() internal view override returns (DeployDeclaration memory) {
+    function declaration() internal pure override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibRainDeployZoltuMechanism.extend(d);
-        LibRainDeployDeclaration.addCandidates(d, abi.decode(sCandidates, (DeployCandidate[])));
         return d;
     }
 
@@ -96,10 +90,6 @@ contract GeneratedContractsBuildScriptHarness is BuildScript {
     function externalGeneratedPaths() external view returns (string[] memory) {
         DeployDeclaration memory d = declaration();
         return generatedPaths(d, checkedGeneratedContracts(d));
-    }
-
-    function externalDeclaredCandidate(string memory suite) external view returns (DeployCandidate memory) {
-        return declaredCandidate(declaration(), suite);
     }
 
     function externalRegenerateLibs() external {
