@@ -2,11 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {
-    DeployDeclaration,
-    DeploySuite,
-    RainDeploySuitesBase
-} from "./RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite, RainDeploySuitesBase} from "./RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../lib/LibRainDeployZoltuMechanism.sol";
 import {LibReleasedSuites} from "../lib/LibReleasedSuites.sol";

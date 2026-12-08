@@ -396,7 +396,8 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         SupportedNetwork[] memory own = LibRainDeploy.declaredNetworkConfigs(suite.networks);
         SupportedNetwork[] memory declaredConfigs = LibRainDeploy.declaredNetworkConfigs(declared.networks);
         SupportedNetwork[] memory dispatched = LibRainDeploy.declaredNetworkConfigs(networks);
-        SupportedNetwork[] memory targets = new SupportedNetwork[](own.length + declaredConfigs.length + dispatched.length);
+        SupportedNetwork[] memory targets =
+            new SupportedNetwork[](own.length + declaredConfigs.length + dispatched.length);
         uint256 count = 0;
         for (uint256 i = 0; i < targets.length; i++) {
             SupportedNetwork memory network = i < own.length

@@ -60,6 +60,22 @@ error DuplicateGeneratedContractName(string contractName);
 /// @param constantPrefix The shared prefix.
 error DuplicateConstantPrefix(string constantPrefix);
 
+/// Thrown when a generated contract's `artifactPath` is not `<path>.sol:<Name>`, which `vm.getCode` would resolve to
+/// whichever same-named artifact comes first.
+/// @param contractName The generated contract.
+/// @param artifactPath The refused path.
+error UnqualifiedGeneratedArtifactPath(string contractName, string artifactPath);
+
+/// Thrown when a generated contract declares an `unanchorableReason` and its `artifactPath` resolves anyway.
+/// @param contractName The generated contract.
+/// @param artifactPath The artifact id that resolved.
+error GeneratedSourceCompiles(string contractName, string artifactPath);
+
+/// Thrown when a generated contract's compiled runtime code exceeds EIP-170.
+/// @param contractName The generated contract.
+/// @param length Its runtime code length.
+error GeneratedRuntimeCodeExceedsEip170(string contractName, uint256 length);
+
 /// @title BuildScript
 /// @notice The two entry points of a deploy repo's `script/Build.sol`, concrete
 /// here:
@@ -129,9 +145,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
     function checkedGeneratedContracts(DeployDeclaration memory d) internal view returns (GeneratedContract[] memory) {
         GeneratedContract[] memory generated = generatedContracts(d);
         for (uint256 i = 0; i < generated.length; i++) {
-            if (bytes(generated[i].unanchorableReason).length == 0) {
-                checkGeneratedContractName(generated[i]);
-            }
+            checkGeneratedArtifact(generated[i]);
             for (uint256 j = i + 1; j < generated.length; j++) {
                 if (keccak256(bytes(generated[j].suite)) == keccak256(bytes(generated[i].suite))) {
                     revert DuplicateDeploySuite(generated[i].suite);
@@ -162,6 +176,27 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
             }
         }
         return generated;
+    }
+
+    /// Refuses a generated contract whose artifact path is not `<path>.sol:<Name>`, an unanchorable one whose
+    /// artifact resolves, and an anchored one whose artifact does not resolve or whose runtime code exceeds EIP-170.
+    /// @param generated The generated contract.
+    function checkGeneratedArtifact(GeneratedContract memory generated) internal view {
+        if (!vm.contains(generated.artifactPath, ".sol:")) {
+            revert UnqualifiedGeneratedArtifactPath(generated.contractName, generated.artifactPath);
+        }
+        if (bytes(generated.unanchorableReason).length != 0) {
+            try vm.getCode(generated.artifactPath) returns (bytes memory) {
+                revert GeneratedSourceCompiles(generated.contractName, generated.artifactPath);
+            } catch {}
+            return;
+        }
+        checkGeneratedContractName(generated);
+        vm.getCode(generated.artifactPath);
+        uint256 length = vm.getDeployedCode(generated.artifactPath).length;
+        if (length > 0x6000) {
+            revert GeneratedRuntimeCodeExceedsEip170(generated.contractName, length);
+        }
     }
 
     /// Refuses a generated contract whose name is not the contract its

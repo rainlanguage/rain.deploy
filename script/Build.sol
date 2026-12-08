@@ -23,12 +23,7 @@ import {LibRainDeployZoltuMechanism} from "../src/lib/LibRainDeployZoltuMechanis
 /// declaration.
 contract Build is BuildScript, RegistryDeploySuites {
     /// @inheritdoc BuildScript
-    function generatedContracts(DeployDeclaration memory)
-        internal
-        pure
-        override
-        returns (GeneratedContract[] memory)
-    {
+    function generatedContracts(DeployDeclaration memory) internal pure override returns (GeneratedContract[] memory) {
         GeneratedContract[] memory contracts = new GeneratedContract[](2);
         contracts[0] = GeneratedContract({
             contractName: "ConfigRegistry",
