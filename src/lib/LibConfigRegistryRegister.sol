@@ -23,6 +23,15 @@ struct ConfigBinding {
     bytes meta;
 }
 
+/// @dev The first input refusal of a `ConfigBinding`, or `None`.
+enum BindingRefusal {
+    None,
+    NonCanonicalName,
+    EmptyValue,
+    NonCanonicalValue,
+    EmptyValueType
+}
+
 /// @title LibConfigRegistryRegister
 /// @notice An authority's side of `ConfigRegistry`: binds one name to one
 /// ABI-encoded value under that authority on every network it is given, signed
@@ -161,15 +170,24 @@ library LibConfigRegistryRegister {
         return keccak256(bytes(name));
     }
 
-    /// Reverts `NonCanonicalName` unless `name` is lowercase letters, digits,
-    /// and single `.` or `-` separators between them, starting with a letter,
-    /// not ending with a separator, and holding at least one `.`: the one after
-    /// the `<org>` every consumer's name is qualified by.
+    /// Reverts `NonCanonicalName` unless `isCanonicalName(name)`.
     /// @param name The name as given.
     function checkName(string memory name) internal pure {
+        if (!isCanonicalName(name)) {
+            revert NonCanonicalName(name);
+        }
+    }
+
+    /// Whether `name` is lowercase letters, digits, and single `.` or `-`
+    /// separators between them, starting with a letter, not ending with a
+    /// separator, and holding at least one `.`: the one after the `<org>` every
+    /// consumer's name is qualified by.
+    /// @param name The name as given.
+    /// @return True when `name` is canonical.
+    function isCanonicalName(string memory name) internal pure returns (bool) {
         bytes memory raw = bytes(name);
         if (raw.length == 0) {
-            revert NonCanonicalName(name);
+            return false;
         }
         bool afterSeparator = false;
         bool qualified = false;
@@ -177,11 +195,11 @@ library LibConfigRegistryRegister {
             bytes1 c = raw[i];
             bool letter = c >= "a" && c <= "z";
             if (i == 0 && !letter) {
-                revert NonCanonicalName(name);
+                return false;
             }
             if (c == "." || c == "-") {
                 if (afterSeparator) {
-                    revert NonCanonicalName(name);
+                    return false;
                 }
                 afterSeparator = true;
                 if (c == ".") {
@@ -190,11 +208,47 @@ library LibConfigRegistryRegister {
             } else if (letter || (c >= "0" && c <= "9")) {
                 afterSeparator = false;
             } else {
-                revert NonCanonicalName(name);
+                return false;
             }
         }
-        if (afterSeparator || !qualified) {
-            revert NonCanonicalName(name);
+        return !afterSeparator && qualified;
+    }
+
+    /// The first refusal of `binding` — the name, the value, then the value
+    /// type — or `None`.
+    /// @param binding The binding to make.
+    /// @return The refusal.
+    function bindingRefusal(ConfigBinding memory binding) internal pure returns (BindingRefusal) {
+        if (!isCanonicalName(binding.name)) {
+            return BindingRefusal.NonCanonicalName;
+        }
+        if (binding.value.length == 0) {
+            return BindingRefusal.EmptyValue;
+        }
+        if (binding.value.length % 32 != 0) {
+            return BindingRefusal.NonCanonicalValue;
+        }
+        if (bytes(binding.valueType).length == 0) {
+            return BindingRefusal.EmptyValueType;
+        }
+        return BindingRefusal.None;
+    }
+
+    /// Reverts with the typed error of `bindingRefusal(binding)`, if any.
+    /// @param binding The binding to make.
+    function checkBinding(ConfigBinding memory binding) internal pure {
+        BindingRefusal refusal = bindingRefusal(binding);
+        if (refusal == BindingRefusal.NonCanonicalName) {
+            revert NonCanonicalName(binding.name);
+        }
+        if (refusal == BindingRefusal.EmptyValue) {
+            revert IConfigRegistryV5.EmptyValue(keccak256(bytes(binding.name)));
+        }
+        if (refusal == BindingRefusal.NonCanonicalValue) {
+            revert NonCanonicalValue(binding.value);
+        }
+        if (refusal == BindingRefusal.EmptyValueType) {
+            revert IConfigRegistryV5.EmptyValueType(keccak256(bytes(binding.name)));
         }
     }
 
@@ -459,16 +513,8 @@ library LibConfigRegistryRegister {
         address authority,
         ConfigBinding memory binding
     ) internal pure returns (bytes32, SupportedNetwork[] memory, string memory) {
-        bytes32 hashed = nameHash(binding.name);
-        if (binding.value.length == 0) {
-            revert IConfigRegistryV5.EmptyValue(hashed);
-        }
-        if (binding.value.length % 32 != 0) {
-            revert NonCanonicalValue(binding.value);
-        }
-        if (bytes(binding.valueType).length == 0) {
-            revert IConfigRegistryV5.EmptyValueType(hashed);
-        }
+        checkBinding(binding);
+        bytes32 hashed = keccak256(bytes(binding.name));
         SupportedNetwork[] memory networks = selectNetworks(selected, declared);
         return (hashed, networks, describeInputs(vm, binding, sender, authority));
     }
