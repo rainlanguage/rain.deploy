@@ -24,11 +24,10 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
         return suiteByName(declaration(), requested);
     }
 
-    /// Neither registry declares a deploy-time dependency, in what Build builds or in any release of it: a declared
+    /// No generated contract declares a deploy-time dependency, in what Build builds or in any release of it: a declared
     /// dependency takes the suite off every network where that address lacks the exact code.
     function testNoGeneratedContractOrReleaseDeclaresADependency() external view {
         GeneratedContract[] memory generated = sBuild.externalGeneratedContracts();
-        assertEq(generated.length, 2);
         for (uint256 i = 0; i < generated.length; i++) {
             assertEq(generated[i].dependencies.length, 0, generated[i].suite);
         }
@@ -52,7 +51,8 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
     }
 
     /// Every declared suite is a release: a generated contract's key or the retired `AddressRegistry` key, an at sign,
-    /// and a tag; every generated contract has at least one release declared.
+    /// and a tag; every generated contract has one release declared per frozen release it appears in, so one added since
+    /// the last release has none.
     function testEveryDeclaredSuiteIsATaggedReleaseOfABuiltOrRetiredKey() external view {
         GeneratedContract[] memory generated = sBuild.externalGeneratedContracts();
         DeploySuite[] memory released = declaration().released;
@@ -71,7 +71,14 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
             assertTrue(known, released[i].suite);
         }
         for (uint256 j = 0; j < generated.length; j++) {
-            assertGt(releasesPerGenerated[j], 0, generated[j].suite);
+            assertEq(
+                releasesPerGenerated[j],
+                LibRainDeploySnapshot.recordPathsForContract(
+                    vm, LibRainDeploySnapshot.LIB_FS_ROOT, generated[j].contractName
+                )
+                .length,
+                generated[j].suite
+            );
         }
     }
 
