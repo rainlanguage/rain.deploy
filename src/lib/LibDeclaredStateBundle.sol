@@ -46,7 +46,7 @@ library LibDeclaredStateBundle {
         descriptions[0] = "pre-state guard";
         for (uint256 i = 0; i < planned.calls.length; i++) {
             PlannedCall memory plannedCall = planned.calls[i];
-            if (plannedCall.timelocked) revert TimelockedCallUnsupported(i, plannedCall.target, plannedCall.data);
+            if (plannedCall.timelock != address(0)) revert TimelockedCallUnsupported(i, plannedCall.target, plannedCall.data);
             txs[i + 1] =
                 SafeTx({to: plannedCall.target, value: 0, data: plannedCall.data, operation: Enum.Operation.Call});
             descriptions[i + 1] = plannedCall.description;
@@ -63,7 +63,7 @@ library LibDeclaredStateBundle {
             value: 0,
             data: abi.encodeCall(
                 IMigrationRegistryV5.applyMigrationV5,
-                (rootSafe, namespace, migration, prerequisites, abi.encode(expectedStateHash, pinnedBlock))
+                (rootSafe, namespace, migration, prerequisites, "")
             ),
             operation: Enum.Operation.Call
         });
