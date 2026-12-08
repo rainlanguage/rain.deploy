@@ -101,8 +101,8 @@ contract TimelockResourceKind is IResourceKind {
         return "";
     }
 
-    /// Every change is a timelock self-call, so every planned call is timelocked.
-    function plan(string memory label, bytes memory data, ObservationResult[] memory results)
+    /// Every change is a self-call, so every planned call is gated by the timelock itself.
+    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
@@ -127,7 +127,7 @@ contract TimelockResourceKind is IResourceKind {
             if (held[i]) continue;
             calls[cursor++] = PlannedCall({
                 ordering: CallOrdering.Grant,
-                timelocked: true,
+                timelock: declaration.timelock,
                 target: declaration.timelock,
                 data: abi.encodeCall(IAccessControl.grantRole, (roles[i], accounts[i])),
                 description: string.concat(
@@ -138,7 +138,7 @@ contract TimelockResourceKind is IResourceKind {
         if (delayDiffers) {
             calls[cursor] = PlannedCall({
                 ordering: CallOrdering.Transfer,
-                timelocked: true,
+                timelock: declaration.timelock,
                 target: declaration.timelock,
                 data: abi.encodeCall(TimelockController.updateDelay, (declaration.minDelay)),
                 description: string.concat("set minDelay on ", label, " to ", Strings.toString(declaration.minDelay))

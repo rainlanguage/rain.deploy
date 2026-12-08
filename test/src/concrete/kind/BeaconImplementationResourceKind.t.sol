@@ -4,12 +4,21 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
-import {CallOrdering, PlannedCall, Resource} from "../../../../src/interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../../../src/interface/IResourceKind.sol";
+import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {
     BeaconImplementationDeclaration,
     BeaconImplementationResourceKind
 } from "../../../../src/concrete/kind/BeaconImplementationResourceKind.sol";
 import {MockImplementation} from "../../../concrete/MockImplementation.sol";
+import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract BeaconImplementationResourceKindTest is Test {
     address internal constant BEACON_OWNER = address(0xB0);
@@ -43,16 +52,52 @@ contract BeaconImplementationResourceKindTest is Test {
         assertEq(kind.name(), "beacon-implementation");
     }
 
-    function testObserveReadsCurrentImplementation() external view {
-        assertEq(kind.observe(data(address(beacon), declared)), abi.encode(current));
+    function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
+        return kind.plan(label, declaration, LibDeclaredState.observe(kind.observe(declaration)));
+    }
+
+    function testObserveIsOneImplementationReadOnBeacon() external view {
+        Observation[] memory observations = kind.observe(data(address(beacon), declared));
+        assertEq(observations.length, 1);
+        assertEq(observations[0].target, address(beacon));
+        assertEq(observations[0].data, abi.encodeCall(UpgradeableBeacon.implementation, ()));
+    }
+
+    function testPlanRevertingImplementationReadRaisesObservationReverted() external {
+        MockScriptedAnswer reverting = new MockScriptedAnswer();
+        reverting.setAnswer(true, hex"c0ffee");
+        bytes memory declaration = data(address(reverting), declared);
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declaration));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector,
+                address(reverting),
+                abi.encodeCall(UpgradeableBeacon.implementation, ()),
+                hex"c0ffee"
+            )
+        );
+        kind.plan("vault-beacon", declaration, results);
+    }
+
+    function testPlanObservationRevertedCarriesThePassedResult(
+        address resultTarget,
+        bytes memory resultData,
+        bytes memory returnData
+    ) external {
+        ObservationResult[] memory results = new ObservationResult[](1);
+        results[0] = ObservationResult({target: resultTarget, data: resultData, success: false, returnData: returnData});
+        vm.expectRevert(
+            abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
+        );
+        kind.plan("vault-beacon", data(address(beacon), declared), results);
     }
 
     function testPlanMatchedImplementationPlansNoCalls() external view {
-        assertEq(kind.plan("vault-beacon", data(address(beacon), current)).length, 0);
+        assertEq(planObserved("vault-beacon", data(address(beacon), current)).length, 0);
     }
 
     function testPlanDriftedImplementationPlansOneUpgrade() external view {
-        PlannedCall[] memory calls = kind.plan("vault-beacon", data(address(beacon), declared));
+        PlannedCall[] memory calls = planObserved("vault-beacon", data(address(beacon), declared));
         assertEq(calls.length, 1);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Upgrade));
         assertFalse(calls[0].timelocked);
@@ -65,12 +110,12 @@ contract BeaconImplementationResourceKindTest is Test {
     }
 
     function testPlannedUpgradeConvergesToNoCalls() external {
-        PlannedCall[] memory calls = kind.plan("vault-beacon", data(address(beacon), declared));
+        PlannedCall[] memory calls = planObserved("vault-beacon", data(address(beacon), declared));
         vm.prank(BEACON_OWNER);
         (bool success,) = calls[0].target.call(calls[0].data);
         assertTrue(success);
         assertEq(beacon.implementation(), declared);
-        assertEq(kind.plan("vault-beacon", data(address(beacon), declared)).length, 0);
+        assertEq(planObserved("vault-beacon", data(address(beacon), declared)).length, 0);
     }
 
     function testDescribeIsUpgradeDescription() external view {

@@ -57,7 +57,7 @@ contract RoleSetResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(string memory label, bytes memory data, ObservationResult[] memory results)
+    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
@@ -80,7 +80,7 @@ contract RoleSetResourceKind is IResourceKind {
             if (held[i]) continue;
             calls[cursor++] = PlannedCall({
                 ordering: CallOrdering.Grant,
-                timelocked: false,
+                timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.grantRole, (declaration.role, declaration.members[i])),
                 description: describeGrant(label, declaration, declaration.members[i])

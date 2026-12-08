@@ -4,9 +4,18 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {CallOrdering, PlannedCall, Resource} from "../../../../src/interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../../../src/interface/IResourceKind.sol";
+import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../../src/concrete/kind/OwnerResourceKind.sol";
 import {MockOwnable} from "../../../concrete/MockOwnable.sol";
+import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract OwnerResourceKindTest is Test {
     address internal constant CURRENT = address(0xC0);
@@ -35,16 +44,52 @@ contract OwnerResourceKindTest is Test {
         assertEq(kind.name(), "owner");
     }
 
-    function testObserveReadsCurrentOwner() external view {
-        assertEq(kind.observe(data(address(target), DECLARED)), abi.encode(CURRENT));
+    function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
+        return kind.plan(label, declaration, LibDeclaredState.observe(kind.observe(declaration)));
+    }
+
+    function testObserveIsOneOwnerReadOnTarget() external view {
+        Observation[] memory observations = kind.observe(data(address(target), DECLARED));
+        assertEq(observations.length, 1);
+        assertEq(observations[0].target, address(target));
+        assertEq(observations[0].data, abi.encodeCall(Ownable.owner, ()));
+    }
+
+    function testPlanRevertingOwnerReadRaisesObservationReverted() external {
+        MockScriptedAnswer reverting = new MockScriptedAnswer();
+        reverting.setAnswer(true, hex"c0ffee");
+        bytes memory declaration = data(address(reverting), DECLARED);
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declaration));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector,
+                address(reverting),
+                abi.encodeCall(Ownable.owner, ()),
+                hex"c0ffee"
+            )
+        );
+        kind.plan("vault", declaration, results);
+    }
+
+    function testPlanObservationRevertedCarriesThePassedResult(
+        address resultTarget,
+        bytes memory resultData,
+        bytes memory returnData
+    ) external {
+        ObservationResult[] memory results = new ObservationResult[](1);
+        results[0] = ObservationResult({target: resultTarget, data: resultData, success: false, returnData: returnData});
+        vm.expectRevert(
+            abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
+        );
+        kind.plan("vault", data(address(target), DECLARED), results);
     }
 
     function testPlanMatchedOwnerPlansNoCalls() external view {
-        assertEq(kind.plan("vault", data(address(target), CURRENT)).length, 0);
+        assertEq(planObserved("vault", data(address(target), CURRENT)).length, 0);
     }
 
     function testPlanDriftedOwnerPlansOneTransfer() external view {
-        PlannedCall[] memory calls = kind.plan("vault", data(address(target), DECLARED));
+        PlannedCall[] memory calls = planObserved("vault", data(address(target), DECLARED));
         assertEq(calls.length, 1);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Transfer));
         assertFalse(calls[0].timelocked);
@@ -54,12 +99,12 @@ contract OwnerResourceKindTest is Test {
     }
 
     function testPlannedTransferConvergesToNoCalls() external {
-        PlannedCall[] memory calls = kind.plan("vault", data(address(target), DECLARED));
+        PlannedCall[] memory calls = planObserved("vault", data(address(target), DECLARED));
         vm.prank(CURRENT);
         (bool success,) = calls[0].target.call(calls[0].data);
         assertTrue(success);
         assertEq(target.owner(), DECLARED);
-        assertEq(kind.plan("vault", data(address(target), DECLARED)).length, 0);
+        assertEq(planObserved("vault", data(address(target), DECLARED)).length, 0);
     }
 
     function testDescribeIsTransferDescription() external view {

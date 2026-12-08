@@ -4,9 +4,18 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {CallOrdering, PlannedCall, Resource} from "../../../../src/interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../../../src/interface/IResourceKind.sol";
+import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {MockAccessControl} from "../../../concrete/MockAccessControl.sol";
+import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract RoleSetResourceKindTest is Test {
     address internal constant ADMIN = address(0xAD);
@@ -59,27 +68,64 @@ contract RoleSetResourceKindTest is Test {
         assertEq(kind.name(), "role-set");
     }
 
-    function testObserveReadsHeldPerMemberInDeclarationOrder() external {
-        grant(B);
-        bool[] memory held = new bool[](3);
-        held[1] = true;
-        assertEq(kind.observe(data(address(target), members(A, B, C))), abi.encode(held));
+    function planObserved(string memory label, bytes memory declared) internal view returns (PlannedCall[] memory) {
+        return kind.plan(label, declared, LibDeclaredState.observe(kind.observe(declared)));
+    }
+
+    function testObserveIsOneHasRolePerMemberInDeclarationOrder() external view {
+        Observation[] memory observations = kind.observe(data(address(target), members(C, A, B)));
+        address[] memory expected = members(C, A, B);
+        assertEq(observations.length, 3);
+        for (uint256 i = 0; i < 3; i++) {
+            assertEq(observations[i].target, address(target));
+            assertEq(observations[i].data, abi.encodeCall(IAccessControl.hasRole, (ROLE, expected[i])));
+        }
+    }
+
+    function testObserveNoMembersIsNoReads() external view {
+        assertEq(kind.observe(data(address(target), new address[](0))).length, 0);
+    }
+
+    function testPlanRevertingHasRoleRaisesObservationRevertedForFirstMember() external {
+        MockScriptedAnswer reverting = new MockScriptedAnswer();
+        reverting.setAnswer(true, hex"c0ffee");
+        bytes memory declared = data(address(reverting), members(A, B, C));
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector,
+                address(reverting),
+                abi.encodeCall(IAccessControl.hasRole, (ROLE, A)),
+                hex"c0ffee"
+            )
+        );
+        kind.plan("token", declared, results);
+    }
+
+    function testPlanObservationRevertedCarriesTheRevertingResult() external {
+        bytes memory declared = data(address(target), members(A, B, C));
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        results[1] = ObservationResult({target: address(0xBAD), data: hex"0102", success: false, returnData: hex"0304"});
+        vm.expectRevert(
+            abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(0xBAD), hex"0102", hex"0304")
+        );
+        kind.plan("token", declared, results);
     }
 
     function testPlanAllHeldPlansNoCalls() external {
         grant(A);
         grant(B);
         grant(C);
-        assertEq(kind.plan("token", data(address(target), members(A, B, C))).length, 0);
+        assertEq(planObserved("token", data(address(target), members(A, B, C))).length, 0);
     }
 
     function testPlanNoMembersPlansNoCalls() external view {
-        assertEq(kind.plan("token", data(address(target), new address[](0))).length, 0);
+        assertEq(planObserved("token", data(address(target), new address[](0))).length, 0);
     }
 
     function testPlanMissingMembersPlansOneGrantEachInDeclarationOrder() external {
         grant(B);
-        PlannedCall[] memory calls = kind.plan("token", data(address(target), members(C, B, A)));
+        PlannedCall[] memory calls = planObserved("token", data(address(target), members(C, B, A)));
         assertEq(calls.length, 2);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Grant));
         assertEq(uint256(calls[1].ordering), uint256(CallOrdering.Grant));
@@ -95,19 +141,19 @@ contract RoleSetResourceKindTest is Test {
 
     function testPlanNeverRevokesUndeclaredHolder() external {
         grant(C);
-        PlannedCall[] memory calls = kind.plan("token", data(address(target), new address[](0)));
+        PlannedCall[] memory calls = planObserved("token", data(address(target), new address[](0)));
         assertEq(calls.length, 0);
     }
 
     function testPlannedGrantsConvergeToNoCalls() external {
-        PlannedCall[] memory calls = kind.plan("token", data(address(target), members(A, B, C)));
+        PlannedCall[] memory calls = planObserved("token", data(address(target), members(A, B, C)));
         assertEq(calls.length, 3);
         for (uint256 i = 0; i < calls.length; i++) {
             vm.prank(ADMIN);
             (bool success,) = calls[i].target.call(calls[i].data);
             assertTrue(success);
         }
-        assertEq(kind.plan("token", data(address(target), members(A, B, C))).length, 0);
+        assertEq(planObserved("token", data(address(target), members(A, B, C))).length, 0);
     }
 
     function testDescribeListsRoleAndMembers() external view {

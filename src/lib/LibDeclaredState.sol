@@ -8,6 +8,7 @@ import {PreStateCheck} from "../interface/IPreStateChecker.sol";
 
 struct DeclaredState {
     uint256 chainId;
+    address rootSafe;
     Resource[] resources;
 }
 
@@ -19,6 +20,7 @@ struct DeclaredStatePlan {
 library LibDeclaredState {
     error DeclaredStateWrongChain(uint256 declared, uint256 actual);
     error ResourceCheckFailed(string label, string reason);
+    error ZeroRootSafe();
 
     function observe(Observation[] memory observations) internal view returns (ObservationResult[] memory) {
         ObservationResult[] memory results = new ObservationResult[](observations.length);
@@ -39,6 +41,9 @@ library LibDeclaredState {
         if (state.chainId != block.chainid) {
             revert DeclaredStateWrongChain(state.chainId, block.chainid);
         }
+        if (state.rootSafe == address(0)) {
+            revert ZeroRootSafe();
+        }
         PlannedCall[][] memory perResource = new PlannedCall[][](state.resources.length);
         ObservationResult[][] memory observed = new ObservationResult[][](state.resources.length);
         uint256 total = 0;
@@ -47,7 +52,7 @@ library LibDeclaredState {
             check(state.resources[i]);
             Resource memory resource = state.resources[i];
             observed[i] = observe(resource.kind.observe(resource.data));
-            perResource[i] = resource.kind.plan(resource.label, resource.data, observed[i]);
+            perResource[i] = resource.kind.plan(state.rootSafe, resource.label, resource.data, observed[i]);
             total += perResource[i].length;
             totalObserved += observed[i].length;
         }
@@ -122,7 +127,15 @@ library LibDeclaredState {
                 "}"
             );
         }
-        return string.concat("{\"chainId\":", Strings.toString(state.chainId), ",\"resources\":[", resources, "]}");
+        return string.concat(
+            "{\"chainId\":",
+            Strings.toString(state.chainId),
+            ",\"rootSafe\":\"",
+            Strings.toChecksumHexString(state.rootSafe),
+            "\",\"resources\":[",
+            resources,
+            "]}"
+        );
     }
 
     function describePlan(PlannedCall[] memory calls) internal pure returns (string memory) {
@@ -136,7 +149,9 @@ library LibDeclaredState {
                 Strings.toString(i + 1),
                 ". [",
                 orderingName(calls[i].ordering),
-                calls[i].timelocked ? ", timelocked" : "",
+                calls[i].timelock == address(0)
+                    ? ""
+                    : string.concat(", timelock ", Strings.toChecksumHexString(calls[i].timelock)),
                 "] ",
                 calls[i].description,
                 " (",

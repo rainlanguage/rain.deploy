@@ -45,7 +45,7 @@ contract OwnerResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(string memory label, bytes memory data, ObservationResult[] memory results)
+    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
@@ -60,7 +60,7 @@ contract OwnerResourceKind is IResourceKind {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
             ordering: CallOrdering.Transfer,
-            timelocked: false,
+            timelock: address(0),
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),
             description: describeOwner(label, declaration)
