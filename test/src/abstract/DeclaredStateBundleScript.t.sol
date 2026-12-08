@@ -14,7 +14,6 @@ import {
     MIGRATION_HEAD_GENESIS,
     Prerequisite
 } from "../../../src/interface/IMigrationRegistryV5.sol";
-import {MigrationRegistry} from "../../../src/concrete/MigrationRegistry.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
@@ -49,7 +48,7 @@ contract DeclaredStateBundleScriptTest is Test {
         sSafe = LibForkSafe.deploy(owners, 2);
         sChecker = new PreStateChecker();
         if (LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS.code.length == 0) {
-            LibRainDeploy.etchAndDeployZoltu(vm, type(MigrationRegistry).creationCode);
+            LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"));
         }
         sRegistry = IMigrationRegistryV5(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
         sOwnerKind = new OwnerResourceKind();
@@ -118,7 +117,7 @@ contract DeclaredStateBundleScriptTest is Test {
             value: 0,
             data: abi.encodeCall(
                 IMigrationRegistryV5.applyMigrationV5,
-                (address(sSafe), sScript.NAMESPACE(), migration, prerequisites, abi.encode(stateHash, block.number))
+                (address(sSafe), sScript.NAMESPACE(), migration, prerequisites, "")
             ),
             operation: Enum.Operation.Call
         });
@@ -158,7 +157,7 @@ contract DeclaredStateBundleScriptTest is Test {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
             ordering: CallOrdering.Init,
-            timelocked: false,
+            timelock: address(0),
             target: address(recorder),
             data: "again",
             description: "again"

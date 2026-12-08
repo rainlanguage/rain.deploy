@@ -644,4 +644,164 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sScript.run();
         assertNoFiles();
     }
+
+    /// A timelock only `executor` may execute, its Safe proposing and cancelling.
+    function restrictedTimelock(address executor) internal returns (TimelockController) {
+        return new TimelockController(DELAY_ONE, one(address(sSafe)), one(executor), address(0));
+    }
+
+    function declaredTimelock(TimelockController timelock, address[] memory proposers, address[] memory executors)
+        internal
+        view
+        returns (Resource memory)
+    {
+        return sTimelockKind.resource(
+            "governance",
+            TimelockDeclaration({
+                timelock: address(timelock),
+                minDelay: DELAY_ONE,
+                proposers: proposers,
+                executors: executors,
+                cancellers: one(address(sSafe))
+            })
+        );
+    }
+
+    function declareOne(Resource memory resource) internal returns (bytes32) {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = resource;
+        return declare(resources);
+    }
+
+    function twoAccounts(address first, address second) internal pure returns (address[] memory) {
+        address[] memory list = new address[](2);
+        list[0] = first;
+        list[1] = second;
+        return list;
+    }
+
+    function testRestrictedExecutorExecutesAsTheDeclaredHolder() external {
+        useRound("restricted-executor");
+        address executor = makeAddr("executor");
+        TimelockController timelock = restrictedTimelock(executor);
+        declareOne(declaredTimelock(timelock, twoAccounts(address(sSafe), sNewProposer), one(executor)));
+
+        sScript.run();
+
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
+        assertTrue(timelock.isOperationDone(id));
+        assertTrue(timelock.hasRole(PROPOSER_ROLE, sNewProposer));
+        assertFalse(timelock.hasRole(EXECUTOR_ROLE, address(0)));
+    }
+
+    function testReadyRestrictedExecutorExecutesAsTheDeclaredHolder() external {
+        useRound("ready-restricted-executor");
+        address executor = makeAddr("executor");
+        TimelockController timelock = restrictedTimelock(executor);
+        declareOne(declaredTimelock(timelock, twoAccounts(address(sSafe), sNewProposer), one(executor)));
+        scheduleThroughScript();
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
+        vm.warp(timelock.getTimestamp(id));
+
+        assertEq(sScript.run(), id);
+
+        assertTrue(timelock.isOperationDone(id));
+        assertTrue(timelock.hasRole(PROPOSER_ROLE, sNewProposer));
+    }
+
+    function testFirstDeclaredExecutorHoldingTheRoleExecutes() external {
+        useRound("first-holding-executor");
+        address holder = makeAddr("holder");
+        address pending = makeAddr("pending");
+        TimelockController timelock = restrictedTimelock(holder);
+        declareOne(declaredTimelock(timelock, one(address(sSafe)), twoAccounts(pending, holder)));
+
+        sScript.run();
+
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
+        assertTrue(timelock.isOperationDone(id));
+        assertTrue(timelock.hasRole(EXECUTOR_ROLE, pending));
+    }
+
+    function testNoDeclaredExecutorHoldingTheRoleFailsTheExecute() external {
+        useRound("no-holding-executor");
+        address pending = makeAddr("pending");
+        TimelockController timelock = restrictedTimelock(makeAddr("undeclared"));
+        bytes32 stateHash = declareOne(declaredTimelock(timelock, one(address(sSafe)), one(pending)));
+        address t = address(timelock);
+        PreStateCheck[] memory checks = new PreStateCheck[](4);
+        checks[0] = observed(t, abi.encodeCall(TimelockController.getMinDelay, ()), abi.encode(DELAY_ONE));
+        checks[1] =
+            observed(t, abi.encodeCall(IAccessControl.hasRole, (PROPOSER_ROLE, address(sSafe))), abi.encode(true));
+        checks[2] = observed(t, abi.encodeCall(IAccessControl.hasRole, (EXECUTOR_ROLE, pending)), abi.encode(false));
+        checks[3] =
+            observed(t, abi.encodeCall(IAccessControl.hasRole, (CANCELLER_ROLE, address(sSafe))), abi.encode(true));
+        address[] memory targets = twoAccounts(address(sChecker), t);
+        bytes[] memory payloads = new bytes[](2);
+        payloads[0] = abi.encodeCall(IPreStateChecker.check, (checks));
+        payloads[1] = abi.encodeCall(IAccessControl.grantRole, (EXECUTOR_ROLE, pending));
+        bytes32 id = timelock.hashOperationBatch(
+            targets, new uint256[](2), payloads, bytes32(0), keccak256(abi.encode(stateHash, t))
+        );
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DeclaredStateBundleScript.TimelockExecuteFailed.selector,
+                id,
+                abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, pending, EXECUTOR_ROLE)
+            )
+        );
+        sScript.run();
+        assertNoFiles();
+    }
+
+    function testOpenExecutorAnywhereInTheDeclarationExecutesFromTheScript() external {
+        useRound("open-executor-second");
+        address pending = makeAddr("pending");
+        declareOne(declaredTimelock(sTimelockOne, one(address(sSafe)), twoAccounts(pending, address(0))));
+
+        sScript.run();
+
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
+        assertTrue(sTimelockOne.isOperationDone(id));
+        assertTrue(sTimelockOne.hasRole(EXECUTOR_ROLE, pending));
+    }
+
+    function testEmptyDeclaredExecutorsReverts() external {
+        useRound("empty-executors");
+        declareOne(declaredTimelock(sTimelockOne, twoAccounts(address(sSafe), sNewProposer), new address[](0)));
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DeclaredStateBundleScript.TimelockExecutorsNotDeclared.selector, address(sTimelockOne)
+            )
+        );
+        sScript.run();
+        assertNoFiles();
+    }
+
+    function testGatingTimelockWithoutDeclarationReverts() external {
+        useRound("undeclared-timelock");
+        MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
+        PlannedCall[] memory calls = new PlannedCall[](1);
+        calls[0] = PlannedCall({
+            ordering: CallOrdering.Init,
+            timelock: address(sTimelockOne),
+            target: address(new MockCallRecorder()),
+            data: "gated",
+            description: "gated"
+        });
+        Resource[] memory resources = new Resource[](2);
+        resources[0] = governance("governance-two", sTimelockTwo, DELAY_TWO);
+        resources[1] = kind.resource("gated", "", calls);
+        declare(resources);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DeclaredStateBundleScript.TimelockExecutorsNotDeclared.selector, address(sTimelockOne)
+            )
+        );
+        sScript.run();
+        assertNoFiles();
+    }
 }
