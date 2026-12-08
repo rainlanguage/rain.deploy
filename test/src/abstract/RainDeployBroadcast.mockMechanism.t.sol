@@ -212,11 +212,10 @@ contract RainDeployBroadcastMockMechanismTest is Test {
             MockNetworkDeploy({chainId: 56, data: abi.encode(uint256(56)), deployedAddress: networkAddress(56)});
         LibMockNetworkRecord.write(vm, root, deploy.externalMockRelease().suite, recorded);
         assertEq(deploy.externalReleased()[0].networks.length, 3);
-        vm.makePersistent(MOCK_CREATE2_FACTORY);
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         (bytes32 suiteBefore, bytes32 suiteAfter, bytes32 declarationBefore, bytes32 declarationAfter) =
-            deploy.broadcastRelease(networks, 0xa11ce);
+            deploy.broadcastRelease(Vm(address(sForkVm)), networks, 0xa11ce);
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(root, true);
         assertEq(suiteAfter, suiteBefore);

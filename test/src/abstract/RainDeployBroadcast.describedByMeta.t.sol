@@ -3,10 +3,13 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {DescribedByMetaNotEmittedAt, MetaBoardUndeclared} from "../../../src/lib/LibRainDeployDescribedByMeta.sol";
 import {DescribedByMetaDeploy} from "../../concrete/DescribedByMetaDeploy.sol";
+import {LocalForkVm} from "../../concrete/LocalForkVm.sol";
+import {LocalLogsForkVm} from "../../concrete/LocalLogsForkVm.sol";
 import {RecordedMetaEmission, RecordingMetaBoard} from "../../concrete/RecordingMetaBoard.sol";
 import {MockCreate2Factory} from "../../concrete/MockCreate2Factory.sol";
 import {MOCK_CREATE2_FACTORY} from "../../lib/LibMockCreate2Mechanism.sol";
@@ -21,18 +24,14 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
     bytes constant META = "described-by meta";
 
     DescribedByMetaDeploy internal sDeploy;
+    LocalLogsForkVm internal sForkVm;
     RecordingMetaBoard internal sMetaBoard;
 
     function setUp() external {
         sDeploy = new DescribedByMetaDeploy();
-        sMetaBoard = new RecordingMetaBoard();
-        vm.makePersistent(address(sMetaBoard));
+        sForkVm = new LocalLogsForkVm();
+        sMetaBoard = new RecordingMetaBoard(sForkVm);
         sDeploy.setMetaBoard(address(sMetaBoard));
-    }
-
-    function anyForkExists() internal returns (bool) {
-        (bool forked,) = address(vm).call(abi.encodeWithSignature("selectFork(uint256)", uint256(0)));
-        return forked;
     }
 
     function polygonAndArbitrum() internal pure returns (string[] memory) {
@@ -48,7 +47,8 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
     }
 
     function broadcast(DeploySuite memory suite, string[] memory networks) internal returns (address[] memory) {
-        (address[] memory deployed,) = sDeploy.externalBroadcastSuite(suite, networks, DEPLOYER_KEY);
+        (address[] memory deployed,) =
+            sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), suite, networks, DEPLOYER_KEY);
         return deployed;
     }
 
@@ -61,10 +61,10 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
 
     function testASuiteCarryingAMetaWithNoMetaBoardIsRefusedBeforeAnyFork() external {
         sDeploy.setMetaBoard(address(0));
+        vm.expectCall(address(sForkVm), abi.encodeWithSelector(LocalForkVm.createFork.selector), 0);
         expectMetaBroadcastRefused(
             sDeploy.arbitrumAndPolygon(), abi.encodeWithSelector(MetaBoardUndeclared.selector, SUITE)
         );
-        assertFalse(anyForkExists());
     }
 
     function testTheFirstNetworkIsCheckedAtItsOwnChainsDeclaredBlock() external {
@@ -98,7 +98,7 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
         assertEq(emissions[0].chainId, ARBITRUM_CHAIN_ID);
         assertEq(emissions[1].chainId, POLYGON_CHAIN_ID);
         for (uint256 i = 0; i < emissions.length; i++) {
-            assertEq(emissions[i].sender, vm.addr(DEPLOYER_KEY));
+            assertEq(emissions[i].broadcaster, vm.addr(DEPLOYER_KEY));
             assertEq(emissions[i].subject, bytes32(uint256(uint160(deployed[i]))));
             assertEq(emissions[i].meta, META);
         }
@@ -106,7 +106,6 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
 
     function testEachNetworkEmitsAboutItsOwnDeployment() external {
         vm.etch(MOCK_CREATE2_FACTORY, type(MockCreate2Factory).runtimeCode);
-        vm.makePersistent(MOCK_CREATE2_FACTORY);
         address[] memory deployed = broadcast(
             sDeploy.perNetworkDescribedSuite("described-per-network@0_0_1", META), sDeploy.arbitrumAndPolygon()
         );

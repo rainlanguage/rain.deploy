@@ -32,6 +32,9 @@ contract LocalForkVm {
     /// The chain id every fork selected reports once set; 0 for each fork's catalogue chain id.
     uint256 public sReportedChainId;
 
+    /// The account a broadcast started and not yet stopped would broadcast as; 0 outside one.
+    address public sBroadcaster;
+
     /// The storage copies made on selecting each fork id.
     mapping(uint256 => StorageCopy[]) internal sStorageCopies;
 
@@ -91,14 +94,16 @@ contract LocalForkVm {
         return VM.addr(privateKey);
     }
 
-    /// Broadcasts nothing.
-    /// @param broadcaster The account that would broadcast, ignored.
-    function startBroadcast(address broadcaster) external pure {
-        (broadcaster);
+    /// Broadcasts nothing, recording `broadcaster` as `sBroadcaster` until `stopBroadcast`.
+    /// @param broadcaster The account that would broadcast.
+    function startBroadcast(address broadcaster) external {
+        sBroadcaster = broadcaster;
     }
 
-    /// Broadcasts nothing.
-    function stopBroadcast() external pure {}
+    /// Broadcasts nothing, clearing `sBroadcaster`.
+    function stopBroadcast() external {
+        sBroadcaster = address(0);
+    }
 
     /// The local EVM's chain id.
     /// @return The chain id.
