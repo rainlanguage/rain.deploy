@@ -335,6 +335,14 @@ import {
     DEPENDENCIES as MigrationRegistry_0_1_55_DEPENDENCIES
 } from "../generated/0_1_55/MigrationRegistry.sol";
 
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_56_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_56_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_56_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_56_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_56_DEPENDENCIES
+} from "../generated/0_1_56/MigrationRegistry.sol";
+
 /// @title LibMigrationRegistryReleased
 /// @notice Every frozen release of `MigrationRegistry`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -355,7 +363,7 @@ library LibMigrationRegistryReleased {
     /// Every frozen release, in tag order.
     /// @return The released suites.
     function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](41);
+        DeploySuite[] memory suites = new DeploySuite[](42);
         suites[0] = DeploySuite({
             suite: "migration-registry@0_1_7",
             creationCode: MigrationRegistry_0_1_7_CREATION_CODE,
@@ -844,6 +852,18 @@ library LibMigrationRegistryReleased {
             storedRuntimeCode: MigrationRegistry_0_1_55_RUNTIME_CODE,
             artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
             dependencies: abi.decode(MigrationRegistry_0_1_55_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[41] = DeploySuite({
+            suite: "migration-registry@0_1_56",
+            creationCode: MigrationRegistry_0_1_56_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_56_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_56_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_56_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_56_DEPENDENCIES, (DeployDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""

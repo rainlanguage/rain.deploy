@@ -3449,24 +3449,38 @@ contract LibRainDeploySnapshotTest is Test {
         internal
         view
     {
+        string[] memory tags = new string[](paths.length);
+        uint256 tagCount = 0;
+        uint256[] memory tagOf = new uint256[](paths.length);
         for (uint256 i = 0; i < paths.length; i++) {
             string memory tag = LibRainDeploySnapshot.tagForRecordPath(vm, paths[i]);
-            // `next` is the least frozen tag strictly following `tag`, once `hasNext`.
-            bool hasNext = false;
-            string memory next;
-            for (uint256 j = 0; j < paths.length; j++) {
-                string memory other = LibRainDeploySnapshot.tagForRecordPath(vm, paths[j]);
+            uint256 t = 0;
+            while (t < tagCount && keccak256(bytes(tags[t])) != keccak256(bytes(tag))) {
+                t++;
+            }
+            if (t == tagCount) {
+                tags[tagCount] = tag;
+                tagCount++;
+            }
+            tagOf[i] = t;
+        }
+        // `nextOf[t]` is one past the index of the least tag strictly following `tags[t]`, or 0 when none does.
+        uint256[] memory nextOf = new uint256[](tagCount);
+        for (uint256 t = 0; t < tagCount; t++) {
+            for (uint256 u = 0; u < tagCount; u++) {
                 if (
-                    LibRainDeploySnapshot.tagPrecedes(vm, tag, other)
-                        && (!hasNext || LibRainDeploySnapshot.tagPrecedes(vm, other, next))
+                    LibRainDeploySnapshot.tagPrecedes(vm, tags[t], tags[u])
+                        && (nextOf[t] == 0 || LibRainDeploySnapshot.tagPrecedes(vm, tags[u], tags[nextOf[t] - 1]))
                 ) {
-                    next = other;
-                    hasNext = true;
+                    nextOf[t] = u + 1;
                 }
             }
-            if (!hasNext) {
+        }
+        for (uint256 i = 0; i < paths.length; i++) {
+            if (nextOf[tagOf[i]] == 0) {
                 continue;
             }
+            string memory next = tags[nextOf[tagOf[i]] - 1];
             string memory name = LibRainDeploySnapshot.contractForRecordPath(vm, paths[i]);
             if (vm.exists(LibRainDeploySnapshot.pathForSnapshot(recordRoot, next, name))) {
                 continue;
