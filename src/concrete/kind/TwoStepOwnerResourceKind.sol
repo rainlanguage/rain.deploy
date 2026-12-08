@@ -75,7 +75,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
             }
             calls[0] = PlannedCall({
                 ordering: CallOrdering.Transfer,
-                timelocked: false,
+                timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(Ownable2Step.acceptOwnership, ()),
                 description: string.concat(Strings.toHexString(declaration.owner), " accepts ownership of ", label)
@@ -87,7 +87,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
         }
         calls[0] = PlannedCall({
             ordering: CallOrdering.Transfer,
-            timelocked: false,
+            timelock: address(0),
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),
             description: describeOwner(label, declaration)

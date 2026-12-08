@@ -67,7 +67,7 @@ contract CloneInitialisationResourceKind is IResourceKind {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
             ordering: CallOrdering.Init,
-            timelocked: false,
+            timelock: address(0),
             target: declaration.target,
             data: declaration.initializeCall,
             description: describeInit(label, declaration)

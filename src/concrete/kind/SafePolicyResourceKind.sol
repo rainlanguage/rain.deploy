@@ -262,7 +262,7 @@ contract SafePolicyResourceKind is IResourceKind {
         pure
         returns (PlannedCall memory)
     {
-        return PlannedCall({ordering: ordering, timelocked: false, target: safe, data: data, description: description});
+        return PlannedCall({ordering: ordering, timelock: address(0), target: safe, data: data, description: description});
     }
 
     function describe(string memory label, bytes memory data) external pure returns (string memory) {

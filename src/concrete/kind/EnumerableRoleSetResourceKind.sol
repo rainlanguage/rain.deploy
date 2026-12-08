@@ -81,7 +81,7 @@ contract EnumerableRoleSetResourceKind is IResourceKind {
             if (contains(held, member)) continue;
             calls[cursor++] = PlannedCall({
                 ordering: CallOrdering.Grant,
-                timelocked: false,
+                timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.grantRole, (declaration.role, member)),
                 description: string.concat(
@@ -94,7 +94,7 @@ contract EnumerableRoleSetResourceKind is IResourceKind {
             if (contains(declaration.members, holder)) continue;
             calls[cursor++] = PlannedCall({
                 ordering: CallOrdering.Revoke,
-                timelocked: false,
+                timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.revokeRole, (declaration.role, holder)),
                 description: string.concat(
