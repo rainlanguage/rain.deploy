@@ -236,6 +236,9 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         if (!embeds(suite, constants, deployment)) {
             return;
         }
+        if (suite.networks.length == 0) {
+            revert UndeclaredDependency(suite.suite, deployment);
+        }
         for (uint256 i = 0; i < suite.networks.length; i++) {
             if (!declares(suite.dependencies, suite.networks[i], deployment)) {
                 revert UndeclaredDependency(suite.suite, deployment);
