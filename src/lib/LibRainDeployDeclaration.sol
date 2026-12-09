@@ -411,32 +411,59 @@ library LibRainDeployDeclaration {
             return new DeployDependency[](0);
         }
         buildIndex(d, index);
-        DeploySuite[] memory suites = index.suites;
-        address[][] memory recorded = index.recorded;
-        ExternalDeployment[] memory externals = d.externalDeployments;
-        uint256 bound = suite.dependencies.length;
-        for (uint256 i = 0; i < suites.length; i++) {
-            bound += suites[i].dependencies.length;
+        DeployDependency[] memory closure;
+        string[] memory declarers;
+        {
+            uint256 bound = suite.dependencies.length;
+            for (uint256 i = 0; i < index.suites.length; i++) {
+                bound += index.suites[i].dependencies.length;
+            }
+            closure = new DeployDependency[](bound);
+            declarers = new string[](bound);
         }
-        DeployDependency[] memory closure = new DeployDependency[](bound);
-        string[] memory declarers = new string[](bound);
         uint256 count = appendNew(closure, declarers, 0, suite.dependencies, network, suite.suite);
-        for (uint256 i = 0; i < count; i++) {
-            if (holds(own, closure[i].deployedAddress)) {
-                revert DependencyCycle(suite.suite);
-            }
-            (uint256[] memory suiteIndexes,) =
-                resolveDependency(recorded, externals, declarers[i], closure[i].deployedAddress);
-            for (uint256 j = 0; j < suiteIndexes.length; j++) {
-                DeploySuite memory reached = suites[suiteIndexes[j]];
-                count = appendNew(closure, declarers, count, reached.dependencies, network, reached.suite);
-            }
-        }
+        count = expandClosure(d.externalDeployments, index, closure, declarers, count, network, own, suite.suite);
         assembly ("memory-safe") {
             mstore(closure, count)
             mstore(declarers, count)
         }
         return closure;
+    }
+
+    function expandClosure(
+        ExternalDeployment[] memory externals,
+        DeploySuiteIndex memory index,
+        DeployDependency[] memory closure,
+        string[] memory declarers,
+        uint256 count,
+        string memory network,
+        address[] memory own,
+        string memory suiteName
+    ) private view returns (uint256) {
+        for (uint256 i = 0; i < count; i++) {
+            if (holds(own, closure[i].deployedAddress)) {
+                revert DependencyCycle(suiteName);
+            }
+            (uint256[] memory suiteIndexes,) =
+                resolveDependency(index.recorded, externals, declarers[i], closure[i].deployedAddress);
+            count = appendReached(index.suites, suiteIndexes, closure, declarers, count, network);
+        }
+        return count;
+    }
+
+    function appendReached(
+        DeploySuite[] memory suites,
+        uint256[] memory suiteIndexes,
+        DeployDependency[] memory closure,
+        string[] memory declarers,
+        uint256 count,
+        string memory network
+    ) private pure returns (uint256) {
+        for (uint256 j = 0; j < suiteIndexes.length; j++) {
+            DeploySuite memory reached = suites[suiteIndexes[j]];
+            count = appendNew(closure, declarers, count, reached.dependencies, network, reached.suite);
+        }
+        return count;
     }
 
     function appendNew(

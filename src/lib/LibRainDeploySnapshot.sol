@@ -2046,7 +2046,9 @@ library LibRainDeploySnapshot {
             facts.networkDependencies
                 ? string.concat("abi.decode(", prefix, "_NETWORK_DEPENDENCIES, (NetworkDependency[]))")
                 : string.concat(
-                    "LibRainDeploy.onNetworks(abi.decode(", prefix, "_DEPENDENCIES, (DeployDependency[])), networks)"
+                    "LibRainDeploy.onNetworks(\n                abi.decode(",
+                    prefix,
+                    "_DEPENDENCIES, (DeployDependency[])), networks\n            )"
                 ),
             ",\n            mechanismData: ",
             mechanismData,
