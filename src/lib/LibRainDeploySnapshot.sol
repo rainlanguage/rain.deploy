@@ -2054,17 +2054,29 @@ library LibRainDeploySnapshot {
             "_RUNTIME_CODE,\n            artifactPath: \"",
             template.artifactPath,
             "\",\n            dependencies: ",
-            facts.networkDependencies
-                ? string.concat("abi.decode(", prefix, "_NETWORK_DEPENDENCIES, (NetworkDependency[]))")
-                : string.concat(
-                    "LibRainDeploy.onNetworks(abi.decode(", prefix, "_DEPENDENCIES, (DeployDependency[])), networks)"
-                ),
+            releasedDependencies(facts.networkDependencies, prefix),
             ",\n            mechanismData: ",
             mechanismData,
             ",\n            networks: networks,\n            describedByMeta: ",
             facts.describedByMeta ? string.concat(prefix, "_DESCRIBED_BY_META") : string("\"\""),
             "\n        });\n"
         );
+    }
+
+    /// The `dependencies` expression of a released suite entry.
+    /// @param networkDependencies Whether the record stores per-network dependencies.
+    /// @param prefix The record's constant prefix.
+    /// @return The expression.
+    function releasedDependencies(bool networkDependencies, string memory prefix)
+        private
+        pure
+        returns (string memory)
+    {
+        return networkDependencies
+            ? string.concat("abi.decode(", prefix, "_NETWORK_DEPENDENCIES, (NetworkDependency[]))")
+            : string.concat(
+                "LibRainDeploy.onNetworks(abi.decode(", prefix, "_DEPENDENCIES, (DeployDependency[])), networks)"
+            );
     }
 
     /// The library block of a generated released-suites lib.
@@ -2389,7 +2401,7 @@ library LibRainDeploySnapshot {
             "/// every check quietly stops asking about.\nlibrary ",
             RELEASED_SUITES_LIBRARY,
             " {\n    /// Every released suite, in the order the build script lists them.\n",
-            "    /// @param networks The declaration's networks, each release's.\n",
+            "    /// @param networks The declaration's networks, each release's.\n"
             "    /// @return The released suites.\n",
             "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n",
             string.concat(
