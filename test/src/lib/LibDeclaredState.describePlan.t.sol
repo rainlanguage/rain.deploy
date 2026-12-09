@@ -7,14 +7,12 @@ import {CallOrdering, PlannedCall} from "../../../src/interface/IResourceKind.so
 import {LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 
 contract LibDeclaredStateDescribePlanTest is Test {
-    function call(CallOrdering ordering, bool timelocked, address target, string memory description)
+    function call(CallOrdering ordering, address timelock, address target, string memory description)
         internal
         pure
         returns (PlannedCall memory)
     {
-        return PlannedCall({
-            ordering: ordering, timelocked: timelocked, target: target, data: "", description: description
-        });
+        return PlannedCall({ordering: ordering, timelock: timelock, target: target, data: "", description: description});
     }
 
     function testDescribePlanNoCallsIsNoChanges() external pure {
@@ -23,7 +21,7 @@ contract LibDeclaredStateDescribePlanTest is Test {
 
     function testDescribePlanSingleCallIsOneNumberedLine() external pure {
         PlannedCall[] memory calls = new PlannedCall[](1);
-        calls[0] = call(CallOrdering.Transfer, false, address(0xAbC), "transfer ownership of vault");
+        calls[0] = call(CallOrdering.Transfer, address(0), address(0xAbC), "transfer ownership of vault");
         assertEq(
             LibDeclaredState.describePlan(calls),
             "1. [transfer] transfer ownership of vault (0x0000000000000000000000000000000000000aBc)\n"
@@ -32,21 +30,21 @@ contract LibDeclaredStateDescribePlanTest is Test {
 
     function testDescribePlanNumbersEveryCallWithOrderingAndTimelock() external pure {
         PlannedCall[] memory calls = new PlannedCall[](7);
-        calls[0] = call(CallOrdering.Init, false, address(1), "a");
-        calls[1] = call(CallOrdering.Upgrade, true, address(2), "b");
-        calls[2] = call(CallOrdering.Bind, false, address(3), "c");
-        calls[3] = call(CallOrdering.Grant, false, address(4), "d");
-        calls[4] = call(CallOrdering.Revoke, true, address(5), "e");
-        calls[5] = call(CallOrdering.Transfer, false, address(6), "f");
-        calls[6] = call(CallOrdering.Init, false, address(7), "g");
+        calls[0] = call(CallOrdering.Init, address(0), address(1), "a");
+        calls[1] = call(CallOrdering.Upgrade, address(0x1111), address(2), "b");
+        calls[2] = call(CallOrdering.Bind, address(0), address(3), "c");
+        calls[3] = call(CallOrdering.Grant, address(0), address(4), "d");
+        calls[4] = call(CallOrdering.Revoke, address(0x2222), address(5), "e");
+        calls[5] = call(CallOrdering.Transfer, address(0), address(6), "f");
+        calls[6] = call(CallOrdering.Init, address(0), address(7), "g");
         assertEq(
             LibDeclaredState.describePlan(calls),
             string.concat(
                 "1. [init] a (0x0000000000000000000000000000000000000001)\n",
-                "2. [upgrade, timelocked] b (0x0000000000000000000000000000000000000002)\n",
+                "2. [upgrade, timelock 0x0000000000000000000000000000000000001111] b (0x0000000000000000000000000000000000000002)\n",
                 "3. [bind] c (0x0000000000000000000000000000000000000003)\n",
                 "4. [grant] d (0x0000000000000000000000000000000000000004)\n",
-                "5. [revoke, timelocked] e (0x0000000000000000000000000000000000000005)\n",
+                "5. [revoke, timelock 0x0000000000000000000000000000000000002222] e (0x0000000000000000000000000000000000000005)\n",
                 "6. [transfer] f (0x0000000000000000000000000000000000000006)\n",
                 "7. [init] g (0x0000000000000000000000000000000000000007)\n"
             )

@@ -24,7 +24,7 @@ import {LibRainDeployZoltuMechanism} from "../src/lib/LibRainDeployZoltuMechanis
 contract Build is BuildScript, RegistryDeploySuites {
     /// @inheritdoc BuildScript
     function generatedContracts(DeployDeclaration memory) internal pure override returns (GeneratedContract[] memory) {
-        GeneratedContract[] memory contracts = new GeneratedContract[](2);
+        GeneratedContract[] memory contracts = new GeneratedContract[](3);
         contracts[0] = GeneratedContract({
             contractName: "ConfigRegistry",
             constantPrefix: "CONFIG_REGISTRY",
@@ -39,6 +39,15 @@ contract Build is BuildScript, RegistryDeploySuites {
             constantPrefix: "MIGRATION_REGISTRY",
             suite: "migration-registry",
             artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: new DeployDependency[](0),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            unanchorableReason: ""
+        });
+        contracts[2] = GeneratedContract({
+            contractName: "PreStateChecker",
+            constantPrefix: "PRE_STATE_CHECKER",
+            suite: "pre-state-checker",
+            artifactPath: "src/concrete/PreStateChecker.sol:PreStateChecker",
             dependencies: new DeployDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: ""

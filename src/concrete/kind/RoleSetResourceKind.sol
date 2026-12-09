@@ -4,7 +4,14 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../interface/IResourceKind.sol";
 
 struct RoleSetDeclaration {
     address target;
@@ -30,15 +37,16 @@ contract RoleSetResourceKind is IResourceKind {
         return abi.decode(data, (RoleSetDeclaration));
     }
 
-    function observe(bytes memory data) external view returns (bytes memory) {
+    function observe(bytes memory data) external pure returns (Observation[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        bool[] memory held = new bool[](declaration.members.length);
+        Observation[] memory observations = new Observation[](declaration.members.length);
         for (uint256 i = 0; i < declaration.members.length; i++) {
-            // Observing a role set is one hasRole read per member.
-            // slither-disable-next-line calls-loop
-            held[i] = IAccessControl(declaration.target).hasRole(declaration.role, declaration.members[i]);
+            observations[i] = Observation({
+                target: declaration.target,
+                data: abi.encodeCall(IAccessControl.hasRole, (declaration.role, declaration.members[i]))
+            });
         }
-        return abi.encode(held);
+        return observations;
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -56,10 +64,20 @@ contract RoleSetResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
+    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
+        external
+        pure
+        returns (PlannedCall[] memory)
+    {
         RoleSetDeclaration memory declaration = decode(data);
-        bool[] memory held = abi.decode(this.observe(data), (bool[]));
+        bool[] memory held = new bool[](results.length);
         uint256 missing = 0;
+        for (uint256 i = 0; i < results.length; i++) {
+            if (!results[i].success) {
+                revert ObservationReverted(results[i].target, results[i].data, results[i].returnData);
+            }
+            held[i] = abi.decode(results[i].returnData, (bool));
+        }
         for (uint256 i = 0; i < held.length; i++) {
             if (!held[i]) missing++;
         }
@@ -69,7 +87,7 @@ contract RoleSetResourceKind is IResourceKind {
             if (held[i]) continue;
             calls[cursor++] = PlannedCall({
                 ordering: CallOrdering.Grant,
-                timelocked: false,
+                timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.grantRole, (declaration.role, declaration.members[i])),
                 description: describeGrant(label, declaration, declaration.members[i])

@@ -3,7 +3,13 @@
 pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {IResourceKind, PlannedCall, Resource} from "../../src/interface/IResourceKind.sol";
+import {
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../src/interface/IResourceKind.sol";
 
 /// @title MockPlannedCallsResourceKind
 /// @notice A kind whose check reason and planned calls are whatever its
@@ -26,11 +32,15 @@ contract MockPlannedCallsResourceKind is IResourceKind {
         return reason;
     }
 
-    function observe(bytes memory data) external pure returns (bytes memory) {
-        return data;
+    function observe(bytes memory) external pure returns (Observation[] memory) {
+        return new Observation[](0);
     }
 
-    function plan(string memory, bytes memory data) external pure returns (PlannedCall[] memory) {
+    function plan(address, string memory, bytes memory data, ObservationResult[] memory)
+        external
+        pure
+        returns (PlannedCall[] memory)
+    {
         (, PlannedCall[] memory calls) = abi.decode(data, (string, PlannedCall[]));
         return calls;
     }

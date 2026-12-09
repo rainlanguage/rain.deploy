@@ -4,7 +4,14 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
-import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../interface/IResourceKind.sol";
 
 struct BeaconImplementationDeclaration {
     address beacon;
@@ -28,8 +35,11 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return abi.decode(data, (BeaconImplementationDeclaration));
     }
 
-    function observe(bytes memory data) external view returns (bytes memory) {
-        return abi.encode(UpgradeableBeacon(decode(data).beacon).implementation());
+    function observe(bytes memory data) external pure returns (Observation[] memory) {
+        Observation[] memory observations = new Observation[](1);
+        observations[0] =
+            Observation({target: decode(data).beacon, data: abi.encodeCall(UpgradeableBeacon.implementation, ())});
+        return observations;
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -43,15 +53,22 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
+    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
+        external
+        pure
+        returns (PlannedCall[] memory)
+    {
         BeaconImplementationDeclaration memory declaration = decode(data);
-        if (abi.decode(this.observe(data), (address)) == declaration.implementation) {
+        if (!results[0].success) {
+            revert ObservationReverted(results[0].target, results[0].data, results[0].returnData);
+        }
+        if (abi.decode(results[0].returnData, (address)) == declaration.implementation) {
             return new PlannedCall[](0);
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
             ordering: CallOrdering.Upgrade,
-            timelocked: false,
+            timelock: address(0),
             target: declaration.beacon,
             data: abi.encodeCall(UpgradeableBeacon.upgradeTo, (declaration.implementation)),
             description: describeUpgrade(label, declaration)

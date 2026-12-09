@@ -13,10 +13,23 @@ enum CallOrdering {
 
 struct PlannedCall {
     CallOrdering ordering;
-    bool timelocked;
+    address timelock;
     address target;
     bytes data;
     string description;
+}
+
+struct Observation {
+    address target;
+    bytes data;
+}
+
+/// A reverting staticcall is an observed state, not an error.
+struct ObservationResult {
+    address target;
+    bytes data;
+    bool success;
+    bytes returnData;
 }
 
 struct Resource {
@@ -27,13 +40,20 @@ struct Resource {
 
 /// Implemented by script-side kind contracts that are never deployed on chain.
 interface IResourceKind {
+    error ObservationReverted(address target, bytes data, bytes returnData);
+
     function name() external pure returns (string memory);
 
     function check(bytes memory data) external view returns (string memory);
 
-    function observe(bytes memory data) external view returns (bytes memory);
+    function observe(bytes memory data) external view returns (Observation[] memory);
 
-    function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory);
+    /// `results` are the outcomes of `observe(data)`'s staticcalls, in order.
+    /// `rootSafe` is the chain's root Safe the bundle runs as.
+    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
+        external
+        view
+        returns (PlannedCall[] memory);
 
     function describe(string memory label, bytes memory data) external view returns (string memory);
 

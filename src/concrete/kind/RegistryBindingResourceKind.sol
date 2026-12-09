@@ -5,7 +5,15 @@ pragma solidity =0.8.25;
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibConfigRegistryDeploy} from "../../generated/LibConfigRegistryDeploy.sol";
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
-import {CallOrdering, IResourceKind, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../interface/IResourceKind.sol";
 
 struct RegistryBindingDeclaration {
     address authority;
@@ -25,12 +33,17 @@ contract RegistryBindingResourceKind is IResourceKind {
         return abi.decode(data, (RegistryBindingDeclaration));
     }
 
-    function observe(bytes memory data) external view returns (bytes memory) {
+    function observe(bytes memory data) external pure returns (Observation[] memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
-        (bytes memory value, uint256 registeredAt, bytes32 valueTypeHash) = LibConfigRegistryRegister.currentBinding(
-            declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name)
-        );
-        return abi.encode(value, registeredAt, valueTypeHash);
+        Observation[] memory observations = new Observation[](1);
+        observations[0] = Observation({
+            target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
+            data: abi.encodeCall(
+                IConfigRegistryV5.getV5,
+                (declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name))
+            )
+        });
+        return observations;
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -54,16 +67,32 @@ contract RegistryBindingResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(string memory label, bytes memory data) external view returns (PlannedCall[] memory) {
+    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
+        external
+        pure
+        returns (PlannedCall[] memory)
+    {
         RegistryBindingDeclaration memory declaration = decode(data);
-        (bytes memory bound,, bytes32 boundTypeHash) = abi.decode(this.observe(data), (bytes, uint256, bytes32));
-        if (LibConfigRegistryRegister.isBound(bound, boundTypeHash, declaration.binding)) {
-            return new PlannedCall[](0);
+        bytes32 nameHash = LibConfigRegistryRegister.nameHash(declaration.binding.name);
+        if (results[0].success) {
+            (bytes memory bound,, bytes32 boundTypeHash) = abi.decode(results[0].returnData, (bytes, uint256, bytes32));
+            if (LibConfigRegistryRegister.isBound(bound, boundTypeHash, declaration.binding)) {
+                return new PlannedCall[](0);
+            }
+        } else if (
+            keccak256(results[0].returnData)
+                != keccak256(
+                    abi.encodeWithSelector(
+                        IConfigRegistryV5.NameNotRegistered.selector, declaration.authority, nameHash
+                    )
+                )
+        ) {
+            revert ObservationReverted(results[0].target, results[0].data, results[0].returnData);
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
             ordering: CallOrdering.Bind,
-            timelocked: false,
+            timelock: address(0),
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
             data: LibConfigRegistryRegister.registerCalldata(
                 declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name), declaration.binding
