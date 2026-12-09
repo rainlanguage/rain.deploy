@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {DeployDeclaration, DeployDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, NetworkDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {IDescribedByMetaV1} from "rain-metadata-0.1.46/src/interface/IDescribedByMetaV1.sol";
 import {RainDeployVerifySnapshotBase} from "../../../src/abstract/RainDeployVerifySnapshotBase.sol";
 import {DescribedByMetaMismatch, MetaBoardUndeclared} from "../../../src/lib/LibRainDeployDescribedByMeta.sol";
@@ -57,7 +57,7 @@ contract RainDeployVerifySnapshotBaseDescribedByMetaTest is ExampleDeploySuites,
             storedBytecodeHash: keccak256(runtimeCode),
             storedRuntimeCode: runtimeCode,
             artifactPath: "test/concrete/MockDescribedByMeta.sol:MockDescribedByMeta",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: meta
         });

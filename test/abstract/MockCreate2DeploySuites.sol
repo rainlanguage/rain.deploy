@@ -4,7 +4,7 @@ pragma solidity ^0.8.25;
 
 import {
     DeployDeclaration,
-    DeployDependency,
+    NetworkDependency,
     DeploySuite,
     RainDeploySuitesBase
 } from "../../src/abstract/RainDeploySuitesBase.sol";
@@ -68,7 +68,7 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
             storedRuntimeCode: type(MockDeployable).runtimeCode,
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibMockCreate2Mechanism.encode(
                 MockCreate2Mechanism({
                     factory: MOCK_CREATE2_FACTORY,

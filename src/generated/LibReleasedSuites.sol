@@ -14,8 +14,6 @@ import {LibConfigRegistryReleased} from "./LibConfigRegistryReleased.sol";
 
 import {LibMigrationRegistryReleased} from "./LibMigrationRegistryReleased.sol";
 
-import {LibPreStateCheckerReleased} from "./LibPreStateCheckerReleased.sol";
-
 /// @title LibReleasedSuites
 /// @notice Every frozen release this repo has cut, of every contract it
 /// deploys: the per-contract released libs concatenated, in the order the
@@ -31,13 +29,13 @@ import {LibPreStateCheckerReleased} from "./LibPreStateCheckerReleased.sol";
 /// every check quietly stops asking about.
 library LibReleasedSuites {
     /// Every released suite, in the order the build script lists them.
+    /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
-    function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[][] memory released = new DeploySuite[][](4);
-        released[0] = LibAddressRegistryReleased.releasedSuites();
-        released[1] = LibConfigRegistryReleased.releasedSuites();
-        released[2] = LibMigrationRegistryReleased.releasedSuites();
-        released[3] = LibPreStateCheckerReleased.releasedSuites();
+    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
+        DeploySuite[][] memory released = new DeploySuite[][](3);
+        released[0] = LibAddressRegistryReleased.releasedSuites(networks);
+        released[1] = LibConfigRegistryReleased.releasedSuites(networks);
+        released[2] = LibMigrationRegistryReleased.releasedSuites(networks);
         return LibDeploySuiteConcat.concat(released);
     }
 }

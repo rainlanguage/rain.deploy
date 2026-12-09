@@ -91,7 +91,7 @@ contract BuildScriptTest is Test {
 
         // Read while the fixture is still there, asserted once it is gone.
         string memory rolling = vm.readFile(harness.rollingPath());
-        string memory released = vm.readFile(harness.releasedLibPath());
+        bool releasedExists = vm.exists(harness.releasedLibPath());
         bool aggregateExists = vm.exists(harness.aggregatePath());
         string[] memory record = LibRainDeploySnapshot.frozenSnapshotPaths(vm, RUN_FIXTURE_ROOT);
         bool frozenExists = vm.exists(harness.frozenPath());
@@ -102,28 +102,24 @@ contract BuildScriptTest is Test {
         vm.removeDir(harness.externalLibDir(), true);
 
         assertTrue(vm.contains(rolling, vm.toString(keccak256(type(MockDeployableV2).runtimeCode))));
-        assertTrue(vm.contains(released, "new DeploySuite[](0)"));
+        assertFalse(releasedExists);
         assertTrue(aggregateExists);
         assertEq(record.length, 0);
         assertFalse(frozenExists);
     }
 
-    /// PROPERTY: `run()` declares the rolling snapshot its hook writes, the
-    /// contract's released-suites lib and the aggregate.
+    /// PROPERTY: `run()` declares the rolling snapshot its hook writes and the
+    /// aggregate, and no released-suites lib for the contract it has not released.
     function testRunDeclaresTheRollingSnapshotAndTheReleasedLibs() external {
         BuildScriptHarness harness = new BuildScriptHarness(RUN_DECLARED_FIXTURE_ROOT);
         string[] memory paths = harness.externalGeneratedPaths();
 
-        assertEq(paths.length, 5);
+        assertEq(paths.length, 4);
         assertEq(paths[0], harness.rollingPath());
         assertEq(paths[0], "test/generated-buildscript-run-declared/candidate/MockDeployableV2.sol");
-        assertEq(
-            paths[1],
-            "fixture-lib/buildscript-harness/generated-buildscript-run-declared/LibMockDeployableV2Released.sol"
-        );
-        assertEq(paths[2], "fixture-lib/buildscript-harness/generated-buildscript-run-declared/LibReleasedSuites.sol");
-        assertEq(paths[3], "foundry.toml");
-        assertEq(paths[4], ".env.example");
+        assertEq(paths[1], "fixture-lib/buildscript-harness/generated-buildscript-run-declared/LibReleasedSuites.sol");
+        assertEq(paths[2], "foundry.toml");
+        assertEq(paths[3], ".env.example");
     }
 
     /// PROPERTY: `cutRelease()` freezes the snapshot its OWN regeneration

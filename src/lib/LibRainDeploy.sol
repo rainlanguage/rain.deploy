@@ -46,6 +46,12 @@ struct DeployDependency {
     bytes runtimeCode;
 }
 
+/// A `DeployDependency` required only on the `[rpc_endpoints]` alias `network`.
+struct NetworkDependency {
+    string network;
+    DeployDependency dependency;
+}
+
 /// What `LibRainDeploy.deployStepsToNetworks` deploys on each network, per row.
 struct NetworkDeploys {
     /// Whatever the step needs on each network.
@@ -873,6 +879,50 @@ library LibRainDeploy {
         }
     }
 
+    /// Checks each of `dependencies` whose network is `network`, and none other.
+    /// @param network The network being checked.
+    /// @param dependencies The per-network dependencies.
+    function checkNetworkDependencies(string memory network, NetworkDependency[] memory dependencies) internal view {
+        for (uint256 j = 0; j < dependencies.length; j++) {
+            if (keccak256(bytes(dependencies[j].network)) == keccak256(bytes(network))) {
+                DeployDependency[] memory one = new DeployDependency[](1);
+                one[0] = dependencies[j].dependency;
+                checkDeclaredDependencies(network, one);
+            }
+        }
+    }
+
+    /// `dependencies` required on each of `networks`: how a frozen record's network-free list maps into the
+    /// per-network shape, holding only on the networks that release was deployed to.
+    /// @param dependencies The frozen record's dependencies.
+    /// @param networks The networks the frozen record was released on.
+    /// @return The dependencies, one entry per network each.
+    function onNetworks(DeployDependency[] memory dependencies, string[] memory networks)
+        internal
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        NetworkDependency[] memory out = new NetworkDependency[](dependencies.length * networks.length);
+        for (uint256 i = 0; i < networks.length; i++) {
+            for (uint256 j = 0; j < dependencies.length; j++) {
+                out[i * dependencies.length + j] = NetworkDependency(networks[i], dependencies[j]);
+            }
+        }
+        return out;
+    }
+
+    /// `onNetworks` over an `abi.encode`d `DeployDependency[]`.
+    /// @param encoded The frozen record's encoded dependencies.
+    /// @param networks The networks the frozen record was released on.
+    /// @return The dependencies, one entry per network each.
+    function onNetworks(bytes memory encoded, string[] memory networks)
+        internal
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        return onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
+    }
+
     /// The ZOLTU mechanism as a `deployStepToNetworks` step.
     /// @param vm The Vm instance to broadcast with.
     /// @param network The network being deployed to, for a refusal to name.
@@ -922,18 +972,37 @@ library LibRainDeploy {
     /// @param vm The Vm instance to select the fork with.
     /// @param network The network, as a catalogue entry.
     /// @param forkId Its fork.
-    /// @param dependencies Checked whether the step deploys or not.
+    /// @param dependencies Those on `network` checked whether the step deploys or not.
+    function selectCheckedFork(
+        Vm vm,
+        SupportedNetwork memory network,
+        uint256 forkId,
+        NetworkDependency[] memory dependencies
+    ) internal {
+        selectNetworkFork(vm, network, forkId);
+        checkNetworkDependencies(network.name, dependencies);
+    }
+
+    /// Selects `forkId` and refuses it unless it is `network`'s chain with every one of its own dependencies in place.
+    /// @param vm The Vm instance to select the fork with.
+    /// @param network The network, as a catalogue entry.
+    /// @param forkId Its fork.
+    /// @param dependencies `network`'s own dependencies, checked whether the step deploys or not.
     function selectCheckedFork(
         Vm vm,
         SupportedNetwork memory network,
         uint256 forkId,
         DeployDependency[] memory dependencies
     ) internal {
+        selectNetworkFork(vm, network, forkId);
+        checkDeclaredDependencies(network.name, dependencies);
+    }
+
+    function selectNetworkFork(Vm vm, SupportedNetwork memory network, uint256 forkId) private {
         vm.selectFork(forkId);
         console2.log("Deploying to network:", network.name);
         console2.log("Block number:", block.number);
         checkNetworkChainId(network);
-        checkDeclaredDependencies(network.name, dependencies);
     }
 
     /// On the selected fork, runs `deployStep` unless code is already at `expectedAddress`, then refuses any code
@@ -973,7 +1042,7 @@ library LibRainDeploy {
     /// @param deployStep Puts code at the expected address on the selected fork.
     /// @param deploys The per-network step data, expected and derived addresses.
     /// @param expectedCodeHash The code hash expected on every network.
-    /// @param dependencies Checked on every network, deployed or not.
+    /// @param dependencies Each checked only on its own network, deployed or not.
     /// @return The fork of each network.
     function deployStepToNetworks(
         Vm vm,
@@ -982,7 +1051,7 @@ library LibRainDeploy {
         function(Vm, string memory, address, bytes memory) internal returns (address) deployStep,
         NetworkDeploys memory deploys,
         bytes32 expectedCodeHash,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (uint256[] memory) {
         DeployStepRow[] memory rows = new DeployStepRow[](1);
         rows[0] = DeployStepRow({deploys: deploys, expectedCodeHash: expectedCodeHash});
@@ -996,7 +1065,7 @@ library LibRainDeploy {
     /// @param deployer The address to broadcast as.
     /// @param deployStep Puts code at the expected address on the selected fork.
     /// @param rows The steps, in deploy order.
-    /// @param dependencies Checked on every network, deployed or not.
+    /// @param dependencies Each checked only on its own network, deployed or not.
     /// @return The fork of each network.
     function deployStepsToNetworks(
         Vm vm,
@@ -1004,7 +1073,7 @@ library LibRainDeploy {
         address deployer,
         function(Vm, string memory, address, bytes memory) internal returns (address) deployStep,
         DeployStepRow[] memory rows,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (uint256[] memory) {
         if (networks.length == 0) {
             revert NoNetworks();
@@ -1068,7 +1137,7 @@ library LibRainDeploy {
     /// @param contractPath The contract path the verify commands name.
     /// @param expectedAddress The expected address on every network.
     /// @param expectedCodeHash The expected code hash.
-    /// @param dependencies Checked before deploying on each network.
+    /// @param dependencies Each checked before deploying on its own network.
     /// @return The deployed address.
     /// @return The fork of each network.
     function deployToNetworks(
@@ -1079,7 +1148,7 @@ library LibRainDeploy {
         string memory contractPath,
         address expectedAddress,
         bytes32 expectedCodeHash,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (address, uint256[] memory) {
         if (networks.length == 0) {
             revert NoNetworks();
@@ -1140,8 +1209,7 @@ library LibRainDeploy {
     /// @param expectedAddress The expected deterministic address, which MUST be
     /// the address the Zoltu factory derives for `creationCode`.
     /// @param expectedCodeHash The expected code hash of the deployed contract.
-    /// @param dependencies The dependencies to check, each an address and the
-    /// runtime code that must be at it.
+    /// @param dependencies The dependencies to check, each on its own network.
     /// @return The address of the deployed contract.
     /// @return The fork each network was deployed on, as
     /// `deployToNetworks` returns them.
@@ -1153,7 +1221,7 @@ library LibRainDeploy {
         string memory contractPath,
         address expectedAddress,
         bytes32 expectedCodeHash,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (address, uint256[] memory) {
         if (networks.length == 0) {
             revert NoNetworks();

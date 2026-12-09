@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {DeployDependency, LibRainDeploy, SupportedNetwork} from "../../../src/lib/LibRainDeploy.sol";
+import {DeployDependency, LibRainDeploy, NetworkDependency, SupportedNetwork} from "../../../src/lib/LibRainDeploy.sol";
 import {LocalForkVm} from "../../concrete/LocalForkVm.sol";
 
 /// @title LibRainDeploySelectCheckedForkTest
@@ -19,7 +19,7 @@ contract LibRainDeploySelectCheckedForkTest is Test {
     function externalSelectCheckedFork(
         SupportedNetwork memory network,
         uint256 forkId,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) external {
         LibRainDeploy.selectCheckedFork(Vm(address(sForkVm)), network, forkId, dependencies);
     }
@@ -30,18 +30,52 @@ contract LibRainDeploySelectCheckedForkTest is Test {
         return LibRainDeploy.declaredNetworkConfigs(names)[0];
     }
 
-    function declaredDependencies(address first, address second) internal pure returns (DeployDependency[] memory) {
-        DeployDependency[] memory declared = new DeployDependency[](2);
-        declared[0] = DeployDependency({deployedAddress: first, runtimeCode: hex"00"});
-        declared[1] = DeployDependency({deployedAddress: second, runtimeCode: hex"01"});
+    function declaredDependencies(string memory network, address first, address second)
+        internal
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        NetworkDependency[] memory declared = new NetworkDependency[](2);
+        declared[0] = NetworkDependency(network, DeployDependency({deployedAddress: first, runtimeCode: hex"00"}));
+        declared[1] = NetworkDependency(network, DeployDependency({deployedAddress: second, runtimeCode: hex"01"}));
         return declared;
+    }
+
+    /// Dependencies declared on another network are not checked: absent and changed alike, the fork passes.
+    function testIgnoresDependenciesDeclaredOnAnotherNetwork() external {
+        vm.etch(address(0xabc), hex"02");
+        this.externalSelectCheckedFork(
+            catalogued(LibRainDeploy.POLYGON),
+            137,
+            declaredDependencies(LibRainDeploy.ARBITRUM_ONE, address(0xabc), address(0xdef))
+        );
+        assertEq(block.chainid, 137);
+    }
+
+    /// Of a list mixing networks, only the selected network's entries are checked: Arbitrum's absent entry is
+    /// skipped on Polygon, and Polygon's absent entry is refused there.
+    function testChecksOnlyTheSelectedNetworksEntries() external {
+        NetworkDependency[] memory declared = new NetworkDependency[](2);
+        declared[0] = NetworkDependency(
+            LibRainDeploy.ARBITRUM_ONE, DeployDependency({deployedAddress: address(0xabc), runtimeCode: hex"00"})
+        );
+        declared[1] = NetworkDependency(
+            LibRainDeploy.POLYGON, DeployDependency({deployedAddress: address(0xdef), runtimeCode: hex"01"})
+        );
+        vm.expectRevert(
+            abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.POLYGON, address(0xdef))
+        );
+        this.externalSelectCheckedFork(catalogued(LibRainDeploy.POLYGON), 137, declared);
+
+        vm.etch(address(0xdef), hex"01");
+        this.externalSelectCheckedFork(catalogued(LibRainDeploy.POLYGON), 137, declared);
     }
 
     /// The fork is selected before its chain id is checked, and stays selected.
     function testSelectsTheForkThenChecksItsChainId() external {
         assertTrue(block.chainid != 137);
         vm.expectCall(address(sForkVm), abi.encodeCall(LocalForkVm.selectFork, (137)), 1);
-        this.externalSelectCheckedFork(catalogued(LibRainDeploy.POLYGON), 137, new DeployDependency[](0));
+        this.externalSelectCheckedFork(catalogued(LibRainDeploy.POLYGON), 137, new NetworkDependency[](0));
         assertEq(block.chainid, 137);
     }
 
@@ -51,7 +85,7 @@ contract LibRainDeploySelectCheckedForkTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(LibRainDeploy.NetworkChainIdMismatch.selector, LibRainDeploy.ARBITRUM_ONE, 42161, 1)
         );
-        this.externalSelectCheckedFork(catalogued(LibRainDeploy.ARBITRUM_ONE), 42161, new DeployDependency[](0));
+        this.externalSelectCheckedFork(catalogued(LibRainDeploy.ARBITRUM_ONE), 42161, new NetworkDependency[](0));
     }
 
     /// The chain id is checked before the dependencies.
@@ -61,7 +95,9 @@ contract LibRainDeploySelectCheckedForkTest is Test {
             abi.encodeWithSelector(LibRainDeploy.NetworkChainIdMismatch.selector, LibRainDeploy.ARBITRUM_ONE, 42161, 1)
         );
         this.externalSelectCheckedFork(
-            catalogued(LibRainDeploy.ARBITRUM_ONE), 42161, declaredDependencies(address(0xabc), address(0xdef))
+            catalogued(LibRainDeploy.ARBITRUM_ONE),
+            42161,
+            declaredDependencies(LibRainDeploy.ARBITRUM_ONE, address(0xabc), address(0xdef))
         );
     }
 
@@ -72,7 +108,9 @@ contract LibRainDeploySelectCheckedForkTest is Test {
             abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.POLYGON, address(0xdef))
         );
         this.externalSelectCheckedFork(
-            catalogued(LibRainDeploy.POLYGON), 137, declaredDependencies(address(0xabc), address(0xdef))
+            catalogued(LibRainDeploy.POLYGON),
+            137,
+            declaredDependencies(LibRainDeploy.POLYGON, address(0xabc), address(0xdef))
         );
     }
 
@@ -90,7 +128,9 @@ contract LibRainDeploySelectCheckedForkTest is Test {
             )
         );
         this.externalSelectCheckedFork(
-            catalogued(LibRainDeploy.POLYGON), 137, declaredDependencies(address(0xabc), address(0xdef))
+            catalogued(LibRainDeploy.POLYGON),
+            137,
+            declaredDependencies(LibRainDeploy.POLYGON, address(0xabc), address(0xdef))
         );
     }
 
@@ -99,7 +139,9 @@ contract LibRainDeploySelectCheckedForkTest is Test {
         vm.etch(address(0xabc), hex"00");
         vm.etch(address(0xdef), hex"01");
         this.externalSelectCheckedFork(
-            catalogued(LibRainDeploy.POLYGON), 137, declaredDependencies(address(0xabc), address(0xdef))
+            catalogued(LibRainDeploy.POLYGON),
+            137,
+            declaredDependencies(LibRainDeploy.POLYGON, address(0xabc), address(0xdef))
         );
         assertEq(block.chainid, 137);
     }

@@ -6,9 +6,9 @@ import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {
     DeployDeclaration,
-    DeployDependency,
     DeploySuite,
     DuplicateDeploySuite,
+    NetworkDependency,
     RainDeploySuitesBase
 } from "./RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
@@ -26,8 +26,8 @@ struct GeneratedContract {
     string suite;
     /// `<path>:<Name>`, the artifact the build compiles.
     string artifactPath;
-    /// What its code reaches, each address with the runtime code that MUST be at it.
-    DeployDependency[] dependencies;
+    /// What its code reaches, on each network, each address with the runtime code that MUST be at it.
+    NetworkDependency[] dependencies;
     /// What its mechanism needs.
     bytes mechanismData;
     /// Why no compiler produces its source. Empty for an ordinary contract.
@@ -241,19 +241,26 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
     }
 
     /// Every contract with a released-suites lib, in the order the aggregate
-    /// lists them: `retiredContracts()`, then `generated`.
+    /// lists them: `retiredContracts()`, then `generated`, skipping any with no record.
     /// @param generated `checkedGeneratedContracts(d)`.
     /// @return The contract names.
     function releasedContractNames(GeneratedContract[] memory generated) internal view returns (string[] memory) {
         RetiredContract[] memory retired = retiredContracts();
         string[] memory names = new string[](retired.length + generated.length);
-        for (uint256 i = 0; i < retired.length; i++) {
-            names[i] = retired[i].contractName;
+        uint256 count = 0;
+        for (uint256 i = 0; i < names.length; i++) {
+            string memory name =
+                i < retired.length ? retired[i].contractName : generated[i - retired.length].contractName;
+            if (LibRainDeploySnapshot.recordPathsForContract(vm, recordRoot(), name).length > 0) {
+                names[count] = name;
+                count++;
+            }
         }
-        for (uint256 i = 0; i < generated.length; i++) {
-            names[retired.length + i] = generated[i].contractName;
+        string[] memory released = new string[](count);
+        for (uint256 i = 0; i < count; i++) {
+            released[i] = names[i];
         }
-        return names;
+        return released;
     }
 
     /// Rewrite every generated lib under `libDir()`: each retired contract's

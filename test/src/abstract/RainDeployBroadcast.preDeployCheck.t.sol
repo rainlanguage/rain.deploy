@@ -65,8 +65,9 @@ contract RainDeployBroadcastPreDeployCheckTest is Test {
 
     function dependentRelease(bytes memory runtimeCode) internal view returns (DeploySuite memory) {
         DeploySuite memory release = sDeploy.externalMockRelease();
-        release.dependencies = new DeployDependency[](1);
-        release.dependencies[0] = DeployDependency({deployedAddress: DEPENDENCY, runtimeCode: runtimeCode});
+        DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
+        declaredDependencies[0] = DeployDependency({deployedAddress: DEPENDENCY, runtimeCode: runtimeCode});
+        release.dependencies = LibRainDeploy.onNetworks(declaredDependencies, LibRainDeploy.supportedNetworks());
         return release;
     }
 

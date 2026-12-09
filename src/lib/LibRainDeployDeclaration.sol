@@ -18,7 +18,7 @@ import {
     UnknownDependency,
     UnrecordedOnNetwork
 } from "../abstract/RainDeploySuitesBase.sol";
-import {DeployDependency, LibRainDeploy} from "./LibRainDeploy.sol";
+import {DeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeploy.sol";
 import {LibDeploySuiteCopy} from "./LibDeploySuiteCopy.sol";
 
 /// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, once `built`.
@@ -26,6 +26,14 @@ struct DeploySuiteIndex {
     bool built;
     DeploySuite[] suites;
     address[][] recorded;
+}
+
+/// What a local deploy simulating `network` threads through every suite and dependency it places.
+struct LocalDeployContext {
+    DeployDeclaration d;
+    DeploySuiteIndex index;
+    Vm vm;
+    string network;
 }
 
 /// @title LibRainDeployDeclaration
@@ -396,39 +404,41 @@ library LibRainDeployDeclaration {
         index.built = true;
     }
 
-    /// `suite`'s dependencies then every suite dependency's own, transitively and first entry winning per address,
-    /// refusing `DependencyCycle` where they reach one of `own`.
-    /// @param index MUST be `emptyIndex()` or built from `d` as it is now.
+    /// `suite`'s dependencies on `ctx.network` then every suite dependency's own there, transitively and first entry
+    /// winning per address, refusing `DependencyCycle` where they reach one of `own`.
+    /// @param ctx `ctx.index` MUST be `emptyIndex()` or built from `ctx.d` as it is now.
     /// @param own Every address `suite` occupies on the networks it is deployed to.
-    function dependencyClosure(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        DeploySuite memory suite,
-        address[] memory own
-    ) internal view returns (DeployDependency[] memory) {
+    function dependencyClosure(LocalDeployContext memory ctx, DeploySuite memory suite, address[] memory own)
+        internal
+        view
+        returns (DeployDependency[] memory)
+    {
         if (suite.dependencies.length == 0) {
             return new DeployDependency[](0);
         }
-        buildIndex(d, index);
-        DeploySuite[] memory suites = index.suites;
-        address[][] memory recorded = index.recorded;
-        ExternalDeployment[] memory externals = d.externalDeployments;
-        uint256 bound = suite.dependencies.length;
-        for (uint256 i = 0; i < suites.length; i++) {
-            bound += suites[i].dependencies.length;
+        buildIndex(ctx.d, ctx.index);
+        DeployDependency[] memory closure;
+        string[] memory declarers;
+        {
+            uint256 bound = suite.dependencies.length;
+            for (uint256 i = 0; i < ctx.index.suites.length; i++) {
+                bound += ctx.index.suites[i].dependencies.length;
+            }
+            closure = new DeployDependency[](bound);
+            declarers = new string[](bound);
         }
-        DeployDependency[] memory closure = new DeployDependency[](bound);
-        string[] memory declarers = new string[](bound);
-        uint256 count = appendNew(closure, declarers, 0, suite.dependencies, suite.suite);
+        string memory network = ctx.network;
+        uint256 count = appendNew(closure, declarers, 0, suite.dependencies, network, suite.suite);
         for (uint256 i = 0; i < count; i++) {
             if (holds(own, closure[i].deployedAddress)) {
                 revert DependencyCycle(suite.suite);
             }
-            (uint256[] memory suiteIndexes,) =
-                resolveDependency(recorded, externals, declarers[i], closure[i].deployedAddress);
+            (uint256[] memory suiteIndexes,) = resolveDependency(
+                ctx.index.recorded, ctx.d.externalDeployments, declarers[i], closure[i].deployedAddress
+            );
             for (uint256 j = 0; j < suiteIndexes.length; j++) {
-                DeploySuite memory reached = suites[suiteIndexes[j]];
-                count = appendNew(closure, declarers, count, reached.dependencies, reached.suite);
+                DeploySuite memory reached = ctx.index.suites[suiteIndexes[j]];
+                count = appendNew(closure, declarers, count, reached.dependencies, network, reached.suite);
             }
         }
         assembly ("memory-safe") {
@@ -442,16 +452,20 @@ library LibRainDeployDeclaration {
         DeployDependency[] memory closure,
         string[] memory declarers,
         uint256 count,
-        DeployDependency[] memory deps,
+        NetworkDependency[] memory deps,
+        string memory network,
         string memory declarer
     ) private pure returns (uint256) {
         for (uint256 i = 0; i < deps.length; i++) {
+            if (keccak256(bytes(deps[i].network)) != keccak256(bytes(network))) {
+                continue;
+            }
             uint256 j = 0;
-            while (j < count && closure[j].deployedAddress != deps[i].deployedAddress) {
+            while (j < count && closure[j].deployedAddress != deps[i].dependency.deployedAddress) {
                 j++;
             }
             if (j == count) {
-                closure[count] = deps[i];
+                closure[count] = deps[i].dependency;
                 declarers[count] = declarer;
                 count++;
             }
@@ -459,33 +473,30 @@ library LibRainDeployDeclaration {
         return count;
     }
 
-    /// Places each dependency in `suite`'s dependency closure at its address: one of `d`'s suites by that suite's own
-    /// local deploy, so it carries its constructed state, refusing `DependencyRuntimeCodeMismatch` unless the result
-    /// is its declared runtime code; anything else by etching its runtime code.
-    /// @param index MUST be `emptyIndex()` or built from `d` as it is now.
-    /// @param own Every address `suite` occupies on the networks it is deployed to.
-    function etchDependencyClosure(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite,
-        address[] memory own
-    ) internal {
-        DeployDependency[] memory closure = dependencyClosure(d, index, suite, own);
+    /// Places each dependency in `suite`'s dependency closure at its address: one of `ctx.d`'s suites by that suite's
+    /// own local deploy, so it carries its constructed state, refusing `DependencyRuntimeCodeMismatch` unless the
+    /// result is its declared runtime code; anything else by etching its runtime code.
+    /// @param ctx `ctx.index` MUST be `emptyIndex()` or built from `ctx.d` as it is now.
+    /// @param own Every address `suite` occupies on `ctx.network`.
+    function etchDependencyClosure(LocalDeployContext memory ctx, DeploySuite memory suite, address[] memory own)
+        internal
+    {
+        DeployDependency[] memory closure = dependencyClosure(ctx, suite, own);
         for (uint256 i = 0; i < closure.length; i++) {
             DeployDependency memory dependency = closure[i];
             // Already placed: a second local deploy would collide with what its constructor created.
             if (dependency.deployedAddress.codehash == keccak256(dependency.runtimeCode)) {
                 continue;
             }
-            (uint256[] memory suiteIndexes,) =
-                resolveDependency(index.recorded, d.externalDeployments, suite.suite, dependency.deployedAddress);
+            (uint256[] memory suiteIndexes,) = resolveDependency(
+                ctx.index.recorded, ctx.d.externalDeployments, suite.suite, dependency.deployedAddress
+            );
             if (suiteIndexes.length == 0) {
-                vm.etch(dependency.deployedAddress, dependency.runtimeCode);
+                ctx.vm.etch(dependency.deployedAddress, dependency.runtimeCode);
                 continue;
             }
-            DeploySuite memory placing = index.suites[suiteIndexes[0]];
-            mechanismOf(d, placing).deployLocally(d, index, vm, placing);
+            DeploySuite memory placing = ctx.index.suites[suiteIndexes[0]];
+            mechanismOf(ctx.d, placing).deployLocally(ctx, placing);
             bytes32 expectedCodeHash = keccak256(dependency.runtimeCode);
             bytes32 actualCodeHash = keccak256(dependency.deployedAddress.code);
             if (actualCodeHash != expectedCodeHash) {

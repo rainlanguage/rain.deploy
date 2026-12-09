@@ -12,6 +12,7 @@ import {
     DependencyRuntimeCodeMismatch,
     RainDeployDeclarationChecks
 } from "../../../src/abstract/RainDeployDeclarationChecks.sol";
+import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibMockCreate2Mechanism} from "../../lib/LibMockCreate2Mechanism.sol";
 import {MockImmutableBeaconBound} from "../../concrete/MockImmutableBeaconBound.sol";
@@ -37,7 +38,7 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
         LibRainDeployDeclaration.setNetworks(d, perChainCodeNetworks());
         LibMockCreate2Mechanism.extend(d);
         DeploySuite memory dependent = mockSingleSuite(DEPENDENT_SUITE);
-        dependent.dependencies = dependencies;
+        dependent.dependencies = LibRainDeploy.onNetworks(dependencies, perChainCodeNetworks());
         DeploySuite[] memory released = new DeploySuite[](2);
         released[0] = perChainCodeSuite(perChainCodeChainIds());
         released[1] = dependent;

@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DeployDeclaration,
-    DeployDependency,
+    NetworkDependency,
     DeployMechanismHandler,
     DeploySuite,
     DuplicateMechanism,
@@ -26,7 +26,7 @@ contract LibRainDeployDeclarationTest is Test {
             storedBytecodeHash: bytes32(0),
             storedRuntimeCode: "",
             artifactPath: "",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

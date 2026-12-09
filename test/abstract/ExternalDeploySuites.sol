@@ -8,7 +8,7 @@ import {
     RainDeploySuitesBase,
     SnapshotFile
 } from "../../src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployDeclaration, LocalDeployContext} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 
@@ -107,14 +107,25 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         return deployStep(declaration(), suite)(stepVm, network, deployer, data);
     }
 
-    function externalDeployLocally(Vm localVm, DeploySuite memory suite) external returns (address[] memory) {
-        DeployDeclaration memory d = declaration();
-        return deployLocally(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite);
+    function externalDeployLocally(Vm localVm, DeploySuite memory suite, string memory network)
+        external
+        returns (address)
+    {
+        return deployLocally(
+            LocalDeployContext({
+                d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: localVm, network: network
+            }),
+            suite
+        );
     }
 
-    function externalDeployLocallyOnChain(Vm localVm, DeploySuite memory suite) external {
-        DeployDeclaration memory d = declaration();
-        deployLocallyOnChain(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite);
+    function externalDeployLocallyOnChain(Vm localVm, DeploySuite memory suite, string memory network) external {
+        deployLocallyOnChain(
+            LocalDeployContext({
+                d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: localVm, network: network
+            }),
+            suite
+        );
     }
 
     /// @return `suite` as `addRecordedNetworks` leaves it.

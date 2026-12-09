@@ -13,7 +13,7 @@ import {
     ZoltuDerivationMismatch
 } from "../abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "./LibRainDeploy.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "./LibRainDeployDeclaration.sol";
+import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "./LibRainDeployDeclaration.sol";
 import {LibRainDeploySnapshot} from "./LibRainDeploySnapshot.sol";
 
 /// @dev The Zoltu mechanism's id.
@@ -127,35 +127,23 @@ library LibRainDeployZoltuMechanism {
 
     /// Deploys through the etched Zoltu factory with its dependency closure etched, refusing
     /// `ZoltuDerivationMismatch` where the factory and `LibRainDeploy.zoltuAddress` disagree.
-    /// @return Its one address, once per each of its `networks`.
-    function deployLocally(DeployDeclaration memory d, DeploySuiteIndex memory index, Vm vm, DeploySuite memory suite)
-        internal
-        returns (address[] memory)
-    {
-        address expected = deployedAddress(d, suite, 0);
+    /// @return Its one address.
+    function deployLocally(LocalDeployContext memory ctx, DeploySuite memory suite) internal returns (address) {
+        address expected = deployedAddress(ctx.d, suite, 0);
         address[] memory own = new address[](1);
         own[0] = expected;
-        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
-        vm.etch(expected, hex"");
-        vm.resetNonce(expected);
-        address zoltuAddress = LibRainDeploy.etchAndDeployZoltu(vm, suite.creationCode);
+        LibRainDeployDeclaration.etchDependencyClosure(ctx, suite, own);
+        ctx.vm.etch(expected, hex"");
+        ctx.vm.resetNonce(expected);
+        address zoltuAddress = LibRainDeploy.etchAndDeployZoltu(ctx.vm, suite.creationCode);
         if (zoltuAddress != expected) {
             revert ZoltuDerivationMismatch(suite.suite, expected, zoltuAddress);
         }
-        address[] memory deployed = new address[](suite.networks.length);
-        for (uint256 i = 0; i < deployed.length; i++) {
-            deployed[i] = expected;
-        }
-        return deployed;
+        return expected;
     }
 
-    function deployLocallyOnChain(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite
-    ) internal {
-        deployLocally(d, index, vm, suite);
+    function deployLocallyOnChain(LocalDeployContext memory ctx, DeploySuite memory suite) internal {
+        deployLocally(ctx, suite);
     }
 
     /// A Zoltu release records no networks beyond its declared ones.

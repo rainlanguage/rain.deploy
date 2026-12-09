@@ -72,16 +72,17 @@ contract LibRainDeployDeployStepToNetworksTest is Test {
         external
         returns (uint256[] memory)
     {
+        SupportedNetwork[] memory loopNetworks = networks(deploys.expectedAddresses.length);
         return LibRainDeploy.deployStepToNetworks(
             Vm(address(sForkVm)),
-            networks(deploys.expectedAddresses.length),
+            loopNetworks,
             address(this),
             step == Step.Unreachable
                 ? unreachableDeployStep
                 : step == Step.Misreporting ? misreportingDeployStep : etchingDeployStep,
             deploys,
             keccak256(hex"00"),
-            dependencies
+            LibRainDeploy.onNetworks(dependencies, LibRainDeploy.networkNames(loopNetworks))
         );
     }
 

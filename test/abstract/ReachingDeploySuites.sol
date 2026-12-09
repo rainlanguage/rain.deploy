@@ -9,7 +9,7 @@ import {
     ExternalDeployment
 } from "../../src/abstract/RainDeploySuitesBase.sol";
 import {RainDeployDeclarationChecks} from "../../src/abstract/RainDeployDeclarationChecks.sol";
-import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
+import {LibRainDeploy, NetworkDependency} from "../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {MockDeployable} from "../concrete/MockDeployable.sol";
 import {
@@ -41,6 +41,10 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
     DeclarationDefect internal sDefect;
     string internal sWorkflow = "test/fixture-dispatch/dispatchable.yaml";
 
+    function onEveryNetwork(DeployDependency[] memory deps) internal pure returns (NetworkDependency[] memory) {
+        return LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks());
+    }
+
     function leafSuite(string memory key) internal pure returns (DeploySuite memory) {
         return DeploySuite({
             networks: new string[](0),
@@ -50,17 +54,21 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
             storedRuntimeCode: type(MockDeployable).runtimeCode,
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
     }
 
-    function reachingSuite(string memory key) internal pure returns (DeploySuite memory) {
+    function reachingDependencies() internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory deps = new DeployDependency[](2);
         deps[0] =
             DeployDependency({deployedAddress: MOCK_DEPLOYABLE_ADDRESS, runtimeCode: type(MockDeployable).runtimeCode});
         deps[1] = DeployDependency({deployedAddress: MOCK_EXTERNAL_ADDRESS, runtimeCode: MOCK_EXTERNAL_RUNTIME_CODE});
+        return deps;
+    }
+
+    function reachingSuite(string memory key) internal pure returns (DeploySuite memory) {
         return DeploySuite({
             networks: new string[](0),
             suite: key,
@@ -69,7 +77,7 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
             storedBytecodeHash: keccak256(type(MockReachingDeployable).runtimeCode),
             storedRuntimeCode: type(MockReachingDeployable).runtimeCode,
             artifactPath: "test/concrete/MockReachingDeployable.sol:MockReachingDeployable",
-            dependencies: deps,
+            dependencies: onEveryNetwork(reachingDependencies()),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
@@ -88,41 +96,46 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
 
         DeploySuite memory leaf = suites[0];
         DeploySuite memory reaching = suites[1];
+        DeployDependency[] memory reached = reachingDependencies();
         DeclarationDefect defect = sDefect;
         if (defect == DeclarationDefect.ZeroDependency) {
-            leaf.dependencies = new DeployDependency[](1);
+            leaf.dependencies = onEveryNetwork(new DeployDependency[](1));
         } else if (defect == DeclarationDefect.RepeatedDependency) {
             DeployDependency[] memory deps = new DeployDependency[](3);
-            deps[0] = reaching.dependencies[0];
-            deps[1] = reaching.dependencies[1];
-            deps[2] = reaching.dependencies[0];
-            reaching.dependencies = deps;
+            deps[0] = reached[0];
+            deps[1] = reached[1];
+            deps[2] = reached[0];
+            reaching.dependencies = onEveryNetwork(deps);
         } else if (defect == DeclarationDefect.AdjacentRepeatedDependency) {
             DeployDependency[] memory deps = new DeployDependency[](3);
-            deps[0] = reaching.dependencies[0];
-            deps[1] = reaching.dependencies[1];
-            deps[2] = reaching.dependencies[1];
-            reaching.dependencies = deps;
+            deps[0] = reached[0];
+            deps[1] = reached[1];
+            deps[2] = reached[1];
+            reaching.dependencies = onEveryNetwork(deps);
         } else if (defect == DeclarationDefect.UndeclaredSibling) {
             DeployDependency[] memory deps = new DeployDependency[](1);
-            deps[0] = reaching.dependencies[1];
-            reaching.dependencies = deps;
+            deps[0] = reached[1];
+            reaching.dependencies = onEveryNetwork(deps);
         } else if (defect == DeclarationDefect.UndeclaredExternal) {
             DeployDependency[] memory deps = new DeployDependency[](1);
-            deps[0] = reaching.dependencies[0];
-            reaching.dependencies = deps;
+            deps[0] = reached[0];
+            reaching.dependencies = onEveryNetwork(deps);
         } else if (defect == DeclarationDefect.OverDeclaredDependency) {
-            leaf.dependencies = new DeployDependency[](1);
-            leaf.dependencies[0] = DeployDependency({
+            DeployDependency[] memory deps = new DeployDependency[](1);
+            deps[0] = DeployDependency({
                 deployedAddress: reaching.storedDeployedAddress, runtimeCode: reaching.storedRuntimeCode
             });
+            leaf.dependencies = onEveryNetwork(deps);
         } else if (defect == DeclarationDefect.UnknownDependency) {
-            leaf.dependencies = new DeployDependency[](1);
-            leaf.dependencies[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: ""});
+            DeployDependency[] memory deps = new DeployDependency[](1);
+            deps[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: ""});
+            leaf.dependencies = onEveryNetwork(deps);
         } else if (defect == DeclarationDefect.SiblingRuntimeCode) {
-            reaching.dependencies[0].runtimeCode = type(MockReachingDeployable).runtimeCode;
+            reached[0].runtimeCode = type(MockReachingDeployable).runtimeCode;
+            reaching.dependencies = onEveryNetwork(reached);
         } else if (defect == DeclarationDefect.ExternalRuntimeCode) {
-            reaching.dependencies[1].runtimeCode = hex"00";
+            reached[1].runtimeCode = hex"00";
+            reaching.dependencies = onEveryNetwork(reached);
         }
         return suites;
     }

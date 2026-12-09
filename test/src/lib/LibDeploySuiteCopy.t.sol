@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
-import {DeployDependency} from "../../../src/lib/LibRainDeploy.sol";
+import {DeployDependency, NetworkDependency} from "../../../src/lib/LibRainDeploy.sol";
 import {LibDeploySuiteCopy} from "../../../src/lib/LibDeploySuiteCopy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
@@ -29,8 +29,10 @@ contract LibDeploySuiteCopyTest is Test {
         suite.storedBytecodeHash = keccak256(hex"02");
         suite.storedRuntimeCode = hex"02";
         suite.artifactPath = "src/A.sol:A";
-        suite.dependencies = new DeployDependency[](1);
-        suite.dependencies[0] = DeployDependency({deployedAddress: address(0xD0), runtimeCode: code});
+        suite.dependencies = new NetworkDependency[](1);
+        suite.dependencies[0] = NetworkDependency({
+            network: "base", dependency: DeployDependency({deployedAddress: address(0xD0), runtimeCode: code})
+        });
         suite.mechanismData = hex"03";
         suite.networks = new string[](1);
         suite.networks[0] = "base";
@@ -42,7 +44,11 @@ contract LibDeploySuiteCopyTest is Test {
         DeploySuite memory suite = suiteWith(new bytes(0x6000));
         DeploySuite memory copied = LibDeploySuiteCopy.copy(suite);
         assertEq(abi.encode(copied), abi.encode(suite), "fields");
-        assertEq(pointer(copied.dependencies[0].runtimeCode), pointer(suite.dependencies[0].runtimeCode), "shared code");
+        assertEq(
+            pointer(copied.dependencies[0].dependency.runtimeCode),
+            pointer(suite.dependencies[0].dependency.runtimeCode),
+            "shared code"
+        );
         assertEq(pointer(copied.creationCode), pointer(suite.creationCode), "shared creation code");
     }
 
@@ -52,7 +58,8 @@ contract LibDeploySuiteCopyTest is Test {
         bytes memory before = abi.encode(suite);
         DeploySuite memory copied = LibDeploySuiteCopy.copy(suite);
         copied.storedDeployedAddress = address(0xBEEF);
-        copied.dependencies[0].deployedAddress = address(0xBEEF);
+        copied.dependencies[0].dependency.deployedAddress = address(0xBEEF);
+        copied.dependencies[0].network = "arbitrum";
         copied.networks[0] = "arbitrum";
         copied.networks = new string[](0);
         assertEq(abi.encode(suite), before, "original");
