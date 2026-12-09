@@ -363,8 +363,7 @@ contract LibRainDeployTest is Test {
     /// @param contractPath The contract path for verification commands.
     /// @param expectedAddress The expected deterministic address.
     /// @param expectedCodeHash The expected code hash of the deployed contract.
-    /// @param dependencies The dependencies to check, each an address and the
-    /// runtime code that must be at it.
+    /// @param dependencies The dependencies to check, each on its network.
     /// @return The deployed contract address.
     /// @return The fork each network was deployed on.
     function externalDeployAndBroadcast(
@@ -374,7 +373,7 @@ contract LibRainDeployTest is Test {
         string memory contractPath,
         address expectedAddress,
         bytes32 expectedCodeHash,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) external returns (address, uint256[] memory) {
         return LibRainDeploy.deployAndBroadcast(
             vm,
@@ -384,14 +383,14 @@ contract LibRainDeployTest is Test {
             contractPath,
             expectedAddress,
             expectedCodeHash,
-            LibRainDeploy.onNetworks(dependencies, networks)
+            dependencies
         );
     }
 
     /// Empty networks array MUST revert with `NoNetworks`.
     function testNoNetworksReverts() external {
         string[] memory networks = new string[](0);
-        DeployDependency[] memory dependencies = new DeployDependency[](0);
+        NetworkDependency[] memory dependencies = new NetworkDependency[](0);
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
         this.externalDeployAndBroadcast(networks, 1, hex"", "", address(0), bytes32(0), dependencies);
     }
@@ -403,7 +402,7 @@ contract LibRainDeployTest is Test {
     /// never reached to report anything of its own.
     function testDeployAndBroadcastNoNetworksBeforeTheKey() external {
         string[] memory networks = new string[](0);
-        DeployDependency[] memory dependencies = new DeployDependency[](0);
+        NetworkDependency[] memory dependencies = new NetworkDependency[](0);
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
         this.externalDeployAndBroadcast(networks, 0, hex"", "", address(0), bytes32(0), dependencies);
     }
@@ -882,7 +881,7 @@ contract LibRainDeployTest is Test {
     function testDeployAndBroadcastHappyPath() external {
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
-        DeployDependency[] memory dependencies = new DeployDependency[](0);
+        NetworkDependency[] memory dependencies = new NetworkDependency[](0);
         (address deployed,) = this.externalDeployAndBroadcast(
             networks,
             1,
@@ -2420,7 +2419,7 @@ contract LibRainDeployTest is Test {
 
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
-        DeployDependency[] memory dependencies = new DeployDependency[](0);
+        NetworkDependency[] memory dependencies = new NetworkDependency[](0);
 
         vm.createSelectFork(LibRainDeploy.ARBITRUM_ONE);
         // Stated rather than assumed: the key is a test constant that has never
@@ -2510,7 +2509,7 @@ contract LibRainDeployTest is Test {
 
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
-        DeployDependency[] memory dependencies = new DeployDependency[](0);
+        NetworkDependency[] memory dependencies = new NetworkDependency[](0);
 
         this.externalDeployAndBroadcast(
             networks,
