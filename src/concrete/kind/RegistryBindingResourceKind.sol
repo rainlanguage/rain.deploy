@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {LibConfigRegistryDeploy} from "../../lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../../generated/LibConfigRegistryDeploy.sol";
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
 import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";

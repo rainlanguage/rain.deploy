@@ -8,7 +8,7 @@ import {DeployDependency, DeploySuite} from "../../src/abstract/RainDeploySuites
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {LibMigrationRegistry} from "../../src/lib/LibMigrationRegistry.sol";
-import {LibMigrationRegistryDeploy} from "../../src/lib/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "../../src/generated/LibMigrationRegistryDeploy.sol";
 import {IMigrationRegistryV5, Prerequisite} from "../../src/interface/IMigrationRegistryV5.sol";
 
 /// @title LibBeaconTest

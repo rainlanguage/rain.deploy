@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {ConfigRegistry} from "../../src/concrete/ConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "../../src/lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../../src/generated/LibConfigRegistryDeploy.sol";
 import {ConfigBinding} from "../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {Resource} from "../../src/interface/IResourceKind.sol";

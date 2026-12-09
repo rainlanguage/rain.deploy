@@ -217,15 +217,15 @@ contract BuildTest is Test {
     /// committed lib stale forever while the regeneration reports success, and
     /// the test below cannot see it, because that test overrides this.
     function testTheDefaultLibDirIsWhereTheCommittedLibsAre() external view {
-        assertEq(sBuild.externalLibDir(), "src/lib");
+        assertEq(sBuild.externalLibDir(), "src/generated");
     }
 
     /// Where `regenerateLibs()` is driven.
     ///
     /// Outside `src/` and `test/`, which is everything `fs_permissions`
     /// otherwise grants and both of which are compiled: a generated lib imports
-    /// `../generated/`, `../abstract/` and `./Lib<Contract>Released.sol`, which
-    /// resolve from `src/lib` and nowhere else, so a copy under either root
+    /// `./<tag>/`, `../abstract/` and `./Lib<Contract>Released.sol`, which
+    /// resolve from `src/generated` and nowhere else, so a copy under either root
     /// fails the build for every suite — including the copy a failing test
     /// leaves behind. `foundry.toml` grants this root for exactly that, and
     /// nothing compiles it.
@@ -313,7 +313,7 @@ contract BuildTest is Test {
             assertTrue(emitted[i], string.concat("regenerateLibs emitted no ", names[i]));
             assertEq(
                 bodies[i],
-                vm.readFile(string.concat("src/lib/", names[i])),
+                vm.readFile(string.concat(LibRainDeploySnapshot.LIB_DIR, "/", names[i])),
                 string.concat("regenerateLibs emitted something other than the committed ", names[i])
             );
         }
@@ -325,7 +325,7 @@ contract BuildTest is Test {
     /// `setUp` builds one, because the default is what
     /// `testTheDefaultLibDirIsWhereTheCommittedLibsAre` reads, and it is shared
     /// with every other test in this contract. A call that went through would
-    /// rewrite `src/lib/` while the suites that compile and read those files
+    /// rewrite `src/generated/` while the suites that compile and read those files
     /// are running.
     function testRegenerateLibsRefusesToWriteTheCommittedLibs() external {
         vm.expectRevert(BuildHarnessWouldWriteTheCommittedLibs.selector);
@@ -336,7 +336,7 @@ contract BuildTest is Test {
     function testRunDeclaresTheCommittedGeneratedFiles() external view {
         string[] memory paths = sBuild.externalGeneratedPaths();
         string[] memory lines = LibRainDeploySnapshot.codegenDeclaration(paths);
-        string[] memory expected = expectedGeneratedPaths("src/lib");
+        string[] memory expected = expectedGeneratedPaths(LibRainDeploySnapshot.LIB_DIR);
 
         assertEq(lines.length, expected.length);
         for (uint256 i = 0; i < expected.length; i++) {

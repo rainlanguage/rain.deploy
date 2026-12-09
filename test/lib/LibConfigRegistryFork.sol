@@ -7,7 +7,7 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {ConfigRegistry} from "../../src/concrete/ConfigRegistry.sol";
 import {IConfigRegistryV5} from "../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistry} from "../../src/lib/LibConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "../../src/lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../../src/generated/LibConfigRegistryDeploy.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 
 /// @title LibConfigRegistryFork
