@@ -11,7 +11,7 @@ import {IPreStateChecker} from "../interface/IPreStateChecker.sol";
 import {IMigrationRegistryV5, Prerequisite} from "../interface/IMigrationRegistryV5.sol";
 import {DeclaredStatePlan} from "./LibDeclaredState.sol";
 import {LibSafeTx, SafeTx} from "./LibSafeTx.sol";
-import {LibMigrationRegistryDeploy} from "./LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "../generated/MigrationRegistryDeploy.sol";
 
 struct DeclaredStateBundle {
     SafeTx[] txs;
@@ -46,7 +46,9 @@ library LibDeclaredStateBundle {
         descriptions[0] = "pre-state guard";
         for (uint256 i = 0; i < planned.calls.length; i++) {
             PlannedCall memory plannedCall = planned.calls[i];
-            if (plannedCall.timelock != address(0)) revert TimelockedCallUnsupported(i, plannedCall.target, plannedCall.data);
+            if (plannedCall.timelock != address(0)) {
+                revert TimelockedCallUnsupported(i, plannedCall.target, plannedCall.data);
+            }
             txs[i + 1] =
                 SafeTx({to: plannedCall.target, value: 0, data: plannedCall.data, operation: Enum.Operation.Call});
             descriptions[i + 1] = plannedCall.description;
@@ -62,8 +64,7 @@ library LibDeclaredStateBundle {
             to: registry,
             value: 0,
             data: abi.encodeCall(
-                IMigrationRegistryV5.applyMigrationV5,
-                (rootSafe, namespace, migration, prerequisites, "")
+                IMigrationRegistryV5.applyMigrationV5, (rootSafe, namespace, migration, prerequisites, "")
             ),
             operation: Enum.Operation.Call
         });
