@@ -7,7 +7,7 @@ pragma solidity ^0.8.25;
 import {
     DEPLOYED_ADDRESS as CONFIG_REGISTRY_ADDR,
     BYTECODE_HASH as CONFIG_REGISTRY_HASH
-} from "./0_1_56/ConfigRegistry.sol";
+} from "./0_1_57/ConfigRegistry.sol";
 
 /// @title LibConfigRegistryDeploy
 /// @notice The deterministic Zoltu deploy address and code hash of

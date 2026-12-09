@@ -271,6 +271,14 @@ import {
     DEPENDENCIES as ConfigRegistry_0_1_56_DEPENDENCIES
 } from "./0_1_56/ConfigRegistry.sol";
 
+import {
+    DEPLOYED_ADDRESS as ConfigRegistry_0_1_57_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as ConfigRegistry_0_1_57_BYTECODE_HASH,
+    CREATION_CODE as ConfigRegistry_0_1_57_CREATION_CODE,
+    RUNTIME_CODE as ConfigRegistry_0_1_57_RUNTIME_CODE,
+    NETWORK_DEPENDENCIES as ConfigRegistry_0_1_57_NETWORK_DEPENDENCIES
+} from "./0_1_57/ConfigRegistry.sol";
+
 /// @title LibConfigRegistryReleased
 /// @notice Every frozen release of `ConfigRegistry`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -292,7 +300,7 @@ library LibConfigRegistryReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](33);
+        DeploySuite[] memory suites = new DeploySuite[](34);
         suites[0] = DeploySuite({
             suite: "config-registry@0_1_19",
             creationCode: ConfigRegistry_0_1_19_CREATION_CODE,
@@ -685,6 +693,18 @@ library LibConfigRegistryReleased {
             storedRuntimeCode: ConfigRegistry_0_1_56_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
             dependencies: LibRainDeploy.onNetworks(ConfigRegistry_0_1_56_DEPENDENCIES, networks),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: networks,
+            describedByMeta: ""
+        });
+        suites[33] = DeploySuite({
+            suite: "config-registry@0_1_57",
+            creationCode: ConfigRegistry_0_1_57_CREATION_CODE,
+            storedDeployedAddress: ConfigRegistry_0_1_57_DEPLOYED_ADDRESS,
+            storedBytecodeHash: ConfigRegistry_0_1_57_BYTECODE_HASH,
+            storedRuntimeCode: ConfigRegistry_0_1_57_RUNTIME_CODE,
+            artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
+            dependencies: abi.decode(ConfigRegistry_0_1_57_NETWORK_DEPENDENCIES, (NetworkDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
