@@ -18,7 +18,7 @@ import {
     UnknownDependency,
     UnrecordedOnNetwork
 } from "../abstract/RainDeploySuitesBase.sol";
-import {DeployDependency, LibRainDeploy} from "./LibRainDeploy.sol";
+import {DeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeploy.sol";
 import {LibDeploySuiteCopy} from "./LibDeploySuiteCopy.sol";
 
 /// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, once `built`.
@@ -404,6 +404,7 @@ library LibRainDeployDeclaration {
         DeployDeclaration memory d,
         DeploySuiteIndex memory index,
         DeploySuite memory suite,
+        string memory network,
         address[] memory own
     ) internal view returns (DeployDependency[] memory) {
         if (suite.dependencies.length == 0) {
@@ -419,7 +420,7 @@ library LibRainDeployDeclaration {
         }
         DeployDependency[] memory closure = new DeployDependency[](bound);
         string[] memory declarers = new string[](bound);
-        uint256 count = appendNew(closure, declarers, 0, suite.dependencies, suite.suite);
+        uint256 count = appendNew(closure, declarers, 0, suite.dependencies, network, suite.suite);
         for (uint256 i = 0; i < count; i++) {
             if (holds(own, closure[i].deployedAddress)) {
                 revert DependencyCycle(suite.suite);
@@ -428,7 +429,7 @@ library LibRainDeployDeclaration {
                 resolveDependency(recorded, externals, declarers[i], closure[i].deployedAddress);
             for (uint256 j = 0; j < suiteIndexes.length; j++) {
                 DeploySuite memory reached = suites[suiteIndexes[j]];
-                count = appendNew(closure, declarers, count, reached.dependencies, reached.suite);
+                count = appendNew(closure, declarers, count, reached.dependencies, network, reached.suite);
             }
         }
         assembly ("memory-safe") {
@@ -442,16 +443,20 @@ library LibRainDeployDeclaration {
         DeployDependency[] memory closure,
         string[] memory declarers,
         uint256 count,
-        DeployDependency[] memory deps,
+        NetworkDependency[] memory deps,
+        string memory network,
         string memory declarer
     ) private pure returns (uint256) {
         for (uint256 i = 0; i < deps.length; i++) {
+            if (keccak256(bytes(deps[i].network)) != keccak256(bytes(network))) {
+                continue;
+            }
             uint256 j = 0;
-            while (j < count && closure[j].deployedAddress != deps[i].deployedAddress) {
+            while (j < count && closure[j].deployedAddress != deps[i].dependency.deployedAddress) {
                 j++;
             }
             if (j == count) {
-                closure[count] = deps[i];
+                closure[count] = deps[i].dependency;
                 declarers[count] = declarer;
                 count++;
             }
@@ -471,7 +476,20 @@ library LibRainDeployDeclaration {
         DeploySuite memory suite,
         address[] memory own
     ) internal {
-        DeployDependency[] memory closure = dependencyClosure(d, index, suite, own);
+        for (uint256 n = 0; n < suite.networks.length; n++) {
+            etchNetworkDependencyClosure(d, index, vm, suite, suite.networks[n], own);
+        }
+    }
+
+    function etchNetworkDependencyClosure(
+        DeployDeclaration memory d,
+        DeploySuiteIndex memory index,
+        Vm vm,
+        DeploySuite memory suite,
+        string memory network,
+        address[] memory own
+    ) private {
+        DeployDependency[] memory closure = dependencyClosure(d, index, suite, network, own);
         for (uint256 i = 0; i < closure.length; i++) {
             DeployDependency memory dependency = closure[i];
             // Already placed: a second local deploy would collide with what its constructor created.
