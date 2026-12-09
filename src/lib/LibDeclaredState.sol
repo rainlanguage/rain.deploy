@@ -25,13 +25,10 @@ library LibDeclaredState {
     function observe(Observation[] memory observations) internal view returns (ObservationResult[] memory) {
         ObservationResult[] memory results = new ObservationResult[](observations.length);
         for (uint256 i = 0; i < observations.length; i++) {
-            // slither-disable-next-line calls-loop
+            // slither-disable-next-line calls-loop,low-level-calls
             (bool success, bytes memory returnData) = observations[i].target.staticcall(observations[i].data);
             results[i] = ObservationResult({
-                target: observations[i].target,
-                data: observations[i].data,
-                success: success,
-                returnData: returnData
+                target: observations[i].target, data: observations[i].data, success: success, returnData: returnData
             });
         }
         return results;

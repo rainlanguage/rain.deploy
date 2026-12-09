@@ -4,7 +4,14 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../interface/IResourceKind.sol";
 
 struct RoleSetDeclaration {
     address target;

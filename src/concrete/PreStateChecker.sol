@@ -7,7 +7,7 @@ import {IPreStateChecker, PreStateCheck} from "../interface/IPreStateChecker.sol
 contract PreStateChecker is IPreStateChecker {
     function check(PreStateCheck[] calldata checks) external view {
         for (uint256 i = 0; i < checks.length; i++) {
-            // slither-disable-next-line calls-loop
+            // slither-disable-next-line calls-loop,low-level-calls
             (bool success, bytes memory returnData) = checks[i].target.staticcall(checks[i].data);
             bytes32 actual = keccak256(abi.encode(success, returnData));
             if (actual != checks[i].expectedResultHash) {
