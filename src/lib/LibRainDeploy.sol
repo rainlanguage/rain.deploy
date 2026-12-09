@@ -960,18 +960,18 @@ library LibRainDeploy {
     /// @param vm The Vm instance to select the fork with.
     /// @param network The network, as a catalogue entry.
     /// @param forkId Its fork.
-    /// @param dependencies Checked whether the step deploys or not.
+    /// @param dependencies Those on `network` checked whether the step deploys or not.
     function selectCheckedFork(
         Vm vm,
         SupportedNetwork memory network,
         uint256 forkId,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal {
         vm.selectFork(forkId);
         console2.log("Deploying to network:", network.name);
         console2.log("Block number:", block.number);
         checkNetworkChainId(network);
-        checkDeclaredDependencies(network.name, dependencies);
+        checkNetworkDependencies(network.name, dependencies);
     }
 
     /// On the selected fork, runs `deployStep` unless code is already at `expectedAddress`, then refuses any code
@@ -1011,7 +1011,7 @@ library LibRainDeploy {
     /// @param deployStep Puts code at the expected address on the selected fork.
     /// @param deploys The per-network step data, expected and derived addresses.
     /// @param expectedCodeHash The code hash expected on every network.
-    /// @param dependencies Checked on every network, deployed or not.
+    /// @param dependencies Each checked only on its own network, deployed or not.
     /// @return The fork of each network.
     function deployStepToNetworks(
         Vm vm,
@@ -1020,7 +1020,7 @@ library LibRainDeploy {
         function(Vm, string memory, address, bytes memory) internal returns (address) deployStep,
         NetworkDeploys memory deploys,
         bytes32 expectedCodeHash,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (uint256[] memory) {
         DeployStepRow[] memory rows = new DeployStepRow[](1);
         rows[0] = DeployStepRow({deploys: deploys, expectedCodeHash: expectedCodeHash});
@@ -1034,7 +1034,7 @@ library LibRainDeploy {
     /// @param deployer The address to broadcast as.
     /// @param deployStep Puts code at the expected address on the selected fork.
     /// @param rows The steps, in deploy order.
-    /// @param dependencies Checked on every network, deployed or not.
+    /// @param dependencies Each checked only on its own network, deployed or not.
     /// @return The fork of each network.
     function deployStepsToNetworks(
         Vm vm,
@@ -1042,7 +1042,7 @@ library LibRainDeploy {
         address deployer,
         function(Vm, string memory, address, bytes memory) internal returns (address) deployStep,
         DeployStepRow[] memory rows,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (uint256[] memory) {
         if (networks.length == 0) {
             revert NoNetworks();
@@ -1106,7 +1106,7 @@ library LibRainDeploy {
     /// @param contractPath The contract path the verify commands name.
     /// @param expectedAddress The expected address on every network.
     /// @param expectedCodeHash The expected code hash.
-    /// @param dependencies Checked before deploying on each network.
+    /// @param dependencies Each checked before deploying on its own network.
     /// @return The deployed address.
     /// @return The fork of each network.
     function deployToNetworks(
@@ -1117,7 +1117,7 @@ library LibRainDeploy {
         string memory contractPath,
         address expectedAddress,
         bytes32 expectedCodeHash,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (address, uint256[] memory) {
         if (networks.length == 0) {
             revert NoNetworks();
@@ -1178,8 +1178,7 @@ library LibRainDeploy {
     /// @param expectedAddress The expected deterministic address, which MUST be
     /// the address the Zoltu factory derives for `creationCode`.
     /// @param expectedCodeHash The expected code hash of the deployed contract.
-    /// @param dependencies The dependencies to check, each an address and the
-    /// runtime code that must be at it.
+    /// @param dependencies The dependencies to check, each on its own network.
     /// @return The address of the deployed contract.
     /// @return The fork each network was deployed on, as
     /// `deployToNetworks` returns them.
@@ -1191,7 +1190,7 @@ library LibRainDeploy {
         string memory contractPath,
         address expectedAddress,
         bytes32 expectedCodeHash,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (address, uint256[] memory) {
         if (networks.length == 0) {
             revert NoNetworks();
