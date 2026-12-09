@@ -911,6 +911,18 @@ library LibRainDeploy {
         return out;
     }
 
+    /// `onNetworks` over an `abi.encode`d `DeployDependency[]`.
+    /// @param encoded The frozen record's encoded dependencies.
+    /// @param networks The networks the frozen record was released on.
+    /// @return The dependencies, one entry per network each.
+    function onNetworks(bytes memory encoded, string[] memory networks)
+        internal
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        return onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
+    }
+
     /// The ZOLTU mechanism as a `deployStepToNetworks` step.
     /// @param vm The Vm instance to broadcast with.
     /// @param network The network being deployed to, for a refusal to name.

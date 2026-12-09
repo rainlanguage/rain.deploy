@@ -2070,9 +2070,7 @@ library LibRainDeploySnapshot {
     function releasedDependencies(bool networkDependencies, string memory prefix) private pure returns (string memory) {
         return networkDependencies
             ? string.concat("abi.decode(", prefix, "_NETWORK_DEPENDENCIES, (NetworkDependency[]))")
-            : string.concat(
-                "LibRainDeploy.onNetworks(abi.decode(", prefix, "_DEPENDENCIES, (DeployDependency[])), networks)"
-            );
+            : string.concat("LibRainDeploy.onNetworks(", prefix, "_DEPENDENCIES, networks)");
     }
 
     /// The library block of a generated released-suites lib.

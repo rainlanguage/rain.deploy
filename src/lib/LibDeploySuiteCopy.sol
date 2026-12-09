@@ -19,7 +19,7 @@ library LibDeploySuiteCopy {
             DeployDependency memory dependency = suite.dependencies[i].dependency;
             dependencies[i] = NetworkDependency(
                 suite.dependencies[i].network,
-                DeployDependency(dependency.deployedAddress, bytes.concat(dependency.runtimeCode))
+                DeployDependency(dependency.deployedAddress, dependency.runtimeCode)
             );
         }
         string[] memory networks = new string[](suite.networks.length);
