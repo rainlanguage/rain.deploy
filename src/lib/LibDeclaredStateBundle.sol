@@ -12,7 +12,7 @@ import {IPreStateChecker} from "../interface/IPreStateChecker.sol";
 import {IMigrationRegistryV5, Prerequisite} from "../interface/IMigrationRegistryV5.sol";
 import {DeclaredStatePlan} from "./LibDeclaredState.sol";
 import {LibSafeTx, SafeTx} from "./LibSafeTx.sol";
-import {LibMigrationRegistryDeploy} from "../generated/MigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "../generated/LibMigrationRegistryDeploy.sol";
 
 struct DeclaredStateBundle {
     SafeTx[] txs;
