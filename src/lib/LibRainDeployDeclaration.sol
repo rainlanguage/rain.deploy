@@ -491,15 +491,25 @@ library LibRainDeployDeclaration {
                 vm.etch(dependency.deployedAddress, dependency.runtimeCode);
                 continue;
             }
-            DeploySuite memory placing = index.suites[suiteIndexes[0]];
-            mechanismOf(d, placing).deployLocally(d, index, vm, placing, network);
-            bytes32 expectedCodeHash = keccak256(dependency.runtimeCode);
-            bytes32 actualCodeHash = keccak256(dependency.deployedAddress.code);
-            if (actualCodeHash != expectedCodeHash) {
-                revert DependencyRuntimeCodeMismatch(
-                    placing.suite, dependency.deployedAddress, expectedCodeHash, actualCodeHash
-                );
-            }
+            placeDependency(d, index, vm, index.suites[suiteIndexes[0]], network, dependency);
+        }
+    }
+
+    function placeDependency(
+        DeployDeclaration memory d,
+        DeploySuiteIndex memory index,
+        Vm vm,
+        DeploySuite memory placing,
+        string memory network,
+        DeployDependency memory dependency
+    ) private {
+        mechanismOf(d, placing).deployLocally(d, index, vm, placing, network);
+        bytes32 expectedCodeHash = keccak256(dependency.runtimeCode);
+        bytes32 actualCodeHash = keccak256(dependency.deployedAddress.code);
+        if (actualCodeHash != expectedCodeHash) {
+            revert DependencyRuntimeCodeMismatch(
+                placing.suite, dependency.deployedAddress, expectedCodeHash, actualCodeHash
+            );
         }
     }
 
