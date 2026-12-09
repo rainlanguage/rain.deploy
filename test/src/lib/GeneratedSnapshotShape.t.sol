@@ -10,14 +10,13 @@ import {LibReleasedSuitesAggregate} from "../../lib/LibReleasedSuitesAggregate.s
 import {BuildHarness} from "../../concrete/BuildHarness.sol";
 import {LibMemoryKV, MemoryKV, MemoryKVKey, MemoryKVVal} from "rain-lib-memkv-0.2.0/src/lib/LibMemoryKV.sol";
 
-/// A rolling snapshot the released aggregate does not import.
+/// A rolling snapshot with a frozen record the released aggregate does not import.
 /// @param name The snapshot.
 error SnapshotNotInAggregate(string name);
 
-/// A contract the aggregate imports with neither a rolling snapshot nor a
-/// frozen record.
+/// A contract the aggregate imports with no frozen record.
 /// @param name The contract.
-error DeclaredWithoutSnapshotOrRecord(string name);
+error DeclaredWithoutRecord(string name);
 
 /// A contract the aggregate imports more than once.
 /// @param name The contract.
@@ -263,9 +262,8 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
         }
     }
 
-    /// PROPERTY: the released aggregate declares every contract with a rolling
-    /// deploy snapshot, plus retired contracts that have frozen records, each
-    /// exactly once. A parameterised contract's code record is not a release
+    /// PROPERTY: the released aggregate declares exactly the contracts, with a
+    /// rolling deploy snapshot or retired, that have frozen records, each once. A parameterised contract's code record is not a release
     /// and is not in the aggregate.
     ///
     /// `releasedSuites()` reads `src/generated/LibReleasedSuites.sol` and nothing
@@ -305,9 +303,9 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
     }
 
     /// The aggregate rule over any declaration, snapshot set and record root:
-    /// every snapshot is declared, a declared contract with no snapshot is a
-    /// retired one that has frozen records under `recordRoot`, and nothing is
-    /// declared twice. External so the refusals can be expected.
+    /// every snapshot with frozen records under `recordRoot` is declared, every
+    /// declared contract has frozen records there, and nothing is declared
+    /// twice. External so the refusals can be expected.
     /// @param declared The contracts the aggregate imports.
     /// @param snapshots The rolling deploy snapshots.
     /// @param recordRoot The record root a retired contract's releases sit in.
@@ -315,11 +313,6 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
         external
         view
     {
-        MemoryKV snapshotSet = MemoryKV.wrap(0);
-        for (uint256 i = 0; i < snapshots.length; i++) {
-            snapshotSet = snapshotSet.set(MemoryKVKey.wrap(keccak256(bytes(snapshots[i]))), MemoryKVVal.wrap(0));
-        }
-
         MemoryKV declaredSet = MemoryKV.wrap(0);
         for (uint256 i = 0; i < declared.length; i++) {
             if (declaredSet.has(MemoryKVKey.wrap(keccak256(bytes(declared[i]))))) {
@@ -329,28 +322,35 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
         }
 
         for (uint256 i = 0; i < snapshots.length; i++) {
-            if (!declaredSet.has(MemoryKVKey.wrap(keccak256(bytes(snapshots[i]))))) {
+            if (
+                LibRainDeploySnapshot.recordPathsForContract(vm, recordRoot, snapshots[i]).length > 0
+                    && !declaredSet.has(MemoryKVKey.wrap(keccak256(bytes(snapshots[i]))))
+            ) {
                 revert SnapshotNotInAggregate(snapshots[i]);
             }
         }
 
         for (uint256 i = 0; i < declared.length; i++) {
-            if (!snapshotSet.has(MemoryKVKey.wrap(keccak256(bytes(declared[i]))))) {
-                if (LibRainDeploySnapshot.recordPathsForContract(vm, recordRoot, declared[i]).length == 0) {
-                    revert DeclaredWithoutSnapshotOrRecord(declared[i]);
-                }
+            if (LibRainDeploySnapshot.recordPathsForContract(vm, recordRoot, declared[i]).length == 0) {
+                revert DeclaredWithoutRecord(declared[i]);
             }
         }
     }
 
-    /// A retired contract with frozen records and a current one with a
-    /// snapshot are both accepted.
+    /// A retired contract with frozen records is accepted.
     function testCheckReleasedAggregateAcceptsRetiredWithRecords() external view {
-        string[] memory declared = new string[](2);
+        string[] memory declared = new string[](1);
         declared[0] = "AddressRegistry";
-        declared[1] = "Current";
-        string[] memory snapshots = new string[](1);
-        snapshots[0] = "Current";
+        this.checkReleasedAggregate(declared, new string[](0), FIXTURE_RECORD_ROOT);
+    }
+
+    /// A snapshot with frozen records is declared and one without is left out.
+    function testCheckReleasedAggregateAcceptsASnapshotWithoutRecordsLeftOut() external view {
+        string[] memory declared = new string[](1);
+        declared[0] = "AddressRegistry";
+        string[] memory snapshots = new string[](2);
+        snapshots[0] = "AddressRegistry";
+        snapshots[1] = "Current";
         this.checkReleasedAggregate(declared, snapshots, FIXTURE_RECORD_ROOT);
     }
 
@@ -358,15 +358,25 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
     function testCheckReleasedAggregateRefusesDeclaredWithNothing() external {
         string[] memory declared = new string[](1);
         declared[0] = "NoSuchContract";
-        vm.expectRevert(abi.encodeWithSelector(DeclaredWithoutSnapshotOrRecord.selector, "NoSuchContract"));
+        vm.expectRevert(abi.encodeWithSelector(DeclaredWithoutRecord.selector, "NoSuchContract"));
         this.checkReleasedAggregate(declared, new string[](0), FIXTURE_RECORD_ROOT);
     }
 
-    /// A snapshot the aggregate does not import is refused.
-    function testCheckReleasedAggregateRefusesAnUndeclaredSnapshot() external {
+    /// A declared snapshot with no record is refused.
+    function testCheckReleasedAggregateRefusesADeclaredSnapshotWithoutRecords() external {
+        string[] memory declared = new string[](1);
+        declared[0] = "Current";
         string[] memory snapshots = new string[](1);
         snapshots[0] = "Current";
-        vm.expectRevert(abi.encodeWithSelector(SnapshotNotInAggregate.selector, "Current"));
+        vm.expectRevert(abi.encodeWithSelector(DeclaredWithoutRecord.selector, "Current"));
+        this.checkReleasedAggregate(declared, snapshots, FIXTURE_RECORD_ROOT);
+    }
+
+    /// A snapshot with records the aggregate does not import is refused.
+    function testCheckReleasedAggregateRefusesAnUndeclaredSnapshot() external {
+        string[] memory snapshots = new string[](1);
+        snapshots[0] = "AddressRegistry";
+        vm.expectRevert(abi.encodeWithSelector(SnapshotNotInAggregate.selector, "AddressRegistry"));
         this.checkReleasedAggregate(new string[](0), snapshots, FIXTURE_RECORD_ROOT);
     }
 

@@ -1538,10 +1538,6 @@ contract LibRainDeploySnapshotTest is Test {
         "    /// @return The released suites.\n"
         "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n";
 
-    /// `releasedSuites`' NatSpec and signature when no entry reads `networks`.
-    string constant EXPECTED_EMPTY_LIBRARY_SIGNATURE = "    /// @return The released suites.\n"
-        "    function releasedSuites(string[] memory) internal pure returns (DeploySuite[] memory) {\n";
-
     /// The entry one release contributes.
     /// @param index The entry's index.
     /// @param tag The release tag.
@@ -1755,24 +1751,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// The library block MUST declare one suite per record file, taking the
     /// four consensus fields from that file's aliased constants and the other
     /// three from the template.
-    ///
-    /// A record with nothing in it is the state of every deploy repo before its
-    /// first release, including this one, and it MUST still emit a compiling
-    /// library: the declaration is imported by ordinary source, so a repo that
-    /// could not emit one before its first release could not build.
     function testReleasedLibraryBlockDeclaresEveryRecord() external view {
-        assertEq(
-            LibRainDeploySnapshot.releasedLibraryBlock(
-                vm, EMITTED_LIBRARY, EMITTED_CONTRACT, recordOf(0), emitterTemplate(), zoltuDeclaration()
-            ),
-            string.concat(
-                EXPECTED_LIBRARY_PREAMBLE,
-                EXPECTED_EMPTY_LIBRARY_SIGNATURE,
-                "        DeploySuite[] memory suites = new DeploySuite[](0);\n",
-                "        return suites;\n    }\n}\n"
-            )
-        );
-
         assertEq(
             LibRainDeploySnapshot.releasedLibraryBlock(
                 vm, EMITTED_LIBRARY, EMITTED_CONTRACT, recordOf(1), emitterTemplate(), zoltuDeclaration()
@@ -3771,15 +3750,15 @@ contract LibRainDeploySnapshotTest is Test {
 
         string memory defaulted = vm.readFile(
             LibRainDeploySnapshot.writeReleasedSuitesLib(
-                vm, libDir, LibRainDeploySnapshot.LIB_FS_ROOT, FIXTURE_CONTRACT, emitterTemplate(), zoltuDeclaration()
+                vm, libDir, ZOLTU_RECORD_ROOT, EMITTED_CONTRACT, emitterTemplate(), zoltuDeclaration()
             )
         );
         string memory explicitly = vm.readFile(
             LibRainDeploySnapshot.writeReleasedSuitesLib(
                 vm,
                 libDir,
-                LibRainDeploySnapshot.LIB_FS_ROOT,
-                FIXTURE_CONTRACT,
+                ZOLTU_RECORD_ROOT,
+                EMITTED_CONTRACT,
                 RAIN_SPDX_LICENSE_IDENTIFIER,
                 RAIN_COPYRIGHT_TEXT,
                 emitterTemplate(),
@@ -3791,6 +3770,24 @@ contract LibRainDeploySnapshotTest is Test {
         vm.removeDir(libDir, true);
 
         assertEq(defaulted, explicitly);
+    }
+
+    /// A contract with no record gets no released lib: nothing is written and the path returned is empty.
+    function testWriteReleasedSuitesLibWritesNothingForAContractWithNoRecord() external {
+        string memory libDir = string.concat(FIXTURE_LIB_ROOT, "/released-recordless");
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.createDir(libDir, true);
+
+        string memory written = LibRainDeploySnapshot.writeReleasedSuitesLib(
+            vm, libDir, ZOLTU_RECORD_ROOT, FIXTURE_CONTRACT, emitterTemplate(), zoltuDeclaration()
+        );
+        uint256 files = vm.readDir(libDir).length;
+
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(libDir, true);
+
+        assertEq(written, "");
+        assertEq(files, 0);
     }
 
     /// As `testWriteSnapshotDefaultsToTheOrgHeader`, for the aggregate. The

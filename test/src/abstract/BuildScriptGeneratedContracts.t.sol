@@ -316,7 +316,7 @@ contract BuildScriptGeneratedContractsTest is Test {
         vm.removeDir(dir, true);
 
         assertFalse(aliasExists);
-        assertTrue(released);
+        assertFalse(released);
     }
 
     /// A released contract's alias lib points at its newest frozen release.
@@ -354,14 +354,58 @@ contract BuildScriptGeneratedContractsTest is Test {
         }
     }
 
+    /// A record root holding one release of each of `names`.
+    function recordRootReleasing(string memory root, string[] memory names) internal {
+        freshDir(string.concat(root, "/0_0_1"));
+        for (uint256 i = 0; i < names.length; i++) {
+            //forge-lint: disable-next-line(unsafe-cheatcode)
+            vm.copyFile(
+                string.concat(ZOLTU_RECORD_ROOT, "/0_0_1/AddressRegistry.sol"),
+                string.concat(root, "/0_0_1/", names[i], ".sol")
+            );
+        }
+    }
+
+    /// A contract with no frozen record gets no released lib and no aggregate entry.
+    function testRegenerateLibsWritesNoReleasedLibOrAggregateEntryForARecordlessContract() external {
+        string memory dir = "fixture-lib/buildscript-generated-contracts-recordless";
+        freshDir(dir);
+        GeneratedContractsBuildScriptHarness harness = harnessGeneratingAt(
+            ZOLTU_RECORD_ROOT,
+            dir,
+            two(unanchorable("address-registry", "AddressRegistry"), anchored("a", "MockDeployable")),
+            noRetired()
+        );
+        harness.externalRegenerateLibs();
+
+        bool releasedRecorded = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibAddressRegistryReleased"));
+        bool releasedRecordless = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibMockDeployableReleased"));
+        string memory aggregate =
+            vm.readFile(LibRainDeploySnapshot.pathForLib(dir, LibRainDeploySnapshot.RELEASED_SUITES_LIBRARY));
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(dir, true);
+
+        assertTrue(releasedRecorded);
+        assertFalse(releasedRecordless);
+        assertTrue(vm.contains(aggregate, "new DeploySuite[][](1)"));
+        assertTrue(vm.contains(aggregate, "released[0] = LibAddressRegistryReleased.releasedSuites(networks);"));
+        assertFalse(vm.contains(aggregate, "LibMockDeployableReleased"));
+    }
+
     /// The aggregate lists the retired contracts before the generated ones.
     function testRegenerateLibsAggregatesRetiredBeforeGenerated() external {
         string memory dir = "fixture-lib/buildscript-generated-contracts-libs";
+        string memory root = "fixture-lib/buildscript-generated-contracts-libs-record";
         freshDir(dir);
+        string[] memory names = new string[](3);
+        names[0] = "R";
+        names[1] = "MockDeployable";
+        names[2] = "MockDeployableV2";
+        recordRootReleasing(root, names);
         RetiredContract[] memory retiredList = new RetiredContract[](1);
         retiredList[0] = retired("R");
         GeneratedContractsBuildScriptHarness harness = harnessGeneratingAt(
-            ROOT, dir, two(anchored("a", "MockDeployable"), anchored("b", "MockDeployableV2")), retiredList
+            root, dir, two(anchored("a", "MockDeployable"), anchored("b", "MockDeployableV2")), retiredList
         );
         harness.externalRegenerateLibs();
 
@@ -370,6 +414,8 @@ contract BuildScriptGeneratedContractsTest is Test {
             vm.readFile(LibRainDeploySnapshot.pathForLib(dir, LibRainDeploySnapshot.RELEASED_SUITES_LIBRARY));
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(dir, true);
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(root, true);
 
         assertTrue(releasedR);
         assertTrue(vm.contains(aggregate, "new DeploySuite[][](3)"));
