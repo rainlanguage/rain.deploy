@@ -46,6 +46,12 @@ struct DeployDependency {
     bytes runtimeCode;
 }
 
+/// A `DeployDependency` required only on the `[rpc_endpoints]` alias `network`.
+struct NetworkDependency {
+    string network;
+    DeployDependency dependency;
+}
+
 /// What `LibRainDeploy.deployStepsToNetworks` deploys on each network, per row.
 struct NetworkDeploys {
     /// Whatever the step needs on each network.
@@ -869,6 +875,19 @@ library LibRainDeploy {
             bytes32 expectedDependencyCodeHash = keccak256(dependencies[j].runtimeCode);
             if (dependency.codehash != expectedDependencyCodeHash) {
                 revert DependencyChanged(network, dependency, expectedDependencyCodeHash, dependency.codehash);
+            }
+        }
+    }
+
+    /// Checks each of `dependencies` whose network is `network`, and none other.
+    /// @param network The network being checked.
+    /// @param dependencies The per-network dependencies.
+    function checkNetworkDependencies(string memory network, NetworkDependency[] memory dependencies) internal view {
+        for (uint256 j = 0; j < dependencies.length; j++) {
+            if (keccak256(bytes(dependencies[j].network)) == keccak256(bytes(network))) {
+                DeployDependency[] memory one = new DeployDependency[](1);
+                one[0] = dependencies[j].dependency;
+                checkDeclaredDependencies(network, one);
             }
         }
     }
