@@ -38,6 +38,7 @@ import {LibReleasedSuitesAggregate} from "../../lib/LibReleasedSuitesAggregate.s
 import {LibMemoryKV, MemoryKV, MemoryKVKey, MemoryKVVal} from "rain-lib-memkv-0.2.0/src/lib/LibMemoryKV.sol";
 import {BuildHarness} from "../../concrete/BuildHarness.sol";
 import {RetiredContract} from "../../../script/Build.sol";
+import {LibForgeFmtOnNetworks} from "../../lib/LibForgeFmtOnNetworks.sol";
 
 /// The version `foundry.toml` declares is not the newest frozen release.
 /// @param tag The tag the version converts to.
@@ -1262,11 +1263,14 @@ contract LibRainDeploySnapshotTest is Test {
 
         assertEq(
             vm.readFile(RELEASED_LIB_PATH),
-            string.concat(
-                generatedFilePrefix(),
-                LibRainDeploySnapshot.releasedImportBlock(vm, paths, zoltuDeclaration()),
-                LibRainDeploySnapshot.releasedLibraryBlock(
-                    vm, EMITTED_LIBRARY, EMITTED_CONTRACT, paths, emitterTemplate(), zoltuDeclaration()
+            LibForgeFmtOnNetworks.wrapped(
+                vm,
+                string.concat(
+                    generatedFilePrefix(),
+                    LibRainDeploySnapshot.releasedImportBlock(vm, paths, zoltuDeclaration()),
+                    LibRainDeploySnapshot.releasedLibraryBlock(
+                        vm, EMITTED_LIBRARY, EMITTED_CONTRACT, paths, emitterTemplate(), zoltuDeclaration()
+                    )
                 )
             )
         );

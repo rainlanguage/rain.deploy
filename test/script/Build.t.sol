@@ -8,6 +8,7 @@ import {DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
 import {BuildHarness, BuildHarnessWouldWriteTheCommittedLibs} from "../concrete/BuildHarness.sol";
+import {LibForgeFmtOnNetworks} from "../lib/LibForgeFmtOnNetworks.sol";
 
 /// @title BuildTest
 /// @notice `script/Build.sol`'s committed libs against what its declaration
@@ -166,12 +167,15 @@ contract BuildTest is Test {
 
             assertEq(
                 vm.readFile(LibRainDeploySnapshot.pathForLib(libraryName)),
-                string.concat(
-                    LibCodeGen.filePrefix(),
-                    "\n",
-                    sBuild.externalReleasedImportBlock(paths),
-                    sBuild.externalReleasedLibraryBlock(
-                        libraryName, generated[i].contractName, paths, template(generated[i])
+                LibForgeFmtOnNetworks.wrapped(
+                    vm,
+                    string.concat(
+                        LibCodeGen.filePrefix(),
+                        "\n",
+                        sBuild.externalReleasedImportBlock(paths),
+                        sBuild.externalReleasedLibraryBlock(
+                            libraryName, generated[i].contractName, paths, template(generated[i])
+                        )
                     )
                 ),
                 string.concat("committed released lib is not what the generator emits: ", generated[i].contractName)
@@ -195,12 +199,15 @@ contract BuildTest is Test {
 
             assertEq(
                 vm.readFile(LibRainDeploySnapshot.pathForLib(libraryName)),
-                string.concat(
-                    LibCodeGen.filePrefix(),
-                    "\n",
-                    sBuild.externalReleasedImportBlock(paths),
-                    sBuild.externalReleasedLibraryBlock(
-                        libraryName, retired[i].contractName, paths, retired[i].template
+                LibForgeFmtOnNetworks.wrapped(
+                    vm,
+                    string.concat(
+                        LibCodeGen.filePrefix(),
+                        "\n",
+                        sBuild.externalReleasedImportBlock(paths),
+                        sBuild.externalReleasedLibraryBlock(
+                            libraryName, retired[i].contractName, paths, retired[i].template
+                        )
                     )
                 ),
                 string.concat("committed retired lib is not what the generator emits: ", retired[i].contractName)
@@ -302,7 +309,7 @@ contract BuildTest is Test {
         for (uint256 i = 0; i < names.length; i++) {
             string memory path = string.concat(LIBS_FIXTURE_DIR, "/", names[i]);
             emitted[i] = vm.isFile(path);
-            bodies[i] = emitted[i] ? vm.readFile(path) : "";
+            bodies[i] = emitted[i] ? LibForgeFmtOnNetworks.wrapped(vm, vm.readFile(path)) : "";
         }
 
         //forge-lint: disable-next-line(unsafe-cheatcode)
