@@ -51,8 +51,11 @@ Approach:
 
 A repo declares its suites ONCE. A suite is a named snapshot: a key, the
 creation code, the recorded address/code hash/runtime code, the artifact path
-and the dependencies that must already be on chain before it can be deployed —
-each of those an address paired with the runtime code that belongs at it.
+and the dependencies that must already be on a network before it can be
+deployed there — each a network paired with an address and the runtime code that
+belongs at it. A frozen record's network-free `DEPENDENCIES` apply on every
+network passed to the generated `releasedSuites(networks)`; a new record stores
+`NETWORK_DEPENDENCIES`.
 
 ```solidity
 // src/abstract/MyDeploySuites.sol
@@ -164,7 +167,7 @@ id is not one of `supportedNetworks()`, in the catalogue or not, is refused with
 `BeaconOnUncheckedNetwork`, and a second declaration of a beacon on its network
 with `BeaconDeclaredTwice`. A beacon named by `beaconSuite` is deployed locally
 at its address under its network's chain id, with only its suite's declared
-dependencies etched, so its constructor MUST succeed there, and is refused with
+dependencies on that network etched, so its constructor MUST succeed there, and is refused with
 `BeaconSeatedOwner` or `BeaconSeatedImplementation` when it answers `owner()` or
 `implementation()` with data other than its initial state. These refusals, and
 `BeaconTransitionMigrationRepeated` and `BeaconTransitionMigrationUnnamed`
@@ -189,7 +192,7 @@ candidate's added networks included), each deploying only that network's
 address; for any other suite they are every supported network, the networks the
 broadcast does not reach included, then each network it reaches that is not
 supported. The suite's constructor runs on the local EVM with only its declared
-dependencies etched, so it MUST succeed there under each target's chain id: one
+dependencies on each target etched, so it MUST succeed there under each target's chain id: one
 that reverts locally refuses the broadcast to every network. That check reads
 `owner()` only: roles, pending owners, admin slots and contracts a constructor
 creates are not read, so assert those yourself.
@@ -229,8 +232,8 @@ Deriving the pins at broadcast time would make that comparison
 derived-against-derived, and a guard that compares a value to itself is not a
 guard.
 
-**A suite's declared dependencies are etched for the derivation, and only the
-dependencies.** The local derivation runs before anything forks, so a declared
+**A suite's declared dependencies on the simulated network are etched for the
+derivation, and only those dependencies.** The local derivation runs before anything forks, so a declared
 dependency is absent there and a constructor that reads one cannot run.
 `deriveDeployment` etches each declared dependency's runtime code at its
 declared address, inside the state snapshot it already reverts. A dependency is
@@ -320,7 +323,7 @@ dispatchable to every supported network and none is required anywhere; the
 rain-org-health dashboard reports which releases are live where. CI checks only
 what follows from the repo: the pins, against a local deterministic deploy.
 
-That puts the weight on `releasedSuites()` naming every release, which is what
+That puts the weight on `releasedSuites(networks)` naming every release, which is what
 the record group is for. A frozen tag the declaration misses is a release no pin
 check is ever handed, and a check with no subject cannot fail on it, so that
 release drops out of everything while the suite stays green. The declaration is
@@ -1325,11 +1328,11 @@ it. In order:
 `RainDeployBroadcast.broadcastSuite` and
 `RainDeployVerifyChain.checkDeployedOnSupportedNetworks` take catalogue aliases
 only (`NetworkNotInCatalogue`), refuse a fork reporting another chain id
-(`NetworkChainIdMismatch`), and check the declared dependencies on every
-network, including one the suite is already deployed on.
+(`NetworkChainIdMismatch`), and check on each network the dependencies declared
+for that network, including one the suite is already deployed on.
 `RainDeployVerifyChain.checkDeployedOnNetworks` takes `SupportedNetwork` entries
 as given, with no catalogue lookup, and holds each fork's chain id to its
-entry's `chainId`, checking the declared dependencies likewise.
+entry's `chainId`, checking each network's declared dependencies likewise.
 `LibRainDeploy.createForks`, `checkResolvedAddressesOnNetworks` and
 `checkResolvedAddressesOnForks` take raw `[rpc_endpoints]` aliases, with no
 catalogue lookup and no chain id check.
