@@ -10,7 +10,7 @@ import {RootLineRecordScriptTest} from "../../src/abstract/RootLineRecordScriptT
 import {IMigrationRegistryV5} from "../../src/interface/IMigrationRegistryV5.sol";
 import {ScriptDeclaration} from "../../src/interface/IMigrationScript.sol";
 import {LibMigrationRegistry} from "../../src/lib/LibMigrationRegistry.sol";
-import {LibMigrationRegistryDeploy} from "../../src/lib/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "../../src/lib/LibRegistryAuthority.sol";
 import {SafeTx} from "../../src/lib/LibSafeTx.sol";

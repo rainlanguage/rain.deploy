@@ -16,7 +16,7 @@ import {UndeclaredScriptFixture} from "../../fixture-declarations/undeclared/Und
 import {ValidDeclarationFixture} from "../../fixture-declarations/valid/ValidDeclarationFixture.s.sol";
 import {MIGRATION_HEAD_GENESIS} from "../../../src/interface/IMigrationRegistryV5.sol";
 import {ScriptDeclaration} from "../../../src/interface/IMigrationScript.sol";
-import {LibMigrationRegistryDeploy} from "../../../src/lib/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {SupportedNetwork} from "../../../src/lib/LibRainDeploy.sol";
 import {ForkedLine, MigrationWithoutRecord} from "../../../src/lib/LibScriptDeclarations.sol";
 import {

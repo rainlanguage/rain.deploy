@@ -1201,11 +1201,11 @@ contract LibRainDeploySnapshotTest is Test {
 
     /// The committed alias lib this repo's `ConfigRegistry` snapshot is
     /// re-exported through. Read here, never written.
-    string constant ALIAS_LIB_PATH = "src/lib/LibConfigRegistryDeploy.sol";
+    string constant ALIAS_LIB_PATH = "src/generated/LibConfigRegistryDeploy.sol";
 
     /// The committed released lib this repo's `AddressRegistry` record is
     /// enumerated through. Read here, never written.
-    string constant RELEASED_LIB_PATH = "src/lib/LibAddressRegistryReleased.sol";
+    string constant RELEASED_LIB_PATH = "src/generated/LibAddressRegistryReleased.sol";
 
     /// Where every lib writer — alias, released-suites and aggregate — is pointed when the writer
     /// is what is under test.
@@ -1286,13 +1286,13 @@ contract LibRainDeploySnapshotTest is Test {
                 "AddressRegistry", "ADDRESS_REGISTRY", LibRainDeploySnapshot.CANDIDATE
             ),
             "import {\n" "    DEPLOYED_ADDRESS as ADDRESS_REGISTRY_ADDR,\n"
-            "    BYTECODE_HASH as ADDRESS_REGISTRY_HASH\n" "} from \"../generated/candidate/AddressRegistry.sol\";\n\n"
+            "    BYTECODE_HASH as ADDRESS_REGISTRY_HASH\n" "} from \"./candidate/AddressRegistry.sol\";\n\n"
         );
 
         assertEq(
             LibRainDeploySnapshot.aliasImportBlock("MockDeployable", "MOCK_DEPLOYABLE", "0_1_7"),
             "import {\n" "    DEPLOYED_ADDRESS as MOCK_DEPLOYABLE_ADDR,\n" "    BYTECODE_HASH as MOCK_DEPLOYABLE_HASH\n"
-            "} from \"../generated/0_1_7/MockDeployable.sol\";\n\n"
+            "} from \"./0_1_7/MockDeployable.sol\";\n\n"
         );
     }
 
@@ -1392,7 +1392,7 @@ contract LibRainDeploySnapshotTest is Test {
         vm.removeDir(libDir, true);
 
         assertTrue(
-            vm.contains(emitted, "} from \"../generated/0_0_2/MockDeployable.sol\";"),
+            vm.contains(emitted, "} from \"./0_0_2/MockDeployable.sol\";"),
             "the alias lib does not import the snapshot directory it was handed"
         );
         assertFalse(
@@ -1507,7 +1507,7 @@ contract LibRainDeploySnapshotTest is Test {
             tag,
             "_RUNTIME_CODE,\n    DEPENDENCIES as AddressRegistry_",
             tag,
-            "_DEPENDENCIES\n} from \"../generated/",
+            "_DEPENDENCIES\n} from \"./",
             tag,
             "/AddressRegistry.sol\";\n\n"
         );
@@ -2576,7 +2576,7 @@ contract LibRainDeploySnapshotTest is Test {
         string memory committed = vm.readFile(path);
         string[] memory names = LibReleasedSuitesAggregate.declaredContractNames(vm, committed);
 
-        assertEq(path, "src/lib/LibReleasedSuites.sol");
+        assertEq(path, "src/generated/LibReleasedSuites.sol");
         assertEq(
             committed,
             string.concat(
@@ -3451,7 +3451,7 @@ contract LibRainDeploySnapshotTest is Test {
     {
         string[] memory tags = new string[](paths.length);
         uint256 tagCount = 0;
-        uint256[] memory tagOf = new uint256[](paths.length);
+        uint256[] memory tagIndexOf = new uint256[](paths.length);
         for (uint256 i = 0; i < paths.length; i++) {
             string memory tag = LibRainDeploySnapshot.tagForRecordPath(vm, paths[i]);
             uint256 t = 0;
@@ -3462,7 +3462,7 @@ contract LibRainDeploySnapshotTest is Test {
                 tags[tagCount] = tag;
                 tagCount++;
             }
-            tagOf[i] = t;
+            tagIndexOf[i] = t;
         }
         // `nextOf[t]` is one past the index of the least tag strictly following `tags[t]`, or 0 when none does.
         uint256[] memory nextOf = new uint256[](tagCount);
@@ -3477,10 +3477,10 @@ contract LibRainDeploySnapshotTest is Test {
             }
         }
         for (uint256 i = 0; i < paths.length; i++) {
-            if (nextOf[tagOf[i]] == 0) {
+            if (nextOf[tagIndexOf[i]] == 0) {
                 continue;
             }
-            string memory next = tags[nextOf[tagOf[i]] - 1];
+            string memory next = tags[nextOf[tagIndexOf[i]] - 1];
             string memory name = LibRainDeploySnapshot.contractForRecordPath(vm, paths[i]);
             if (vm.exists(LibRainDeploySnapshot.pathForSnapshot(recordRoot, next, name))) {
                 continue;
@@ -3894,12 +3894,12 @@ contract LibRainDeploySnapshotTest is Test {
     function testCodegenDeclarationIsOneOwnsLinePerPath() external pure {
         string[] memory paths = new string[](2);
         paths[0] = "src/generated/candidate/Alpha.sol";
-        paths[1] = "src/lib/LibReleasedSuites.sol";
+        paths[1] = "src/generated/LibReleasedSuites.sol";
 
         string[] memory lines = LibRainDeploySnapshot.codegenDeclaration(paths);
 
         assertEq(lines.length, 2);
         assertEq(lines[0], "rainix-codegen owns src/generated/candidate/Alpha.sol");
-        assertEq(lines[1], "rainix-codegen owns src/lib/LibReleasedSuites.sol");
+        assertEq(lines[1], "rainix-codegen owns src/generated/LibReleasedSuites.sol");
     }
 }

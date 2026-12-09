@@ -3,7 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {IConfigRegistryV5} from "../interface/IConfigRegistryV5.sol";
-import {LibConfigRegistryDeploy} from "./LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../generated/LibConfigRegistryDeploy.sol";
 
 /// @title LibConfigRegistry
 /// @notice Reads the `ConfigRegistry` deployed at a single deterministic
