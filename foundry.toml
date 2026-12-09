@@ -87,8 +87,10 @@ fs_permissions = [
   # under a compiled root fails the whole build until it is deleted by hand.
   # Nothing compiles this root.
   { access = "read-write", path = "./fixture-lib" },
-  # GeneratedSnapshotShapeTest reads the compiler's AST out of the artifact.
+  # GeneratedSnapshotShapeTest reads the compiler's AST out of the artifact the
+  # build cache names.
   { access = "read", path = "./out" },
+  { access = "read", path = "./cache/solidity-files-cache.json" },
   # RegistryDeploySuitesTest holds the dispatch options to the candidate keys.
   { access = "read", path = "./.github/workflows/manual-sol-artifacts.yaml" },
 ]

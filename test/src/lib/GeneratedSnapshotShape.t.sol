@@ -80,38 +80,21 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
 
     /// The artifact for one generated snapshot, which carries its AST.
     ///
-    /// Found by the source path its AST records rather than built from the
-    /// name. A snapshot shares its file name with the contract it describes, so
-    /// forge disambiguates the two artifacts, and how it does that depends on
-    /// what else compiles: a nested `out/candidate/` directory for
-    /// `ConfigRegistry`, and a compiler-profile suffix inside the shared
-    /// `out/TimelockController.sol/` for OpenZeppelin's `TimelockController`,
-    /// whose 2000-runs build takes the unsuffixed name. Both directories are
-    /// searched and the artifact whose AST is the snapshot's source is read.
+    /// Read from forge's build cache, not by searching `out/`: an artifact left
+    /// there by an earlier layout carries the same AST source path, stale.
     /// @param contractName The contract the snapshot describes.
     /// @return The artifact path.
     function artifactPath(string memory contractName) internal view returns (string memory) {
         string memory source = LibRainDeploySnapshot.pathForSnapshot(LibRainDeploySnapshot.CANDIDATE, contractName);
-        string[2] memory dirs = [
-            string.concat("out/", LibRainDeploySnapshot.CANDIDATE, "/", contractName, ".sol"),
-            string.concat("out/", contractName, ".sol")
-        ];
-        for (uint256 i = 0; i < dirs.length; i++) {
-            if (!vm.isDir(dirs[i])) {
-                continue;
-            }
-            Vm.DirEntry[] memory entries = vm.readDir(dirs[i]);
-            for (uint256 j = 0; j < entries.length; j++) {
-                string memory json = vm.readFile(entries[j].path);
-                if (
-                    vm.keyExistsJson(json, "$.ast.absolutePath")
-                        && keccak256(bytes(vm.parseJsonString(json, "$.ast.absolutePath"))) == keccak256(bytes(source))
-                ) {
-                    return entries[j].path;
-                }
-            }
-        }
-        revert(string.concat("no artifact carries the AST of ", source));
+        string memory cache = vm.readFile("cache/solidity-files-cache.json");
+        string memory artifacts = string.concat("$.files['", source, "'].artifacts['", contractName, "']");
+        string[] memory versions = vm.parseJsonKeys(cache, artifacts);
+        assertEq(versions.length, 1, string.concat("not one compiler version for ", source));
+        string memory profiles = string.concat(artifacts, "['", versions[0], "']");
+        string memory profile = vm.keyExistsJson(cache, string.concat(profiles, ".default"))
+            ? "default"
+            : vm.parseJsonKeys(cache, profiles)[0];
+        return string.concat("out/", vm.parseJsonString(cache, string.concat(profiles, "['", profile, "'].path")));
     }
 
     /// The node types of a generated snapshot's source unit, in file order.
