@@ -46,7 +46,7 @@ abstract contract RainDeployVerifyBase is RainDeploySuitesBase, Test {
             }
             uint256 snapshotId = vm.snapshotState();
             vm.chainId(chainIds[i]);
-            address deployed = deployStepDataLocally(d, index, vm, suite, chainIds[i], address(this));
+            address deployed = deployStepDataLocally(d, index, vm, suite, suite.networks[i], chainIds[i], address(this));
             derived.deployedAddresses[i] = deployed;
             derived.bytecodeHashes[i] = deployed.codehash;
             anyDerived = true;
