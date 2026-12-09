@@ -15,7 +15,7 @@ import {
 import {DeployDependency, LibRainDeploy, NetworkDeploys, SupportedNetwork} from "../lib/LibRainDeploy.sol";
 import {LibDeploySuiteCopy} from "../lib/LibDeploySuiteCopy.sol";
 import {LibRainDeployDescribedByMeta} from "../lib/LibRainDeployDescribedByMeta.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployDeclaration, LocalDeployContext} from "../lib/LibRainDeployDeclaration.sol";
 
 /// @notice A suite deployed as the deploy key would deploy it MUST NOT answer `owner()` with a first word whose low
 /// 160 bits are the deploy key. Roles, pending owners, admin slots and contracts the suite's constructors create are
@@ -309,7 +309,9 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
             deployStep(d, checked.suite);
         for (uint256 i = 0; i < checked.configs.length; i++) {
             DeployDependency[] memory closure = LibRainDeployDeclaration.dependencyClosure(
-                d, LibRainDeployDeclaration.emptyIndex(), checked.suite, networks[i], checked.deploys.expectedAddresses
+                LocalDeployContext({d: d, index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: networks[i]}),
+                checked.suite,
+                checked.deploys.expectedAddresses
             );
             LibRainDeploy.selectCheckedFork(vm, checked.configs[i], forkIds[i], closure);
             deployToSelectedFork(d, vm, checked.suite, checked.configs[i], checked.deployer, step, checked.deploys, i);
@@ -422,13 +424,15 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         uint256[] memory forkIds,
         address deployer
     ) internal {
-        DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
+        LocalDeployContext memory ctx =
+            LocalDeployContext({d: d, index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: ""});
         for (uint256 i = 0; i < targets.length; i++) {
             forkVm.selectFork(forkIds[i]);
             LibRainDeploy.checkNetworkChainId(targets[i]);
             uint256 snapshotId = vm.snapshotState();
             vm.startPrank(deployer, deployer);
-            address deployed = deployStepDataLocally(d, index, vm, suite, targets[i].name, targets[i].chainId, deployer);
+            ctx.network = targets[i].name;
+            address deployed = deployStepDataLocally(ctx, suite, targets[i].chainId, deployer);
             vm.stopPrank();
             // slither-disable-next-line low-level-calls
             (bool answered, bytes memory owner) = deployed.staticcall(abi.encodeCall(IERC5313.owner, ()));

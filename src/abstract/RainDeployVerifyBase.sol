@@ -11,7 +11,7 @@ import {
     RainDeploySuitesBase,
     ZoltuDerivationMismatch
 } from "./RainDeploySuitesBase.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
+import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "../lib/LibRainDeployDeclaration.sol";
 import {DerivedDeploy, NotDerivedOnChain} from "../lib/LibRainDeploy.sol";
 
 /// Thrown when a suite's mechanism derives no deployed address on any of the suite's `networks`, so there is no
@@ -39,6 +39,7 @@ abstract contract RainDeployVerifyBase is RainDeploySuitesBase, Test {
         });
         (bool[] memory recorded,) = recordedAddresses(d, suite);
         bool anyDerived = false;
+        LocalDeployContext memory ctx = LocalDeployContext({d: d, index: index, vm: vm, network: ""});
         for (uint256 i = 0; i < chainIds.length; i++) {
             // Mechanisms refuse to address a network they record nothing on.
             if (!recorded[i]) {
@@ -46,7 +47,8 @@ abstract contract RainDeployVerifyBase is RainDeploySuitesBase, Test {
             }
             uint256 snapshotId = vm.snapshotState();
             vm.chainId(chainIds[i]);
-            address deployed = deployStepDataLocally(d, index, vm, suite, suite.networks[i], chainIds[i], address(this));
+            ctx.network = suite.networks[i];
+            address deployed = deployStepDataLocally(ctx, suite, chainIds[i], address(this));
             derived.deployedAddresses[i] = deployed;
             derived.bytecodeHashes[i] = deployed.codehash;
             anyDerived = true;

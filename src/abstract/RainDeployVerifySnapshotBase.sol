@@ -5,7 +5,7 @@ pragma solidity ^0.8.25;
 import {LibAffix} from "rain-string-0.3.11/src/lib/affix/LibAffix.sol";
 import {DerivedDeploy, RainDeployVerifyBase} from "./RainDeployVerifyBase.sol";
 import {DeployDeclaration, DeploySuite, DerivationSnapshotRevertFailed} from "./RainDeploySuitesBase.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
+import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "../lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployDescribedByMeta} from "../lib/LibRainDeployDescribedByMeta.sol";
 import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
 
@@ -119,9 +119,11 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         if (suite.describedByMeta.length == 0) {
             return;
         }
+        LocalDeployContext memory ctx = LocalDeployContext({d: d, index: index, vm: vm, network: ""});
         for (uint256 i = 0; i < suite.networks.length; i++) {
             uint256 snapshotId = vm.snapshotState();
-            address deployed = deployLocally(d, index, vm, suite, suite.networks[i]);
+            ctx.network = suite.networks[i];
+            address deployed = deployLocally(ctx, suite);
             if (deployed != address(0)) {
                 LibRainDeployDescribedByMeta.checkDescribes(suite.suite, deployed, suite.describedByMeta);
             }
