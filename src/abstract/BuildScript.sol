@@ -241,17 +241,23 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
     }
 
     /// Every contract with a released-suites lib, in the order the aggregate
-    /// lists them: `retiredContracts()`, then `generated`.
+    /// lists them: `retiredContracts()`, then `generated`, skipping any with no record.
     /// @param generated `checkedGeneratedContracts(d)`.
     /// @return The contract names.
     function releasedContractNames(GeneratedContract[] memory generated) internal view returns (string[] memory) {
         RetiredContract[] memory retired = retiredContracts();
         string[] memory names = new string[](retired.length + generated.length);
-        for (uint256 i = 0; i < retired.length; i++) {
-            names[i] = retired[i].contractName;
+        uint256 count = 0;
+        for (uint256 i = 0; i < names.length; i++) {
+            string memory name =
+                i < retired.length ? retired[i].contractName : generated[i - retired.length].contractName;
+            if (LibRainDeploySnapshot.recordPathsForContract(vm, recordRoot(), name).length > 0) {
+                names[count] = name;
+                count++;
+            }
         }
-        for (uint256 i = 0; i < generated.length; i++) {
-            names[retired.length + i] = generated[i].contractName;
+        assembly ("memory-safe") {
+            mstore(names, count)
         }
         return names;
     }
