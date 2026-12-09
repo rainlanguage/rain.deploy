@@ -2067,11 +2067,7 @@ library LibRainDeploySnapshot {
     /// @param networkDependencies Whether the record stores per-network dependencies.
     /// @param prefix The record's constant prefix.
     /// @return The expression.
-    function releasedDependencies(bool networkDependencies, string memory prefix)
-        private
-        pure
-        returns (string memory)
-    {
+    function releasedDependencies(bool networkDependencies, string memory prefix) private pure returns (string memory) {
         return networkDependencies
             ? string.concat("abi.decode(", prefix, "_NETWORK_DEPENDENCIES, (NetworkDependency[]))")
             : string.concat(

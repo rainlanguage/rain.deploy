@@ -208,9 +208,7 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
         assertFalse(recorded);
         assertFalse(vm.contains(imported, "DESCRIBED_BY_META"));
         assertTrue(
-            vm.contains(
-                entry, "            networks: new string[](0),\n            describedByMeta: \"\"\n        });\n"
-            )
+            vm.contains(entry, "            networks: networks,\n            describedByMeta: \"\"\n        });\n")
         );
         assertFalse(vm.contains(entry, "DESCRIBED_BY_META"));
     }
