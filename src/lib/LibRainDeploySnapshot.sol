@@ -1811,13 +1811,8 @@ library LibRainDeploySnapshot {
             prefix,
             "_BYTECODE_HASH,\n    CREATION_CODE as ",
             prefix,
-            "_CREATION_CODE,\n    RUNTIME_CODE as ",
-            prefix,
-            facts.networkDependencies
-                ? string("_RUNTIME_CODE,\n    NETWORK_DEPENDENCIES as ")
-                : string("_RUNTIME_CODE,\n    DEPENDENCIES as "),
-            prefix,
-            facts.networkDependencies ? string("_NETWORK_DEPENDENCIES") : string("_DEPENDENCIES"),
+            "_CREATION_CODE,\n    ",
+            releasedRuntimeCodeAndDependenciesImport(prefix, facts.networkDependencies),
             !facts.mechanismData ? string("") : string.concat(",\n    MECHANISM_DATA as ", prefix, "_MECHANISM_DATA"),
             facts.describedByMeta
                 ? string.concat(",\n    DESCRIBED_BY_META as ", prefix, "_DESCRIBED_BY_META")
@@ -1827,6 +1822,22 @@ library LibRainDeploySnapshot {
             "/",
             contractForRecordPath(vm, path),
             ".sol\";\n\n"
+        );
+    }
+
+    function releasedRuntimeCodeAndDependenciesImport(string memory prefix, bool networkDependencies)
+        private
+        pure
+        returns (string memory)
+    {
+        return string.concat(
+            "RUNTIME_CODE as ",
+            prefix,
+            networkDependencies
+                ? string("_RUNTIME_CODE,\n    NETWORK_DEPENDENCIES as ")
+                : string("_RUNTIME_CODE,\n    DEPENDENCIES as "),
+            prefix,
+            networkDependencies ? string("_NETWORK_DEPENDENCIES") : string("_DEPENDENCIES")
         );
     }
 
