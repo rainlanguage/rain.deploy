@@ -2134,26 +2134,15 @@ library LibRainDeploySnapshot {
             "/// back in to preserve what it last said.\nlibrary ",
             libraryName,
             " {\n    /// Every frozen release, in tag order.\n",
-            releasedSuitesSignature(paths.length),
+            "    /// @param networks The declaration's networks, each release's.\n"
+            "    /// @return The released suites.\n"
+            "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n",
             "        DeploySuite[] memory suites = new DeploySuite[](",
             vm.toString(paths.length),
             ");\n",
             entries,
             "        return suites;\n    }\n}\n"
         );
-    }
-
-    /// `releasedSuites`' NatSpec and signature, leaving `networks` unnamed when no entry reads it.
-    /// @param count The number of entries.
-    /// @return The NatSpec and signature lines.
-    function releasedSuitesSignature(uint256 count) private pure returns (string memory) {
-        if (count == 0) {
-            return "    /// @return The released suites.\n"
-                "    function releasedSuites(string[] memory) internal pure returns (DeploySuite[] memory) {\n";
-        }
-        return "    /// @param networks The declaration's networks, each release's.\n"
-            "    /// @return The released suites.\n"
-            "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n";
     }
 
     /// The body of a generated released-suites lib: its import block then its library block, over one
@@ -2193,7 +2182,7 @@ library LibRainDeploySnapshot {
     /// @param template The generated contract's template the metadata comes from.
     /// @param d The declaration whose mechanism for each record gives its entry `mechanismData`.
     /// @param suitesImportPath The path the emitted lib reaches the suite types by.
-    /// @return The path written.
+    /// @return The path written, or empty when `contractName` has no record and nothing is written.
     function writeReleasedSuitesLib(
         Vm vm,
         string memory libDir,
@@ -2205,11 +2194,15 @@ library LibRainDeploySnapshot {
         DeployDeclaration memory d,
         string memory suitesImportPath
     ) internal returns (string memory) {
+        string[] memory paths = recordPathsForContract(vm, recordRoot, contractName);
+        if (paths.length == 0) {
+            return "";
+        }
         string memory libraryName = releasedLibraryName(contractName);
         string memory path = pathForLib(libDir, libraryName);
         string memory body = releasedLibBody(
             vm,
-            recordPathsForContract(vm, recordRoot, contractName),
+            paths,
             libraryName,
             contractName,
             template,
