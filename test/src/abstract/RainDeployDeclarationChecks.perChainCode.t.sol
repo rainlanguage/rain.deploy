@@ -12,6 +12,7 @@ import {
     DependencyRuntimeCodeMismatch,
     RainDeployDeclarationChecks
 } from "../../../src/abstract/RainDeployDeclarationChecks.sol";
+import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibMockCreate2Mechanism} from "../../lib/LibMockCreate2Mechanism.sol";
 import {MockImmutableBeaconBound} from "../../concrete/MockImmutableBeaconBound.sol";

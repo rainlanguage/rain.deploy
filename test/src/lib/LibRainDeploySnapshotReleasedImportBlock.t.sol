@@ -13,7 +13,7 @@ contract LibRainDeploySnapshotReleasedImportBlockTest is Test {
     string constant ROOT = "fixture-lib/released-import-block";
 
     string constant SUITES_IMPORT =
-        "import {DeployDependency, DeploySuite} from \"../abstract/RainDeploySuitesBase.sol\";\n";
+        "import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from \"../abstract/RainDeploySuitesBase.sol\";\n";
     string constant ZOLTU_IMPORT =
         "import {LibRainDeployZoltuMechanism} from \"../lib/LibRainDeployZoltuMechanism.sol\";\n";
     string constant SALT_IMPORT = "import {LibMockSaltMechanism} from \"../../test/lib/LibMockSaltMechanism.sol\";\n";
