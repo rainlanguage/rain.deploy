@@ -1514,10 +1514,10 @@ contract LibRainDeploySnapshotTest is Test {
         );
     }
 
-    /// The generated library's text from its title down to the line that opens
+    /// The generated library's text from its title down to the NatSpec tags of
     /// `releasedSuites`. The same for every record, so the per-record
     /// assertions below are about the entries.
-    string constant EXPECTED_LIBRARY_HEADER = "/// @title LibAddressRegistryReleased\n"
+    string constant EXPECTED_LIBRARY_PREAMBLE = "/// @title LibAddressRegistryReleased\n"
         "/// @notice Every frozen release of `AddressRegistry`: one entry per file in\n"
         "/// the append-only `src/generated/<tag>/` record, in tag order.\n" "///\n"
         "/// The deploy address, code hash, creation code, runtime code and dependency\n"
@@ -1531,9 +1531,16 @@ contract LibRainDeploySnapshotTest is Test {
         "/// record. A moved source path retroactively updates every entry's artifact\n"
         "/// path, which is intended: the alternative is parsing this generated file\n"
         "/// back in to preserve what it last said.\n" "library LibAddressRegistryReleased {\n"
-        "    /// Every frozen release, in tag order.\n"
+        "    /// Every frozen release, in tag order.\n";
+
+    /// `releasedSuites`' NatSpec and signature when at least one entry reads `networks`.
+    string constant EXPECTED_LIBRARY_SIGNATURE =
         "    /// @param networks The declaration's networks, each release's.\n" "    /// @return The released suites.\n"
         "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n";
+
+    /// `releasedSuites`' NatSpec and signature when no entry reads `networks`.
+    string constant EXPECTED_EMPTY_LIBRARY_SIGNATURE = "    /// @return The released suites.\n"
+        "    function releasedSuites(string[] memory) internal pure returns (DeploySuite[] memory) {\n";
 
     /// The entry one release contributes.
     /// @param index The entry's index.
@@ -1759,7 +1766,8 @@ contract LibRainDeploySnapshotTest is Test {
                 vm, EMITTED_LIBRARY, EMITTED_CONTRACT, recordOf(0), emitterTemplate(), zoltuDeclaration()
             ),
             string.concat(
-                EXPECTED_LIBRARY_HEADER,
+                EXPECTED_LIBRARY_PREAMBLE,
+                EXPECTED_EMPTY_LIBRARY_SIGNATURE,
                 "        DeploySuite[] memory suites = new DeploySuite[](0);\n",
                 "        return suites;\n    }\n}\n"
             )
@@ -1770,7 +1778,8 @@ contract LibRainDeploySnapshotTest is Test {
                 vm, EMITTED_LIBRARY, EMITTED_CONTRACT, recordOf(1), emitterTemplate(), zoltuDeclaration()
             ),
             string.concat(
-                EXPECTED_LIBRARY_HEADER,
+                EXPECTED_LIBRARY_PREAMBLE,
+                EXPECTED_LIBRARY_SIGNATURE,
                 "        DeploySuite[] memory suites = new DeploySuite[](1);\n",
                 expectedEntry("0", "0_0_1"),
                 "        return suites;\n    }\n}\n"
@@ -1782,7 +1791,8 @@ contract LibRainDeploySnapshotTest is Test {
                 vm, EMITTED_LIBRARY, EMITTED_CONTRACT, recordOf(2), emitterTemplate(), zoltuDeclaration()
             ),
             string.concat(
-                EXPECTED_LIBRARY_HEADER,
+                EXPECTED_LIBRARY_PREAMBLE,
+                EXPECTED_LIBRARY_SIGNATURE,
                 "        DeploySuite[] memory suites = new DeploySuite[](2);\n",
                 expectedEntry("0", "0_0_1"),
                 expectedEntry("1", "0_0_2"),
