@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {DeployDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {NetworkDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {SuiteSeatsDeployKey} from "../../../src/abstract/RainDeployBroadcast.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {MockNetworkDeploy} from "../../lib/LibMockNetworkRecord.sol";
@@ -79,7 +79,7 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
             storedBytecodeHash: keccak256(type(MockBoundOwner).runtimeCode),
             storedRuntimeCode: type(MockBoundOwner).runtimeCode,
             artifactPath: "test/concrete/MockBoundOwner.sol:MockBoundOwner",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibMockCreate2Mechanism.encode(
                 MockCreate2Mechanism({
                     factory: MOCK_CREATE2_FACTORY,

@@ -62,18 +62,19 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
             "test/concrete/MockDeployable.sol:MockDeployable"
         );
         suite.networks = arbitrum();
-        suite.dependencies = new DeployDependency[](1);
-        suite.dependencies[0] = DeployDependency({
+        DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
+        declaredDependencies[0] = DeployDependency({
             deployedAddress: sDeploy.externalDependentSuite().storedDeployedAddress,
             runtimeCode: type(MockDependencyReaderCaller).runtimeCode
         });
+        suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
         return suite;
     }
 
     function testBroadcastLeavesTheDeclaredSuitesUnchanged() external {
         DeploySuite memory suite = reachingSuite();
         LibRainDeploy.etchZoltuFactory(vm);
-        vm.etch(suite.dependencies[0].deployedAddress, type(MockDependencyReaderCaller).runtimeCode);
+        vm.etch(suite.dependencies[0].dependency.deployedAddress, type(MockDependencyReaderCaller).runtimeCode);
         vm.etch(sDeploy.externalSiblingSuite().storedDeployedAddress, type(MockDependencyReader).runtimeCode);
         vm.etch(READ_DEPENDENCY, type(MockDeployable).runtimeCode);
 

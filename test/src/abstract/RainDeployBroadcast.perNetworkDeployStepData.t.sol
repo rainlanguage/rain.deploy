@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {DeployDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {NetworkDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, NetworkDeploys} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {MockNetworkDeploy} from "../../lib/LibMockNetworkRecord.sol";
@@ -106,7 +106,7 @@ contract RainDeployBroadcastPerNetworkDeployStepDataTest is Test {
             storedBytecodeHash: keccak256(type(MockBeaconBound).runtimeCode),
             storedRuntimeCode: type(MockBeaconBound).runtimeCode,
             artifactPath: "test/concrete/MockBeaconBound.sol:MockBeaconBound",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibMockCreate2Mechanism.encode(
                 MockCreate2Mechanism({
                     factory: MOCK_CREATE2_FACTORY,
@@ -199,7 +199,7 @@ contract RainDeployBroadcastPerNetworkDeployStepDataTest is Test {
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
             storedRuntimeCode: type(MockDeployable).runtimeCode,
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""

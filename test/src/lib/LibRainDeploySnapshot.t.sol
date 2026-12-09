@@ -15,6 +15,7 @@ import {LibFs} from "rain-sol-codegen-0.1.39/src/lib/LibFs.sol";
 import {
     DeployDeclaration,
     DeployDependency,
+    NetworkDependency,
     DeploySuite,
     SnapshotFile,
     UnexpectedMechanismData
@@ -1471,7 +1472,7 @@ contract LibRainDeploySnapshotTest is Test {
             storedBytecodeHash: bytes32(0),
             storedRuntimeCode: "",
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: "",
             describedByMeta: ""
         });
@@ -3797,7 +3798,7 @@ contract LibRainDeploySnapshotTest is Test {
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
             storedRuntimeCode: type(MockDeployable).runtimeCode,
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: hex"00",
             describedByMeta: ""
         });

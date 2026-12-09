@@ -12,6 +12,7 @@ import {
 import {
     DeployDeclaration,
     DeployDependency,
+    NetworkDependency,
     DeploySuite,
     SnapshotFile
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -44,7 +45,7 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
             storedBytecodeHash: bytes32(0),
             storedRuntimeCode: "",
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: meta
         });

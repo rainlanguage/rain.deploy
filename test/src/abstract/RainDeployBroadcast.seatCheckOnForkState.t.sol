@@ -51,8 +51,9 @@ contract RainDeployBroadcastSeatCheckOnForkStateTest is Test {
             "test/concrete/MockRegistryResolvedOwner.sol:MockRegistryResolvedOwner"
         );
         suite.networks = sDeploy.externalNetworks();
-        suite.dependencies = new DeployDependency[](1);
-        suite.dependencies[0] = DeployDependency({deployedAddress: sRegistry, runtimeCode: sRegistry.code});
+        DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
+        declaredDependencies[0] = DeployDependency({deployedAddress: sRegistry, runtimeCode: sRegistry.code});
+        suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
         return suite;
     }
 
