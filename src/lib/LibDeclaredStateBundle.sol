@@ -12,7 +12,7 @@ import {IPreStateChecker} from "../interface/IPreStateChecker.sol";
 import {IMigrationRegistryV5, Prerequisite} from "../interface/IMigrationRegistryV5.sol";
 import {DeclaredStatePlan} from "./LibDeclaredState.sol";
 import {LibSafeTx, SafeTx} from "./LibSafeTx.sol";
-import {LibMigrationRegistryDeploy} from "./LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "../generated/MigrationRegistryDeploy.sol";
 
 struct DeclaredStateBundle {
     SafeTx[] txs;
@@ -211,8 +211,7 @@ library LibDeclaredStateBundle {
             descriptions[i + 1] = planned.calls[i].description;
         }
         bytes32 salt = keccak256(abi.encode(expectedStateHash, timelock));
-        bytes32 id =
-            ITimelockOperations(timelock).hashOperationBatch(targets, values, payloads, bytes32(0), salt);
+        bytes32 id = ITimelockOperations(timelock).hashOperationBatch(targets, values, payloads, bytes32(0), salt);
         return TimelockBatch({
             timelock: timelock,
             targets: targets,

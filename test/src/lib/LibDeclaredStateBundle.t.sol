@@ -14,7 +14,7 @@ import {
 } from "../../../src/interface/IMigrationRegistryV5.sol";
 import {DeclaredStatePlan} from "../../../src/lib/LibDeclaredState.sol";
 import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../../../src/lib/LibDeclaredStateBundle.sol";
-import {LibMigrationRegistryDeploy} from "../../../src/lib/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "../../../src/generated/MigrationRegistryDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {MockCallRecorder} from "../../concrete/MockCallRecorder.sol";
