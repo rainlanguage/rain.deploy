@@ -4,7 +4,13 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {DeployDependency, LibRainDeploy, NetworkDependency, NetworkDeploys, SupportedNetwork} from "../../../src/lib/LibRainDeploy.sol";
+import {
+    DeployDependency,
+    LibRainDeploy,
+    NetworkDependency,
+    NetworkDeploys,
+    SupportedNetwork
+} from "../../../src/lib/LibRainDeploy.sol";
 import {IConfigRegistryV5} from "../../../src/interface/IConfigRegistryV5.sol";
 import {ConfigRegistry} from "../../../src/concrete/ConfigRegistry.sol";
 import {MockAddressRevertingFactory} from "../../concrete/MockAddressRevertingFactory.sol";
@@ -708,7 +714,13 @@ contract LibRainDeployTest is Test {
         DeployDependency[] memory dependencies
     ) external returns (address, uint256[] memory) {
         (address deployedAddress, uint256[] memory forkIds) = LibRainDeploy.deployToNetworks(
-            vm, networks, deployer, creationCode, contractPath, expectedAddress, expectedCodeHash,
+            vm,
+            networks,
+            deployer,
+            creationCode,
+            contractPath,
+            expectedAddress,
+            expectedCodeHash,
             LibRainDeploy.onNetworks(dependencies, networks)
         );
         return (deployedAddress, forkIds);

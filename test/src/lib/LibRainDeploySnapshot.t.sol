@@ -1531,8 +1531,8 @@ contract LibRainDeploySnapshotTest is Test {
         "/// record. A moved source path retroactively updates every entry's artifact\n"
         "/// path, which is intended: the alternative is parsing this generated file\n"
         "/// back in to preserve what it last said.\n" "library LibAddressRegistryReleased {\n"
-        "    /// Every frozen release, in tag order.\n" "    /// @param networks The declaration's networks, each release's.\n"
-        "    /// @return The released suites.\n"
+        "    /// Every frozen release, in tag order.\n"
+        "    /// @param networks The declaration's networks, each release's.\n" "    /// @return The released suites.\n"
         "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n";
 
     /// The entry one release contributes.
@@ -1814,7 +1814,8 @@ contract LibRainDeploySnapshotTest is Test {
         DeploySuite memory declared = emitterTemplate();
         declared.dependencies = new NetworkDependency[](2);
         declared.dependencies[0] = NetworkDependency({
-            network: "arbitrum", dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
+            network: "arbitrum",
+            dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
         });
         declared.dependencies[1] = NetworkDependency({
             network: "polygon", dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
@@ -1949,18 +1950,21 @@ contract LibRainDeploySnapshotTest is Test {
 
         NetworkDependency[] memory one = new NetworkDependency[](1);
         one[0] = NetworkDependency({
-            network: "arbitrum", dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
+            network: "arbitrum",
+            dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
         });
 
         NetworkDependency[] memory three = new NetworkDependency[](3);
         three[0] = NetworkDependency({
-            network: "arbitrum", dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
+            network: "arbitrum",
+            dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
         });
         // Empty values in the middle: `abi.encode` is not self-delimiting, so a
         // wrong length or offset reads a neighbour rather than failing, and
         // these are the values that would hide it.
-        three[1] =
-            NetworkDependency({network: "", dependency: DeployDependency({deployedAddress: address(0), runtimeCode: hex""})});
+        three[1] = NetworkDependency({
+            network: "", dependency: DeployDependency({deployedAddress: address(0), runtimeCode: hex""})
+        });
         three[2] = NetworkDependency({
             network: "polygon", dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
         });

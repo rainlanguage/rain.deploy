@@ -53,10 +53,10 @@ contract LibRainDeployOnNetworksTest is Test {
     }
 
     /// Every dependency on every given network, once, and nothing else.
-    function testOnNetworksIsEachDependencyOnEachNetwork(DeployDependency[] memory dependencies, string[] memory networks)
-        external
-        pure
-    {
+    function testOnNetworksIsEachDependencyOnEachNetwork(
+        DeployDependency[] memory dependencies,
+        string[] memory networks
+    ) external pure {
         vm.assume(dependencies.length * networks.length < 64);
         NetworkDependency[] memory out = LibRainDeploy.onNetworks(dependencies, networks);
         assertEq(out.length, dependencies.length * networks.length);

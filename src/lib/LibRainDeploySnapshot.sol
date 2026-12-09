@@ -1901,7 +1901,9 @@ library LibRainDeploySnapshot {
         DeployDeclaration memory d
     ) internal pure returns (string memory) {
         string memory imports = string.concat(
-            "import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from \"", suitesImportPath, "\";\n"
+            "import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from \"",
+            suitesImportPath,
+            "\";\n"
         );
         imports = string.concat(
             imports, distinctConcat(mechanismImports(paths, facts, importRoot(suitesImportPath), d)), "\n"
@@ -2114,7 +2116,8 @@ library LibRainDeploySnapshot {
             "/// path, which is intended: the alternative is parsing this generated file\n"
             "/// back in to preserve what it last said.\nlibrary ",
             libraryName,
-            " {\n    /// Every frozen release, in tag order.\n" "    /// @param networks The declaration's networks, each release's.\n"
+            " {\n    /// Every frozen release, in tag order.\n"
+            "    /// @param networks The declaration's networks, each release's.\n"
             "    /// @return The released suites.\n"
             "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n"
             "        DeploySuite[] memory suites = new DeploySuite[](",

@@ -95,7 +95,9 @@ contract LibRainDeploySelectCheckedForkTest is Test {
             abi.encodeWithSelector(LibRainDeploy.NetworkChainIdMismatch.selector, LibRainDeploy.ARBITRUM_ONE, 42161, 1)
         );
         this.externalSelectCheckedFork(
-            catalogued(LibRainDeploy.ARBITRUM_ONE), 42161, declaredDependencies(LibRainDeploy.ARBITRUM_ONE, address(0xabc), address(0xdef))
+            catalogued(LibRainDeploy.ARBITRUM_ONE),
+            42161,
+            declaredDependencies(LibRainDeploy.ARBITRUM_ONE, address(0xabc), address(0xdef))
         );
     }
 
@@ -106,7 +108,9 @@ contract LibRainDeploySelectCheckedForkTest is Test {
             abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.POLYGON, address(0xdef))
         );
         this.externalSelectCheckedFork(
-            catalogued(LibRainDeploy.POLYGON), 137, declaredDependencies(LibRainDeploy.POLYGON, address(0xabc), address(0xdef))
+            catalogued(LibRainDeploy.POLYGON),
+            137,
+            declaredDependencies(LibRainDeploy.POLYGON, address(0xabc), address(0xdef))
         );
     }
 
@@ -124,7 +128,9 @@ contract LibRainDeploySelectCheckedForkTest is Test {
             )
         );
         this.externalSelectCheckedFork(
-            catalogued(LibRainDeploy.POLYGON), 137, declaredDependencies(LibRainDeploy.POLYGON, address(0xabc), address(0xdef))
+            catalogued(LibRainDeploy.POLYGON),
+            137,
+            declaredDependencies(LibRainDeploy.POLYGON, address(0xabc), address(0xdef))
         );
     }
 
@@ -133,7 +139,9 @@ contract LibRainDeploySelectCheckedForkTest is Test {
         vm.etch(address(0xabc), hex"00");
         vm.etch(address(0xdef), hex"01");
         this.externalSelectCheckedFork(
-            catalogued(LibRainDeploy.POLYGON), 137, declaredDependencies(LibRainDeploy.POLYGON, address(0xabc), address(0xdef))
+            catalogued(LibRainDeploy.POLYGON),
+            137,
+            declaredDependencies(LibRainDeploy.POLYGON, address(0xabc), address(0xdef))
         );
         assertEq(block.chainid, 137);
     }

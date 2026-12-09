@@ -13,7 +13,12 @@ import {
     RetiredContract,
     UnqualifiedGeneratedArtifactPath
 } from "../../../src/abstract/BuildScript.sol";
-import {DeployDependency, DeploySuite, DuplicateDeploySuite, NetworkDependency} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {
+    DeployDependency,
+    DeploySuite,
+    DuplicateDeploySuite,
+    NetworkDependency
+} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployConfig} from "../../../src/lib/LibRainDeployConfig.sol";
 import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";

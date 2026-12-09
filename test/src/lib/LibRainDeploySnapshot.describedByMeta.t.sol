@@ -123,8 +123,8 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
                 perNetwork: perNetwork,
                 describedByMeta: LibRainDeploySnapshot.recordedDescribedByMeta(vm, path),
                 networkDependencies: LibRainDeploySnapshot.recordedNetworkDependencies(
-                    LibRainDeploySnapshot.recordLines(vm, path, vm.readFile(path))
-                )
+                        LibRainDeploySnapshot.recordLines(vm, path, vm.readFile(path))
+                    )
             })
         );
     }

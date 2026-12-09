@@ -60,7 +60,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
     {
         DeployDeclaration memory d = declarationOf(released, more);
         return LibRainDeployDeclaration.dependencyClosure(
-            d, LibRainDeployDeclaration.emptyIndex(), suite, LibRainDeploy.ARBITRUM_ONE, LibRainDeployDeclaration.recordedOnly(d, suite)
+            d,
+            LibRainDeployDeclaration.emptyIndex(),
+            suite,
+            LibRainDeploy.ARBITRUM_ONE,
+            LibRainDeployDeclaration.recordedOnly(d, suite)
         );
     }
 
@@ -458,7 +462,8 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
 
         assertClosure(
             LibRainDeployDeclaration.dependencyClosure(
-                d, LibRainDeployDeclaration.emptyIndex(),
+                d,
+                LibRainDeployDeclaration.emptyIndex(),
                 subject,
                 LibRainDeploy.ARBITRUM_ONE,
                 LibRainDeployDeclaration.recordedOnly(d, subject)
@@ -517,7 +522,8 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
 
         assertClosure(
             LibRainDeployDeclaration.dependencyClosure(
-                d, LibRainDeployDeclaration.emptyIndex(),
+                d,
+                LibRainDeployDeclaration.emptyIndex(),
                 subject,
                 LibRainDeploy.ARBITRUM_ONE,
                 LibRainDeployDeclaration.recordedOnly(d, subject)

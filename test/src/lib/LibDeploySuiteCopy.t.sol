@@ -30,8 +30,9 @@ contract LibDeploySuiteCopyTest is Test {
         suite.storedRuntimeCode = hex"02";
         suite.artifactPath = "src/A.sol:A";
         suite.dependencies = new NetworkDependency[](1);
-        suite.dependencies[0] =
-            NetworkDependency({network: "base", dependency: DeployDependency({deployedAddress: address(0xD0), runtimeCode: code})});
+        suite.dependencies[0] = NetworkDependency({
+            network: "base", dependency: DeployDependency({deployedAddress: address(0xD0), runtimeCode: code})
+        });
         suite.mechanismData = hex"03";
         suite.networks = new string[](1);
         suite.networks[0] = "base";
@@ -43,7 +44,11 @@ contract LibDeploySuiteCopyTest is Test {
         DeploySuite memory suite = suiteWith(new bytes(0x6000));
         DeploySuite memory copied = LibDeploySuiteCopy.copy(suite);
         assertEq(abi.encode(copied), abi.encode(suite), "fields");
-        assertEq(pointer(copied.dependencies[0].dependency.runtimeCode), pointer(suite.dependencies[0].dependency.runtimeCode), "shared code");
+        assertEq(
+            pointer(copied.dependencies[0].dependency.runtimeCode),
+            pointer(suite.dependencies[0].dependency.runtimeCode),
+            "shared code"
+        );
         assertEq(pointer(copied.creationCode), pointer(suite.creationCode), "shared creation code");
     }
 

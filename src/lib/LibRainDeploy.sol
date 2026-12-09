@@ -892,7 +892,6 @@ library LibRainDeploy {
         }
     }
 
-
     /// `dependencies` required on each of `networks`: how a frozen record's network-free list maps into the
     /// per-network shape, holding only on the networks that release was deployed to.
     /// @param dependencies The frozen record's dependencies.
@@ -911,6 +910,7 @@ library LibRainDeploy {
         }
         return out;
     }
+
     /// The ZOLTU mechanism as a `deployStepToNetworks` step.
     /// @param vm The Vm instance to broadcast with.
     /// @param network The network being deployed to, for a refusal to name.
