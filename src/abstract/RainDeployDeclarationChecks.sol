@@ -230,6 +230,9 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     /// @param constants The constants reachable in its creation code.
     /// @param deployment An address the suite MUST declare if it embeds it.
     function checkDeclaredIfEmbedded(DeploySuite memory suite, uint256[] memory constants, address deployment)
+        internal
+        pure
+    {
         if (!embeds(suite, constants, deployment)) {
             return;
         }
@@ -237,9 +240,6 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
             if (!declares(suite.dependencies, suite.networks[i], deployment)) {
                 revert UndeclaredDependency(suite.suite, deployment);
             }
-        }
-        if (embeds(suite, constants, deployment) && !declares(suite.dependencies, deployment)) {
-            revert UndeclaredDependency(suite.suite, deployment);
         }
     }
 
