@@ -408,21 +408,8 @@ library LibRainDeploySnapshot {
         return LibFs.pathForTaggedContract(dir, contractName);
     }
 
-    /// Where every generated non-snapshot lib in a repo's REAL tree is written
-    /// — the alias libs, the per-contract released libs and the aggregate over
-    /// them — and the only directory the text any of them holds compiles in.
-    ///
-    /// ONE constant rather than one per writer, because the aggregate imports
-    /// the per-contract libs as `./Lib<Contract>Released.sol` — a sibling path,
-    /// which is only a sibling path while every writer is pointed at this one
-    /// directory. Two spellings of it is a generated file that stops compiling
-    /// the moment one of them moves.
-    ///
-    /// The other imports are parent-relative and constrain it further still:
-    /// an alias lib reaches `../generated/`, a released lib and the aggregate
-    /// `../abstract/`. So a lib written anywhere else names files that are not
-    /// there, and one left under a compiled root fails the whole build.
-    string constant LIB_DIR = "src/lib";
+    /// One directory for every lib writer, so the emitted `./` and `../` imports resolve.
+    string constant LIB_DIR = GENERATED_DIR;
 
     /// Where `DeploySuite` is declared inside this package, below the source
     /// root. The ONE spelling of it: both forms a generated lib can reach it by
@@ -1028,7 +1015,7 @@ library LibRainDeploySnapshot {
             constantPrefix,
             "_ADDR,\n    BYTECODE_HASH as ",
             constantPrefix,
-            "_HASH\n} from \"../generated/",
+            "_HASH\n} from \"./",
             dir,
             "/",
             contractName,
@@ -1813,7 +1800,7 @@ library LibRainDeploySnapshot {
             facts.describedByMeta
                 ? string.concat(",\n    DESCRIBED_BY_META as ", prefix, "_DESCRIBED_BY_META")
                 : string(""),
-            "\n} from \"../generated/",
+            "\n} from \"./",
             tagForRecordPath(vm, path),
             "/",
             contractForRecordPath(vm, path),

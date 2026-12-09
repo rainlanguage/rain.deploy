@@ -245,8 +245,6 @@ struct DeployMechanismHandler {
     function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory)
         internal returns (address[] memory) deployLocally;
     function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory) internal deployLocallyOnChain;
-    function(DeployDeclaration memory, DeploySuite memory, DeploySuite memory, uint256[] memory) internal view
-        addUnrecordedNetworks;
     function(DeployDeclaration memory, DeploySuite memory) internal view addRecordedNetworks;
     function(DeployDeclaration memory, DeploySuite memory, string memory, uint256, address) internal view
         checkNetworkFrozen;
@@ -307,16 +305,6 @@ abstract contract RainDeploySuitesBase {
     /// @return The chain id of each of its `networks`, in order.
     function suiteChainIds(DeploySuite memory suite) internal pure returns (uint256[] memory) {
         return LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks));
-    }
-
-    /// Adds to `suite` the networks among `chainIds` it declares and has no record on.
-    /// @param suite The suite, mutated.
-    /// @param chainIds The chain ids in play.
-    function addDeclaredNetworks(DeployDeclaration memory d, DeploySuite memory suite, uint256[] memory chainIds)
-        internal
-        view
-    {
-        LibRainDeployDeclaration.addDeclaredNetworks(d, suite, chainIds);
     }
 
     /// Refuses `MetaBoardUndeclared` when `suite` carries a described-by meta and `d.metaBoard` is zero.
@@ -496,15 +484,6 @@ abstract contract RainDeploySuitesBase {
         mechanismOf(d, suite).deployLocallyOnChain(d, index, vm, suite);
     }
 
-    function addUnrecordedNetworks(
-        DeployDeclaration memory d,
-        DeploySuite memory suite,
-        DeploySuite memory declared,
-        uint256[] memory chainIds
-    ) internal view {
-        LibRainDeployDeclaration.addUnrecordedNetworks(d, suite, declared, chainIds);
-    }
-
     function addRecordedNetworks(DeployDeclaration memory d, DeploySuite memory suite) internal view {
         mechanismOf(d, suite).addRecordedNetworks(d, suite);
     }
@@ -583,7 +562,7 @@ abstract contract RainDeploySuitesBase {
 
     /// `checkNetworkFrozen` on each of `networks` among `onNetworks`' networks, with its recorded address there.
     /// @param frozen The release with its recorded networks.
-    /// @param onNetworks The release as it would be broadcast, with its declared unrecorded networks.
+    /// @param onNetworks The release as it would be broadcast.
     /// @param networks The networks to broadcast to.
     function checkNetworksFrozen(
         DeployDeclaration memory d,

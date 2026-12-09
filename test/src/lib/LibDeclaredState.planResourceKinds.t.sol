@@ -6,7 +6,7 @@ import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/Upgr
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {IConfigRegistryV5} from "../../../src/interface/IConfigRegistryV5.sol";
-import {LibConfigRegistryDeploy} from "../../../src/lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
 import {CallOrdering, PlannedCall} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";

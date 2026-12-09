@@ -54,7 +54,7 @@ contract RainDeployBroadcastDeployAndBroadcastTest is Test {
         suite.storedBytecodeHash = keccak256(type(MockDeployable).runtimeCode);
         LocalForkVm forkVm = new LocalForkVm();
         vm.expectCall(address(forkVm), abi.encodeWithSignature("toString(address)", suite.storedDeployedAddress), 2);
-        sDeploy.externalDeployAndBroadcast(Vm(address(forkVm)), arbitrumAndPolygon(), 1, suite, suite);
+        sDeploy.externalDeployAndBroadcast(Vm(address(forkVm)), arbitrumAndPolygon(), 1, suite);
     }
 
     /// Key zero has no wallet, so `NoNetworks` proves the list is refused before the key, and a
@@ -62,7 +62,7 @@ contract RainDeployBroadcastDeployAndBroadcastTest is Test {
     function testNoNetworksRevertsBeforeTheKeyAndTheAddress() external {
         DeploySuite memory suite = zoltuSuite(address(1));
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        sDeploy.externalDeployAndBroadcast(vm, new string[](0), 0, suite, suite);
+        sDeploy.externalDeployAndBroadcast(vm, new string[](0), 0, suite);
     }
 
     function testZoltuStaleRecordedAddressRevertsBeforeForking() external {
@@ -71,7 +71,7 @@ contract RainDeployBroadcastDeployAndBroadcastTest is Test {
         DeploySuite memory suite = zoltuSuite(stale);
 
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.UnexpectedDeployedAddress.selector, stale, derived));
-        sDeploy.externalDeployAndBroadcast(vm, arbitrumAndPolygon(), 1, suite, suite);
+        sDeploy.externalDeployAndBroadcast(vm, arbitrumAndPolygon(), 1, suite);
         assertFalse(anyForkExists());
     }
 }

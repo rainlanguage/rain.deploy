@@ -10,7 +10,7 @@ import {IRegistryDelegatesV3} from "../../../src/interface/IRegistryDelegatesV3.
 import {LibConfigRegistryApprove} from "../../../src/lib/LibConfigRegistryApprove.sol";
 import {LibRegistryDelegatesApprove} from "../../../src/lib/LibRegistryDelegatesApprove.sol";
 import {LibRegistryDelegates} from "../../../src/lib/LibRegistryDelegates.sol";
-import {LibConfigRegistryDeploy} from "../../../src/lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
 import {LibConfigRegistryRegister} from "../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy, SupportedNetwork} from "../../../src/lib/LibRainDeploy.sol";
 import {LocalForkVm} from "../../concrete/LocalForkVm.sol";

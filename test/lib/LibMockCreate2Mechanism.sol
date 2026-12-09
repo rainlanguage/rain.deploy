@@ -59,7 +59,6 @@ library LibMockCreate2Mechanism {
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
             deployLocallyOnChain: deployLocallyOnChain,
-            addUnrecordedNetworks: addUnrecordedNetworks,
             addRecordedNetworks: addRecordedNetworks,
             checkNetworkFrozen: checkNetworkFrozen,
             checkOnChain: checkOnChain,
@@ -79,11 +78,6 @@ library LibMockCreate2Mechanism {
     /// @param d The declaration, mutated.
     function extend(DeployDeclaration memory d) internal pure {
         LibRainDeployDeclaration.addMechanism(d, handler());
-    }
-
-    function isMockCreate2(DeploySuite memory suite) internal pure returns (bool) {
-        return
-            suite.mechanismData.length > 0x20 && abi.decode(suite.mechanismData, (bytes32)) == MOCK_CREATE2_MECHANISM_ID;
     }
 
     function create2Address(address factory, bytes32 create2Salt, bytes memory creationCode)
@@ -303,37 +297,6 @@ library LibMockCreate2Mechanism {
         own[0] = deployedAddress(d, suite, block.chainid);
         etchFactory(d, index, vm, suite, own);
         deployAt(vm, suite, salt(suite, block.chainid), own[0]);
-    }
-
-    /// Per-network: adds to `suite` each of `chainIds` `declared` deploys to and it records nothing on, at the
-    /// address `suite`'s own salt derives there. A single-address suite has nothing to add.
-    function addUnrecordedNetworks(
-        DeployDeclaration memory,
-        DeploySuite memory suite,
-        DeploySuite memory declared,
-        uint256[] memory chainIds
-    ) internal pure {
-        MockCreate2Mechanism memory mechanism = decode(suite);
-        if (!mechanism.perNetwork || !isMockCreate2(declared)) {
-            return;
-        }
-        MockCreate2Mechanism memory declaredMechanism = decode(declared);
-        MockNetworkDeploy[] memory added = new MockNetworkDeploy[](chainIds.length);
-        uint256 count = 0;
-        for (uint256 i = 0; i < chainIds.length; i++) {
-            (bool recorded,) = networkIndex(mechanism, chainIds[i]);
-            (bool declaredHas, uint256 index) = networkIndex(declaredMechanism, chainIds[i]);
-            if (!recorded && declaredHas) {
-                added[count++] = network(
-                    mechanism.factory,
-                    mechanism.salt,
-                    suite.creationCode,
-                    chainIds[i],
-                    declaredMechanism.networks[index].data
-                );
-            }
-        }
-        addNetworks(suite, mechanism, added, count);
     }
 
     /// Probes, then per-network adds to `suite` the networks recorded for it under its `root`.

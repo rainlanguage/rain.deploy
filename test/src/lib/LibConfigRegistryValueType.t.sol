@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibConfigRegistry} from "../../../src/lib/LibConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "../../../src/lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
 import {IConfigRegistryV5} from "../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistryFork} from "../../lib/LibConfigRegistryFork.sol";
 

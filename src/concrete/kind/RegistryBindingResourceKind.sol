@@ -3,10 +3,17 @@
 pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {LibConfigRegistryDeploy} from "../../lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../../generated/LibConfigRegistryDeploy.sol";
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
-import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../interface/IResourceKind.sol";
 
 struct RegistryBindingDeclaration {
     address authority;
@@ -68,15 +75,16 @@ contract RegistryBindingResourceKind is IResourceKind {
         RegistryBindingDeclaration memory declaration = decode(data);
         bytes32 nameHash = LibConfigRegistryRegister.nameHash(declaration.binding.name);
         if (results[0].success) {
-            (bytes memory bound,, bytes32 boundTypeHash) =
-                abi.decode(results[0].returnData, (bytes, uint256, bytes32));
+            (bytes memory bound,, bytes32 boundTypeHash) = abi.decode(results[0].returnData, (bytes, uint256, bytes32));
             if (LibConfigRegistryRegister.isBound(bound, boundTypeHash, declaration.binding)) {
                 return new PlannedCall[](0);
             }
         } else if (
             keccak256(results[0].returnData)
                 != keccak256(
-                    abi.encodeWithSelector(IConfigRegistryV5.NameNotRegistered.selector, declaration.authority, nameHash)
+                    abi.encodeWithSelector(
+                        IConfigRegistryV5.NameNotRegistered.selector, declaration.authority, nameHash
+                    )
                 )
         ) {
             revert ObservationReverted(results[0].target, results[0].data, results[0].returnData);

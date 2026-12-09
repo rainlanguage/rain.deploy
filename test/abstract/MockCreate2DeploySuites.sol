@@ -111,8 +111,4 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
     function externalMockRelease() external view returns (DeploySuite memory) {
         return mockRelease();
     }
-
-    function externalMockExtendedRelease() external view returns (DeploySuite memory) {
-        return mockExtendedRelease();
-    }
 }

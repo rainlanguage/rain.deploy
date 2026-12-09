@@ -3,7 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {LibConfigRegistryDeploy} from "./LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../generated/LibConfigRegistryDeploy.sol";
 import {ConfigBinding, LibConfigRegistryRegister} from "./LibConfigRegistryRegister.sol";
 import {LibRegistryAuthority} from "./LibRegistryAuthority.sol";
 import {SafeTx} from "./LibSafeTx.sol";

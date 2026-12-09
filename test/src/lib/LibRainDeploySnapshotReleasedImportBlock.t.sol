@@ -78,7 +78,7 @@ contract LibRainDeploySnapshotReleasedImportBlockTest is Test {
         if (mechanismData) {
             aliases = string.concat(aliases, ",\n", aliased(prefix, "MECHANISM_DATA"));
         }
-        return string.concat("import {\n", aliases, "\n} from \"../generated/", tag(i), "/Record.sol\";\n\n");
+        return string.concat("import {\n", aliases, "\n} from \"./", tag(i), "/Record.sol\";\n\n");
     }
 
     function aliased(string memory prefix, string memory name) internal pure returns (string memory) {

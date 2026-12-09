@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {LibConfigRegistryDeploy} from "../../../src/lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
 import {ConfigBinding} from "../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRegistryAuthority} from "../../../src/lib/LibRegistryAuthority.sol";
 import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
