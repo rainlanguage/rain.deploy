@@ -49,6 +49,7 @@ contract LibDeclaredStateObserveTest is Test {
 
     function testObserveSendsTheObservationCalldata(bytes memory data) external {
         MockScriptedAnswer target = new MockScriptedAnswer();
+        // forge-lint: disable-next-line(unsafe-typecast)
         vm.assume(data.length < 4 || bytes4(data) != MockScriptedAnswer.setAnswer.selector);
         Observation[] memory observations = new Observation[](1);
         observations[0] = Observation({target: address(target), data: data});
