@@ -1,0 +1,561 @@
+// SPDX-License-Identifier: LicenseRef-DCL-1.0
+// SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
+pragma solidity =0.8.25;
+
+import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {SafeProxyFactory} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxyFactory.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../../../src/interface/IResourceKind.sol";
+import {DeclaredState, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {
+    ISafePolicy,
+    SafePolicyDeclaration,
+    SafePolicyResourceKind
+} from "../../../../src/concrete/kind/SafePolicyResourceKind.sol";
+import {AcceptingGuard} from "../../../concrete/AcceptingGuard.sol";
+import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
+
+contract SafePolicyResourceKindTest is Test {
+    address internal constant SENTINEL = address(0x1);
+    bytes32 internal constant GUARD_STORAGE_SLOT = keccak256("guard_manager.guard.address");
+    address internal constant A = address(0xA1);
+    address internal constant B = address(0xB1);
+    address internal constant C = address(0xC1);
+    address internal constant D = address(0xD1);
+    address internal constant M1 = address(0x1001);
+    address internal constant M2 = address(0x1002);
+    address internal constant M3 = address(0x1003);
+
+    SafePolicyResourceKind internal kind;
+    Safe internal singleton;
+    SafeProxyFactory internal factory;
+    Safe internal safe;
+    uint256 internal saltNonce;
+
+    function setUp() public {
+        kind = new SafePolicyResourceKind();
+        singleton = new Safe();
+        factory = new SafeProxyFactory();
+        safe = deploySafe(list(A, B), 1);
+    }
+
+    function deploySafe(address[] memory owners, uint256 threshold) internal returns (Safe) {
+        bytes memory setup = abi.encodeCall(
+            Safe.setup, (owners, threshold, address(0), "", address(0), address(0), 0, payable(address(0)))
+        );
+        return Safe(payable(address(factory.createProxyWithNonce(address(singleton), setup, saltNonce++))));
+    }
+
+    function list() internal pure returns (address[] memory) {
+        return new address[](0);
+    }
+
+    function list(address a) internal pure returns (address[] memory) {
+        address[] memory l = new address[](1);
+        l[0] = a;
+        return l;
+    }
+
+    function list(address a, address b) internal pure returns (address[] memory) {
+        address[] memory l = new address[](2);
+        l[0] = a;
+        l[1] = b;
+        return l;
+    }
+
+    function list(address a, address b, address c) internal pure returns (address[] memory) {
+        address[] memory l = new address[](3);
+        l[0] = a;
+        l[1] = b;
+        l[2] = c;
+        return l;
+    }
+
+    function list(address a, address b, address c, address d) internal pure returns (address[] memory) {
+        address[] memory l = new address[](4);
+        l[0] = a;
+        l[1] = b;
+        l[2] = c;
+        l[3] = d;
+        return l;
+    }
+
+    function declaration(address[] memory owners, uint256 threshold, address[] memory modules, address guard)
+        internal
+        view
+        returns (SafePolicyDeclaration memory)
+    {
+        return SafePolicyDeclaration({
+            safe: payable(address(safe)), owners: owners, threshold: threshold, modules: modules, guard: guard
+        });
+    }
+
+    function data(address[] memory owners, uint256 threshold, address[] memory modules, address guard)
+        internal
+        view
+        returns (bytes memory)
+    {
+        return abi.encode(declaration(owners, threshold, modules, guard));
+    }
+
+    function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
+        return kind.plan(address(safe), "root", encoded, LibDeclaredState.observe(kind.observe(encoded)));
+    }
+
+    function bundlePlan(bytes memory encoded) internal view returns (PlannedCall[] memory) {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = Resource({kind: kind, label: "root", data: encoded});
+        return LibDeclaredState.plan(
+            DeclaredState({chainId: block.chainid, rootSafe: address(safe), resources: resources})
+        )
+        .calls;
+    }
+
+    function executeAsSafe(PlannedCall[] memory calls) internal {
+        for (uint256 i = 0; i < calls.length; i++) {
+            assertEq(calls[i].target, address(safe));
+            assertEq(calls[i].timelock, address(0));
+            vm.prank(address(safe));
+            (bool success, bytes memory returnData) = calls[i].target.call(calls[i].data);
+            assertTrue(success, string(returnData));
+        }
+    }
+
+    function guardOf() internal view returns (address) {
+        return abi.decode(safe.getStorageAt(uint256(GUARD_STORAGE_SLOT), 1), (address));
+    }
+
+    function assertSameSet(address[] memory actual, address[] memory expected) internal pure {
+        assertEq(actual.length, expected.length);
+        for (uint256 i = 0; i < expected.length; i++) {
+            bool found = false;
+            for (uint256 j = 0; j < actual.length; j++) {
+                if (actual[j] == expected[i]) found = true;
+            }
+            assertTrue(found);
+        }
+    }
+
+    /// Executes the bundle-ordered plan as the Safe, then requires the Safe to
+    /// match the declaration and the re-plan to be empty.
+    function assertConverges(SafePolicyDeclaration memory declared) internal {
+        bytes memory encoded = abi.encode(declared);
+        executeAsSafe(bundlePlan(encoded));
+        assertSameSet(safe.getOwners(), declared.owners);
+        assertEq(safe.getThreshold(), declared.threshold);
+        (address[] memory modules,) = safe.getModulesPaginated(SENTINEL, 100);
+        assertSameSet(modules, declared.modules);
+        assertEq(guardOf(), declared.guard);
+        assertEq(planObserved(encoded).length, 0);
+    }
+
+    function enableModules(address[] memory modules) internal {
+        for (uint256 i = 0; i < modules.length; i++) {
+            vm.prank(address(safe));
+            safe.enableModule(modules[i]);
+        }
+    }
+
+    function testResourceWrapsDeclarationUnderThisKind() external view {
+        Resource memory resource = kind.resource("root", declaration(list(A, B), 1, list(M1), address(0)));
+        assertEq(address(resource.kind), address(kind));
+        assertEq(resource.label, "root");
+        assertEq(resource.data, data(list(A, B), 1, list(M1), address(0)));
+    }
+
+    function testNameIsSafePolicy() external view {
+        assertEq(kind.name(), "safe-policy");
+    }
+
+    function testObserveReadsOwnersThresholdModulesAndGuardOnSafe() external view {
+        Observation[] memory observations = kind.observe(data(list(A, B), 1, list(), address(0)));
+        assertEq(observations.length, 4);
+        for (uint256 i = 0; i < 4; i++) {
+            assertEq(observations[i].target, address(safe));
+        }
+        assertEq(observations[0].data, abi.encodeCall(ISafePolicy.getOwners, ()));
+        assertEq(observations[1].data, abi.encodeCall(ISafePolicy.getThreshold, ()));
+        assertEq(observations[2].data, abi.encodeCall(ISafePolicy.getModulesPaginated, (SENTINEL, 64)));
+        assertEq(observations[3].data, abi.encodeCall(ISafePolicy.getStorageAt, (uint256(GUARD_STORAGE_SLOT), 1)));
+    }
+
+    function testCheckRefusesZeroSafe() external view {
+        SafePolicyDeclaration memory d = declaration(list(A), 1, list(), address(0));
+        d.safe = payable(address(0));
+        assertEq(kind.check(abi.encode(d)), "zero safe");
+    }
+
+    function testCheckRefusesZeroThreshold() external view {
+        assertEq(kind.check(data(list(A), 0, list(), address(0))), "threshold out of range");
+    }
+
+    function testCheckRefusesThresholdAboveOwnerCount() external view {
+        assertEq(kind.check(data(list(A, B), 3, list(), address(0))), "threshold out of range");
+    }
+
+    function testCheckRefusesNoOwners() external view {
+        assertEq(kind.check(data(list(), 1, list(), address(0))), "threshold out of range");
+    }
+
+    function testCheckRefusesSixtyFourModules() external view {
+        address[] memory modules = new address[](64);
+        for (uint256 i = 0; i < 64; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
+            modules[i] = address(uint160(0x1000 + i));
+        }
+        assertEq(kind.check(data(list(A), 1, modules, address(0))), "too many modules");
+        address[] memory sixtyThree = new address[](63);
+        for (uint256 i = 0; i < 63; i++) {
+            sixtyThree[i] = modules[i];
+        }
+        assertEq(kind.check(data(list(A), 1, sixtyThree, address(0))), "");
+    }
+
+    function testCheckRefusesZeroOrSentinelOwner() external view {
+        assertEq(kind.check(data(list(A, address(0)), 1, list(), address(0))), "invalid owner");
+        assertEq(kind.check(data(list(SENTINEL, A), 1, list(), address(0))), "invalid owner");
+    }
+
+    function testCheckRefusesDuplicateOwner() external view {
+        assertEq(kind.check(data(list(A, B, A), 1, list(), address(0))), "duplicate owner");
+    }
+
+    function testCheckRefusesZeroOrSentinelModule() external view {
+        assertEq(kind.check(data(list(A), 1, list(address(0)), address(0))), "invalid module");
+        assertEq(kind.check(data(list(A), 1, list(M1, SENTINEL), address(0))), "invalid module");
+    }
+
+    function testCheckRefusesDuplicateModule() external view {
+        assertEq(kind.check(data(list(A), 1, list(M1, M2, M1), address(0))), "duplicate module");
+    }
+
+    function testCheckReasonOrderIsSafeThresholdModuleCountOwnersModules() external view {
+        SafePolicyDeclaration memory d = declaration(list(A, A), 0, list(M1, M1), address(0));
+        d.safe = payable(address(0));
+        assertEq(kind.check(abi.encode(d)), "zero safe");
+        d.safe = payable(address(safe));
+        assertEq(kind.check(abi.encode(d)), "threshold out of range");
+        d.threshold = 1;
+        assertEq(kind.check(abi.encode(d)), "duplicate owner");
+        d.owners = list(A, B);
+        assertEq(kind.check(abi.encode(d)), "duplicate module");
+    }
+
+    function testCheckAcceptsValidPolicy() external view {
+        assertEq(kind.check(data(list(A, B), 2, list(M1, M2), address(0xBEEF))), "");
+    }
+
+    function testPlanInStateSafePlansNoCalls() external view {
+        assertEq(planObserved(data(list(B, A), 1, list(), address(0))).length, 0);
+    }
+
+    function testPlanAddsOwnersAtHeadWithCurrentThreshold() external view {
+        PlannedCall[] memory calls = planObserved(data(list(C, A, D, B), 1, list(), address(0)));
+        assertEq(calls.length, 2);
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Grant));
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.addOwnerWithThreshold, (D, 1)));
+        assertEq(calls[0].description, string.concat("add owner ", vm.toLowercase(vm.toString(D)), " to root"));
+        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.addOwnerWithThreshold, (C, 1)));
+    }
+
+    function testPlanRemovesOwnersWithLinkedListPredecessors() external {
+        safe = deploySafe(list(A, B, C, D), 1);
+        PlannedCall[] memory calls = planObserved(data(list(A, C), 1, list(), address(0)));
+        assertEq(calls.length, 2);
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Revoke));
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.removeOwner, (A, B, 1)));
+        assertEq(calls[0].description, string.concat("remove owner ", vm.toLowercase(vm.toString(B)), " from root"));
+        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.removeOwner, (C, D, 1)));
+        assertConverges(declaration(list(A, C), 1, list(), address(0)));
+    }
+
+    function testPlanRemovesHeadOwnerWithSentinelPredecessor() external {
+        safe = deploySafe(list(A, B, C), 1);
+        PlannedCall[] memory calls = planObserved(data(list(B, C), 1, list(), address(0)));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.removeOwner, (SENTINEL, A, 1)));
+        assertConverges(declaration(list(B, C), 1, list(), address(0)));
+    }
+
+    function testPlanClampsThresholdWhenRemovingBelowIt() external {
+        safe = deploySafe(list(A, B, C), 3);
+        PlannedCall[] memory calls = planObserved(data(list(A), 1, list(), address(0)));
+        assertEq(calls.length, 2);
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.removeOwner, (A, B, 2)));
+        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.removeOwner, (A, C, 1)));
+        assertConverges(declaration(list(A), 1, list(), address(0)));
+    }
+
+    function testPlanClampsThenRaisesThresholdAfterRemoves() external {
+        safe = deploySafe(list(A, B, C), 3);
+        PlannedCall[] memory calls = planObserved(data(list(D, B), 2, list(), address(0)));
+        assertEq(calls.length, 3);
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.addOwnerWithThreshold, (D, 3)));
+        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.removeOwner, (D, A, 3)));
+        assertEq(calls[2].data, abi.encodeCall(ISafePolicy.removeOwner, (B, C, 2)));
+        assertConverges(declaration(list(D, B), 2, list(), address(0)));
+    }
+
+    function testPlanChangesThresholdLastAsRevoke() external {
+        safe = deploySafe(list(A, B, C), 1);
+        PlannedCall[] memory calls = planObserved(data(list(A, B), 2, list(), address(0)));
+        assertEq(calls.length, 2);
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.removeOwner, (B, C, 1)));
+        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.Revoke));
+        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.changeThreshold, (2)));
+        assertEq(calls[1].description, "set threshold of root to 2");
+        assertConverges(declaration(list(A, B), 2, list(), address(0)));
+    }
+
+    function testPlanLowersThresholdWithoutOwnerChanges() external {
+        safe = deploySafe(list(A, B), 2);
+        PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(), address(0)));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.changeThreshold, (1)));
+        assertConverges(declaration(list(A, B), 1, list(), address(0)));
+    }
+
+    function testPlanAddAndRemoveOwnersConverges() external {
+        assertConverges(declaration(list(B, C, D), 3, list(), address(0)));
+    }
+
+    function testPlanReplacesEveryOwnerConverges() external {
+        safe = deploySafe(list(A, B), 2);
+        assertConverges(declaration(list(C, D), 1, list(), address(0)));
+    }
+
+    function testPlanEnablesModules() external {
+        PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(M1, M2), address(0)));
+        assertEq(calls.length, 2);
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Grant));
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.enableModule, (M2)));
+        assertEq(calls[0].description, string.concat("enable module ", vm.toLowercase(vm.toString(M2)), " on root"));
+        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.enableModule, (M1)));
+        assertConverges(declaration(list(A, B), 1, list(M1, M2), address(0)));
+    }
+
+    function testPlanDisablesModulesWithLinkedListPredecessors() external {
+        enableModules(list(M1, M2, M3));
+        (address[] memory observed,) = safe.getModulesPaginated(SENTINEL, 10);
+        assertEq(observed[0], M3);
+        assertEq(observed[1], M2);
+        assertEq(observed[2], M1);
+        PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(M2), address(0)));
+        assertEq(calls.length, 2);
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Revoke));
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.disableModule, (SENTINEL, M3)));
+        assertEq(calls[0].description, string.concat("disable module ", vm.toLowercase(vm.toString(M3)), " on root"));
+        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.disableModule, (M2, M1)));
+        assertConverges(declaration(list(A, B), 1, list(M2), address(0)));
+    }
+
+    function testPlanEnableAndDisableModulesConverges() external {
+        enableModules(list(M1, M2));
+        assertConverges(declaration(list(A, B), 1, list(M3, M1), address(0)));
+    }
+
+    function testPlanSetsGuardAsBind() external {
+        address guard = address(new AcceptingGuard());
+        PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(), guard));
+        assertEq(calls.length, 1);
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Bind));
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.setGuard, (guard)));
+        assertEq(calls[0].description, string.concat("set guard of root to ", vm.toLowercase(vm.toString(guard))));
+        assertConverges(declaration(list(A, B), 1, list(), guard));
+    }
+
+    function testPlanUnsetsGuard() external {
+        address guard = address(new AcceptingGuard());
+        vm.prank(address(safe));
+        safe.setGuard(guard);
+        PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(), address(0)));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.setGuard, (address(0))));
+        assertConverges(declaration(list(A, B), 1, list(), address(0)));
+    }
+
+    function testPlanEveryAspectAtOnceConverges() external {
+        safe = deploySafe(list(A, B, C), 2);
+        enableModules(list(M1, M2));
+        assertConverges(declaration(list(D, B), 2, list(M3), address(new AcceptingGuard())));
+    }
+
+    function testPlanSixtyFourObservedModulesIsWithinThePage() external {
+        address[] memory modules = new address[](64);
+        for (uint256 i = 0; i < 64; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
+            modules[i] = address(uint160(0x2000 + i));
+        }
+        enableModules(modules);
+        PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(), address(0)));
+        assertEq(calls.length, 64);
+    }
+
+    function testPlanSixtyFiveObservedModulesRaisesTooManyModules() external {
+        address[] memory modules = new address[](65);
+        for (uint256 i = 0; i < 65; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
+            modules[i] = address(uint160(0x2000 + i));
+        }
+        enableModules(modules);
+        bytes memory encoded = data(list(A, B), 1, list(), address(0));
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(encoded));
+        vm.expectRevert(abi.encodeWithSelector(SafePolicyResourceKind.TooManyModules.selector, address(safe)));
+        kind.plan(address(safe), "root", encoded, results);
+    }
+
+    function testPlanRevertingSafeRaisesObservationReverted() external {
+        MockScriptedAnswer reverting = new MockScriptedAnswer();
+        reverting.setAnswer(true, hex"c0ffee");
+        SafePolicyDeclaration memory d = declaration(list(A), 1, list(), address(0));
+        d.safe = payable(address(reverting));
+        bytes memory encoded = abi.encode(d);
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(encoded));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector,
+                address(reverting),
+                abi.encodeCall(ISafePolicy.getOwners, ()),
+                hex"c0ffee"
+            )
+        );
+        kind.plan(address(safe), "root", encoded, results);
+    }
+
+    function testPlanObservationRevertedCarriesTheFirstFailedResult(
+        uint8 failedIndex,
+        bytes memory resultData,
+        bytes memory returnData
+    ) external {
+        bytes memory encoded = data(list(A, B), 1, list(), address(0));
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(encoded));
+        uint256 index = bound(failedIndex, 0, 3);
+        results[index].data = resultData;
+        results[index].success = false;
+        results[index].returnData = returnData;
+        vm.expectRevert(
+            abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(safe), resultData, returnData)
+        );
+        kind.plan(address(safe), "root", encoded, results);
+    }
+
+    function pick(address[] memory candidates, uint256 mask, uint256 rotation)
+        internal
+        pure
+        returns (address[] memory)
+    {
+        address[] memory picked = new address[](candidates.length);
+        uint256 length = 0;
+        for (uint256 i = 0; i < candidates.length; i++) {
+            address candidate = candidates[(i + rotation) % candidates.length];
+            // forge-lint: disable-next-line(incorrect-shift)
+            if (mask & (1 << ((i + rotation) % candidates.length)) != 0) {
+                picked[length++] = candidate;
+            }
+        }
+        assembly ("memory-safe") {
+            mstore(picked, length)
+        }
+        return picked;
+    }
+
+    struct PolicySeed {
+        uint8 ownerMask;
+        uint8 moduleMask;
+        uint256 thresholdSeed;
+        bool guarded;
+    }
+
+    function pool(uint256 base) internal pure returns (address[] memory) {
+        address[] memory addresses = new address[](6);
+        for (uint256 i = 0; i < 6; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
+            addresses[i] = address(uint160(base + i));
+        }
+        return addresses;
+    }
+
+    function seededPolicy(PolicySeed memory seed, uint256 rotation, address guard)
+        internal
+        view
+        returns (SafePolicyDeclaration memory)
+    {
+        address[] memory owners = pick(pool(0xA000), bound(seed.ownerMask, 1, 63), rotation);
+        return declaration(
+            owners,
+            bound(seed.thresholdSeed, 1, owners.length),
+            pick(pool(0xB000), seed.moduleMask & 63, 5 - rotation),
+            seed.guarded ? guard : address(0)
+        );
+    }
+
+    function testPlanConvergesFromAnyPolicyToAnyPolicy(
+        PolicySeed memory observedSeed,
+        PolicySeed memory declaredSeed,
+        uint256 rotation
+    ) external {
+        address guard = address(new AcceptingGuard());
+        SafePolicyDeclaration memory observed = seededPolicy(observedSeed, 0, guard);
+        safe = deploySafe(observed.owners, observed.threshold);
+        enableModules(observed.modules);
+        vm.prank(address(safe));
+        safe.setGuard(observed.guard);
+        assertConverges(seededPolicy(declaredSeed, bound(rotation, 0, 5), guard));
+    }
+
+    function testDescribeIsPolicySummary() external view {
+        assertEq(
+            kind.describe("root", data(list(A, B), 2, list(M1), address(0xBEEF))),
+            string.concat(
+                "root owned by 2 of [",
+                vm.toLowercase(vm.toString(A)),
+                ", ",
+                vm.toLowercase(vm.toString(B)),
+                "], modules [",
+                vm.toLowercase(vm.toString(M1)),
+                "], guard ",
+                vm.toLowercase(vm.toString(address(0xBEEF)))
+            )
+        );
+    }
+
+    function testEmitJsonIsChecksummedPolicy() external view {
+        assertEq(
+            kind.emitJson(data(list(A, B), 2, list(M1, M2), address(0xBEEF))),
+            string.concat(
+                "\"safe\":\"",
+                vm.toString(address(safe)),
+                "\",\"owners\":[\"",
+                vm.toString(A),
+                "\",\"",
+                vm.toString(B),
+                "\"],\"threshold\":2,\"modules\":[\"",
+                vm.toString(M1),
+                "\",\"",
+                vm.toString(M2),
+                "\"],\"guard\":\"",
+                vm.toString(address(0xBEEF)),
+                "\""
+            )
+        );
+        assertEq(
+            kind.emitJson(data(list(A), 1, list(), address(0))),
+            string.concat(
+                "\"safe\":\"",
+                vm.toString(address(safe)),
+                "\",\"owners\":[\"",
+                vm.toString(A),
+                "\"],\"threshold\":1,\"modules\":[],\"guard\":\"",
+                vm.toString(address(0)),
+                "\""
+            )
+        );
+    }
+}
