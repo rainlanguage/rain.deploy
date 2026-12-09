@@ -157,15 +157,15 @@ contract BuildTest is Test {
     /// committed lib stale forever while the regeneration reports success, and
     /// the test below cannot see it, because that test overrides this.
     function testTheDefaultLibDirIsWhereTheCommittedLibsAre() external view {
-        assertEq(sBuild.externalLibDir(), "src/lib");
+        assertEq(sBuild.externalLibDir(), "src/generated");
     }
 
     /// Where `regenerateLibs()` is driven.
     ///
     /// Outside `src/` and `test/`, which is everything `fs_permissions`
     /// otherwise grants and both of which are compiled: a generated lib imports
-    /// `../generated/`, `../abstract/` and `./Lib<Contract>Released.sol`, which
-    /// resolve from `src/lib` and nowhere else, so a copy under either root
+    /// `./<tag>/`, `../abstract/` and `./Lib<Contract>Released.sol`, which
+    /// resolve from `src/generated` and nowhere else, so a copy under either root
     /// fails the build for every suite — including the copy a failing test
     /// leaves behind. `foundry.toml` grants this root for exactly that, and
     /// nothing compiles it.
@@ -244,7 +244,7 @@ contract BuildTest is Test {
             assertTrue(emitted[i], string.concat("regenerateLibs emitted no ", names[i]));
             assertEq(
                 bodies[i],
-                vm.readFile(string.concat("src/lib/", names[i])),
+                vm.readFile(string.concat(LibRainDeploySnapshot.LIB_DIR, "/", names[i])),
                 string.concat("regenerateLibs emitted something other than the committed ", names[i])
             );
         }
@@ -256,7 +256,7 @@ contract BuildTest is Test {
     /// `setUp` builds one, because the default is what
     /// `testTheDefaultLibDirIsWhereTheCommittedLibsAre` reads, and it is shared
     /// with every other test in this contract. A call that went through would
-    /// rewrite `src/lib/` while the suites that compile and read those files
+    /// rewrite `src/generated/` while the suites that compile and read those files
     /// are running.
     function testRegenerateLibsRefusesToWriteTheCommittedLibs() external {
         vm.expectRevert(BuildHarnessWouldWriteTheCommittedLibs.selector);
@@ -272,12 +272,12 @@ contract BuildTest is Test {
             "rainix-codegen owns src/generated/candidate/ConfigRegistry.sol",
             "rainix-codegen owns src/generated/candidate/MigrationRegistry.sol",
             "rainix-codegen owns src/generated/candidate/TimelockController.sol",
-            "rainix-codegen owns src/lib/LibAddressRegistryReleased.sol",
-            "rainix-codegen owns src/lib/LibConfigRegistryReleased.sol",
-            "rainix-codegen owns src/lib/LibMigrationRegistryReleased.sol",
-            "rainix-codegen owns src/lib/LibReleasedSuites.sol",
-            "rainix-codegen owns src/lib/LibConfigRegistryDeploy.sol",
-            "rainix-codegen owns src/lib/LibMigrationRegistryDeploy.sol",
+            "rainix-codegen owns src/generated/LibAddressRegistryReleased.sol",
+            "rainix-codegen owns src/generated/LibConfigRegistryReleased.sol",
+            "rainix-codegen owns src/generated/LibMigrationRegistryReleased.sol",
+            "rainix-codegen owns src/generated/LibReleasedSuites.sol",
+            "rainix-codegen owns src/generated/LibConfigRegistryDeploy.sol",
+            "rainix-codegen owns src/generated/LibMigrationRegistryDeploy.sol",
             "rainix-codegen owns foundry.toml",
             "rainix-codegen owns .env.example"
         ];

@@ -5,7 +5,7 @@ pragma solidity ^0.8.25;
 import {IMigrationRegistryV5, Prerequisite} from "../interface/IMigrationRegistryV5.sol";
 import {IRegistryDelegatesV3} from "../interface/IRegistryDelegatesV3.sol";
 import {LibRegistryDelegates} from "./LibRegistryDelegates.sol";
-import {LibMigrationRegistryDeploy} from "./LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "../generated/LibMigrationRegistryDeploy.sol";
 
 /// @title LibMigrationRegistry
 /// @notice Reads and writes the `MigrationRegistry` deployed at a single

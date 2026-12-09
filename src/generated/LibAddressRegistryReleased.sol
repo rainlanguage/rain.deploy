@@ -13,7 +13,7 @@ import {
     CREATION_CODE as AddressRegistry_0_1_7_CREATION_CODE,
     RUNTIME_CODE as AddressRegistry_0_1_7_RUNTIME_CODE,
     DEPENDENCIES as AddressRegistry_0_1_7_DEPENDENCIES
-} from "../generated/0_1_7/AddressRegistry.sol";
+} from "./0_1_7/AddressRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as AddressRegistry_0_1_8_DEPLOYED_ADDRESS,
@@ -21,7 +21,7 @@ import {
     CREATION_CODE as AddressRegistry_0_1_8_CREATION_CODE,
     RUNTIME_CODE as AddressRegistry_0_1_8_RUNTIME_CODE,
     DEPENDENCIES as AddressRegistry_0_1_8_DEPENDENCIES
-} from "../generated/0_1_8/AddressRegistry.sol";
+} from "./0_1_8/AddressRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as AddressRegistry_0_1_10_DEPLOYED_ADDRESS,
@@ -29,7 +29,7 @@ import {
     CREATION_CODE as AddressRegistry_0_1_10_CREATION_CODE,
     RUNTIME_CODE as AddressRegistry_0_1_10_RUNTIME_CODE,
     DEPENDENCIES as AddressRegistry_0_1_10_DEPENDENCIES
-} from "../generated/0_1_10/AddressRegistry.sol";
+} from "./0_1_10/AddressRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as AddressRegistry_0_1_11_DEPLOYED_ADDRESS,
@@ -37,7 +37,7 @@ import {
     CREATION_CODE as AddressRegistry_0_1_11_CREATION_CODE,
     RUNTIME_CODE as AddressRegistry_0_1_11_RUNTIME_CODE,
     DEPENDENCIES as AddressRegistry_0_1_11_DEPENDENCIES
-} from "../generated/0_1_11/AddressRegistry.sol";
+} from "./0_1_11/AddressRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as AddressRegistry_0_1_12_DEPLOYED_ADDRESS,
@@ -45,7 +45,7 @@ import {
     CREATION_CODE as AddressRegistry_0_1_12_CREATION_CODE,
     RUNTIME_CODE as AddressRegistry_0_1_12_RUNTIME_CODE,
     DEPENDENCIES as AddressRegistry_0_1_12_DEPENDENCIES
-} from "../generated/0_1_12/AddressRegistry.sol";
+} from "./0_1_12/AddressRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as AddressRegistry_0_1_14_DEPLOYED_ADDRESS,
@@ -53,7 +53,7 @@ import {
     CREATION_CODE as AddressRegistry_0_1_14_CREATION_CODE,
     RUNTIME_CODE as AddressRegistry_0_1_14_RUNTIME_CODE,
     DEPENDENCIES as AddressRegistry_0_1_14_DEPENDENCIES
-} from "../generated/0_1_14/AddressRegistry.sol";
+} from "./0_1_14/AddressRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as AddressRegistry_0_1_15_DEPLOYED_ADDRESS,
@@ -61,7 +61,7 @@ import {
     CREATION_CODE as AddressRegistry_0_1_15_CREATION_CODE,
     RUNTIME_CODE as AddressRegistry_0_1_15_RUNTIME_CODE,
     DEPENDENCIES as AddressRegistry_0_1_15_DEPENDENCIES
-} from "../generated/0_1_15/AddressRegistry.sol";
+} from "./0_1_15/AddressRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as AddressRegistry_0_1_17_DEPLOYED_ADDRESS,
@@ -69,7 +69,7 @@ import {
     CREATION_CODE as AddressRegistry_0_1_17_CREATION_CODE,
     RUNTIME_CODE as AddressRegistry_0_1_17_RUNTIME_CODE,
     DEPENDENCIES as AddressRegistry_0_1_17_DEPENDENCIES
-} from "../generated/0_1_17/AddressRegistry.sol";
+} from "./0_1_17/AddressRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as AddressRegistry_0_1_18_DEPLOYED_ADDRESS,
@@ -77,7 +77,7 @@ import {
     CREATION_CODE as AddressRegistry_0_1_18_CREATION_CODE,
     RUNTIME_CODE as AddressRegistry_0_1_18_RUNTIME_CODE,
     DEPENDENCIES as AddressRegistry_0_1_18_DEPENDENCIES
-} from "../generated/0_1_18/AddressRegistry.sol";
+} from "./0_1_18/AddressRegistry.sol";
 
 /// @title LibAddressRegistryReleased
 /// @notice Every frozen release of `AddressRegistry`: one entry per file in
