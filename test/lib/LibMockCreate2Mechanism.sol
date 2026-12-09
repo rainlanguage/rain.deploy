@@ -190,10 +190,10 @@ library LibMockCreate2Mechanism {
         DeploySuiteIndex memory index,
         Vm vm,
         DeploySuite memory suite,
-        string memory network,
+        string memory networkAlias,
         address[] memory own
     ) internal {
-        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, network, own);
+        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, networkAlias, own);
         vm.etch(decode(suite).factory, type(MockCreate2Factory).runtimeCode);
     }
 
@@ -243,17 +243,17 @@ library LibMockCreate2Mechanism {
         return create2DeployStepLocally;
     }
 
-    /// @return Its address on `network`. A per-network suite returns `address(0)` for, and deploys nothing on, a
+    /// @return Its address on `networkAlias`. A per-network suite returns `address(0)` for, and deploys nothing on, a
     /// network its payload records nothing on.
     function deployLocally(
         DeployDeclaration memory d,
         DeploySuiteIndex memory index,
         Vm vm,
         DeploySuite memory suite,
-        string memory network
+        string memory networkAlias
     ) internal returns (address) {
         string[] memory one = new string[](1);
-        one[0] = network;
+        one[0] = networkAlias;
         uint256 chainId = LibRainDeploy.declaredNetworkConfigs(one)[0].chainId;
         MockCreate2Mechanism memory mechanism = decode(suite);
         if (mechanism.perNetwork) {
@@ -264,7 +264,7 @@ library LibMockCreate2Mechanism {
         }
         address[] memory own = new address[](1);
         own[0] = deployedAddress(d, suite, chainId);
-        etchFactory(d, index, vm, suite, network, own);
+        etchFactory(d, index, vm, suite, networkAlias, own);
         deployAt(vm, suite, salt(suite, chainId), own[0]);
         return own[0];
     }
@@ -274,11 +274,11 @@ library LibMockCreate2Mechanism {
         DeploySuiteIndex memory index,
         Vm vm,
         DeploySuite memory suite,
-        string memory network
+        string memory networkAlias
     ) internal {
         address[] memory own = new address[](1);
         own[0] = deployedAddress(d, suite, block.chainid);
-        etchFactory(d, index, vm, suite, network, own);
+        etchFactory(d, index, vm, suite, networkAlias, own);
         deployAt(vm, suite, salt(suite, block.chainid), own[0]);
     }
 

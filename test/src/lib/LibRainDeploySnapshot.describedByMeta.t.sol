@@ -121,7 +121,10 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
                 mechanismId: bytes32(0),
                 mechanismData: mechanismData,
                 perNetwork: perNetwork,
-                describedByMeta: LibRainDeploySnapshot.recordedDescribedByMeta(vm, path)
+                describedByMeta: LibRainDeploySnapshot.recordedDescribedByMeta(vm, path),
+                networkDependencies: LibRainDeploySnapshot.recordedNetworkDependencies(
+                    LibRainDeploySnapshot.recordLines(vm, path, vm.readFile(path))
+                )
             })
         );
     }
