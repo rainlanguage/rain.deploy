@@ -11,7 +11,11 @@ import {
     SnapshotFile
 } from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "../../src/lib/LibRainDeploy.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
+import {
+    DeploySuiteIndex,
+    LibRainDeployDeclaration,
+    LocalDeployContext
+} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
 import {MockCreate2Factory} from "../concrete/MockCreate2Factory.sol";
 import {LibMockMechanismProbe} from "./LibMockMechanismProbe.sol";
@@ -185,16 +189,9 @@ library LibMockCreate2Mechanism {
         }
     }
 
-    function etchFactory(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite,
-        string memory networkAlias,
-        address[] memory own
-    ) internal {
-        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, networkAlias, own);
-        vm.etch(decode(suite).factory, type(MockCreate2Factory).runtimeCode);
+    function etchFactory(LocalDeployContext memory ctx, DeploySuite memory suite, address[] memory own) internal {
+        LibRainDeployDeclaration.etchDependencyClosure(ctx, suite, own);
+        ctx.vm.etch(decode(suite).factory, type(MockCreate2Factory).runtimeCode);
     }
 
     function deployedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
@@ -243,17 +240,11 @@ library LibMockCreate2Mechanism {
         return create2DeployStepLocally;
     }
 
-    /// @return Its address on `networkAlias`. A per-network suite returns `address(0)` for, and deploys nothing on, a
+    /// @return Its address on `ctx.network`. A per-network suite returns `address(0)` for, and deploys nothing on, a
     /// network its payload records nothing on.
-    function deployLocally(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite,
-        string memory networkAlias
-    ) internal returns (address) {
+    function deployLocally(LocalDeployContext memory ctx, DeploySuite memory suite) internal returns (address) {
         string[] memory one = new string[](1);
-        one[0] = networkAlias;
+        one[0] = ctx.network;
         uint256 chainId = LibRainDeploy.declaredNetworkConfigs(one)[0].chainId;
         MockCreate2Mechanism memory mechanism = decode(suite);
         if (mechanism.perNetwork) {
@@ -263,23 +254,17 @@ library LibMockCreate2Mechanism {
             }
         }
         address[] memory own = new address[](1);
-        own[0] = deployedAddress(d, suite, chainId);
-        etchFactory(d, index, vm, suite, networkAlias, own);
-        deployAt(vm, suite, salt(suite, chainId), own[0]);
+        own[0] = deployedAddress(ctx.d, suite, chainId);
+        etchFactory(ctx, suite, own);
+        deployAt(ctx.vm, suite, salt(suite, chainId), own[0]);
         return own[0];
     }
 
-    function deployLocallyOnChain(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite,
-        string memory networkAlias
-    ) internal {
+    function deployLocallyOnChain(LocalDeployContext memory ctx, DeploySuite memory suite) internal {
         address[] memory own = new address[](1);
-        own[0] = deployedAddress(d, suite, block.chainid);
-        etchFactory(d, index, vm, suite, networkAlias, own);
-        deployAt(vm, suite, salt(suite, block.chainid), own[0]);
+        own[0] = deployedAddress(ctx.d, suite, block.chainid);
+        etchFactory(ctx, suite, own);
+        deployAt(ctx.vm, suite, salt(suite, block.chainid), own[0]);
     }
 
     /// Probes, then per-network adds to `suite` the networks recorded for it under its `root`.

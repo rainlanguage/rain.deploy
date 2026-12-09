@@ -10,7 +10,11 @@ import {
     SnapshotFile
 } from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "../../src/lib/LibRainDeploy.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
+import {
+    DeploySuiteIndex,
+    LibRainDeployDeclaration,
+    LocalDeployContext
+} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
 import {LibMockCreate2Mechanism, MOCK_CREATE2_FACTORY} from "./LibMockCreate2Mechanism.sol";
 import {LibMockMechanismProbe} from "./LibMockMechanismProbe.sol";
@@ -107,28 +111,16 @@ library LibMockSaltMechanism {
     }
 
     /// @return Its one address.
-    function deployLocally(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite,
-        string memory network
-    ) internal returns (address) {
+    function deployLocally(LocalDeployContext memory ctx, DeploySuite memory suite) internal returns (address) {
         address[] memory own = new address[](1);
-        own[0] = deployedAddress(d, suite, 0);
-        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, network, own);
-        vm.etch(MOCK_CREATE2_FACTORY, type(MockCreate2Factory).runtimeCode);
+        own[0] = deployedAddress(ctx.d, suite, 0);
+        LibRainDeployDeclaration.etchDependencyClosure(ctx, suite, own);
+        ctx.vm.etch(MOCK_CREATE2_FACTORY, type(MockCreate2Factory).runtimeCode);
         return MockCreate2Factory(MOCK_CREATE2_FACTORY).deploy(salt(suite), suite.creationCode);
     }
 
-    function deployLocallyOnChain(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite,
-        string memory network
-    ) internal {
-        deployLocally(d, index, vm, suite, network);
+    function deployLocallyOnChain(LocalDeployContext memory ctx, DeploySuite memory suite) internal {
+        deployLocally(ctx, suite);
     }
 
     function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal view {

@@ -11,7 +11,7 @@ import {
     ExternalDeployment
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
-import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployDeclaration, LocalDeployContext} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {MockBoundOwner} from "../../concrete/MockBoundOwner.sol";
 import {MockConstructorCreator} from "../../concrete/MockConstructorCreator.sol";
@@ -84,7 +84,13 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeploySuite memory suite
     ) external returns (address) {
         return LibRainDeployZoltuMechanism.deployLocally(
-            declarationOf(released, a, b), LibRainDeployDeclaration.emptyIndex(), vm, suite, suite.networks[0]
+            LocalDeployContext({
+                d: declarationOf(released, a, b),
+                index: LibRainDeployDeclaration.emptyIndex(),
+                vm: vm,
+                network: suite.networks[0]
+            }),
+            suite
         );
     }
 

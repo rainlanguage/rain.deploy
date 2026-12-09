@@ -14,7 +14,11 @@ import {
     SnapshotFile
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
+import {
+    DeploySuiteIndex,
+    LibRainDeployDeclaration,
+    LocalDeployContext
+} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {MockDeployable} from "../../concrete/MockDeployable.sol";
 import {LibBeaconTest} from "../../lib/LibBeaconTest.sol";
@@ -41,7 +45,9 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         DeploySuite memory suite
     ) internal returns (string memory) {
         LibRainDeployDeclaration.etchDependencyClosure(
-            d, index, fileVm, suite, suite.networks[0], LibRainDeployDeclaration.recordedOnly(d, suite)
+            LocalDeployContext({d: d, index: index, vm: fileVm, network: suite.networks[0]}),
+            suite,
+            LibRainDeployDeclaration.recordedOnly(d, suite)
         );
         return LibRainDeployZoltuMechanism.writeSuiteSnapshot(d, index, fileVm, file, suite);
     }
