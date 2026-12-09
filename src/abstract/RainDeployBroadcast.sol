@@ -311,18 +311,10 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
             DeployDependency[] memory closure = LibRainDeployDeclaration.dependencyClosure(
                 d, LibRainDeployDeclaration.emptyIndex(), checked.suite, networks[i], checked.deploys.expectedAddresses
             );
-            LibRainDeploy.selectCheckedFork(
-                vm, checked.configs[i], forkIds[i], LibRainDeploy.onNetworks(closure, single(networks[i]))
-            );
+            LibRainDeploy.selectCheckedFork(vm, checked.configs[i], forkIds[i], closure);
             deployToSelectedFork(d, vm, checked.suite, checked.configs[i], checked.deployer, step, checked.deploys, i);
         }
         logVerification(d, vm, networks, checked.suite, checked.deploys.expectedAddresses);
-    }
-
-    function single(string memory network) private pure returns (string[] memory) {
-        string[] memory one = new string[](1);
-        one[0] = network;
-        return one;
     }
 
     function deployToSelectedFork(

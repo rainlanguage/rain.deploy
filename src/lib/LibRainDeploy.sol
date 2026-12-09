@@ -979,11 +979,30 @@ library LibRainDeploy {
         uint256 forkId,
         NetworkDependency[] memory dependencies
     ) internal {
+        selectNetworkFork(vm, network, forkId);
+        checkNetworkDependencies(network.name, dependencies);
+    }
+
+    /// Selects `forkId` and refuses it unless it is `network`'s chain with every one of its own dependencies in place.
+    /// @param vm The Vm instance to select the fork with.
+    /// @param network The network, as a catalogue entry.
+    /// @param forkId Its fork.
+    /// @param dependencies `network`'s own dependencies, checked whether the step deploys or not.
+    function selectCheckedFork(
+        Vm vm,
+        SupportedNetwork memory network,
+        uint256 forkId,
+        DeployDependency[] memory dependencies
+    ) internal {
+        selectNetworkFork(vm, network, forkId);
+        checkDeclaredDependencies(network.name, dependencies);
+    }
+
+    function selectNetworkFork(Vm vm, SupportedNetwork memory network, uint256 forkId) private {
         vm.selectFork(forkId);
         console2.log("Deploying to network:", network.name);
         console2.log("Block number:", block.number);
         checkNetworkChainId(network);
-        checkNetworkDependencies(network.name, dependencies);
     }
 
     /// On the selected fork, runs `deployStep` unless code is already at `expectedAddress`, then refuses any code
