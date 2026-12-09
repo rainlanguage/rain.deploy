@@ -468,27 +468,16 @@ library LibRainDeployDeclaration {
     /// local deploy, so it carries its constructed state, refusing `DependencyRuntimeCodeMismatch` unless the result
     /// is its declared runtime code; anything else by etching its runtime code.
     /// @param index MUST be `emptyIndex()` or built from `d` as it is now.
-    /// @param own Every address `suite` occupies on the networks it is deployed to.
+    /// @param network The network the local deploy simulates.
+    /// @param own Every address `suite` occupies on `network`.
     function etchDependencyClosure(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite,
-        address[] memory own
-    ) internal {
-        for (uint256 n = 0; n < suite.networks.length; n++) {
-            etchNetworkDependencyClosure(d, index, vm, suite, suite.networks[n], own);
-        }
-    }
-
-    function etchNetworkDependencyClosure(
         DeployDeclaration memory d,
         DeploySuiteIndex memory index,
         Vm vm,
         DeploySuite memory suite,
         string memory network,
         address[] memory own
-    ) private {
+    ) internal {
         DeployDependency[] memory closure = dependencyClosure(d, index, suite, network, own);
         for (uint256 i = 0; i < closure.length; i++) {
             DeployDependency memory dependency = closure[i];
@@ -503,7 +492,7 @@ library LibRainDeployDeclaration {
                 continue;
             }
             DeploySuite memory placing = index.suites[suiteIndexes[0]];
-            mechanismOf(d, placing).deployLocally(d, index, vm, placing);
+            mechanismOf(d, placing).deployLocally(d, index, vm, placing, network);
             bytes32 expectedCodeHash = keccak256(dependency.runtimeCode);
             bytes32 actualCodeHash = keccak256(dependency.deployedAddress.code);
             if (actualCodeHash != expectedCodeHash) {

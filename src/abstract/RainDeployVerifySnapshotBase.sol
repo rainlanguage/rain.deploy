@@ -119,15 +119,15 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         if (suite.describedByMeta.length == 0) {
             return;
         }
-        uint256 snapshotId = vm.snapshotState();
-        address[] memory deployed = deployLocally(d, index, vm, suite);
-        for (uint256 i = 0; i < deployed.length; i++) {
-            if (deployed[i] != address(0)) {
-                LibRainDeployDescribedByMeta.checkDescribes(suite.suite, deployed[i], suite.describedByMeta);
+        for (uint256 i = 0; i < suite.networks.length; i++) {
+            uint256 snapshotId = vm.snapshotState();
+            address deployed = deployLocally(d, index, vm, suite, suite.networks[i]);
+            if (deployed != address(0)) {
+                LibRainDeployDescribedByMeta.checkDescribes(suite.suite, deployed, suite.describedByMeta);
             }
-        }
-        if (!vm.revertToState(snapshotId)) {
-            revert DerivationSnapshotRevertFailed(suite.suite, snapshotId);
+            if (!vm.revertToState(snapshotId)) {
+                revert DerivationSnapshotRevertFailed(suite.suite, snapshotId);
+            }
         }
     }
 

@@ -242,9 +242,10 @@ struct DeployMechanismHandler {
     function(DeployDeclaration memory, DeploySuite memory)
         internal
         view returns (function(Vm, address, bytes memory) internal returns (address)) deployStepLocally;
-    function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory)
-        internal returns (address[] memory) deployLocally;
-    function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory) internal deployLocallyOnChain;
+    function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory, string memory)
+        internal returns (address) deployLocally;
+    function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory, string memory) internal
+        deployLocallyOnChain;
     function(DeployDeclaration memory, DeploySuite memory) internal view addRecordedNetworks;
     function(DeployDeclaration memory, DeploySuite memory, string memory, uint256, address) internal view
         checkNetworkFrozen;
@@ -423,11 +424,14 @@ abstract contract RainDeploySuitesBase {
         return mechanismOf(d, suite).deployStep(d, suite);
     }
 
-    function deployLocally(DeployDeclaration memory d, DeploySuiteIndex memory index, Vm vm, DeploySuite memory suite)
-        internal
-        returns (address[] memory)
-    {
-        return mechanismOf(d, suite).deployLocally(d, index, vm, suite);
+    function deployLocally(
+        DeployDeclaration memory d,
+        DeploySuiteIndex memory index,
+        Vm vm,
+        DeploySuite memory suite,
+        string memory network
+    ) internal returns (address) {
+        return mechanismOf(d, suite).deployLocally(d, index, vm, suite, network);
     }
 
     /// Deploys `deployStepData(d, suite, chainId)` through the local twin of the suite's deploy step with its
@@ -439,11 +443,12 @@ abstract contract RainDeploySuitesBase {
         DeploySuiteIndex memory index,
         Vm vm,
         DeploySuite memory suite,
+        string memory network,
         uint256 chainId,
         address deployer
     ) internal returns (address) {
         address expected = deployedAddress(d, suite, chainId);
-        clearForDeployStep(d, index, vm, suite, expected);
+        clearForDeployStep(d, index, vm, suite, network, expected);
         address actual = runDeployStepLocally(d, vm, suite, chainId, deployer);
         if (actual != expected) {
             revert DeployStepAddressMismatch(suite.suite, chainId, expected, actual);
@@ -456,11 +461,12 @@ abstract contract RainDeploySuitesBase {
         DeploySuiteIndex memory index,
         Vm vm,
         DeploySuite memory suite,
+        string memory network,
         address expected
     ) private {
         address[] memory own = new address[](1);
         own[0] = expected;
-        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
+        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, network, own);
         vm.etch(expected, hex"");
         vm.resetNonce(expected);
     }
@@ -479,9 +485,10 @@ abstract contract RainDeploySuitesBase {
         DeployDeclaration memory d,
         DeploySuiteIndex memory index,
         Vm vm,
-        DeploySuite memory suite
+        DeploySuite memory suite,
+        string memory network
     ) internal {
-        mechanismOf(d, suite).deployLocallyOnChain(d, index, vm, suite);
+        mechanismOf(d, suite).deployLocallyOnChain(d, index, vm, suite, network);
     }
 
     function addRecordedNetworks(DeployDeclaration memory d, DeploySuite memory suite) internal view {
