@@ -711,17 +711,10 @@ contract LibRainDeployTest is Test {
         bytes32 expectedCodeHash,
         DeployDependency[] memory dependencies
     ) external returns (address, uint256[] memory) {
-        (address deployedAddress, uint256[] memory forkIds) = LibRainDeploy.deployToNetworks(
-            vm,
-            networks,
-            deployer,
-            creationCode,
-            contractPath,
-            expectedAddress,
-            expectedCodeHash,
-            LibRainDeploy.onNetworks(dependencies, networks)
+        NetworkDependency[] memory networkDependencies = LibRainDeploy.onNetworks(dependencies, networks);
+        return LibRainDeploy.deployToNetworks(
+            vm, networks, deployer, creationCode, contractPath, expectedAddress, expectedCodeHash, networkDependencies
         );
-        return (deployedAddress, forkIds);
     }
 
     /// Thrown by `unreachableDeployStep`, so a loop that ran a step says so.
