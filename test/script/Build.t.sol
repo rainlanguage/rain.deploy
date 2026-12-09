@@ -244,7 +244,7 @@ contract BuildTest is Test {
             assertTrue(emitted[i], string.concat("regenerateLibs emitted no ", names[i]));
             assertEq(
                 bodies[i],
-                vm.readFile(string.concat("src/lib/", names[i])),
+                vm.readFile(string.concat(LibRainDeploySnapshot.LIB_DIR, "/", names[i])),
                 string.concat("regenerateLibs emitted something other than the committed ", names[i])
             );
         }
@@ -256,7 +256,7 @@ contract BuildTest is Test {
     /// `setUp` builds one, because the default is what
     /// `testTheDefaultLibDirIsWhereTheCommittedLibsAre` reads, and it is shared
     /// with every other test in this contract. A call that went through would
-    /// rewrite `src/lib/` while the suites that compile and read those files
+    /// rewrite `src/generated/` while the suites that compile and read those files
     /// are running.
     function testRegenerateLibsRefusesToWriteTheCommittedLibs() external {
         vm.expectRevert(BuildHarnessWouldWriteTheCommittedLibs.selector);

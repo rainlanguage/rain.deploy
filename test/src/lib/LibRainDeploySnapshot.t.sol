@@ -3451,7 +3451,7 @@ contract LibRainDeploySnapshotTest is Test {
     {
         string[] memory tags = new string[](paths.length);
         uint256 tagCount = 0;
-        uint256[] memory tagOf = new uint256[](paths.length);
+        uint256[] memory tagIndexOf = new uint256[](paths.length);
         for (uint256 i = 0; i < paths.length; i++) {
             string memory tag = LibRainDeploySnapshot.tagForRecordPath(vm, paths[i]);
             uint256 t = 0;
@@ -3462,7 +3462,7 @@ contract LibRainDeploySnapshotTest is Test {
                 tags[tagCount] = tag;
                 tagCount++;
             }
-            tagOf[i] = t;
+            tagIndexOf[i] = t;
         }
         // `nextOf[t]` is one past the index of the least tag strictly following `tags[t]`, or 0 when none does.
         uint256[] memory nextOf = new uint256[](tagCount);
@@ -3477,10 +3477,10 @@ contract LibRainDeploySnapshotTest is Test {
             }
         }
         for (uint256 i = 0; i < paths.length; i++) {
-            if (nextOf[tagOf[i]] == 0) {
+            if (nextOf[tagIndexOf[i]] == 0) {
                 continue;
             }
-            string memory next = tags[nextOf[tagOf[i]] - 1];
+            string memory next = tags[nextOf[tagIndexOf[i]] - 1];
             string memory name = LibRainDeploySnapshot.contractForRecordPath(vm, paths[i]);
             if (vm.exists(LibRainDeploySnapshot.pathForSnapshot(recordRoot, next, name))) {
                 continue;
