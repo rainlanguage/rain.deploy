@@ -1286,13 +1286,13 @@ contract LibRainDeploySnapshotTest is Test {
                 "AddressRegistry", "ADDRESS_REGISTRY", LibRainDeploySnapshot.CANDIDATE
             ),
             "import {\n" "    DEPLOYED_ADDRESS as ADDRESS_REGISTRY_ADDR,\n"
-            "    BYTECODE_HASH as ADDRESS_REGISTRY_HASH\n" "} from \"../generated/candidate/AddressRegistry.sol\";\n\n"
+            "    BYTECODE_HASH as ADDRESS_REGISTRY_HASH\n" "} from \"./candidate/AddressRegistry.sol\";\n\n"
         );
 
         assertEq(
             LibRainDeploySnapshot.aliasImportBlock("MockDeployable", "MOCK_DEPLOYABLE", "0_1_7"),
             "import {\n" "    DEPLOYED_ADDRESS as MOCK_DEPLOYABLE_ADDR,\n" "    BYTECODE_HASH as MOCK_DEPLOYABLE_HASH\n"
-            "} from \"../generated/0_1_7/MockDeployable.sol\";\n\n"
+            "} from \"./0_1_7/MockDeployable.sol\";\n\n"
         );
     }
 
@@ -1392,7 +1392,7 @@ contract LibRainDeploySnapshotTest is Test {
         vm.removeDir(libDir, true);
 
         assertTrue(
-            vm.contains(emitted, "} from \"../generated/0_0_2/MockDeployable.sol\";"),
+            vm.contains(emitted, "} from \"./0_0_2/MockDeployable.sol\";"),
             "the alias lib does not import the snapshot directory it was handed"
         );
         assertFalse(
@@ -1507,7 +1507,7 @@ contract LibRainDeploySnapshotTest is Test {
             tag,
             "_RUNTIME_CODE,\n    DEPENDENCIES as AddressRegistry_",
             tag,
-            "_DEPENDENCIES\n} from \"../generated/",
+            "_DEPENDENCIES\n} from \"./",
             tag,
             "/AddressRegistry.sol\";\n\n"
         );

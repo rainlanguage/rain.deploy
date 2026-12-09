@@ -177,7 +177,7 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
             "import {\n    DEPLOYED_ADDRESS as Record_0_1_0_DEPLOYED_ADDRESS,\n"
             "    BYTECODE_HASH as Record_0_1_0_BYTECODE_HASH,\n" "    CREATION_CODE as Record_0_1_0_CREATION_CODE,\n"
             "    RUNTIME_CODE as Record_0_1_0_RUNTIME_CODE,\n" "    DEPENDENCIES as Record_0_1_0_DEPENDENCIES,\n"
-            "    DESCRIBED_BY_META as Record_0_1_0_DESCRIBED_BY_META\n" "} from \"../generated/0_1_0/Record.sol\";\n\n"
+            "    DESCRIBED_BY_META as Record_0_1_0_DESCRIBED_BY_META\n" "} from \"./0_1_0/Record.sol\";\n\n"
         );
         assertEq(
             entry,
