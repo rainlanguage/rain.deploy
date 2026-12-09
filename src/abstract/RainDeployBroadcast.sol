@@ -424,8 +424,9 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         uint256[] memory forkIds,
         address deployer
     ) internal {
-        LocalDeployContext memory ctx =
-            LocalDeployContext({d: d, index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: ""});
+        LocalDeployContext memory ctx = LocalDeployContext({
+            d: d, index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: ""
+        });
         for (uint256 i = 0; i < targets.length; i++) {
             forkVm.selectFork(forkIds[i]);
             LibRainDeploy.checkNetworkChainId(targets[i]);
