@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {
     DeployDependency,
+    NetworkDependency,
     DeployStepRow,
     LibRainDeploy,
     NetworkDeploys,
@@ -131,7 +132,7 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
             address(this),
             recordingEtchingDeployStep,
             rows,
-            new DeployDependency[](0)
+            new NetworkDependency[](0)
         );
     }
 
@@ -143,7 +144,7 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
     function externalLocalTwoNetworkSteps(
         bool reachable,
         DeployStepRow[] memory rows,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) external returns (uint256[] memory) {
         return LibRainDeploy.deployStepsToNetworks(
             Vm(address(sForkVm)),
@@ -164,7 +165,7 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
         returns (uint256[] memory)
     {
         return LibRainDeploy.deployStepsToNetworks(
-            vm, networks, address(this), unreachableDeployStep, rows, new DeployDependency[](0)
+            vm, networks, address(this), unreachableDeployStep, rows, new NetworkDependency[](0)
         );
     }
 
@@ -175,7 +176,7 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
         DeployStepRow[] memory rows = mockDeployableRows(networks.length, 3);
 
         uint256[] memory forkIds = LibRainDeploy.deployStepsToNetworks(
-            vm, networks, deployer, nonceRecordingZoltuDeployStep, rows, new DeployDependency[](0)
+            vm, networks, deployer, nonceRecordingZoltuDeployStep, rows, new NetworkDependency[](0)
         );
 
         assertEq(sStepNonces.length, networks.length * rows.length);
@@ -286,7 +287,7 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
         vm.expectCall(address(sForkVm), abi.encodeCall(LocalForkVm.selectFork, (arbitrumFork)), 1);
         vm.expectCall(address(sForkVm), abi.encodeCall(LocalForkVm.selectFork, (polygonFork)), 1);
 
-        this.externalLocalTwoNetworkSteps(true, rows, new DeployDependency[](0));
+        this.externalLocalTwoNetworkSteps(true, rows, new NetworkDependency[](0));
 
         assertEq(sStepNetworks.length, 2 * targets.length);
         assertEq(sStepTargets.length, 2 * targets.length);
@@ -314,7 +315,7 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
         this.externalLocalEtchingSteps(new DeployStepRow[](0));
 
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoDeploySteps.selector));
-        this.externalLocalTwoNetworkSteps(false, new DeployStepRow[](0), new DeployDependency[](0));
+        this.externalLocalTwoNetworkSteps(false, new DeployStepRow[](0), new NetworkDependency[](0));
     }
 
     /// A later network holding other code at a row's address MUST be refused, naming that network.
@@ -334,7 +335,41 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
                 keccak256(hex"01")
             )
         );
-        this.externalLocalTwoNetworkSteps(false, rows, new DeployDependency[](0));
+        this.externalLocalTwoNetworkSteps(false, rows, new NetworkDependency[](0));
+    }
+
+    /// `dependency` declared with `hex"00"` on each of `names`.
+    /// @param dependency The dependency's address.
+    /// @param names The networks it is declared on.
+    /// @return The declarations.
+    function declaredOn(address dependency, string[] memory names) internal pure returns (NetworkDependency[] memory) {
+        DeployDependency[] memory dependencies = new DeployDependency[](1);
+        dependencies[0] = DeployDependency(dependency, hex"00");
+        return LibRainDeploy.onNetworks(dependencies, names);
+    }
+
+    /// `dependency` declared with `hex"00"` on Arbitrum One and Polygon.
+    /// @param dependency The dependency's address.
+    /// @return The declarations.
+    function declaredOnBoth(address dependency) internal pure returns (NetworkDependency[] memory) {
+        string[] memory names = new string[](2);
+        names[0] = LibRainDeploy.ARBITRUM_ONE;
+        names[1] = LibRainDeploy.POLYGON;
+        return declaredOn(dependency, names);
+    }
+
+    /// `dependency` declared with `hex"00"` on `network` only.
+    /// @param dependency The dependency's address.
+    /// @param network The one network it is declared on.
+    /// @return The declaration.
+    function declaredOnOnly(address dependency, string memory network)
+        internal
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        string[] memory names = new string[](1);
+        names[0] = network;
+        return declaredOn(dependency, names);
     }
 
     /// A dependency missing on a later network only MUST be refused, naming that network.
@@ -344,22 +379,18 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
         vm.etch(target, hex"00");
         sForkVm.etchOnSelect(sForkVm.createFork(LibRainDeploy.ARBITRUM_ONE), dependency, hex"00");
         sForkVm.etchOnSelect(sForkVm.createFork(LibRainDeploy.POLYGON), dependency, hex"");
-        DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency(dependency, hex"00");
         DeployStepRow[] memory rows = new DeployStepRow[](1);
         rows[0] = etchingRow(2, target, hex"00");
 
         vm.expectRevert(
             abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.POLYGON, dependency)
         );
-        this.externalLocalTwoNetworkSteps(false, rows, dependencies);
+        this.externalLocalTwoNetworkSteps(false, rows, declaredOnBoth(dependency));
     }
 
     /// A missing dependency MUST be refused on a network before any of its rows' steps run.
     function testMissingDependencyIsRefusedBeforeAnyRowDeploys() external {
         address dependency = address(0xdef);
-        DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency(dependency, hex"00");
         DeployStepRow[] memory rows = new DeployStepRow[](2);
         rows[0] = etchingRow(2, address(0xabc), hex"00");
         rows[1] = etchingRow(2, address(0x123), hex"00");
@@ -367,6 +398,50 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.ARBITRUM_ONE, dependency)
         );
-        this.externalLocalTwoNetworkSteps(false, rows, dependencies);
+        this.externalLocalTwoNetworkSteps(false, rows, declaredOnBoth(dependency));
+    }
+
+    /// A dependency declared on Polygon only MUST NOT be required on Arbitrum One, where it is absent, and MUST be
+    /// held on Polygon, where it is present.
+    function testDependencyDeclaredOnALaterNetworkIsNotRequiredOnAnEarlierOne() external {
+        address target = address(0xabc);
+        address dependency = address(0xdef);
+        vm.etch(target, hex"00");
+        sForkVm.etchOnSelect(sForkVm.createFork(LibRainDeploy.ARBITRUM_ONE), dependency, hex"");
+        sForkVm.etchOnSelect(sForkVm.createFork(LibRainDeploy.POLYGON), dependency, hex"00");
+        DeployStepRow[] memory rows = new DeployStepRow[](1);
+        rows[0] = etchingRow(2, target, hex"00");
+
+        this.externalLocalTwoNetworkSteps(false, rows, declaredOnOnly(dependency, LibRainDeploy.POLYGON));
+    }
+
+    /// A dependency declared on Arbitrum One only MUST NOT be required on Polygon, where it is absent.
+    function testDependencyDeclaredOnAnEarlierNetworkIsNotRequiredOnALaterOne() external {
+        address target = address(0xabc);
+        address dependency = address(0xdef);
+        vm.etch(target, hex"00");
+        sForkVm.etchOnSelect(sForkVm.createFork(LibRainDeploy.ARBITRUM_ONE), dependency, hex"00");
+        sForkVm.etchOnSelect(sForkVm.createFork(LibRainDeploy.POLYGON), dependency, hex"");
+        DeployStepRow[] memory rows = new DeployStepRow[](1);
+        rows[0] = etchingRow(2, target, hex"00");
+
+        this.externalLocalTwoNetworkSteps(false, rows, declaredOnOnly(dependency, LibRainDeploy.ARBITRUM_ONE));
+    }
+
+    /// A dependency declared on Polygon only and absent there MUST be refused naming Polygon, so the two tests above
+    /// pass because each network holds only its own entries rather than because none are held.
+    function testDependencyDeclaredOnALaterNetworkIsRequiredThere() external {
+        address target = address(0xabc);
+        address dependency = address(0xdef);
+        vm.etch(target, hex"00");
+        sForkVm.etchOnSelect(sForkVm.createFork(LibRainDeploy.ARBITRUM_ONE), dependency, hex"00");
+        sForkVm.etchOnSelect(sForkVm.createFork(LibRainDeploy.POLYGON), dependency, hex"");
+        DeployStepRow[] memory rows = new DeployStepRow[](1);
+        rows[0] = etchingRow(2, target, hex"00");
+
+        vm.expectRevert(
+            abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.POLYGON, dependency)
+        );
+        this.externalLocalTwoNetworkSteps(false, rows, declaredOnOnly(dependency, LibRainDeploy.POLYGON));
     }
 }
