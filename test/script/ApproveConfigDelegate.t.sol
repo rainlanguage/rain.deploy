@@ -6,7 +6,7 @@ import {
     ApproveRegistryDelegateWiringTest,
     ILocalApproveRegistryDelegate
 } from "../abstract/ApproveRegistryDelegateWiringTest.sol";
-import {LibConfigRegistryDeploy} from "../../src/lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../../src/generated/LibConfigRegistryDeploy.sol";
 import {LibConfigRegistryFork} from "../lib/LibConfigRegistryFork.sol";
 import {LibRegistryAuthority} from "../../src/lib/LibRegistryAuthority.sol";
 

@@ -285,7 +285,7 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
     /// exactly once. A parameterised contract's code record is not a release
     /// and is not in the aggregate.
     ///
-    /// `releasedSuites()` reads `src/lib/LibReleasedSuites.sol` and nothing
+    /// `releasedSuites()` reads `src/generated/LibReleasedSuites.sol` and nothing
     /// else, so a contract missing from it has no declared release at all: its
     /// own `Lib<Contract>Released` compiles, is imported by nothing, is read by
     /// nothing, and the whole suite stays green for exactly as long as that

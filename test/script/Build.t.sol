@@ -43,6 +43,58 @@ contract BuildTest is Test {
         });
     }
 
+    /// Whether `generated` has an alias lib: a constant prefix and at least one
+    /// frozen release in this repo's record to alias.
+    function hasRelease(GeneratedContract memory generated) internal view returns (bool) {
+        return bytes(generated.constantPrefix).length > 0
+            && LibRainDeploySnapshot.recordPathsForContract(
+                vm, LibRainDeploySnapshot.LIB_FS_ROOT, generated.contractName
+            )
+                .length > 0;
+    }
+
+    /// Every path `run()` must declare, derived from `generatedContracts()`,
+    /// the parameterised and retired contracts and the frozen record: each
+    /// candidate snapshot, each released-suites lib, the aggregate, an alias
+    /// lib per contract with a release, then the staged config.
+    function expectedGeneratedPaths(string memory libDir) internal view returns (string[] memory) {
+        GeneratedContract[] memory generated = sBuild.externalGeneratedContracts();
+        string[] memory parameterised = sBuild.externalParameterisedContractNames();
+        RetiredContract[] memory retired = sBuild.externalRetiredContracts();
+
+        uint256 aliasCount = 0;
+        for (uint256 i = 0; i < generated.length; i++) {
+            if (hasRelease(generated[i])) {
+                aliasCount++;
+            }
+        }
+
+        string[] memory paths =
+            new string[](generated.length * 2 + parameterised.length + retired.length + 1 + aliasCount + 2);
+        uint256 offset = 0;
+        for (uint256 i = 0; i < generated.length; i++) {
+            paths[offset++] = string.concat("src/generated/candidate/", generated[i].contractName, ".sol");
+        }
+        for (uint256 i = 0; i < parameterised.length; i++) {
+            paths[offset++] = string.concat("src/generated/candidate/", parameterised[i], ".sol");
+        }
+        for (uint256 i = 0; i < retired.length; i++) {
+            paths[offset++] = string.concat(libDir, "/Lib", retired[i].contractName, "Released.sol");
+        }
+        for (uint256 i = 0; i < generated.length; i++) {
+            paths[offset++] = string.concat(libDir, "/Lib", generated[i].contractName, "Released.sol");
+        }
+        paths[offset++] = string.concat(libDir, "/LibReleasedSuites.sol");
+        for (uint256 i = 0; i < generated.length; i++) {
+            if (hasRelease(generated[i])) {
+                paths[offset++] = string.concat(libDir, "/Lib", generated[i].contractName, "Deploy.sol");
+            }
+        }
+        paths[offset++] = "foundry.toml";
+        paths[offset++] = ".env.example";
+        return paths;
+    }
+
     /// PROPERTY: EVERY generated contract's committed alias lib is byte-exactly
     /// what the generator emits for it today.
     ///
@@ -60,6 +112,14 @@ contract BuildTest is Test {
 
         for (uint256 i = 0; i < generated.length; i++) {
             string memory libraryName = string.concat("Lib", generated[i].contractName, "Deploy");
+
+            if (!hasRelease(generated[i])) {
+                assertFalse(
+                    vm.exists(LibRainDeploySnapshot.pathForLib(libraryName)),
+                    string.concat("alias lib committed for a contract with no release: ", generated[i].contractName)
+                );
+                continue;
+            }
 
             assertEq(
                 vm.readFile(LibRainDeploySnapshot.pathForLib(libraryName)),
@@ -157,23 +217,23 @@ contract BuildTest is Test {
     /// committed lib stale forever while the regeneration reports success, and
     /// the test below cannot see it, because that test overrides this.
     function testTheDefaultLibDirIsWhereTheCommittedLibsAre() external view {
-        assertEq(sBuild.externalLibDir(), "src/lib");
+        assertEq(sBuild.externalLibDir(), "src/generated");
     }
 
     /// Where `regenerateLibs()` is driven.
     ///
     /// Outside `src/` and `test/`, which is everything `fs_permissions`
     /// otherwise grants and both of which are compiled: a generated lib imports
-    /// `../generated/`, `../abstract/` and `./Lib<Contract>Released.sol`, which
-    /// resolve from `src/lib` and nowhere else, so a copy under either root
+    /// `./<tag>/`, `../abstract/` and `./Lib<Contract>Released.sol`, which
+    /// resolve from `src/generated` and nowhere else, so a copy under either root
     /// fails the build for every suite — including the copy a failing test
     /// leaves behind. `foundry.toml` grants this root for exactly that, and
     /// nothing compiles it.
     string constant LIBS_FIXTURE_DIR = "fixture-lib/build-regenerate-libs";
 
     /// PROPERTY: `regenerateLibs()` RUN emits exactly the committed libs — one
-    /// alias lib and one released lib per generated contract, one aggregate,
-    /// and nothing else.
+    /// released lib per generated contract, an alias lib for each one with a
+    /// release, one aggregate, and nothing else.
     ///
     /// Every assertion above this one is output-anchored: it compares a
     /// committed file against the emitters, so it sees drift only AFTER
@@ -216,16 +276,25 @@ contract BuildTest is Test {
         harness.externalRegenerateLibs();
 
         RetiredContract[] memory retired = sBuild.externalRetiredContracts();
-        string[] memory names = new string[](retired.length + generated.length * 2 + 1);
+        uint256 aliasCount = 0;
+        for (uint256 i = 0; i < generated.length; i++) {
+            if (hasRelease(generated[i])) {
+                aliasCount++;
+            }
+        }
+        string[] memory names = new string[](retired.length + generated.length + aliasCount + 1);
+        uint256 offset = 0;
         for (uint256 i = 0; i < retired.length; i++) {
-            names[i] = string.concat(LibRainDeploySnapshot.releasedLibraryName(retired[i].contractName), ".sol");
+            names[offset++] = string.concat(LibRainDeploySnapshot.releasedLibraryName(retired[i].contractName), ".sol");
         }
         for (uint256 i = 0; i < generated.length; i++) {
-            names[retired.length + i * 2] = string.concat("Lib", generated[i].contractName, "Deploy.sol");
-            names[retired.length + i * 2 + 1] =
+            if (hasRelease(generated[i])) {
+                names[offset++] = string.concat("Lib", generated[i].contractName, "Deploy.sol");
+            }
+            names[offset++] =
                 string.concat(LibRainDeploySnapshot.releasedLibraryName(generated[i].contractName), ".sol");
         }
-        names[names.length - 1] = string.concat(LibRainDeploySnapshot.RELEASED_SUITES_LIBRARY, ".sol");
+        names[offset++] = string.concat(LibRainDeploySnapshot.RELEASED_SUITES_LIBRARY, ".sol");
 
         uint256 written = vm.readDir(LIBS_FIXTURE_DIR).length;
         bool[] memory emitted = new bool[](names.length);
@@ -244,7 +313,7 @@ contract BuildTest is Test {
             assertTrue(emitted[i], string.concat("regenerateLibs emitted no ", names[i]));
             assertEq(
                 bodies[i],
-                vm.readFile(string.concat("src/lib/", names[i])),
+                vm.readFile(string.concat(LibRainDeploySnapshot.LIB_DIR, "/", names[i])),
                 string.concat("regenerateLibs emitted something other than the committed ", names[i])
             );
         }
@@ -256,34 +325,22 @@ contract BuildTest is Test {
     /// `setUp` builds one, because the default is what
     /// `testTheDefaultLibDirIsWhereTheCommittedLibsAre` reads, and it is shared
     /// with every other test in this contract. A call that went through would
-    /// rewrite `src/lib/` while the suites that compile and read those files
+    /// rewrite `src/generated/` while the suites that compile and read those files
     /// are running.
     function testRegenerateLibsRefusesToWriteTheCommittedLibs() external {
         vm.expectRevert(BuildHarnessWouldWriteTheCommittedLibs.selector);
         sBuild.externalRegenerateLibs();
     }
 
-    /// PROPERTY: `run()` declares exactly these lines, and each names a committed file.
+    /// PROPERTY: `run()` declares exactly the generated files, and each names a committed file.
     function testRunDeclaresTheCommittedGeneratedFiles() external view {
         string[] memory paths = sBuild.externalGeneratedPaths();
         string[] memory lines = LibRainDeploySnapshot.codegenDeclaration(paths);
+        string[] memory expected = expectedGeneratedPaths(LibRainDeploySnapshot.LIB_DIR);
 
-        string[11] memory expected = [
-            "rainix-codegen owns src/generated/candidate/ConfigRegistry.sol",
-            "rainix-codegen owns src/generated/candidate/MigrationRegistry.sol",
-            "rainix-codegen owns src/generated/candidate/TimelockController.sol",
-            "rainix-codegen owns src/lib/LibAddressRegistryReleased.sol",
-            "rainix-codegen owns src/lib/LibConfigRegistryReleased.sol",
-            "rainix-codegen owns src/lib/LibMigrationRegistryReleased.sol",
-            "rainix-codegen owns src/lib/LibReleasedSuites.sol",
-            "rainix-codegen owns src/lib/LibConfigRegistryDeploy.sol",
-            "rainix-codegen owns src/lib/LibMigrationRegistryDeploy.sol",
-            "rainix-codegen owns foundry.toml",
-            "rainix-codegen owns .env.example"
-        ];
         assertEq(lines.length, expected.length);
         for (uint256 i = 0; i < expected.length; i++) {
-            assertEq(lines[i], expected[i]);
+            assertEq(lines[i], string.concat("rainix-codegen owns ", expected[i]));
             assertTrue(vm.exists(paths[i]), paths[i]);
         }
     }
@@ -291,13 +348,11 @@ contract BuildTest is Test {
     /// PROPERTY: every lib `run()` declares is under `libDir()`, the directory `regenerateLibs` writes into.
     function testRunDeclaresTheLibsUnderLibDir() external {
         string[] memory paths = new BuildHarness(LIBS_FIXTURE_DIR).externalGeneratedPaths();
+        string[] memory expected = expectedGeneratedPaths(LIBS_FIXTURE_DIR);
 
-        assertEq(paths.length, 11);
-        assertEq(paths[3], string.concat(LIBS_FIXTURE_DIR, "/LibAddressRegistryReleased.sol"));
-        assertEq(paths[4], string.concat(LIBS_FIXTURE_DIR, "/LibConfigRegistryReleased.sol"));
-        assertEq(paths[5], string.concat(LIBS_FIXTURE_DIR, "/LibMigrationRegistryReleased.sol"));
-        assertEq(paths[6], string.concat(LIBS_FIXTURE_DIR, "/LibReleasedSuites.sol"));
-        assertEq(paths[7], string.concat(LIBS_FIXTURE_DIR, "/LibConfigRegistryDeploy.sol"));
-        assertEq(paths[8], string.concat(LIBS_FIXTURE_DIR, "/LibMigrationRegistryDeploy.sol"));
+        assertEq(paths.length, expected.length);
+        for (uint256 i = 0; i < expected.length; i++) {
+            assertEq(paths[i], expected[i]);
+        }
     }
 }

@@ -7,7 +7,7 @@ import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
 import {ConfigRegistry} from "../../../src/concrete/ConfigRegistry.sol";
 import {IConfigRegistryV5} from "../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistry} from "../../../src/lib/LibConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "../../../src/lib/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
 import {LibConfigRegistryRegister, ConfigBinding} from "../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy, SupportedNetwork} from "../../../src/lib/LibRainDeploy.sol";
 import {VALUE_TYPE_HASH, configBinding} from "../../lib/ConfigTestBinding.sol";

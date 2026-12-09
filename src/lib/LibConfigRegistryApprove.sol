@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {LibConfigRegistryDeploy} from "./LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../generated/LibConfigRegistryDeploy.sol";
 import {RegistryDelegation} from "./LibRegistryDelegatesApprove.sol";
 
 /// @title LibConfigRegistryApprove

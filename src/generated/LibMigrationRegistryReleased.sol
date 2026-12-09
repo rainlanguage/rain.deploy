@@ -13,7 +13,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_7_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_7_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_7_DEPENDENCIES
-} from "../generated/0_1_7/MigrationRegistry.sol";
+} from "./0_1_7/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_8_DEPLOYED_ADDRESS,
@@ -21,7 +21,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_8_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_8_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_8_DEPENDENCIES
-} from "../generated/0_1_8/MigrationRegistry.sol";
+} from "./0_1_8/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_10_DEPLOYED_ADDRESS,
@@ -29,7 +29,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_10_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_10_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_10_DEPENDENCIES
-} from "../generated/0_1_10/MigrationRegistry.sol";
+} from "./0_1_10/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_11_DEPLOYED_ADDRESS,
@@ -37,7 +37,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_11_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_11_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_11_DEPENDENCIES
-} from "../generated/0_1_11/MigrationRegistry.sol";
+} from "./0_1_11/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_12_DEPLOYED_ADDRESS,
@@ -45,7 +45,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_12_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_12_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_12_DEPENDENCIES
-} from "../generated/0_1_12/MigrationRegistry.sol";
+} from "./0_1_12/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_14_DEPLOYED_ADDRESS,
@@ -53,7 +53,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_14_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_14_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_14_DEPENDENCIES
-} from "../generated/0_1_14/MigrationRegistry.sol";
+} from "./0_1_14/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_15_DEPLOYED_ADDRESS,
@@ -61,7 +61,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_15_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_15_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_15_DEPENDENCIES
-} from "../generated/0_1_15/MigrationRegistry.sol";
+} from "./0_1_15/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_17_DEPLOYED_ADDRESS,
@@ -69,7 +69,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_17_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_17_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_17_DEPENDENCIES
-} from "../generated/0_1_17/MigrationRegistry.sol";
+} from "./0_1_17/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_18_DEPLOYED_ADDRESS,
@@ -77,7 +77,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_18_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_18_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_18_DEPENDENCIES
-} from "../generated/0_1_18/MigrationRegistry.sol";
+} from "./0_1_18/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_19_DEPLOYED_ADDRESS,
@@ -85,7 +85,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_19_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_19_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_19_DEPENDENCIES
-} from "../generated/0_1_19/MigrationRegistry.sol";
+} from "./0_1_19/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_20_DEPLOYED_ADDRESS,
@@ -93,7 +93,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_20_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_20_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_20_DEPENDENCIES
-} from "../generated/0_1_20/MigrationRegistry.sol";
+} from "./0_1_20/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_21_DEPLOYED_ADDRESS,
@@ -101,7 +101,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_21_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_21_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_21_DEPENDENCIES
-} from "../generated/0_1_21/MigrationRegistry.sol";
+} from "./0_1_21/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_22_DEPLOYED_ADDRESS,
@@ -109,7 +109,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_22_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_22_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_22_DEPENDENCIES
-} from "../generated/0_1_22/MigrationRegistry.sol";
+} from "./0_1_22/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_25_DEPLOYED_ADDRESS,
@@ -117,7 +117,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_25_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_25_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_25_DEPENDENCIES
-} from "../generated/0_1_25/MigrationRegistry.sol";
+} from "./0_1_25/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_26_DEPLOYED_ADDRESS,
@@ -125,7 +125,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_26_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_26_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_26_DEPENDENCIES
-} from "../generated/0_1_26/MigrationRegistry.sol";
+} from "./0_1_26/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_27_DEPLOYED_ADDRESS,
@@ -133,7 +133,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_27_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_27_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_27_DEPENDENCIES
-} from "../generated/0_1_27/MigrationRegistry.sol";
+} from "./0_1_27/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_28_DEPLOYED_ADDRESS,
@@ -141,7 +141,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_28_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_28_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_28_DEPENDENCIES
-} from "../generated/0_1_28/MigrationRegistry.sol";
+} from "./0_1_28/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_29_DEPLOYED_ADDRESS,
@@ -149,7 +149,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_29_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_29_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_29_DEPENDENCIES
-} from "../generated/0_1_29/MigrationRegistry.sol";
+} from "./0_1_29/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_30_DEPLOYED_ADDRESS,
@@ -157,7 +157,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_30_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_30_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_30_DEPENDENCIES
-} from "../generated/0_1_30/MigrationRegistry.sol";
+} from "./0_1_30/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_32_DEPLOYED_ADDRESS,
@@ -165,7 +165,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_32_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_32_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_32_DEPENDENCIES
-} from "../generated/0_1_32/MigrationRegistry.sol";
+} from "./0_1_32/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_33_DEPLOYED_ADDRESS,
@@ -173,7 +173,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_33_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_33_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_33_DEPENDENCIES
-} from "../generated/0_1_33/MigrationRegistry.sol";
+} from "./0_1_33/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_34_DEPLOYED_ADDRESS,
@@ -181,7 +181,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_34_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_34_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_34_DEPENDENCIES
-} from "../generated/0_1_34/MigrationRegistry.sol";
+} from "./0_1_34/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_35_DEPLOYED_ADDRESS,
@@ -189,7 +189,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_35_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_35_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_35_DEPENDENCIES
-} from "../generated/0_1_35/MigrationRegistry.sol";
+} from "./0_1_35/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_36_DEPLOYED_ADDRESS,
@@ -197,7 +197,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_36_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_36_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_36_DEPENDENCIES
-} from "../generated/0_1_36/MigrationRegistry.sol";
+} from "./0_1_36/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_37_DEPLOYED_ADDRESS,
@@ -205,7 +205,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_37_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_37_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_37_DEPENDENCIES
-} from "../generated/0_1_37/MigrationRegistry.sol";
+} from "./0_1_37/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_38_DEPLOYED_ADDRESS,
@@ -213,7 +213,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_38_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_38_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_38_DEPENDENCIES
-} from "../generated/0_1_38/MigrationRegistry.sol";
+} from "./0_1_38/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_40_DEPLOYED_ADDRESS,
@@ -221,7 +221,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_40_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_40_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_40_DEPENDENCIES
-} from "../generated/0_1_40/MigrationRegistry.sol";
+} from "./0_1_40/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_41_DEPLOYED_ADDRESS,
@@ -229,7 +229,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_41_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_41_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_41_DEPENDENCIES
-} from "../generated/0_1_41/MigrationRegistry.sol";
+} from "./0_1_41/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_42_DEPLOYED_ADDRESS,
@@ -237,7 +237,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_42_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_42_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_42_DEPENDENCIES
-} from "../generated/0_1_42/MigrationRegistry.sol";
+} from "./0_1_42/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_43_DEPLOYED_ADDRESS,
@@ -245,7 +245,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_43_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_43_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_43_DEPENDENCIES
-} from "../generated/0_1_43/MigrationRegistry.sol";
+} from "./0_1_43/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_44_DEPLOYED_ADDRESS,
@@ -253,7 +253,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_44_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_44_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_44_DEPENDENCIES
-} from "../generated/0_1_44/MigrationRegistry.sol";
+} from "./0_1_44/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_45_DEPLOYED_ADDRESS,
@@ -261,7 +261,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_45_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_45_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_45_DEPENDENCIES
-} from "../generated/0_1_45/MigrationRegistry.sol";
+} from "./0_1_45/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_46_DEPLOYED_ADDRESS,
@@ -269,7 +269,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_46_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_46_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_46_DEPENDENCIES
-} from "../generated/0_1_46/MigrationRegistry.sol";
+} from "./0_1_46/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_47_DEPLOYED_ADDRESS,
@@ -277,7 +277,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_47_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_47_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_47_DEPENDENCIES
-} from "../generated/0_1_47/MigrationRegistry.sol";
+} from "./0_1_47/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_49_DEPLOYED_ADDRESS,
@@ -285,7 +285,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_49_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_49_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_49_DEPENDENCIES
-} from "../generated/0_1_49/MigrationRegistry.sol";
+} from "./0_1_49/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_50_DEPLOYED_ADDRESS,
@@ -293,7 +293,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_50_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_50_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_50_DEPENDENCIES
-} from "../generated/0_1_50/MigrationRegistry.sol";
+} from "./0_1_50/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_51_DEPLOYED_ADDRESS,
@@ -301,7 +301,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_51_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_51_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_51_DEPENDENCIES
-} from "../generated/0_1_51/MigrationRegistry.sol";
+} from "./0_1_51/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_52_DEPLOYED_ADDRESS,
@@ -309,7 +309,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_52_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_52_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_52_DEPENDENCIES
-} from "../generated/0_1_52/MigrationRegistry.sol";
+} from "./0_1_52/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_53_DEPLOYED_ADDRESS,
@@ -317,7 +317,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_53_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_53_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_53_DEPENDENCIES
-} from "../generated/0_1_53/MigrationRegistry.sol";
+} from "./0_1_53/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_54_DEPLOYED_ADDRESS,
@@ -325,7 +325,7 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_54_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_54_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_54_DEPENDENCIES
-} from "../generated/0_1_54/MigrationRegistry.sol";
+} from "./0_1_54/MigrationRegistry.sol";
 
 import {
     DEPLOYED_ADDRESS as MigrationRegistry_0_1_55_DEPLOYED_ADDRESS,
@@ -333,7 +333,15 @@ import {
     CREATION_CODE as MigrationRegistry_0_1_55_CREATION_CODE,
     RUNTIME_CODE as MigrationRegistry_0_1_55_RUNTIME_CODE,
     DEPENDENCIES as MigrationRegistry_0_1_55_DEPENDENCIES
-} from "../generated/0_1_55/MigrationRegistry.sol";
+} from "./0_1_55/MigrationRegistry.sol";
+
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_56_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_56_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_56_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_56_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_56_DEPENDENCIES
+} from "./0_1_56/MigrationRegistry.sol";
 
 /// @title LibMigrationRegistryReleased
 /// @notice Every frozen release of `MigrationRegistry`: one entry per file in
@@ -355,7 +363,7 @@ library LibMigrationRegistryReleased {
     /// Every frozen release, in tag order.
     /// @return The released suites.
     function releasedSuites() internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](41);
+        DeploySuite[] memory suites = new DeploySuite[](42);
         suites[0] = DeploySuite({
             suite: "migration-registry@0_1_7",
             creationCode: MigrationRegistry_0_1_7_CREATION_CODE,
@@ -844,6 +852,18 @@ library LibMigrationRegistryReleased {
             storedRuntimeCode: MigrationRegistry_0_1_55_RUNTIME_CODE,
             artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
             dependencies: abi.decode(MigrationRegistry_0_1_55_DEPENDENCIES, (DeployDependency[])),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: new string[](0),
+            describedByMeta: ""
+        });
+        suites[41] = DeploySuite({
+            suite: "migration-registry@0_1_56",
+            creationCode: MigrationRegistry_0_1_56_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_56_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_56_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_56_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: abi.decode(MigrationRegistry_0_1_56_DEPENDENCIES, (DeployDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""
