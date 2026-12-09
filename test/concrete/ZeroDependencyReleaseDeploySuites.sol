@@ -20,7 +20,7 @@ contract ZeroDependencyReleaseDeploySuites is DefectiveReleaseDeploySuites {
     function defectiveReleased() internal pure returns (DeploySuite[] memory) {
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = leafSuite("mock-deployable@0_0_1");
-        suites[0].dependencies = new DeployDependency[](1);
+        suites[0].dependencies = onEveryNetwork(new DeployDependency[](1));
         return suites;
     }
 }
