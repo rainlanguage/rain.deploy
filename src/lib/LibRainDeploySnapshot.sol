@@ -2219,7 +2219,7 @@ library LibRainDeploySnapshot {
     /// artifact path from.
     /// @param d The declaration whose mechanism for each record gives its entry `mechanismData`.
     /// @param suitesImportPath The path the emitted lib reaches the suite types by.
-    /// @return The path written.
+    /// @return The path written, or empty when `contractName` has no record.
     function writeReleasedSuitesLib(
         Vm vm,
         string memory libDir,
@@ -2253,7 +2253,7 @@ library LibRainDeploySnapshot {
     /// @param copyrightText The copyright text the written lib declares.
     /// @param template The generated contract's template the metadata comes from.
     /// @param d The declaration whose mechanism for each record gives its entry `mechanismData`.
-    /// @return The path written.
+    /// @return The path written, or empty when `contractName` has no record.
     function writeReleasedSuitesLib(
         Vm vm,
         string memory libDir,
@@ -2287,7 +2287,7 @@ library LibRainDeploySnapshot {
     /// @param template The suite the released entries take their key and
     /// artifact path from.
     /// @param d The declaration whose mechanism for each record gives its entry `mechanismData`.
-    /// @return The path written.
+    /// @return The path written, or empty when `contractName` has no record.
     function writeReleasedSuitesLib(
         Vm vm,
         string memory libDir,
