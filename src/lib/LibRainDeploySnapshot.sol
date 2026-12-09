@@ -2133,16 +2133,27 @@ library LibRainDeploySnapshot {
             "/// path, which is intended: the alternative is parsing this generated file\n"
             "/// back in to preserve what it last said.\nlibrary ",
             libraryName,
-            " {\n    /// Every frozen release, in tag order.\n"
-            "    /// @param networks The declaration's networks, each release's.\n"
-            "    /// @return The released suites.\n"
-            "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n"
+            " {\n    /// Every frozen release, in tag order.\n",
+            releasedSuitesSignature(paths.length),
             "        DeploySuite[] memory suites = new DeploySuite[](",
             vm.toString(paths.length),
             ");\n",
             entries,
             "        return suites;\n    }\n}\n"
         );
+    }
+
+    /// `releasedSuites`' NatSpec and signature, leaving `networks` unnamed when no entry reads it.
+    /// @param count The number of entries.
+    /// @return The NatSpec and signature lines.
+    function releasedSuitesSignature(uint256 count) private pure returns (string memory) {
+        if (count == 0) {
+            return "    /// @return The released suites.\n"
+            "    function releasedSuites(string[] memory) internal pure returns (DeploySuite[] memory) {\n";
+        }
+        return "    /// @param networks The declaration's networks, each release's.\n"
+        "    /// @return The released suites.\n"
+        "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n";
     }
 
     /// The body of a generated released-suites lib: its import block then its library block, over one
