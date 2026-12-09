@@ -7,6 +7,7 @@ import {
     DeployDependency,
     DeploySuite,
     ExternalDeployment,
+    NetworkDependency,
     UnknownDependency
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {

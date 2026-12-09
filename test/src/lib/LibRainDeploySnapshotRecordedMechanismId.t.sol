@@ -301,8 +301,8 @@ contract LibRainDeploySnapshotRecordedMechanismIdTest is Test {
             "            storedDeployedAddress: Record_0_1_0_DEPLOYED_ADDRESS,\n"
             "            storedBytecodeHash: Record_0_1_0_BYTECODE_HASH,\n"
             "            storedRuntimeCode: Record_0_1_0_RUNTIME_CODE,\n" "            artifactPath: \"\",\n"
-            "            dependencies: abi.decode(Record_0_1_0_DEPENDENCIES, (DeployDependency[])),\n"
-            "            mechanismData: Record_0_1_0_MECHANISM_DATA,\n" "            networks: new string[](0),\n"
+            "            dependencies: LibRainDeploy.onNetworks(abi.decode(Record_0_1_0_DEPENDENCIES, (DeployDependency[])), networks),\n"
+            "            mechanismData: Record_0_1_0_MECHANISM_DATA,\n" "            networks: networks,\n"
             "            describedByMeta: \"\"\n" "        });\n"
         );
     }
@@ -323,8 +323,8 @@ contract LibRainDeploySnapshotRecordedMechanismIdTest is Test {
             "            creationCode: Record_0_1_0_CREATION_CODE,\n" "            storedDeployedAddress: address(0),\n"
             "            storedBytecodeHash: Record_0_1_0_BYTECODE_HASH,\n"
             "            storedRuntimeCode: Record_0_1_0_RUNTIME_CODE,\n" "            artifactPath: \"\",\n"
-            "            dependencies: abi.decode(Record_0_1_0_DEPENDENCIES, (DeployDependency[])),\n"
-            "            mechanismData: Record_0_1_0_MECHANISM_DATA,\n" "            networks: new string[](0),\n"
+            "            dependencies: LibRainDeploy.onNetworks(abi.decode(Record_0_1_0_DEPENDENCIES, (DeployDependency[])), networks),\n"
+            "            mechanismData: Record_0_1_0_MECHANISM_DATA,\n" "            networks: networks,\n"
             "            describedByMeta: \"\"\n" "        });\n"
         );
         assertTrue(vm.contains(imports, "import {\n    BYTECODE_HASH as Record_0_1_0_BYTECODE_HASH,\n"));

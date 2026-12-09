@@ -8,7 +8,8 @@ import {
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
-    ExternalDeployment
+    ExternalDeployment,
+    NetworkDependency
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";

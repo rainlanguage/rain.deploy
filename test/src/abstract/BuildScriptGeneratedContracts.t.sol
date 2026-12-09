@@ -37,7 +37,7 @@ contract BuildScriptGeneratedContractsTest is Test {
             constantPrefix: "",
             suite: key,
             artifactPath: string.concat("test/concrete/", name, ".sol:", name),
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: ""
         });
@@ -49,7 +49,7 @@ contract BuildScriptGeneratedContractsTest is Test {
             constantPrefix: "",
             suite: key,
             artifactPath: UNRESOLVED_ARTIFACT,
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: "shared artifact"
         });
@@ -368,9 +368,9 @@ contract BuildScriptGeneratedContractsTest is Test {
 
         assertTrue(releasedR);
         assertTrue(vm.contains(aggregate, "new DeploySuite[][](3)"));
-        assertTrue(vm.contains(aggregate, "released[0] = LibRReleased.releasedSuites();"));
-        assertTrue(vm.contains(aggregate, "released[1] = LibMockDeployableReleased.releasedSuites();"));
-        assertTrue(vm.contains(aggregate, "released[2] = LibMockDeployableV2Released.releasedSuites();"));
+        assertTrue(vm.contains(aggregate, "released[0] = LibRReleased.releasedSuites(networks);"));
+        assertTrue(vm.contains(aggregate, "released[1] = LibMockDeployableReleased.releasedSuites(networks);"));
+        assertTrue(vm.contains(aggregate, "released[2] = LibMockDeployableV2Released.releasedSuites(networks);"));
     }
 
     function testGeneratedPathsEndWithTheRepoOwnPaths() external {

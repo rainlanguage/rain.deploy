@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {BuildScript, GeneratedContract} from "../../src/abstract/BuildScript.sol";
-import {DeployDeclaration, DeployDependency} from "../../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, NetworkDependency} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployConfig} from "../../src/lib/LibRainDeployConfig.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
 import {MockDeployable} from "./MockDeployable.sol";
@@ -78,7 +78,7 @@ contract BuildScriptHarness is BuildScript {
             constantPrefix: "",
             suite: BUILD_SCRIPT_HARNESS_SUITE,
             artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: ""
         });
@@ -227,7 +227,7 @@ contract BuildScriptHarness is BuildScript {
             LibRainDeploySnapshot.CANDIDATE,
             BUILD_SCRIPT_HARNESS_CONTRACT,
             type(MockDeployableV2).creationCode,
-            new DeployDependency[](0)
+            new NetworkDependency[](0)
         );
         if (bytes(sExtraRecord).length > 0) {
             LibRainDeploySnapshot.writeSnapshot(
@@ -236,7 +236,7 @@ contract BuildScriptHarness is BuildScript {
                 LibRainDeploySnapshot.CANDIDATE,
                 sExtraRecord,
                 type(MockDeployable).creationCode,
-                new DeployDependency[](0)
+                new NetworkDependency[](0)
             );
         }
     }
