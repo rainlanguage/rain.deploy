@@ -256,10 +256,11 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
                 count++;
             }
         }
-        assembly ("memory-safe") {
-            mstore(names, count)
+        string[] memory released = new string[](count);
+        for (uint256 i = 0; i < count; i++) {
+            released[i] = names[i];
         }
-        return names;
+        return released;
     }
 
     /// Rewrite every generated lib under `libDir()`: each retired contract's
