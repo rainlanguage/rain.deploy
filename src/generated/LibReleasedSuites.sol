@@ -8,13 +8,13 @@ import {DeploySuite} from "../abstract/RainDeploySuitesBase.sol";
 
 import {LibDeploySuiteConcat} from "../lib/LibDeploySuiteConcat.sol";
 
-import {LibAddressRegistryReleased} from "../generated/AddressRegistryReleased.sol";
+import {LibAddressRegistryReleased} from "./LibAddressRegistryReleased.sol";
 
-import {LibConfigRegistryReleased} from "../generated/ConfigRegistryReleased.sol";
+import {LibConfigRegistryReleased} from "./LibConfigRegistryReleased.sol";
 
-import {LibMigrationRegistryReleased} from "../generated/MigrationRegistryReleased.sol";
+import {LibMigrationRegistryReleased} from "./LibMigrationRegistryReleased.sol";
 
-import {LibPreStateCheckerReleased} from "../generated/PreStateCheckerReleased.sol";
+import {LibPreStateCheckerReleased} from "./LibPreStateCheckerReleased.sol";
 
 /// @title LibReleasedSuites
 /// @notice Every frozen release this repo has cut, of every contract it
