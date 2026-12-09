@@ -272,12 +272,12 @@ contract BuildTest is Test {
             "rainix-codegen owns src/generated/candidate/ConfigRegistry.sol",
             "rainix-codegen owns src/generated/candidate/MigrationRegistry.sol",
             "rainix-codegen owns src/generated/candidate/TimelockController.sol",
-            "rainix-codegen owns src/lib/LibAddressRegistryReleased.sol",
-            "rainix-codegen owns src/lib/LibConfigRegistryReleased.sol",
-            "rainix-codegen owns src/lib/LibMigrationRegistryReleased.sol",
-            "rainix-codegen owns src/lib/LibReleasedSuites.sol",
-            "rainix-codegen owns src/lib/LibConfigRegistryDeploy.sol",
-            "rainix-codegen owns src/lib/LibMigrationRegistryDeploy.sol",
+            "rainix-codegen owns src/generated/LibAddressRegistryReleased.sol",
+            "rainix-codegen owns src/generated/LibConfigRegistryReleased.sol",
+            "rainix-codegen owns src/generated/LibMigrationRegistryReleased.sol",
+            "rainix-codegen owns src/generated/LibReleasedSuites.sol",
+            "rainix-codegen owns src/generated/LibConfigRegistryDeploy.sol",
+            "rainix-codegen owns src/generated/LibMigrationRegistryDeploy.sol",
             "rainix-codegen owns foundry.toml",
             "rainix-codegen owns .env.example"
         ];

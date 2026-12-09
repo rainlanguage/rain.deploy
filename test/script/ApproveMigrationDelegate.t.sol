@@ -6,7 +6,7 @@ import {
     ApproveRegistryDelegateWiringTest,
     ILocalApproveRegistryDelegate
 } from "../abstract/ApproveRegistryDelegateWiringTest.sol";
-import {LibMigrationRegistryDeploy} from "../../src/lib/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistryDeploy} from "../../src/generated/LibMigrationRegistryDeploy.sol";
 import {MigrationRegistry} from "../../src/concrete/MigrationRegistry.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {LibRegistryAuthority} from "../../src/lib/LibRegistryAuthority.sol";

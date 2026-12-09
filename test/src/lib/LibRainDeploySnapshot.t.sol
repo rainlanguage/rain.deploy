@@ -1201,11 +1201,11 @@ contract LibRainDeploySnapshotTest is Test {
 
     /// The committed alias lib this repo's `ConfigRegistry` snapshot is
     /// re-exported through. Read here, never written.
-    string constant ALIAS_LIB_PATH = "src/lib/LibConfigRegistryDeploy.sol";
+    string constant ALIAS_LIB_PATH = "src/generated/LibConfigRegistryDeploy.sol";
 
     /// The committed released lib this repo's `AddressRegistry` record is
     /// enumerated through. Read here, never written.
-    string constant RELEASED_LIB_PATH = "src/lib/LibAddressRegistryReleased.sol";
+    string constant RELEASED_LIB_PATH = "src/generated/LibAddressRegistryReleased.sol";
 
     /// Where every lib writer — alias, released-suites and aggregate — is pointed when the writer
     /// is what is under test.
@@ -2576,7 +2576,7 @@ contract LibRainDeploySnapshotTest is Test {
         string memory committed = vm.readFile(path);
         string[] memory names = LibReleasedSuitesAggregate.declaredContractNames(vm, committed);
 
-        assertEq(path, "src/lib/LibReleasedSuites.sol");
+        assertEq(path, "src/generated/LibReleasedSuites.sol");
         assertEq(
             committed,
             string.concat(
@@ -3894,12 +3894,12 @@ contract LibRainDeploySnapshotTest is Test {
     function testCodegenDeclarationIsOneOwnsLinePerPath() external pure {
         string[] memory paths = new string[](2);
         paths[0] = "src/generated/candidate/Alpha.sol";
-        paths[1] = "src/lib/LibReleasedSuites.sol";
+        paths[1] = "src/generated/LibReleasedSuites.sol";
 
         string[] memory lines = LibRainDeploySnapshot.codegenDeclaration(paths);
 
         assertEq(lines.length, 2);
         assertEq(lines[0], "rainix-codegen owns src/generated/candidate/Alpha.sol");
-        assertEq(lines[1], "rainix-codegen owns src/lib/LibReleasedSuites.sol");
+        assertEq(lines[1], "rainix-codegen owns src/generated/LibReleasedSuites.sol");
     }
 }

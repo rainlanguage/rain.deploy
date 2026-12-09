@@ -7,7 +7,7 @@ import {console2} from "forge-std-1.17.0/src/console2.sol";
 
 import {IConfigRegistryV5} from "../interface/IConfigRegistryV5.sol";
 import {LibConfigRegistry} from "./LibConfigRegistry.sol";
-import {LibConfigRegistryDeploy} from "./LibConfigRegistryDeploy.sol";
+import {LibConfigRegistryDeploy} from "../generated/LibConfigRegistryDeploy.sol";
 import {LibRainDeploy, SupportedNetwork} from "./LibRainDeploy.sol";
 import {LibRegistryDelegates} from "./LibRegistryDelegates.sol";
 
