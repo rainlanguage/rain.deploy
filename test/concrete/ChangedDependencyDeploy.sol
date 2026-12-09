@@ -48,8 +48,7 @@ contract ChangedDependencyDeploy is RainDeployBroadcast {
     function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
-        string[] memory networks = new string[](1);
-        networks[0] = LibRainDeploy.ARBITRUM_ONE;
+        string[] memory networks = arbitrumOnly();
         LibRainDeployDeclaration.setNetworks(d, networks);
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.addReleased(d, declaredReleased());
@@ -81,10 +80,16 @@ contract ChangedDependencyDeploy is RainDeployBroadcast {
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
             storedRuntimeCode: type(MockDeployable).runtimeCode,
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: dependencies,
+            dependencies: LibRainDeploy.onNetworks(dependencies, arbitrumOnly()),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
         return more;
+    }
+
+    function arbitrumOnly() internal pure returns (string[] memory) {
+        string[] memory networks = new string[](1);
+        networks[0] = LibRainDeploy.ARBITRUM_ONE;
+        return networks;
     }
 }

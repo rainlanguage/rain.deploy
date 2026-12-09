@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {RainDeployBroadcast} from "../../src/abstract/RainDeployBroadcast.sol";
 import {
-    DeployDependency,
+    NetworkDependency,
     DeployDeclaration,
     DeploySuite,
     RainDeploySuitesBase
@@ -59,7 +59,7 @@ contract MultiSuiteDeploy is RainDeployBroadcast {
             storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
             storedRuntimeCode: type(MockDeployableV2).runtimeCode,
             artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
@@ -71,7 +71,7 @@ contract MultiSuiteDeploy is RainDeployBroadcast {
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
             storedRuntimeCode: type(MockDeployable).runtimeCode,
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });

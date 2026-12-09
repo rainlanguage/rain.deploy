@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {
-    DeployDependency,
+    NetworkDependency,
     DeployDeclaration,
     DeploySuite,
     RainDeploySuitesBase
@@ -43,7 +43,7 @@ contract DuplicateDeploySuites is ExternalDeploySuites {
             storedBytecodeHash: CONFIG_REGISTRY_BYTECODE_HASH,
             storedRuntimeCode: CONFIG_REGISTRY_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });

@@ -20,8 +20,9 @@ contract UnknownDependencyReleaseDeploySuites is DefectiveReleaseDeploySuites {
     function defectiveReleased() internal pure returns (DeploySuite[] memory) {
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = leafSuite("mock-deployable@0_0_1");
-        suites[0].dependencies = new DeployDependency[](1);
-        suites[0].dependencies[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: ""});
+        DeployDependency[] memory deps = new DeployDependency[](1);
+        deps[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: ""});
+        suites[0].dependencies = onEveryNetwork(deps);
         return suites;
     }
 }

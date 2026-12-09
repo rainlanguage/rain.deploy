@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {
-    DeployDependency,
+    NetworkDependency,
     DeployDeclaration,
     DeploySuite,
     RainDeploySuitesBase
@@ -49,7 +49,7 @@ contract SameLengthKeyDeploySuites is ExternalDeploySuites {
             storedBytecodeHash: CONFIG_REGISTRY_BYTECODE_HASH,
             storedRuntimeCode: CONFIG_REGISTRY_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
@@ -66,7 +66,7 @@ contract SameLengthKeyDeploySuites is ExternalDeploySuites {
             storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
             storedRuntimeCode: type(MockDeployableV2).runtimeCode,
             artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });

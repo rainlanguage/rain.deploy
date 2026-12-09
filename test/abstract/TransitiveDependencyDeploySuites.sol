@@ -9,6 +9,7 @@ import {
     ExternalDeployment,
     RainDeploySuitesBase
 } from "../../src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {LibBeaconTest} from "../lib/LibBeaconTest.sol";
@@ -39,9 +40,9 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
             type(MockDependencyReader).runtimeCode,
             "test/concrete/MockDependencyReader.sol:MockDependencyReader"
         );
-        suite.dependencies = new DeployDependency[](1);
-        suite.dependencies[0] =
-            DeployDependency({deployedAddress: READ_DEPENDENCY, runtimeCode: type(MockDeployable).runtimeCode});
+        DeployDependency[] memory deps = new DeployDependency[](1);
+        deps[0] = DeployDependency({deployedAddress: READ_DEPENDENCY, runtimeCode: type(MockDeployable).runtimeCode});
+        suite.dependencies = LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks());
         return suite;
     }
 
@@ -53,9 +54,9 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
             type(MockDependencyReaderCaller).runtimeCode,
             "test/concrete/MockDependencyReaderCaller.sol:MockDependencyReaderCaller"
         );
-        suite.dependencies = new DeployDependency[](1);
-        suite.dependencies[0] =
-            DeployDependency({deployedAddress: sibling, runtimeCode: type(MockDependencyReader).runtimeCode});
+        DeployDependency[] memory deps = new DeployDependency[](1);
+        deps[0] = DeployDependency({deployedAddress: sibling, runtimeCode: type(MockDependencyReader).runtimeCode});
+        suite.dependencies = LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks());
         return suite;
     }
 

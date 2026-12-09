@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {
     DeployDeclaration,
-    DeployDependency,
+    NetworkDependency,
     DeploySuite,
     DescribedByMetaEmission
 } from "../../src/abstract/RainDeploySuitesBase.sol";
@@ -52,7 +52,7 @@ contract DescribedByMetaDeploy is ExternalDeployBroadcast {
             storedBytecodeHash: keccak256(type(MockDescribedByMeta).runtimeCode),
             storedRuntimeCode: type(MockDescribedByMeta).runtimeCode,
             artifactPath: "test/concrete/MockDescribedByMeta.sol:MockDescribedByMeta",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: meta
         });

@@ -3,7 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {StdConstants} from "forge-std-1.17.0/src/StdConstants.sol";
-import {DeployDependency, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
+import {NetworkDependency, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {MockNetworkDeploy} from "../lib/LibMockNetworkRecord.sol";
 import {
@@ -135,7 +135,7 @@ abstract contract PerChainCodeDeploySuites is MockCreate2DeploySuites {
             storedBytecodeHash: keccak256(storedRuntimeCode),
             storedRuntimeCode: storedRuntimeCode,
             artifactPath: artifactPath,
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibMockCreate2Mechanism.encode(
                 MockCreate2Mechanism({
                     factory: MOCK_CREATE2_FACTORY,
