@@ -5,7 +5,14 @@ pragma solidity =0.8.25;
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable2Step} from "@openzeppelin-contracts-5.7.0/access/Ownable2Step.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../interface/IResourceKind.sol";
 
 struct TwoStepOwnerDeclaration {
     address target;

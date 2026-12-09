@@ -3,7 +3,14 @@
 pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../interface/IResourceKind.sol";
 
 struct SafePolicyDeclaration {
     address payable safe;
@@ -60,11 +67,11 @@ contract SafePolicyResourceKind is IResourceKind {
         Observation[] memory observations = new Observation[](4);
         observations[0] = Observation({target: safe, data: abi.encodeCall(ISafePolicy.getOwners, ())});
         observations[1] = Observation({target: safe, data: abi.encodeCall(ISafePolicy.getThreshold, ())});
-        observations[2] =
-            Observation({target: safe, data: abi.encodeCall(ISafePolicy.getModulesPaginated, (SENTINEL, MODULE_PAGE_SIZE))});
+        observations[2] = Observation({
+            target: safe, data: abi.encodeCall(ISafePolicy.getModulesPaginated, (SENTINEL, MODULE_PAGE_SIZE))
+        });
         observations[3] = Observation({
-            target: safe,
-            data: abi.encodeCall(ISafePolicy.getStorageAt, (uint256(GUARD_STORAGE_SLOT), 1))
+            target: safe, data: abi.encodeCall(ISafePolicy.getStorageAt, (uint256(GUARD_STORAGE_SLOT), 1))
         });
         return observations;
     }
@@ -273,7 +280,8 @@ contract SafePolicyResourceKind is IResourceKind {
         pure
         returns (PlannedCall memory)
     {
-        return PlannedCall({ordering: ordering, timelock: address(0), target: safe, data: data, description: description});
+        return
+            PlannedCall({ordering: ordering, timelock: address(0), target: safe, data: data, description: description});
     }
 
     function describe(string memory label, bytes memory data) external pure returns (string memory) {
@@ -294,9 +302,8 @@ contract SafePolicyResourceKind is IResourceKind {
     function joinAddresses(address[] memory list, bool quoted) internal pure returns (string memory) {
         string memory joined = "";
         for (uint256 i = 0; i < list.length; i++) {
-            string memory item = quoted
-                ? string.concat("\"", Strings.toChecksumHexString(list[i]), "\"")
-                : Strings.toHexString(list[i]);
+            string memory item =
+                quoted ? string.concat("\"", Strings.toChecksumHexString(list[i]), "\"") : Strings.toHexString(list[i]);
             joined = string.concat(joined, i == 0 ? "" : quoted ? "," : ", ", item);
         }
         return joined;

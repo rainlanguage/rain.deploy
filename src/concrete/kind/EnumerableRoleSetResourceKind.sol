@@ -5,7 +5,14 @@ pragma solidity =0.8.25;
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
-import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../interface/IResourceKind.sol";
 
 struct EnumerableRoleSetDeclaration {
     address target;
@@ -36,8 +43,7 @@ contract EnumerableRoleSetResourceKind is IResourceKind {
         EnumerableRoleSetDeclaration memory declaration = decode(data);
         Observation[] memory observations = new Observation[](1);
         observations[0] = Observation({
-            target: declaration.target,
-            data: abi.encodeCall(AccessControlEnumerable.getRoleMembers, (declaration.role))
+            target: declaration.target, data: abi.encodeCall(AccessControlEnumerable.getRoleMembers, (declaration.role))
         });
         return observations;
     }

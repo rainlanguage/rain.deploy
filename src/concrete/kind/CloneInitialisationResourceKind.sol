@@ -3,7 +3,14 @@
 pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {CallOrdering, IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    IResourceKind,
+    Observation,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../../interface/IResourceKind.sol";
 
 /// `initialisedResult` is `abi.encode(bool success, bytes returnData)` of
 /// `probeCall` on an initialised target.
@@ -59,8 +66,7 @@ contract CloneInitialisationResourceKind is IResourceKind {
     {
         CloneInitialisationDeclaration memory declaration = decode(data);
         if (
-            keccak256(abi.encode(results[0].success, results[0].returnData))
-                == keccak256(declaration.initialisedResult)
+            keccak256(abi.encode(results[0].success, results[0].returnData)) == keccak256(declaration.initialisedResult)
         ) {
             return new PlannedCall[](0);
         }
