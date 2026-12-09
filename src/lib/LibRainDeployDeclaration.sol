@@ -439,7 +439,7 @@ library LibRainDeployDeclaration {
         string memory network,
         address[] memory own,
         string memory suiteName
-    ) private view returns (uint256) {
+    ) private pure returns (uint256) {
         for (uint256 i = 0; i < count; i++) {
             if (holds(own, closure[i].deployedAddress)) {
                 revert DependencyCycle(suiteName);
