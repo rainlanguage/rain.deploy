@@ -433,8 +433,9 @@ library LibRainDeployDeclaration {
             if (holds(own, closure[i].deployedAddress)) {
                 revert DependencyCycle(suite.suite);
             }
-            (uint256[] memory suiteIndexes,) =
-                resolveDependency(ctx.index.recorded, ctx.d.externalDeployments, declarers[i], closure[i].deployedAddress);
+            (uint256[] memory suiteIndexes,) = resolveDependency(
+                ctx.index.recorded, ctx.d.externalDeployments, declarers[i], closure[i].deployedAddress
+            );
             for (uint256 j = 0; j < suiteIndexes.length; j++) {
                 DeploySuite memory reached = ctx.index.suites[suiteIndexes[j]];
                 count = appendNew(closure, declarers, count, reached.dependencies, network, reached.suite);
@@ -487,8 +488,9 @@ library LibRainDeployDeclaration {
             if (dependency.deployedAddress.codehash == keccak256(dependency.runtimeCode)) {
                 continue;
             }
-            (uint256[] memory suiteIndexes,) =
-                resolveDependency(ctx.index.recorded, ctx.d.externalDeployments, suite.suite, dependency.deployedAddress);
+            (uint256[] memory suiteIndexes,) = resolveDependency(
+                ctx.index.recorded, ctx.d.externalDeployments, suite.suite, dependency.deployedAddress
+            );
             if (suiteIndexes.length == 0) {
                 ctx.vm.etch(dependency.deployedAddress, dependency.runtimeCode);
                 continue;

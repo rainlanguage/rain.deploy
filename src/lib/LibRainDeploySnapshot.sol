@@ -2200,15 +2200,7 @@ library LibRainDeploySnapshot {
         }
         string memory libraryName = releasedLibraryName(contractName);
         string memory path = pathForLib(libDir, libraryName);
-        string memory body = releasedLibBody(
-            vm,
-            paths,
-            libraryName,
-            contractName,
-            template,
-            d,
-            suitesImportPath
-        );
+        string memory body = releasedLibBody(vm, paths, libraryName, contractName, template, d, suitesImportPath);
 
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.writeFile(path, string.concat(LibCodeGen.filePrefix(spdxLicenseIdentifier, copyrightText), "\n", body));
