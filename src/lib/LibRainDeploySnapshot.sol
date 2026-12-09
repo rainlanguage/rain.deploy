@@ -2149,11 +2149,11 @@ library LibRainDeploySnapshot {
     function releasedSuitesSignature(uint256 count) private pure returns (string memory) {
         if (count == 0) {
             return "    /// @return The released suites.\n"
-            "    function releasedSuites(string[] memory) internal pure returns (DeploySuite[] memory) {\n";
+                "    function releasedSuites(string[] memory) internal pure returns (DeploySuite[] memory) {\n";
         }
         return "    /// @param networks The declaration's networks, each release's.\n"
-        "    /// @return The released suites.\n"
-        "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n";
+            "    /// @return The released suites.\n"
+            "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n";
     }
 
     /// The body of a generated released-suites lib: its import block then its library block, over one
