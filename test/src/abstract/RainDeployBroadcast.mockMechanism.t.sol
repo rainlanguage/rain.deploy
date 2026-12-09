@@ -210,7 +210,7 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         });
         DeploySuite memory suite = sDeploy.externalMockRelease();
         suite.creationCode = creationCode;
-        suite.dependencies = new DeployDependency[](0);
+        suite.dependencies = new NetworkDependency[](0);
         suite.networks = LibMockCreate2Mechanism.networkNames(networks);
         suite.mechanismData = LibMockCreate2Mechanism.encode(
             MockCreate2Mechanism({

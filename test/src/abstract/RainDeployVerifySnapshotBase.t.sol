@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {
     DeployDeclaration,
-    DeployDependency,
+    NetworkDependency,
     DeployStepAddressMismatch,
     DeploySuite
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -221,7 +221,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
             storedBytecodeHash: ADDRESS_REGISTRY_0_1_10_BYTECODE_HASH,
             storedRuntimeCode: ADDRESS_REGISTRY_0_1_10_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
@@ -236,7 +236,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
             storedBytecodeHash: ADDRESS_REGISTRY_0_1_11_BYTECODE_HASH,
             storedRuntimeCode: ADDRESS_REGISTRY_0_1_11_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
@@ -627,7 +627,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
             storedBytecodeHash: CONFIG_REGISTRY_BYTECODE_HASH,
             storedRuntimeCode: CONFIG_REGISTRY_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });

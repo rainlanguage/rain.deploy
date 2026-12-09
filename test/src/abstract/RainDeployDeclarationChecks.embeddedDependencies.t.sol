@@ -97,7 +97,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
             storedBytecodeHash: keccak256(""),
             storedRuntimeCode: "",
             artifactPath: "test/concrete/MockEmbedding.sol:MockEmbedding",
-            dependencies: dependencies,
+            dependencies: LibRainDeploy.onNetworks(dependencies, LibRainDeploy.supportedNetworks()),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             describedByMeta: ""
         });
@@ -368,7 +368,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
             storedBytecodeHash: keccak256(""),
             storedRuntimeCode: "",
             artifactPath: "test/concrete/MockPerNetwork.sol:MockPerNetwork",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibMockCreate2Mechanism.encode(
                 MockCreate2Mechanism({
                     factory: MOCK_CREATE2_FACTORY,

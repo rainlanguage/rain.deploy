@@ -66,9 +66,9 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
             type(MockDeployable).runtimeCode,
             "test/concrete/MockDeployable.sol:MockDeployable"
         );
-        suite.dependencies = dependencies;
         suite.networks = new string[](1);
         suite.networks[0] = LibRainDeploy.ARBITRUM_ONE;
+        suite.dependencies = LibRainDeploy.onNetworks(dependencies, suite.networks);
         return suite;
     }
 

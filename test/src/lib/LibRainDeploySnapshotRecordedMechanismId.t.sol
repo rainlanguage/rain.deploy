@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DeployDeclaration,
     DeployDependency,
+    NetworkDependency,
     DeploySuite,
     LegacyRecordAmbiguous,
     MechanismUnclaimed
@@ -107,7 +108,7 @@ contract LibRainDeploySnapshotRecordedMechanismIdTest is Test {
             storedBytecodeHash: bytes32(0),
             storedRuntimeCode: "",
             artifactPath: "",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: new string[](0),
             describedByMeta: ""

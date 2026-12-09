@@ -49,8 +49,9 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeploySuite memory suite = zoltuSuiteOf(
             key, bytes.concat(type(MockDeployable).creationCode, bytes(key)), type(MockDeployable).runtimeCode
         );
-        suite.dependencies = new DeployDependency[](1);
-        suite.dependencies[0] = DeployDependency({deployedAddress: dependency, runtimeCode: declaredRuntimeCode});
+        DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
+        declaredDependencies[0] = DeployDependency({deployedAddress: dependency, runtimeCode: declaredRuntimeCode});
+        suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
         return suite;
     }
 
@@ -145,6 +146,20 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         assertEq(MockBoundOwner(EXTERNAL).owner(), address(0));
     }
 
+    function testDependencyDeclaredOnlyOnAnotherNetworkIsNotEtched() external {
+        DeploySuite memory subject = dependentSuite("subject", EXTERNAL, type(MockBoundOwner).runtimeCode);
+        string[] memory polygon = new string[](1);
+        polygon[0] = LibRainDeploy.POLYGON;
+        DeployDependency[] memory declared = new DeployDependency[](1);
+        declared[0] = subject.dependencies[0].dependency;
+        subject.dependencies = LibRainDeploy.onNetworks(declared, polygon);
+
+        address deployed = this.deployLocallyOf(ownedSuite(), subject, otherSuite(), subject);
+
+        assertEq(deployed.code, type(MockDeployable).runtimeCode);
+        assertEq(EXTERNAL.code.length, 0);
+    }
+
     function testSuiteReachedTwiceInOneClosureIsPlacedOnce() external {
         DeploySuite memory creator = zoltuSuiteOf(
             "creator", type(MockConstructorCreator).creationCode, type(MockConstructorCreator).runtimeCode
@@ -154,11 +169,11 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeploySuite memory subject =
             dependentSuite("subject", creator.storedDeployedAddress, type(MockConstructorCreator).runtimeCode);
         DeployDependency[] memory dependencies = new DeployDependency[](2);
-        dependencies[0] = subject.dependencies[0];
+        dependencies[0] = subject.dependencies[0].dependency;
         dependencies[1] = DeployDependency({
             deployedAddress: mid.storedDeployedAddress, runtimeCode: type(MockDeployable).runtimeCode
         });
-        subject.dependencies = dependencies;
+        subject.dependencies = LibRainDeploy.onNetworks(dependencies, subject.networks);
 
         address deployed = this.deployLocallyOf(creator, mid, subject, subject);
 

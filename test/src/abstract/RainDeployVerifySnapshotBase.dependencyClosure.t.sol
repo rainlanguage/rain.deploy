@@ -56,8 +56,9 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
             );
             suite.networks = new string[](1);
             suite.networks[0] = LibRainDeploy.ARBITRUM_ONE;
-            suite.dependencies = new DeployDependency[](1);
-            suite.dependencies[0] = previous;
+            DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
+            declaredDependencies[0] = previous;
+            suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
             if (chained) {
                 previous = DeployDependency({
                     deployedAddress: suite.storedDeployedAddress, runtimeCode: suite.storedRuntimeCode
