@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {BuildScript, GeneratedContract, RetiredContract} from "../src/abstract/BuildScript.sol";
-import {DeployDeclaration, DeployDependency, DeploySuite} from "../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite, NetworkDependency} from "../src/abstract/RainDeploySuitesBase.sol";
 import {ParameterisedContract, RegistryDeploySuites} from "../src/abstract/RegistryDeploySuites.sol";
 import {LibRainDeploySnapshot} from "../src/lib/LibRainDeploySnapshot.sol";
 import {LibRainDeployZoltuMechanism} from "../src/lib/LibRainDeployZoltuMechanism.sol";
@@ -30,7 +30,7 @@ contract Build is BuildScript, RegistryDeploySuites {
             constantPrefix: "CONFIG_REGISTRY",
             suite: "config-registry",
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: ""
         });
@@ -39,7 +39,7 @@ contract Build is BuildScript, RegistryDeploySuites {
             constantPrefix: "MIGRATION_REGISTRY",
             suite: "migration-registry",
             artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: ""
         });
@@ -48,7 +48,7 @@ contract Build is BuildScript, RegistryDeploySuites {
             constantPrefix: "PRE_STATE_CHECKER",
             suite: "pre-state-checker",
             artifactPath: "src/concrete/PreStateChecker.sol:PreStateChecker",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: ""
         });
@@ -72,7 +72,7 @@ contract Build is BuildScript, RegistryDeploySuites {
                 storedBytecodeHash: bytes32(0),
                 storedRuntimeCode: "",
                 artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-                dependencies: new DeployDependency[](0),
+                dependencies: new NetworkDependency[](0),
                 mechanismData: ""
             })
         });

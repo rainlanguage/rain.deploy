@@ -93,6 +93,35 @@ library LibRainDeployDeclaration {
         if (suite.networks.length == 0) {
             suite.networks = everyNetwork(d);
         }
+        suite.dependencies = onSuiteNetworks(suite.dependencies, suite.networks);
+    }
+
+    /// `dependencies` with each entry naming no network (a frozen record's network-free dependency) required on each of
+    /// `networks` instead.
+    function onSuiteNetworks(NetworkDependency[] memory dependencies, string[] memory networks)
+        private
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        uint256 free = 0;
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            if (bytes(dependencies[i].network).length == 0) {
+                free++;
+            }
+        }
+        NetworkDependency[] memory out =
+            new NetworkDependency[](dependencies.length - free + free * networks.length);
+        uint256 k = 0;
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            if (bytes(dependencies[i].network).length != 0) {
+                out[k++] = dependencies[i];
+            } else {
+                for (uint256 j = 0; j < networks.length; j++) {
+                    out[k++] = NetworkDependency(networks[j], dependencies[i].dependency);
+                }
+            }
+        }
+        return out;
     }
 
     /// The one of `d.mechanisms` whose id is `id`, refusing `DuplicateMechanism` for a list repeating an id and

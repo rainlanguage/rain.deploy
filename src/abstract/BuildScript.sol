@@ -6,9 +6,9 @@ import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {
     DeployDeclaration,
-    DeployDependency,
     DeploySuite,
     DuplicateDeploySuite,
+    NetworkDependency,
     RainDeploySuitesBase
 } from "./RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
@@ -26,8 +26,8 @@ struct GeneratedContract {
     string suite;
     /// `<path>:<Name>`, the artifact the build compiles.
     string artifactPath;
-    /// What its code reaches, each address with the runtime code that MUST be at it.
-    DeployDependency[] dependencies;
+    /// What its code reaches, on each network, each address with the runtime code that MUST be at it.
+    NetworkDependency[] dependencies;
     /// What its mechanism needs.
     bytes mechanismData;
     /// Why no compiler produces its source. Empty for an ordinary contract.
