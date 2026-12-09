@@ -55,9 +55,8 @@ and the dependencies that must already be on a network before it can be deployed
 there — each a network paired with an address and the runtime code that belongs
 at it. A frozen record's network-free `DEPENDENCIES` apply on every network
 passed to the generated `releasedSuites(networks)`; a new record stores
-`NETWORK_DEPENDENCIES`.
-`LibRainDeploy.onNetworks(deps, networks)` declares the same `deps` list on
-every network in `networks`.
+`NETWORK_DEPENDENCIES`. `LibRainDeploy.onNetworks(deps, networks)` declares the
+same `deps` list on every network in `networks`.
 
 ```solidity
 // src/abstract/MyDeploySuites.sol
