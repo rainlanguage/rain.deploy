@@ -207,6 +207,7 @@ contract SafePolicyResourceKindTest is Test {
     function testCheckRefusesSixtyFourModules() external view {
         address[] memory modules = new address[](64);
         for (uint256 i = 0; i < 64; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
             modules[i] = address(uint160(0x1000 + i));
         }
         assertEq(kind.check(data(list(A), 1, modules, address(0))), "too many modules");
@@ -389,6 +390,7 @@ contract SafePolicyResourceKindTest is Test {
     function testPlanSixtyFourObservedModulesIsWithinThePage() external {
         address[] memory modules = new address[](64);
         for (uint256 i = 0; i < 64; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
             modules[i] = address(uint160(0x2000 + i));
         }
         enableModules(modules);
@@ -399,6 +401,7 @@ contract SafePolicyResourceKindTest is Test {
     function testPlanSixtyFiveObservedModulesRaisesTooManyModules() external {
         address[] memory modules = new address[](65);
         for (uint256 i = 0; i < 65; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
             modules[i] = address(uint160(0x2000 + i));
         }
         enableModules(modules);
@@ -452,6 +455,7 @@ contract SafePolicyResourceKindTest is Test {
         uint256 length = 0;
         for (uint256 i = 0; i < candidates.length; i++) {
             address candidate = candidates[(i + rotation) % candidates.length];
+            // forge-lint: disable-next-line(incorrect-shift)
             if (mask & (1 << ((i + rotation) % candidates.length)) != 0) {
                 picked[length++] = candidate;
             }
@@ -472,6 +476,7 @@ contract SafePolicyResourceKindTest is Test {
     function pool(uint256 base) internal pure returns (address[] memory) {
         address[] memory addresses = new address[](6);
         for (uint256 i = 0; i < 6; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
             addresses[i] = address(uint160(base + i));
         }
         return addresses;
