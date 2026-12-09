@@ -1534,8 +1534,8 @@ contract LibRainDeploySnapshotTest is Test {
         "    /// Every frozen release, in tag order.\n";
 
     /// `releasedSuites`' NatSpec and signature when at least one entry reads `networks`.
-    string constant EXPECTED_LIBRARY_SIGNATURE =
-        "    /// @param networks The declaration's networks, each release's.\n" "    /// @return The released suites.\n"
+    string constant EXPECTED_LIBRARY_SIGNATURE = "    /// @param networks The declaration's networks, each release's.\n"
+        "    /// @return The released suites.\n"
         "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n";
 
     /// `releasedSuites`' NatSpec and signature when no entry reads `networks`.
