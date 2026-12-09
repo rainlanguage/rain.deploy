@@ -3,7 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {DeploySuite} from "../abstract/RainDeploySuitesBase.sol";
-import {NetworkDependency} from "./LibRainDeploy.sol";
+import {DeployDependency, NetworkDependency} from "./LibRainDeploy.sol";
 
 /// @title LibDeploySuiteCopy
 /// @notice Copies of suites that a caller can mutate without reaching the original. Every struct and
@@ -16,7 +16,11 @@ library LibDeploySuiteCopy {
     function copy(DeploySuite memory suite) internal pure returns (DeploySuite memory) {
         NetworkDependency[] memory dependencies = new NetworkDependency[](suite.dependencies.length);
         for (uint256 i = 0; i < dependencies.length; i++) {
-            dependencies[i] = NetworkDependency(suite.dependencies[i].network, suite.dependencies[i].dependency);
+            DeployDependency memory dependency = suite.dependencies[i].dependency;
+            dependencies[i] = NetworkDependency(
+                suite.dependencies[i].network,
+                DeployDependency(dependency.deployedAddress, bytes.concat(dependency.runtimeCode))
+            );
         }
         string[] memory networks = new string[](suite.networks.length);
         for (uint256 i = 0; i < networks.length; i++) {

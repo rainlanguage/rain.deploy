@@ -68,7 +68,9 @@ abstract contract RegistryDeploySuites is RainDeploySuitesBase {
         DeployDeclaration memory declared;
         LibRainDeployDeclaration.extend(declared);
         LibRainDeployZoltuMechanism.extend(declared);
-        LibRainDeployDeclaration.addReleased(declared, registryReleasedSuites());
+        LibRainDeployDeclaration.addReleased(
+            declared, registryReleasedSuites(LibRainDeployDeclaration.everyNetwork(declared))
+        );
         declared.frozenCodeRecordNames = parameterisedContractNames();
         return declared;
     }
@@ -93,10 +95,10 @@ abstract contract RegistryDeploySuites is RainDeploySuitesBase {
     /// libs written from the generated list.
     ///
     /// The `candidate/` build output is not a release.
-    /// @return The releases, each naming no networks so `addReleased` requires
-    /// it on every declared network.
-    function registryReleasedSuites() internal pure returns (DeploySuite[] memory) {
-        return LibReleasedSuites.releasedSuites();
+    /// @param networks The declaration's networks, each release's.
+    /// @return The releases.
+    function registryReleasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
+        return LibReleasedSuites.releasedSuites(networks);
     }
 
     /// Every contract this repo records the code of without declaring it as a

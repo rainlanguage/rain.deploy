@@ -24,8 +24,9 @@ import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from ".
 /// back in to preserve what it last said.
 library LibPreStateCheckerReleased {
     /// Every frozen release, in tag order.
+    /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
-    function releasedSuites() internal pure returns (DeploySuite[] memory) {
+    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
         DeploySuite[] memory suites = new DeploySuite[](0);
         return suites;
     }

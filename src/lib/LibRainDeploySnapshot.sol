@@ -2044,11 +2044,11 @@ library LibRainDeploySnapshot {
             facts.networkDependencies
                 ? string.concat("abi.decode(", prefix, "_NETWORK_DEPENDENCIES, (NetworkDependency[]))")
                 : string.concat(
-                    "LibRainDeploy.onNetworks(abi.decode(", prefix, "_DEPENDENCIES, (DeployDependency[])), new string[](1))"
+                    "LibRainDeploy.onNetworks(abi.decode(", prefix, "_DEPENDENCIES, (DeployDependency[])), networks)"
                 ),
             ",\n            mechanismData: ",
             mechanismData,
-            ",\n            networks: new string[](0),\n            describedByMeta: ",
+            ",\n            networks: networks,\n            describedByMeta: ",
             facts.describedByMeta ? string.concat(prefix, "_DESCRIBED_BY_META") : string("\"\""),
             "\n        });\n"
         );
@@ -2114,8 +2114,9 @@ library LibRainDeploySnapshot {
             "/// path, which is intended: the alternative is parsing this generated file\n"
             "/// back in to preserve what it last said.\nlibrary ",
             libraryName,
-            " {\n    /// Every frozen release, in tag order.\n" "    /// @return The released suites.\n"
-            "    function releasedSuites() internal pure returns (DeploySuite[] memory) {\n"
+            " {\n    /// Every frozen release, in tag order.\n" "    /// @param networks The declaration's networks, each release's.\n"
+            "    /// @return The released suites.\n"
+            "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n"
             "        DeploySuite[] memory suites = new DeploySuite[](",
             vm.toString(paths.length),
             ");\n",
@@ -2354,7 +2355,7 @@ library LibRainDeploySnapshot {
                 vm.toString(i),
                 "] = ",
                 releasedLibraryName(contractNames[i]),
-                ".releasedSuites();\n"
+                ".releasedSuites(networks);\n"
             );
         }
 
@@ -2374,8 +2375,9 @@ library LibRainDeploySnapshot {
             "/// every check quietly stops asking about.\nlibrary ",
             RELEASED_SUITES_LIBRARY,
             " {\n    /// Every released suite, in the order the build script lists them.\n",
+            "    /// @param networks The declaration's networks, each release's.\n",
             "    /// @return The released suites.\n",
-            "    function releasedSuites() internal pure returns (DeploySuite[] memory) {\n",
+            "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n",
             string.concat(
                 "        DeploySuite[][] memory released = new DeploySuite[][](",
                 vm.toString(contractNames.length),
