@@ -8,7 +8,7 @@ import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 
 import {
     DeployDeclaration,
-    DeployDependency,
+    NetworkDependency,
     DeploySuite,
     ExternalDeployment,
     RainDeploySuitesBase
@@ -153,14 +153,17 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     function checkDependenciesAreNonZeroAndUnique(DeployDeclaration memory d) internal pure {
         DeploySuite[] memory suites = allSuites(d);
         for (uint256 i = 0; i < suites.length; i++) {
-            DeployDependency[] memory deps = suites[i].dependencies;
+            NetworkDependency[] memory deps = suites[i].dependencies;
             for (uint256 j = 0; j < deps.length; j++) {
-                if (deps[j].deployedAddress == address(0)) {
+                if (deps[j].dependency.deployedAddress == address(0)) {
                     revert ZeroDependency(suites[i].suite);
                 }
                 for (uint256 k = j + 1; k < deps.length; k++) {
-                    if (deps[j].deployedAddress == deps[k].deployedAddress) {
-                        revert RepeatedDependency(suites[i].suite, deps[j].deployedAddress);
+                    if (
+                        deps[j].dependency.deployedAddress == deps[k].dependency.deployedAddress
+                            && keccak256(bytes(deps[j].network)) == keccak256(bytes(deps[k].network))
+                    ) {
+                        revert RepeatedDependency(suites[i].suite, deps[j].dependency.deployedAddress);
                     }
                 }
             }
@@ -227,9 +230,14 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     /// @param constants The constants reachable in its creation code.
     /// @param deployment An address the suite MUST declare if it embeds it.
     function checkDeclaredIfEmbedded(DeploySuite memory suite, uint256[] memory constants, address deployment)
-        internal
-        pure
-    {
+        if (!embeds(suite, constants, deployment)) {
+            return;
+        }
+        for (uint256 i = 0; i < suite.networks.length; i++) {
+            if (!declares(suite.dependencies, suite.networks[i], deployment)) {
+                revert UndeclaredDependency(suite.suite, deployment);
+            }
+        }
         if (embeds(suite, constants, deployment) && !declares(suite.dependencies, deployment)) {
             revert UndeclaredDependency(suite.suite, deployment);
         }
@@ -242,10 +250,10 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         ExternalDeployment[] memory externals = d.externalDeployments;
         address[][] memory siblings = siblingDeployments(d, suites);
         for (uint256 i = 0; i < suites.length; i++) {
-            DeployDependency[] memory deps = suites[i].dependencies;
+            NetworkDependency[] memory deps = suites[i].dependencies;
             for (uint256 j = 0; j < deps.length; j++) {
-                address dependency = deps[j].deployedAddress;
-                bytes32 declared = keccak256(deps[j].runtimeCode);
+                address dependency = deps[j].dependency.deployedAddress;
+                bytes32 declared = keccak256(deps[j].dependency.runtimeCode);
                 (uint256[] memory suiteIndexes, uint256[] memory externalIndexes) =
                     LibRainDeployDeclaration.resolveDependency(siblings, externals, suites[i].suite, dependency);
                 for (uint256 k = 0; k < suiteIndexes.length; k++) {
@@ -305,11 +313,19 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     }
 
     /// @param deps A dependency list.
+    /// @param network The `[rpc_endpoints]` alias.
     /// @param needle The address.
     /// @return Whether the list declares it.
-    function declares(DeployDependency[] memory deps, address needle) internal pure returns (bool) {
+    function declares(NetworkDependency[] memory deps, string memory network, address needle)
+        internal
+        pure
+        returns (bool)
+    {
         for (uint256 i = 0; i < deps.length; i++) {
-            if (deps[i].deployedAddress == needle) {
+            if (
+                deps[i].dependency.deployedAddress == needle
+                    && keccak256(bytes(deps[i].network)) == keccak256(bytes(network))
+            ) {
                 return true;
             }
         }
