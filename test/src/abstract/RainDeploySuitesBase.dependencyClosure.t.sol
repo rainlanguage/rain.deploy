@@ -41,7 +41,7 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         DeploySuite memory suite
     ) internal returns (string memory) {
         LibRainDeployDeclaration.etchDependencyClosure(
-            d, index, fileVm, suite, LibRainDeployDeclaration.recordedOnly(d, suite)
+            d, index, fileVm, suite, suite.networks[0], LibRainDeployDeclaration.recordedOnly(d, suite)
         );
         return LibRainDeployZoltuMechanism.writeSuiteSnapshot(d, index, fileVm, file, suite);
     }

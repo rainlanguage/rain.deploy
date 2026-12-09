@@ -201,26 +201,30 @@ contract RainDeploySuitesBaseMockMechanismTest is Test {
         assertEq(MockDeployable(deployed).sValue(), 42);
     }
 
-    function testDeployLocallyDeploysEveryNetworksAddress() external {
+    function testDeployLocallyDeploysOnlyThatNetworksAddress() external {
         DeploySuite memory release = sDeploy.externalMockRelease();
-        address[] memory deployed = sDeploy.externalDeployLocally(vm, release);
-        assertEq(deployed.length, 2);
-        assertEq(deployed[0], networkAddress(42161));
-        assertEq(deployed[1], networkAddress(137));
-        assertEq(MockDeployable(deployed[0]).sValue(), 42);
-        assertEq(MockDeployable(deployed[1]).sValue(), 42);
+        uint256 state = vm.snapshotState();
+        address arbitrum = sDeploy.externalDeployLocally(vm, release, LibRainDeploy.ARBITRUM_ONE);
+        assertEq(arbitrum, networkAddress(42161));
+        assertEq(MockDeployable(arbitrum).sValue(), 42);
+        assertEq(networkAddress(137).code.length, 0);
+        assertTrue(vm.revertToState(state));
+        address polygon = sDeploy.externalDeployLocally(vm, release, LibRainDeploy.POLYGON);
+        assertEq(polygon, networkAddress(137));
+        assertEq(MockDeployable(polygon).sValue(), 42);
+        assertEq(networkAddress(42161).code.length, 0);
     }
 
     function testDeployLocallyOnChainDeploysOnlyThatNetworksAddress() external {
         vm.chainId(137);
-        sDeploy.externalDeployLocallyOnChain(vm, sDeploy.externalMockRelease());
+        sDeploy.externalDeployLocallyOnChain(vm, sDeploy.externalMockRelease(), LibRainDeploy.POLYGON);
         assertEq(networkAddress(137).code, type(MockDeployable).runtimeCode);
         assertEq(networkAddress(42161).code.length, 0);
     }
 
     function testDeployLocallyOnChainOfASingleAddressSuiteDeploysItsAddress() external {
         vm.chainId(137);
-        sDeploy.externalDeployLocallyOnChain(vm, singleSuite());
+        sDeploy.externalDeployLocallyOnChain(vm, singleSuite(), LibRainDeploy.POLYGON);
         assertEq(create2Address(MOCK_CREATE2_SALT).code, type(MockDeployable).runtimeCode);
     }
 

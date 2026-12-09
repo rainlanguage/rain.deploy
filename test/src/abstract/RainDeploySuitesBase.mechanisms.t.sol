@@ -118,8 +118,8 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
     }
 
     function testEachSuiteDeploysAndLogsThroughItsOwnMechanism() external {
-        address[] memory deployed = sDeploy.externalDeployLocally(vm, saltSuite());
-        assertEq(deployed.length, saltSuite().networks.length);
+        address[] memory deployed = new address[](1);
+        deployed[0] = sDeploy.externalDeployLocally(vm, saltSuite(), LibRainDeploy.ARBITRUM_ONE);
         assertEq(deployed[0], saltAddress());
         assertEq(deployed[0].code, type(MockDeployableV2).runtimeCode);
         string[] memory networks = new string[](1);
@@ -179,13 +179,12 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
         assertEq(noZoltu.externalMechanismOf(saltSuite()), MOCK_SALT_MECHANISM_ID);
         assertEq(noZoltu.externalDeployedAddress(create2Suite(), 137), networkAddress(137));
         assertEq(noZoltu.externalDeployedAddress(saltSuite(), 137), saltAddress());
-        address[] memory salt = noZoltu.externalDeployLocally(vm, saltSuite());
-        address[] memory create2 = noZoltu.externalDeployLocally(vm, create2Suite());
-        assertEq(salt[0].code, type(MockDeployableV2).runtimeCode);
-        assertEq(create2.length, 2);
-        assertEq(create2[0], networkAddress(42161));
-        assertEq(create2[1], networkAddress(137));
-        assertEq(create2[1].code, type(MockDeployable).runtimeCode);
+        address salt = noZoltu.externalDeployLocally(vm, saltSuite(), LibRainDeploy.POLYGON);
+        address create2 = noZoltu.externalDeployLocally(vm, create2Suite(), LibRainDeploy.POLYGON);
+        assertEq(salt.code, type(MockDeployableV2).runtimeCode);
+        assertEq(create2, networkAddress(137));
+        assertEq(create2.code, type(MockDeployable).runtimeCode);
+        assertEq(noZoltu.externalDeployLocally(vm, create2Suite(), LibRainDeploy.ARBITRUM_ONE), networkAddress(42161));
     }
 
     function testDuplicateMechanismIsRefusedByAddMechanism() external {

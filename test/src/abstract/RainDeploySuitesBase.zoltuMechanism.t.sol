@@ -68,7 +68,7 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, suite.suite));
         sDeploy.externalDeployedAddresses(suite);
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, suite.suite));
-        sDeploy.externalDeployLocally(vm, suite);
+        sDeploy.externalDeployLocally(vm, suite, LibRainDeploy.ARBITRUM_ONE);
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, suite.suite));
         sDeploy.externalDeployAndBroadcast(vm, networks, 1, suite);
     }
@@ -110,17 +110,16 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
         DeploySuite memory zoltu = zoltuMockDeployableSuite("zoltu");
         address[] memory deployed = sDeploy.externalDeployedAddresses(zoltu);
         (bool[] memory isRecorded, address[] memory recorded) = sDeploy.externalRecordedAddresses(zoltu);
-        address[] memory local = sDeploy.externalDeployLocally(vm, zoltu);
         assertEq(deployed.length, 2);
         assertEq(isRecorded.length, 2);
         assertEq(recorded.length, 2);
-        assertEq(local.length, 2);
         for (uint256 i = 0; i < 2; i++) {
             assertEq(deployed[i], LibRainDeploy.zoltuAddress(zoltu.creationCode));
             assertTrue(isRecorded[i]);
             assertEq(recorded[i], zoltu.storedDeployedAddress);
-            assertEq(local[i], deployed[i]);
+            address local = sDeploy.externalDeployLocally(vm, zoltu, zoltu.networks[i]);
+            assertEq(local, deployed[i]);
+            assertEq(local.code, zoltu.storedRuntimeCode);
         }
-        assertEq(local[0].code, zoltu.storedRuntimeCode);
     }
 }

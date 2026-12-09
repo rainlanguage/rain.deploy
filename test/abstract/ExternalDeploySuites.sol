@@ -107,14 +107,17 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         return deployStep(declaration(), suite)(stepVm, network, deployer, data);
     }
 
-    function externalDeployLocally(Vm localVm, DeploySuite memory suite) external returns (address[] memory) {
+    function externalDeployLocally(Vm localVm, DeploySuite memory suite, string memory network)
+        external
+        returns (address)
+    {
         DeployDeclaration memory d = declaration();
-        return deployLocally(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite);
+        return deployLocally(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite, network);
     }
 
-    function externalDeployLocallyOnChain(Vm localVm, DeploySuite memory suite) external {
+    function externalDeployLocallyOnChain(Vm localVm, DeploySuite memory suite, string memory network) external {
         DeployDeclaration memory d = declaration();
-        deployLocallyOnChain(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite);
+        deployLocallyOnChain(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite, network);
     }
 
     /// @return `suite` as `addRecordedNetworks` leaves it.

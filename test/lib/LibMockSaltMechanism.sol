@@ -106,30 +106,29 @@ library LibMockSaltMechanism {
         return LibMockCreate2Mechanism.create2DeployStepLocally;
     }
 
-    /// @return Its one address, once per each of its `networks`.
-    function deployLocally(DeployDeclaration memory d, DeploySuiteIndex memory index, Vm vm, DeploySuite memory suite)
-        internal
-        returns (address[] memory)
-    {
+    /// @return Its one address.
+    function deployLocally(
+        DeployDeclaration memory d,
+        DeploySuiteIndex memory index,
+        Vm vm,
+        DeploySuite memory suite,
+        string memory network
+    ) internal returns (address) {
         address[] memory own = new address[](1);
         own[0] = deployedAddress(d, suite, 0);
-        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
+        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, network, own);
         vm.etch(MOCK_CREATE2_FACTORY, type(MockCreate2Factory).runtimeCode);
-        address one = MockCreate2Factory(MOCK_CREATE2_FACTORY).deploy(salt(suite), suite.creationCode);
-        address[] memory deployed = new address[](suite.networks.length);
-        for (uint256 i = 0; i < deployed.length; i++) {
-            deployed[i] = one;
-        }
-        return deployed;
+        return MockCreate2Factory(MOCK_CREATE2_FACTORY).deploy(salt(suite), suite.creationCode);
     }
 
     function deployLocallyOnChain(
         DeployDeclaration memory d,
         DeploySuiteIndex memory index,
         Vm vm,
-        DeploySuite memory suite
+        DeploySuite memory suite,
+        string memory network
     ) internal {
-        deployLocally(d, index, vm, suite);
+        deployLocally(d, index, vm, suite, network);
     }
 
     function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal view {

@@ -76,9 +76,12 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         );
     }
 
-    function deployLocallyOf(DeploySuite[] memory released, DeploySuite memory suite) external {
+    function deployLocallyOf(DeploySuite[] memory released, DeploySuite memory suite, string memory network)
+        external
+        returns (address)
+    {
         DeployDeclaration memory d = declarationOf(new DeploySuite[](0), released);
-        LibMockCreate2Mechanism.deployLocally(d, LibRainDeployDeclaration.emptyIndex(), vm, suite);
+        return LibMockCreate2Mechanism.deployLocally(d, LibRainDeployDeclaration.emptyIndex(), vm, suite, network);
     }
 
     function dep(address at, bytes memory code) internal pure returns (DeployDependency memory) {
@@ -355,7 +358,7 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         subject.networks[0] = LibRainDeploy.ARBITRUM_ONE;
 
         assertEq(closureOf(suites(uncatalogued()), suites(subject), subject).length, 0);
-        this.deployLocallyOf(suites(uncatalogued(), subject), subject);
+        this.deployLocallyOf(suites(uncatalogued(), subject), subject, LibRainDeploy.ARBITRUM_ONE);
         assertEq(subject.storedDeployedAddress.code, subject.storedRuntimeCode);
 
         subject.dependencies = LibRainDeploy.onNetworks(deps(dep(EXTERNAL, hex"ee")), subject.networks);
@@ -530,7 +533,12 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         DeploySuite memory subject = d.released[2];
 
         LibRainDeployDeclaration.etchDependencyClosure(
-            d, LibRainDeployDeclaration.emptyIndex(), vm, subject, LibRainDeployDeclaration.recordedOnly(d, subject)
+            d,
+            LibRainDeployDeclaration.emptyIndex(),
+            vm,
+            subject,
+            LibRainDeploy.ARBITRUM_ONE,
+            LibRainDeployDeclaration.recordedOnly(d, subject)
         );
 
         assertEq(chainedAt("a").code, type(MockDeployable).runtimeCode);
@@ -544,10 +552,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         bytes memory declared = declaredSuites(d);
         DeploySuite memory subject = d.released[2];
 
-        address[] memory deployed =
-            LibRainDeployZoltuMechanism.deployLocally(d, LibRainDeployDeclaration.emptyIndex(), vm, subject);
+        address deployed = LibRainDeployZoltuMechanism.deployLocally(
+            d, LibRainDeployDeclaration.emptyIndex(), vm, subject, LibRainDeploy.ARBITRUM_ONE
+        );
 
-        assertEq(deployed[0].code, type(MockDeployable).runtimeCode);
+        assertEq(deployed.code, type(MockDeployable).runtimeCode);
         assertEq(chainedAt("c@0_0_1").code, type(MockDeployable).runtimeCode);
         assertEq(declaredSuites(d), declared);
     }
@@ -560,8 +569,10 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         DeploySuite memory local = copy(declared);
         local.networks = mockRelease().networks;
 
+        assertEq(this.deployLocallyOf(suites(declared), local, LibRainDeploy.POLYGON), address(0));
+
         vm.expectRevert(abi.encodeWithSelector(UnknownDependency.selector, "p", address(0)));
-        this.deployLocallyOf(suites(declared), local);
+        this.deployLocallyOf(suites(declared), local, LibRainDeploy.ARBITRUM_ONE);
     }
 
     function onNetwork(string memory network, DeployDependency[] memory dependencies)

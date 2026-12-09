@@ -84,8 +84,8 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeploySuite memory suite
     ) external returns (address) {
         return LibRainDeployZoltuMechanism.deployLocally(
-            declarationOf(released, a, b), LibRainDeployDeclaration.emptyIndex(), vm, suite
-        )[0];
+            declarationOf(released, a, b), LibRainDeployDeclaration.emptyIndex(), vm, suite, suite.networks[0]
+        );
     }
 
     function testOwnSuiteDependencyCarriesItsConstructedStorage() external {
