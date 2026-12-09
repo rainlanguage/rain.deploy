@@ -376,7 +376,7 @@ contract LibRainDeployTest is Test {
         bytes32 expectedCodeHash,
         DeployDependency[] memory dependencies
     ) external returns (address, uint256[] memory) {
-        (address deployedAddress, uint256[] memory forkIds) = LibRainDeploy.deployAndBroadcast(
+        return LibRainDeploy.deployAndBroadcast(
             vm,
             networks,
             deployerPrivateKey,
@@ -386,7 +386,6 @@ contract LibRainDeployTest is Test {
             expectedCodeHash,
             LibRainDeploy.onNetworks(dependencies, networks)
         );
-        return (deployedAddress, forkIds);
     }
 
     /// Empty networks array MUST revert with `NoNetworks`.
