@@ -26,7 +26,7 @@ contract LibRainDeployOnNetworksTest is Test {
 
     /// The expression a released lib emits for a record without `NETWORK_DEPENDENCIES`.
     function released(string[] memory networks) internal pure returns (NetworkDependency[] memory) {
-        return LibRainDeploy.onNetworks(abi.decode(frozenDependencies(), (DeployDependency[])), networks);
+        return LibRainDeploy.onNetworks(frozenDependencies(), networks);
     }
 
     /// An old record's dependencies hold on no network outside those `releasedSuites` was passed.

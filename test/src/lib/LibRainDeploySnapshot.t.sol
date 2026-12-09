@@ -38,7 +38,6 @@ import {LibReleasedSuitesAggregate} from "../../lib/LibReleasedSuitesAggregate.s
 import {LibMemoryKV, MemoryKV, MemoryKVKey, MemoryKVVal} from "rain-lib-memkv-0.2.0/src/lib/LibMemoryKV.sol";
 import {BuildHarness} from "../../concrete/BuildHarness.sol";
 import {RetiredContract} from "../../../script/Build.sol";
-import {LibForgeFmtOnNetworks} from "../../lib/LibForgeFmtOnNetworks.sol";
 
 /// The version `foundry.toml` declares is not the newest frozen release.
 /// @param tag The tag the version converts to.
@@ -1263,14 +1262,11 @@ contract LibRainDeploySnapshotTest is Test {
 
         assertEq(
             vm.readFile(RELEASED_LIB_PATH),
-            LibForgeFmtOnNetworks.wrapped(
-                vm,
-                string.concat(
-                    generatedFilePrefix(),
-                    LibRainDeploySnapshot.releasedImportBlock(vm, paths, zoltuDeclaration()),
-                    LibRainDeploySnapshot.releasedLibraryBlock(
-                        vm, EMITTED_LIBRARY, EMITTED_CONTRACT, paths, emitterTemplate(), zoltuDeclaration()
-                    )
+            string.concat(
+                generatedFilePrefix(),
+                LibRainDeploySnapshot.releasedImportBlock(vm, paths, zoltuDeclaration()),
+                LibRainDeploySnapshot.releasedLibraryBlock(
+                    vm, EMITTED_LIBRARY, EMITTED_CONTRACT, paths, emitterTemplate(), zoltuDeclaration()
                 )
             )
         );
@@ -1558,9 +1554,9 @@ contract LibRainDeploySnapshotTest is Test {
             "_BYTECODE_HASH,\n            storedRuntimeCode: AddressRegistry_",
             tag,
             "_RUNTIME_CODE,\n            artifactPath: \"src/concrete/AddressRegistry.sol:AddressRegistry\",\n",
-            "            dependencies: LibRainDeploy.onNetworks(abi.decode(AddressRegistry_",
+            "            dependencies: LibRainDeploy.onNetworks(AddressRegistry_",
             tag,
-            "_DEPENDENCIES, (DeployDependency[])), networks),\n",
+            "_DEPENDENCIES, networks),\n",
             "            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),\n",
             "            networks: networks,\n            describedByMeta: \"\"\n        });\n"
         );
@@ -1831,15 +1827,13 @@ contract LibRainDeploySnapshotTest is Test {
 
         assertTrue(
             vm.contains(
-                emitted,
-                "dependencies: LibRainDeploy.onNetworks(abi.decode(AddressRegistry_0_0_1_DEPENDENCIES, (DeployDependency[])), networks)"
+                emitted, "dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_0_1_DEPENDENCIES, networks)"
             ),
             "the first release does not read its own frozen dependency list"
         );
         assertTrue(
             vm.contains(
-                emitted,
-                "dependencies: LibRainDeploy.onNetworks(abi.decode(AddressRegistry_0_0_2_DEPENDENCIES, (DeployDependency[])), networks)"
+                emitted, "dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_0_2_DEPENDENCIES, networks)"
             ),
             "the second release does not read its own frozen dependency list"
         );
