@@ -76,22 +76,60 @@ contract LibRainDeployEncodedDependenciesTest is Test {
         assertEq(abi.encode(out), abi.encode(several()));
     }
 
-    function testDependenciesRoundTrip(address[] memory addresses, bytes[] memory codes, string[][] memory networks)
-        external
-        pure
-    {
-        uint256 length = addresses.length;
-        if (codes.length < length) length = codes.length;
-        if (networks.length < length) length = networks.length;
-        NetworkDependency[] memory deps = new NetworkDependency[](length);
-        for (uint256 i = 0; i < length; i++) {
+    function seeded(uint256 count, uint256 seed) internal pure returns (NetworkDependency[] memory) {
+        NetworkDependency[] memory deps = new NetworkDependency[](bound(count, 0, 8));
+        for (uint256 i = 0; i < deps.length; i++) {
+            bytes32 entropy = keccak256(abi.encode(seed, i));
+            string[] memory networks = new string[](uint256(entropy) % 4);
+            for (uint256 j = 0; j < networks.length; j++) {
+                networks[j] = vm.toString(keccak256(abi.encode(entropy, j)));
+            }
+            bytes memory code = new bytes(uint256(entropy >> 8) % 65);
+            for (uint256 j = 0; j < code.length; j++) {
+                code[j] = entropy[j % 32];
+            }
             deps[i] = NetworkDependency({
-                networks: networks[i],
-                dependency: DeployDependency({deployedAddress: addresses[i], runtimeCode: codes[i]})
+                networks: networks,
+                dependency: DeployDependency({deployedAddress: address(uint160(uint256(entropy))), runtimeCode: code})
             });
         }
+        return deps;
+    }
+
+    function testDependenciesRoundTrip(uint256 count, uint256 seed) external pure {
+        NetworkDependency[] memory deps = seeded(count, seed);
         bytes memory encoded = LibRainDeploy.encodedDependencies(deps);
         assertEq(encoded, parallel(deps));
         assertEq(abi.encode(LibRainDeploy.decodedDependencies(encoded)), abi.encode(deps));
+    }
+
+    function externalDecodedDependencies(bytes memory encoded) external pure returns (NetworkDependency[] memory) {
+        return LibRainDeploy.decodedDependencies(encoded);
+    }
+
+    function testDecodedDependenciesRevertsWithMoreNetworksThanDependencies() external {
+        vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DependenciesLengthMismatch.selector, 2, 1));
+        this.externalDecodedDependencies(abi.encode(new string[][](2), new DeployDependency[](1)));
+    }
+
+    function testDecodedDependenciesRevertsWithFewerNetworksThanDependencies() external {
+        vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DependenciesLengthMismatch.selector, 1, 3));
+        this.externalDecodedDependencies(abi.encode(new string[][](1), new DeployDependency[](3)));
+    }
+
+    function testDecodedDependenciesRevertsOnAnyLengthMismatch(uint256 networksLength, uint256 dependenciesLength)
+        external
+    {
+        networksLength = bound(networksLength, 0, 8);
+        dependenciesLength = bound(dependenciesLength, 0, 8);
+        vm.assume(networksLength != dependenciesLength);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibRainDeploy.DependenciesLengthMismatch.selector, networksLength, dependenciesLength
+            )
+        );
+        this.externalDecodedDependencies(
+            abi.encode(new string[][](networksLength), new DeployDependency[](dependenciesLength))
+        );
     }
 }

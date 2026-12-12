@@ -159,6 +159,35 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         assertEq(canonical(record, new string[](0)), record);
     }
 
+    function testACanonicalValueUnderOtherNatSpecKeepsItsValueAndGetsTheCanonicalNatSpec() external pure {
+        string memory declaration = declared("DEPENDENCIES", parallel(mergedPerNetwork()));
+        string memory reworded = vm.replace(DEPENDENCIES_COMMENT, "MUST already", "must already");
+        string[3] memory natSpecs = [OLD_COMMENT, string.concat(reworded, "\n"), ""];
+        for (uint256 i = 0; i < natSpecs.length; i++) {
+            string memory out = canonical(string.concat(HEAD, natSpecs[i], declaration, TAIL), names("flare"));
+            assertEq(out, canonicalRecord(mergedPerNetwork()));
+            assertEq(abi.encode(recordedDependencies(out)), abi.encode(mergedPerNetwork()));
+        }
+    }
+
+    function testAnEmptyCanonicalValueUnderOldNatSpecStaysEmptyAndCanonical() external pure {
+        string memory record =
+            string.concat(HEAD, OLD_COMMENT, declared("DEPENDENCIES", parallel(new NetworkDependency[](0))), TAIL);
+        assertEq(canonical(record, names("arbitrum")), canonicalRecord(new NetworkDependency[](0)));
+    }
+
+    function testAnOldValueUnderTheCanonicalNatSpecIsStillConverted() external pure {
+        string[] memory networks = names("arbitrum", "polygon");
+        NetworkDependency[] memory expected = new NetworkDependency[](2);
+        expected[0] = NetworkDependency({networks: networks, dependency: dependency(A, hex"01")});
+        expected[1] = NetworkDependency({networks: networks, dependency: dependency(B, hex"02")});
+        string memory record =
+            string.concat(HEAD, DEPENDENCIES_COMMENT, "\n", declared("DEPENDENCIES", abi.encode(twoOld())), TAIL);
+        string memory out = canonical(record, networks);
+        assertEq(out, canonicalRecord(expected));
+        assertEq(abi.encode(recordedDependencies(out)), abi.encode(expected));
+    }
+
     function testAnEmptyPerNetworkRecordIsUnchangedInValue() external pure {
         string memory record = string.concat(
             HEAD,
