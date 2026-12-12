@@ -3,13 +3,15 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDependency, LibRainDeploy, NetworkDependency} from "../../../src/lib/LibRainDeploy.sol";
+import {DeployDependency, NetworkDependency} from "../../../src/lib/LibRainDeploy.sol";
 import {
-    DEPENDENCIES_COMMENT,
-    FrozenSnapshotUnreadable,
-    LibRainDeploySnapshot,
-    RecordedNetworkDependency
+    DEPENDENCIES_COMMENT, FrozenSnapshotUnreadable, LibRainDeploySnapshot
 } from "../../../src/lib/LibRainDeploySnapshot.sol";
+
+struct CanonicalDependency {
+    string[] networks;
+    DeployDependency dependency;
+}
 
 contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
     string constant PATH = "Record.sol";
@@ -26,7 +28,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         "/// because Solidity has no file-scope constant of dynamic array type.\n";
     string constant PER_NETWORK_COMMENT = "/// @dev What MUST already be on each network before this release can be\n"
         "/// broadcast there: a network, an address, and the runtime code that belongs at it.\n"
-        "/// `abi.encode`d as a `NetworkDependency[]` because Solidity has no\n"
+        "/// `abi.encode`d as a `CanonicalDependency[]` because Solidity has no\n"
         "/// file-scope constant of dynamic array type.\n";
 
     address constant A = address(0xA);
@@ -40,7 +42,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         return string.concat("bytes constant ", name, " =\n    hex\"", digits(encoded), "\";\n");
     }
 
-    function parallel(NetworkDependency[] memory dependencies) internal pure returns (bytes memory) {
+    function parallel(CanonicalDependency[] memory dependencies) internal pure returns (bytes memory) {
         string[][] memory networks = new string[][](dependencies.length);
         DeployDependency[] memory deps = new DeployDependency[](dependencies.length);
         for (uint256 i = 0; i < dependencies.length; i++) {
@@ -50,11 +52,11 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         return abi.encode(networks, deps);
     }
 
-    function canonicalBlock(NetworkDependency[] memory dependencies) internal pure returns (string memory) {
+    function canonicalBlock(CanonicalDependency[] memory dependencies) internal pure returns (string memory) {
         return string.concat(DEPENDENCIES_COMMENT, "\n", declared("DEPENDENCIES", parallel(dependencies)));
     }
 
-    function canonicalRecord(NetworkDependency[] memory dependencies) internal pure returns (string memory) {
+    function canonicalRecord(CanonicalDependency[] memory dependencies) internal pure returns (string memory) {
         return string.concat(HEAD, canonicalBlock(dependencies), TAIL);
     }
 
@@ -62,11 +64,18 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         return LibRainDeploySnapshot.canonicalDependencies(vm, PATH, record, networks);
     }
 
-    function recordedDependencies(string memory record) internal pure returns (NetworkDependency[] memory) {
+    function recordedDependencies(string memory record) internal pure returns (CanonicalDependency[] memory) {
         string[] memory afterName = vm.split(record, "bytes constant DEPENDENCIES =");
         assertEq(afterName.length, 2);
         string[] memory afterOpen = vm.split(afterName[1], "hex\"");
-        return LibRainDeploy.decodedDependencies(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])));
+        (string[][] memory networks, DeployDependency[] memory deps) = abi.decode(
+            vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])), (string[][], DeployDependency[])
+        );
+        CanonicalDependency[] memory out = new CanonicalDependency[](deps.length);
+        for (uint256 i = 0; i < deps.length; i++) {
+            out[i] = CanonicalDependency(networks[i], deps[i]);
+        }
+        return out;
     }
 
     function names(string memory a) internal pure returns (string[] memory) {
@@ -93,13 +102,13 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
     function onNetwork(string memory network, address deployedAddress, bytes memory runtimeCode)
         internal
         pure
-        returns (RecordedNetworkDependency memory)
+        returns (NetworkDependency memory)
     {
-        return RecordedNetworkDependency({network: network, dependency: dependency(deployedAddress, runtimeCode)});
+        return NetworkDependency({network: network, dependency: dependency(deployedAddress, runtimeCode)});
     }
 
     function perNetworkRecord() internal pure returns (string memory) {
-        RecordedNetworkDependency[] memory recorded = new RecordedNetworkDependency[](6);
+        NetworkDependency[] memory recorded = new NetworkDependency[](6);
         recorded[0] = onNetwork("arbitrum", A, hex"01");
         recorded[1] = onNetwork("arbitrum", B, hex"02");
         recorded[2] = onNetwork("polygon", A, hex"01");
@@ -109,12 +118,12 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         return string.concat(HEAD, PER_NETWORK_COMMENT, declared("NETWORK_DEPENDENCIES", abi.encode(recorded)), TAIL);
     }
 
-    function mergedPerNetwork() internal pure returns (NetworkDependency[] memory) {
-        NetworkDependency[] memory expected = new NetworkDependency[](4);
-        expected[0] = NetworkDependency({networks: names("arbitrum", "polygon"), dependency: dependency(A, hex"01")});
-        expected[1] = NetworkDependency({networks: names("arbitrum", "base"), dependency: dependency(B, hex"02")});
-        expected[2] = NetworkDependency({networks: names("polygon"), dependency: dependency(A, hex"03")});
-        expected[3] = NetworkDependency({networks: names("base"), dependency: dependency(A, hex"02")});
+    function mergedPerNetwork() internal pure returns (CanonicalDependency[] memory) {
+        CanonicalDependency[] memory expected = new CanonicalDependency[](4);
+        expected[0] = CanonicalDependency({networks: names("arbitrum", "polygon"), dependency: dependency(A, hex"01")});
+        expected[1] = CanonicalDependency({networks: names("arbitrum", "base"), dependency: dependency(B, hex"02")});
+        expected[2] = CanonicalDependency({networks: names("polygon"), dependency: dependency(A, hex"03")});
+        expected[3] = CanonicalDependency({networks: names("base"), dependency: dependency(A, hex"02")});
         return expected;
     }
 
@@ -138,9 +147,9 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
 
     function testAnOldRecordsDependenciesLandOnTheGivenNetworks() external pure {
         string[] memory networks = names("arbitrum", "polygon");
-        NetworkDependency[] memory expected = new NetworkDependency[](2);
-        expected[0] = NetworkDependency({networks: networks, dependency: dependency(A, hex"01")});
-        expected[1] = NetworkDependency({networks: networks, dependency: dependency(B, hex"02")});
+        CanonicalDependency[] memory expected = new CanonicalDependency[](2);
+        expected[0] = CanonicalDependency({networks: networks, dependency: dependency(A, hex"01")});
+        expected[1] = CanonicalDependency({networks: networks, dependency: dependency(B, hex"02")});
         string memory out = canonical(oldRecord(twoOld()), networks);
         assertEq(out, canonicalRecord(expected));
         assertEq(abi.encode(recordedDependencies(out)), abi.encode(expected));
@@ -149,7 +158,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
     function testAnEmptyOldRecordIsUnchangedInValue() external pure {
         string memory record = oldRecord(new DeployDependency[](0));
         string memory out = canonical(record, names("arbitrum", "polygon"));
-        assertEq(out, canonicalRecord(new NetworkDependency[](0)));
+        assertEq(out, canonicalRecord(new CanonicalDependency[](0)));
         assertEq(recordedDependencies(out).length, 0);
     }
 
@@ -172,15 +181,15 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
 
     function testAnEmptyCanonicalValueUnderOldNatSpecStaysEmptyAndCanonical() external pure {
         string memory record =
-            string.concat(HEAD, OLD_COMMENT, declared("DEPENDENCIES", parallel(new NetworkDependency[](0))), TAIL);
-        assertEq(canonical(record, names("arbitrum")), canonicalRecord(new NetworkDependency[](0)));
+            string.concat(HEAD, OLD_COMMENT, declared("DEPENDENCIES", parallel(new CanonicalDependency[](0))), TAIL);
+        assertEq(canonical(record, names("arbitrum")), canonicalRecord(new CanonicalDependency[](0)));
     }
 
     function testAnOldValueUnderTheCanonicalNatSpecIsStillConverted() external pure {
         string[] memory networks = names("arbitrum", "polygon");
-        NetworkDependency[] memory expected = new NetworkDependency[](2);
-        expected[0] = NetworkDependency({networks: networks, dependency: dependency(A, hex"01")});
-        expected[1] = NetworkDependency({networks: networks, dependency: dependency(B, hex"02")});
+        CanonicalDependency[] memory expected = new CanonicalDependency[](2);
+        expected[0] = CanonicalDependency({networks: networks, dependency: dependency(A, hex"01")});
+        expected[1] = CanonicalDependency({networks: networks, dependency: dependency(B, hex"02")});
         string memory record =
             string.concat(HEAD, DEPENDENCIES_COMMENT, "\n", declared("DEPENDENCIES", abi.encode(twoOld())), TAIL);
         string memory out = canonical(record, networks);
@@ -192,10 +201,10 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         string memory record = string.concat(
             HEAD,
             PER_NETWORK_COMMENT,
-            declared("NETWORK_DEPENDENCIES", abi.encode(new RecordedNetworkDependency[](0))),
+            declared("NETWORK_DEPENDENCIES", abi.encode(new NetworkDependency[](0))),
             TAIL
         );
-        assertEq(canonical(record, names("arbitrum")), canonicalRecord(new NetworkDependency[](0)));
+        assertEq(canonical(record, names("arbitrum")), canonicalRecord(new CanonicalDependency[](0)));
     }
 
     function testEveryByteOutsideTheDependencyDeclarationIsKept(
@@ -214,9 +223,9 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
             : string.concat("\n/// @dev The meta.\nbytes constant DESCRIBED_BY_META = hex\"", digits(meta), "\";\n");
         string memory record = string.concat(head, OLD_COMMENT, declared("DEPENDENCIES", abi.encode(twoOld())), tail);
         string[] memory networks = names("base");
-        NetworkDependency[] memory expected = new NetworkDependency[](2);
-        expected[0] = NetworkDependency({networks: networks, dependency: dependency(A, hex"01")});
-        expected[1] = NetworkDependency({networks: networks, dependency: dependency(B, hex"02")});
+        CanonicalDependency[] memory expected = new CanonicalDependency[](2);
+        expected[0] = CanonicalDependency({networks: networks, dependency: dependency(A, hex"01")});
+        expected[1] = CanonicalDependency({networks: networks, dependency: dependency(B, hex"02")});
         assertEq(canonical(record, networks), string.concat(head, canonicalBlock(expected), tail));
     }
 
@@ -227,9 +236,9 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
             mstore(unterminated, sub(mload(unterminated), 1))
         }
         string memory out = canonical(string.concat(HEAD, OLD_COMMENT, string(unterminated)), names("base"));
-        NetworkDependency[] memory expected = new NetworkDependency[](2);
-        expected[0] = NetworkDependency({networks: names("base"), dependency: dependency(A, hex"01")});
-        expected[1] = NetworkDependency({networks: names("base"), dependency: dependency(B, hex"02")});
+        CanonicalDependency[] memory expected = new CanonicalDependency[](2);
+        expected[0] = CanonicalDependency({networks: names("base"), dependency: dependency(A, hex"01")});
+        expected[1] = CanonicalDependency({networks: names("base"), dependency: dependency(B, hex"02")});
         assertEq(out, string.concat(HEAD, canonicalBlock(expected)));
     }
 
@@ -242,7 +251,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
             "\";\n",
             TAIL
         );
-        assertEq(canonical(record, names("base")), canonicalRecord(new NetworkDependency[](0)));
+        assertEq(canonical(record, names("base")), canonicalRecord(new CanonicalDependency[](0)));
     }
 
     function testARecordWithoutADependencyDeclarationIsUnchanged() external pure {
@@ -363,9 +372,9 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(REWRITE_ROOT, true);
 
-        NetworkDependency[] memory expectedOld = new NetworkDependency[](2);
-        expectedOld[0] = NetworkDependency({networks: networks, dependency: dependency(A, hex"01")});
-        expectedOld[1] = NetworkDependency({networks: networks, dependency: dependency(B, hex"02")});
+        CanonicalDependency[] memory expectedOld = new CanonicalDependency[](2);
+        expectedOld[0] = CanonicalDependency({networks: networks, dependency: dependency(A, hex"01")});
+        expectedOld[1] = CanonicalDependency({networks: networks, dependency: dependency(B, hex"02")});
         assertEq(perNetworkOut, canonicalRecord(mergedPerNetwork()));
         assertEq(oldOut, canonicalRecord(expectedOld));
         assertEq(candidateOut, perNetworkRecord());
