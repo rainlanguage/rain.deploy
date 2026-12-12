@@ -46,7 +46,6 @@ contract LibRainDeployRequiredOnTest is Test {
 
     /// Required exactly when some listed network equals the given one.
     function testRequiredOnIsMembership(string[] memory networks, string memory network) external pure {
-        vm.assume(networks.length < 16);
         bool member = false;
         for (uint256 i = 0; i < networks.length; i++) {
             if (keccak256(bytes(networks[i])) == keccak256(bytes(network))) {
@@ -58,7 +57,7 @@ contract LibRainDeployRequiredOnTest is Test {
 
     /// A network drawn from the list is always required.
     function testRequiredOnAnyMember(string[] memory networks, uint256 index) external pure {
-        vm.assume(networks.length > 0 && networks.length < 16);
+        vm.assume(networks.length > 0);
         index = bound(index, 0, networks.length - 1);
         assertTrue(LibRainDeploy.requiredOn(on(networks), networks[index]));
     }

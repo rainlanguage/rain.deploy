@@ -59,7 +59,6 @@ contract LibRainDeployOnNetworksTest is Test {
         external
         pure
     {
-        vm.assume(dependencies.length < 16 && networks.length < 16);
         NetworkDependency[] memory out = LibRainDeploy.onNetworks(dependencies, networks);
         assertEq(out.length, dependencies.length);
         for (uint256 i = 0; i < dependencies.length; i++) {
