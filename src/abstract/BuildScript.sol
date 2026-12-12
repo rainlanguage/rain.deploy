@@ -26,7 +26,8 @@ struct GeneratedContract {
     string suite;
     /// `<path>:<Name>`, the artifact the build compiles.
     string artifactPath;
-    /// What its code reaches, on each network, each address with the runtime code that MUST be at it.
+    /// What its code reaches: each address once, the runtime code that MUST be at it, and the networks it is
+    /// required on.
     NetworkDependency[] dependencies;
     /// What its mechanism needs.
     bytes mechanismData;
