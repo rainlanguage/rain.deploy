@@ -119,6 +119,11 @@ struct RecordFacts {
     bool describedByMeta;
 }
 
+string constant DEPENDENCIES_COMMENT = "/// @dev What MUST already be on each network before this release can be\n"
+    "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
+    "/// networks it is required on. `abi.encode`d as a `NetworkDependency[]`\n"
+    "/// because Solidity has no file-scope constant of dynamic array type.";
+
 /// @title LibRainDeploySnapshot
 /// @notice Which release is being built, where its record lives, and how it is
 /// frozen. Release machinery, not code generation.
@@ -155,11 +160,6 @@ struct RecordFacts {
 /// `fs_permissions = [{ access = "read", path = "./foundry.toml" }, ...]`
 /// alongside read-write access to `./src`.
 /// The NatSpec `snapshotConstants` writes above a record's `DEPENDENCIES`.
-string constant DEPENDENCIES_COMMENT = "/// @dev What MUST already be on each network before this release can be\n"
-    "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
-    "/// networks it is required on. `abi.encode`d as a `NetworkDependency[]`\n"
-    "/// because Solidity has no file-scope constant of dynamic array type.";
-
 library LibRainDeploySnapshot {
     /// The rolling snapshot's directory name. A sibling of the frozen tag
     /// directories rather than a file beside them, so `src/generated/` reads as
