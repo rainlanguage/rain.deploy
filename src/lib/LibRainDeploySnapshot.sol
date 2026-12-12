@@ -2681,8 +2681,8 @@ library LibRainDeploySnapshot {
         }
     }
 
-    /// `record` with its dependency declaration and the NatSpec above it rewritten in canonical form. Unchanged if already
-    /// canonical.
+    /// `record` with its dependency declaration and the NatSpec above it rewritten in canonical form. A canonical value
+    /// is kept as is.
     /// @param vm The Vm instance for string operations.
     /// @param path The record file, named in a failure.
     /// @param record The record file's contents.
@@ -2693,9 +2693,6 @@ library LibRainDeploySnapshot {
         pure
         returns (string memory)
     {
-        if (vm.contains(record, string.concat(DEPENDENCIES_COMMENT, "\nbytes constant DEPENDENCIES ="))) {
-            return record;
-        }
         bool perNetwork = false;
         uint256 declaration = vm.indexOf(record, "\nbytes constant DEPENDENCIES =");
         if (declaration == type(uint256).max) {
@@ -2709,14 +2706,17 @@ library LibRainDeploySnapshot {
         bytes memory data = bytes(record);
         uint256 end = declarationEnd(path, data, declaration);
         bytes memory encoded = declaredHex(vm, path, data, declaration, end);
-        NetworkDependency[] memory dependencies = perNetwork
-            ? mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])))
-            : LibRainDeploy.onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
-        bytes memory block_ = bytes(
-            LibCodeGen.bytesConstantString(
-                vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", LibRainDeploy.encodedDependencies(dependencies)
-            )
-        );
+        // Canonical `abi.encode(string[][], DeployDependency[])` heads with 0x40; pre-0.1.57 `DeployDependency[]` with 0x20.
+        if (perNetwork) {
+            encoded = LibRainDeploy.encodedDependencies(
+                mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])))
+            );
+        } else if (abi.decode(encoded, (uint256)) != 0x40) {
+            encoded = LibRainDeploy.encodedDependencies(
+                LibRainDeploy.onNetworks(abi.decode(encoded, (DeployDependency[])), networks)
+            );
+        }
+        bytes memory block_ = bytes(LibCodeGen.bytesConstantString(vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", encoded));
         return spliced(data, natSpecStart(data, declaration), end, block_);
     }
 

@@ -146,6 +146,11 @@ library LibRainDeploy {
     /// @param forkIdsLength How many fork ids were given.
     error ForkIdsLengthMismatch(uint256 networksLength, uint256 forkIdsLength);
 
+    /// Thrown when a `DEPENDENCIES` encoding's networks and dependencies do not pair up.
+    /// @param networksLength How many network lists were encoded.
+    /// @param dependenciesLength How many dependencies were encoded.
+    error DependenciesLengthMismatch(uint256 networksLength, uint256 dependenciesLength);
+
     /// Thrown when the per-network step data, expected addresses or derived addresses handed to
     /// `deployStepToNetworks` do not pair up with its networks.
     /// @param networksLength How many networks were given.
@@ -927,6 +932,9 @@ library LibRainDeploy {
     function decodedDependencies(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
         (string[][] memory networks, DeployDependency[] memory dependencies) =
             abi.decode(encoded, (string[][], DeployDependency[]));
+        if (networks.length != dependencies.length) {
+            revert DependenciesLengthMismatch(networks.length, dependencies.length);
+        }
         NetworkDependency[] memory out = new NetworkDependency[](dependencies.length);
         for (uint256 i = 0; i < dependencies.length; i++) {
             out[i] = NetworkDependency(networks[i], dependencies[i]);
