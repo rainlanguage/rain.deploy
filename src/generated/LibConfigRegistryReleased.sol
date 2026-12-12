@@ -704,7 +704,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_57_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_57_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_57_NETWORK_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.fromPerNetwork(ConfigRegistry_0_1_57_NETWORK_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
