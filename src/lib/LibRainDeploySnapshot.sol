@@ -2712,10 +2712,11 @@ library LibRainDeploySnapshot {
         NetworkDependency[] memory dependencies = perNetwork
             ? mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])))
             : LibRainDeploy.onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
-        bytes memory block_ =
-            bytes(LibCodeGen.bytesConstantString(
+        bytes memory block_ = bytes(
+            LibCodeGen.bytesConstantString(
                 vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", LibRainDeploy.encodedDependencies(dependencies)
-            ));
+            )
+        );
         return spliced(data, natSpecStart(data, declaration), end, block_);
     }
 
