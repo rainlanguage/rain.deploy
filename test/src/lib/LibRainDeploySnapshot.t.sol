@@ -1557,9 +1557,9 @@ contract LibRainDeploySnapshotTest is Test {
             "_BYTECODE_HASH,\n            storedRuntimeCode: AddressRegistry_",
             tag,
             "_RUNTIME_CODE,\n            artifactPath: \"src/concrete/AddressRegistry.sol:AddressRegistry\",\n",
-            "            dependencies: abi.decode(AddressRegistry_",
+            "            dependencies: LibRainDeploy.decodedDependencies(AddressRegistry_",
             tag,
-            "_DEPENDENCIES, (NetworkDependency[])),\n",
+            "_DEPENDENCIES),\n",
             "            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),\n",
             "            networks: networks,\n            describedByMeta: \"\"\n        });\n"
         );
@@ -1829,11 +1829,11 @@ contract LibRainDeploySnapshotTest is Test {
         );
 
         assertTrue(
-            vm.contains(emitted, "dependencies: abi.decode(AddressRegistry_0_0_1_DEPENDENCIES, (NetworkDependency[]))"),
+            vm.contains(emitted, "dependencies: LibRainDeploy.decodedDependencies(AddressRegistry_0_0_1_DEPENDENCIES)"),
             "the first release does not read its own frozen dependency list"
         );
         assertTrue(
-            vm.contains(emitted, "dependencies: abi.decode(AddressRegistry_0_0_2_DEPENDENCIES, (NetworkDependency[]))"),
+            vm.contains(emitted, "dependencies: LibRainDeploy.decodedDependencies(AddressRegistry_0_0_2_DEPENDENCIES)"),
             "the second release does not read its own frozen dependency list"
         );
 
@@ -1919,7 +1919,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// Read back out of the FILE rather than returned by the writer, because
     /// the file is the whole point: what a release required has to survive as
     /// bytes on disk that a repo whose source has since changed can still read.
-    /// `abi.decode` here is the same expression `releasedLibraryBlock` emits
+    /// `decodedDependencies` here is the same call `releasedLibraryBlock` emits
     /// into the released lib, so what that expression evaluates to is what this
     /// asserts about.
     /// @param source The snapshot source.
@@ -1927,11 +1927,11 @@ contract LibRainDeploySnapshotTest is Test {
     function frozenDependencies(string memory source) internal pure returns (NetworkDependency[] memory) {
         string[] memory afterName = vm.split(source, "bytes constant DEPENDENCIES =");
         string[] memory afterOpen = vm.split(afterName[1], "hex\"");
-        return abi.decode(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])), (NetworkDependency[]));
+        return LibRainDeploy.decodedDependencies(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])));
     }
 
     /// A snapshot MUST record the dependency list it is handed, exactly, and
-    /// `abi.decode` MUST give that list back. This is the half of the freeze
+    /// `decodedDependencies` MUST give that list back. This is the half of the freeze
     /// that lives on disk: the released lib only ever names the constant, so a
     /// list the constant does not hold is a list no release can read.
     ///
@@ -2156,7 +2156,8 @@ contract LibRainDeploySnapshotTest is Test {
                 constants,
                 "/// @dev What MUST already be on each network before this release can be\n"
                 "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
-                "/// networks it is required on. `abi.encode`d as a `NetworkDependency[]`\n"
+                "/// networks it is required on. `abi.encode`d as parallel `string[][]` networks\n"
+                "/// and `DeployDependency[]` dependencies of the same length,\n"
                 "/// because Solidity has no file-scope constant of dynamic array type.\n"
                 "bytes constant DEPENDENCIES ="
             ),

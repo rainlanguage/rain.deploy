@@ -188,7 +188,7 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
             "            storedBytecodeHash: Record_0_1_0_BYTECODE_HASH,\n"
             "            storedRuntimeCode: Record_0_1_0_RUNTIME_CODE,\n"
             "            artifactPath: \"test/concrete/MockDeployable.sol:MockDeployable\",\n"
-            "            dependencies: abi.decode(Record_0_1_0_DEPENDENCIES, (NetworkDependency[])),\n"
+            "            dependencies: LibRainDeploy.decodedDependencies(Record_0_1_0_DEPENDENCIES),\n"
             "            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),\n"
             "            networks: networks,\n" "            describedByMeta: Record_0_1_0_DESCRIBED_BY_META\n"
             "        });\n"

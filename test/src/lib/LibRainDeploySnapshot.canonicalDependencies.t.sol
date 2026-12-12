@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDependency, NetworkDependency} from "../../../src/lib/LibRainDeploy.sol";
+import {DeployDependency, LibRainDeploy, NetworkDependency} from "../../../src/lib/LibRainDeploy.sol";
 import {
     DEPENDENCIES_COMMENT,
     FrozenSnapshotUnreadable,
@@ -40,8 +40,18 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         return string.concat("bytes constant ", name, " =\n    hex\"", digits(encoded), "\";\n");
     }
 
+    function parallel(NetworkDependency[] memory dependencies) internal pure returns (bytes memory) {
+        string[][] memory networks = new string[][](dependencies.length);
+        DeployDependency[] memory deps = new DeployDependency[](dependencies.length);
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            networks[i] = dependencies[i].networks;
+            deps[i] = dependencies[i].dependency;
+        }
+        return abi.encode(networks, deps);
+    }
+
     function canonicalBlock(NetworkDependency[] memory dependencies) internal pure returns (string memory) {
-        return string.concat(DEPENDENCIES_COMMENT, "\n", declared("DEPENDENCIES", abi.encode(dependencies)));
+        return string.concat(DEPENDENCIES_COMMENT, "\n", declared("DEPENDENCIES", parallel(dependencies)));
     }
 
     function canonicalRecord(NetworkDependency[] memory dependencies) internal pure returns (string memory) {
@@ -56,7 +66,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         string[] memory afterName = vm.split(record, "bytes constant DEPENDENCIES =");
         assertEq(afterName.length, 2);
         string[] memory afterOpen = vm.split(afterName[1], "hex\"");
-        return abi.decode(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])), (NetworkDependency[]));
+        return LibRainDeploy.decodedDependencies(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])));
     }
 
     function names(string memory a) internal pure returns (string[] memory) {
@@ -141,10 +151,12 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         string memory out = canonical(record, names("arbitrum", "polygon"));
         assertEq(out, canonicalRecord(new NetworkDependency[](0)));
         assertEq(recordedDependencies(out).length, 0);
-        assertEq(
-            vm.split(vm.split(out, "bytes constant DEPENDENCIES =")[1], "\";")[0],
-            vm.split(vm.split(record, "bytes constant DEPENDENCIES =")[1], "\";")[0]
-        );
+    }
+
+    function testCanonicalDependenciesLeavesACanonicalRecordByteIdentical() external pure {
+        string memory record = canonicalRecord(mergedPerNetwork());
+        assertEq(canonical(record, names("flare")), record);
+        assertEq(canonical(record, new string[](0)), record);
     }
 
     function testAnEmptyPerNetworkRecordIsUnchangedInValue() external pure {
