@@ -99,15 +99,6 @@ error FrozenSnapshotDescribedByMetaAmbiguous(string path);
 /// @param path The record file.
 error FrozenSnapshotMechanismDataMissing(string path);
 
-/// What a released-suites lib needs from one frozen record, read once per lib write.
-/// @param mechanismId Its `recordedMechanismId`.
-/// @param mechanismData Whether it declares `MECHANISM_DATA`.
-/// @param perNetwork Whether it declares its addresses per network.
-/// @param describedByMeta Whether it declares `DESCRIBED_BY_META`.
-/// Thrown when a frozen record declares a non-empty pre-0.1.57 `DEPENDENCIES`, which names no networks.
-/// @param path The record file.
-error FrozenSnapshotDependenciesWithoutNetworks(string path);
-
 /// A 0.1.57 record entry: one dependency on one network.
 /// @param network The network.
 /// @param dependency The dependency.
@@ -116,6 +107,11 @@ struct RecordedNetworkDependency {
     DeployDependency dependency;
 }
 
+/// What a released-suites lib needs from one frozen record, read once per lib write.
+/// @param mechanismId Its `recordedMechanismId`.
+/// @param mechanismData Whether it declares `MECHANISM_DATA`.
+/// @param perNetwork Whether it declares its addresses per network.
+/// @param describedByMeta Whether it declares `DESCRIBED_BY_META`.
 struct RecordFacts {
     bytes32 mechanismId;
     bool mechanismData;
@@ -2671,10 +2667,11 @@ library LibRainDeploySnapshot {
     /// now: `DEPENDENCIES`, `abi.encode`d as a `NetworkDependency[]`. Every other byte of the record is kept.
     /// @param vm The Vm instance for file and string operations.
     /// @param root The record root.
-    function canonicaliseFrozenDependencies(Vm vm, string memory root) internal {
+    /// @param networks The networks the released suites are on, which a pre-0.1.57 record's dependencies apply on.
+    function canonicaliseFrozenDependencies(Vm vm, string memory root, string[] memory networks) internal {
         string[] memory paths = frozenSnapshotPaths(vm, root);
         for (uint256 i = 0; i < paths.length; i++) {
-            string memory canonical = canonicalDependencies(vm, paths[i], vm.readFile(paths[i]));
+            string memory canonical = canonicalDependencies(vm, paths[i], vm.readFile(paths[i]), networks);
             //forge-lint: disable-next-line(unsafe-cheatcode)
             vm.writeFile(paths[i], canonical);
         }
@@ -2684,8 +2681,9 @@ library LibRainDeploySnapshot {
     /// @param vm The Vm instance for string operations.
     /// @param path The record file, named in a failure.
     /// @param record The record file's contents.
+    /// @param networks The networks a pre-0.1.57 record's dependencies apply on.
     /// @return The canonical record.
-    function canonicalDependencies(Vm vm, string memory path, string memory record)
+    function canonicalDependencies(Vm vm, string memory path, string memory record, string[] memory networks)
         internal
         view
         returns (string memory)
@@ -2728,7 +2726,7 @@ library LibRainDeploySnapshot {
 
         NetworkDependency[] memory dependencies = perNetwork
             ? mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])))
-            : legacyDependencies(path, abi.decode(encoded, (DeployDependency[])));
+            : LibRainDeploy.onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
 
         string memory block_ = LibCodeGen.bytesConstantString(
             vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", abi.encode(dependencies)
@@ -2786,21 +2784,5 @@ library LibRainDeploySnapshot {
             dependencies[i] = merged[i];
         }
         return dependencies;
-    }
-
-    /// A pre-0.1.57 `DeployDependency[]` record value in canonical form. Such a record names no networks, so only
-    /// an empty list has a canonical form that adds nothing to the record.
-    /// @param path The record file, named in a failure.
-    /// @param recorded The recorded dependencies.
-    /// @return The canonical dependencies.
-    function legacyDependencies(string memory path, DeployDependency[] memory recorded)
-        internal
-        pure
-        returns (NetworkDependency[] memory)
-    {
-        if (recorded.length > 0) {
-            revert FrozenSnapshotDependenciesWithoutNetworks(path);
-        }
-        return new NetworkDependency[](0);
     }
 }

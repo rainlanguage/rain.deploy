@@ -467,7 +467,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         declareGeneratedPaths(d, generated);
         regenerateConfig(d);
         regenerateSnapshots();
-        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, recordRoot());
+        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, recordRoot(), d.networks);
         regenerateLibs(d, generated);
     }
 
