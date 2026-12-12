@@ -1830,7 +1830,7 @@ library LibRainDeploySnapshot {
             "_BYTECODE_HASH,\n    CREATION_CODE as ",
             prefix,
             "_CREATION_CODE,\n    ",
-            releasedRuntimeCodeAndDependenciesImport(prefix, facts.networkDependencies),
+            releasedRuntimeCodeAndDependenciesImport(prefix, facts.dependencyShape),
             !facts.mechanismData ? string("") : string.concat(",\n    MECHANISM_DATA as ", prefix, "_MECHANISM_DATA"),
             facts.describedByMeta
                 ? string.concat(",\n    DESCRIBED_BY_META as ", prefix, "_DESCRIBED_BY_META")
