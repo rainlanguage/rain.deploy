@@ -1557,9 +1557,9 @@ contract LibRainDeploySnapshotTest is Test {
             "_BYTECODE_HASH,\n            storedRuntimeCode: AddressRegistry_",
             tag,
             "_RUNTIME_CODE,\n            artifactPath: \"src/concrete/AddressRegistry.sol:AddressRegistry\",\n",
-            "            dependencies: LibRainDeploy.onNetworks(AddressRegistry_",
+            "            dependencies: abi.decode(AddressRegistry_",
             tag,
-            "_DEPENDENCIES, networks),\n",
+            "_DEPENDENCIES, (NetworkDependency[])),\n",
             "            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),\n",
             "            networks: networks,\n            describedByMeta: \"\"\n        });\n"
         );
@@ -1829,15 +1829,11 @@ contract LibRainDeploySnapshotTest is Test {
         );
 
         assertTrue(
-            vm.contains(
-                emitted, "dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_0_1_DEPENDENCIES, networks)"
-            ),
+            vm.contains(emitted, "dependencies: abi.decode(AddressRegistry_0_0_1_DEPENDENCIES, (NetworkDependency[]))"),
             "the first release does not read its own frozen dependency list"
         );
         assertTrue(
-            vm.contains(
-                emitted, "dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_0_2_DEPENDENCIES, networks)"
-            ),
+            vm.contains(emitted, "dependencies: abi.decode(AddressRegistry_0_0_2_DEPENDENCIES, (NetworkDependency[]))"),
             "the second release does not read its own frozen dependency list"
         );
 
