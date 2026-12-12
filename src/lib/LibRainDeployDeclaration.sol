@@ -457,7 +457,7 @@ library LibRainDeployDeclaration {
         string memory declarer
     ) private pure returns (uint256) {
         for (uint256 i = 0; i < deps.length; i++) {
-            if (keccak256(bytes(deps[i].network)) != keccak256(bytes(network))) {
+            if (!LibRainDeploy.requiredOn(deps[i], network)) {
                 continue;
             }
             uint256 j = 0;

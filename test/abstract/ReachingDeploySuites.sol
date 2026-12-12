@@ -30,7 +30,9 @@ enum DeclarationDefect {
     OverDeclaredDependency,
     UnknownDependency,
     SiblingRuntimeCode,
-    ExternalRuntimeCode
+    ExternalRuntimeCode,
+    DisjointNetworksRepeatedDependency,
+    OverlappingNetworksRepeatedDependency
 }
 
 /// @title ReachingDeploySuites
@@ -136,8 +138,34 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
         } else if (defect == DeclarationDefect.ExternalRuntimeCode) {
             reached[1].runtimeCode = hex"00";
             reaching.dependencies = onEveryNetwork(reached);
+        } else if (defect == DeclarationDefect.DisjointNetworksRepeatedDependency) {
+            reaching.dependencies = splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.FLARE));
+        } else if (defect == DeclarationDefect.OverlappingNetworksRepeatedDependency) {
+            reaching.dependencies = splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.BASE));
         }
         return suites;
+    }
+
+    function pair(string memory a, string memory b) internal pure returns (string[] memory) {
+        string[] memory networks = new string[](2);
+        networks[0] = a;
+        networks[1] = b;
+        return networks;
+    }
+
+    /// `reached[0]` on Arbitrum and Base, `reached[1]` everywhere, then `reached[0]` with other code on `second`.
+    function splitAcross(DeployDependency[] memory reached, string[] memory second)
+        internal
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        NetworkDependency[] memory deps = new NetworkDependency[](3);
+        deps[0] = NetworkDependency(pair(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.BASE), reached[0]);
+        deps[1] = NetworkDependency(LibRainDeploy.supportedNetworks(), reached[1]);
+        deps[2] = NetworkDependency(
+            second, DeployDependency({deployedAddress: reached[0].deployedAddress, runtimeCode: hex"00"})
+        );
+        return deps;
     }
 
     function reachingExternalDeployments() internal pure returns (ExternalDeployment[] memory) {

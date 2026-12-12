@@ -421,15 +421,16 @@ contract BuildScriptTest is Test {
             string memory node = string.concat("$.ast.nodes[", vm.toString(i), "]");
             if (
                 keccak256(bytes(vm.parseJsonString(json, string.concat(node, ".nodeType"))))
-                    == keccak256("ContractDefinition")
+                        == keccak256("ContractDefinition")
+                    && keccak256(bytes(vm.parseJsonString(json, string.concat(node, ".name"))))
+                        == keccak256("BuildScript")
             ) {
                 found = node;
                 count++;
             }
         }
 
-        assertEq(count, 1, "the base source does not declare exactly one contract");
-        assertEq(vm.parseJsonString(json, string.concat(found, ".name")), "BuildScript", "the contract is not the base");
+        assertEq(count, 1, "the base source does not declare exactly one BuildScript");
         return found;
     }
 

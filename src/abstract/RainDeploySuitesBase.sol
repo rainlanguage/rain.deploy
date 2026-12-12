@@ -165,8 +165,8 @@ struct DeploySuite {
     /// holds only the flattest repos; a repo that groups concretes into
     /// subdirectories has paths no naming convention recovers.
     string artifactPath;
-    /// What this suite's own code or mechanism data reaches, each address with the runtime code that MUST be at it;
-    /// each required only on its own network; local deploys and broadcast fork checks hold the transitive closure of these.
+    /// What this suite's own code or mechanism data reaches: each address once, the runtime code that MUST be at it,
+    /// and the networks it is required on; local deploys and broadcast fork checks hold the transitive closure of these.
     NetworkDependency[] dependencies;
     /// What the suite's mechanism needs: `abi.encode(id, payload)` for the mechanism with that id, Zoltu's included.
     bytes mechanismData;

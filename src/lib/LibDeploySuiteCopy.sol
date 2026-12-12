@@ -17,9 +17,12 @@ library LibDeploySuiteCopy {
         NetworkDependency[] memory dependencies = new NetworkDependency[](suite.dependencies.length);
         for (uint256 i = 0; i < dependencies.length; i++) {
             DeployDependency memory dependency = suite.dependencies[i].dependency;
-            dependencies[i] = NetworkDependency(
-                suite.dependencies[i].network, DeployDependency(dependency.deployedAddress, dependency.runtimeCode)
-            );
+            string[] memory depNetworks = new string[](suite.dependencies[i].networks.length);
+            for (uint256 k = 0; k < depNetworks.length; k++) {
+                depNetworks[k] = suite.dependencies[i].networks[k];
+            }
+            dependencies[i] =
+                NetworkDependency(depNetworks, DeployDependency(dependency.deployedAddress, dependency.runtimeCode));
         }
         string[] memory networks = new string[](suite.networks.length);
         for (uint256 i = 0; i < networks.length; i++) {
