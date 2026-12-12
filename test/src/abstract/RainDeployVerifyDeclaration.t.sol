@@ -145,6 +145,21 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         this.externalCheckDependenciesAreNonZeroAndUnique();
     }
 
+    /// One address declared twice on disjoint networks, with different code on each, is not a repeat.
+    function testSameDependencyOnDisjointNetworksPasses() external {
+        sDefect = DeclarationDefect.DisjointNetworksRepeatedDependency;
+        this.externalCheckDependenciesAreNonZeroAndUnique();
+    }
+
+    /// One address declared twice whose networks share one network is a repeat, whatever the code.
+    function testSameDependencyOnOverlappingNetworksReverts() external {
+        sDefect = DeclarationDefect.OverlappingNetworksRepeatedDependency;
+        vm.expectRevert(
+            abi.encodeWithSelector(RepeatedDependency.selector, "mock-reaching-deployable", MOCK_DEPLOYABLE_ADDRESS)
+        );
+        this.externalCheckDependenciesAreNonZeroAndUnique();
+    }
+
     function testUndeclaredSibling() external {
         sDefect = DeclarationDefect.UndeclaredSibling;
         vm.expectRevert(

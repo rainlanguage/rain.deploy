@@ -1189,8 +1189,8 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(rest.length, 2, "CREATION_CODE is not declared exactly once, after DEPLOYED_ADDRESS");
         rest = vm.split(rest[1], "\nbytes constant RUNTIME_CODE =");
         assertEq(rest.length, 2, "RUNTIME_CODE is not declared exactly once, after CREATION_CODE");
-        rest = vm.split(rest[1], "\nbytes constant NETWORK_DEPENDENCIES =");
-        assertEq(rest.length, 2, "NETWORK_DEPENDENCIES is not declared exactly once, after RUNTIME_CODE");
+        rest = vm.split(rest[1], "\nbytes constant DEPENDENCIES =");
+        assertEq(rest.length, 2, "DEPENDENCIES is not declared exactly once, after RUNTIME_CODE");
 
         // And nothing else is declared. Counted by type at the start of a line,
         // because the word `constant` also occurs in the prose above
@@ -1557,9 +1557,9 @@ contract LibRainDeploySnapshotTest is Test {
             "_BYTECODE_HASH,\n            storedRuntimeCode: AddressRegistry_",
             tag,
             "_RUNTIME_CODE,\n            artifactPath: \"src/concrete/AddressRegistry.sol:AddressRegistry\",\n",
-            "            dependencies: LibRainDeploy.onNetworks(AddressRegistry_",
+            "            dependencies: LibRainDeploy.decodedDependencies(AddressRegistry_",
             tag,
-            "_DEPENDENCIES, networks),\n",
+            "_DEPENDENCIES),\n",
             "            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),\n",
             "            networks: networks,\n            describedByMeta: \"\"\n        });\n"
         );
@@ -1799,15 +1799,29 @@ contract LibRainDeploySnapshotTest is Test {
     ///
     /// The template differs from every record in BOTH halves, so an emitter
     /// that still read it would be seen writing them out.
+    function onlyOn(string memory a) internal pure returns (string[] memory) {
+        string[] memory networks = new string[](1);
+        networks[0] = a;
+        return networks;
+    }
+
+    function onlyOn(string memory a, string memory b) internal pure returns (string[] memory) {
+        string[] memory networks = new string[](2);
+        networks[0] = a;
+        networks[1] = b;
+        return networks;
+    }
+
     function testReleasedEntriesTakeDependenciesFromTheFrozenRecord() external view {
         DeploySuite memory declared = emitterTemplate();
         declared.dependencies = new NetworkDependency[](2);
         declared.dependencies[0] = NetworkDependency({
-            network: "arbitrum",
+            networks: onlyOn("arbitrum"),
             dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
         });
         declared.dependencies[1] = NetworkDependency({
-            network: "polygon", dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
+            networks: onlyOn("polygon"),
+            dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
         });
 
         string memory emitted = LibRainDeploySnapshot.releasedLibraryBlock(
@@ -1815,15 +1829,11 @@ contract LibRainDeploySnapshotTest is Test {
         );
 
         assertTrue(
-            vm.contains(
-                emitted, "dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_0_1_DEPENDENCIES, networks)"
-            ),
+            vm.contains(emitted, "dependencies: LibRainDeploy.decodedDependencies(AddressRegistry_0_0_1_DEPENDENCIES)"),
             "the first release does not read its own frozen dependency list"
         );
         assertTrue(
-            vm.contains(
-                emitted, "dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_0_2_DEPENDENCIES, networks)"
-            ),
+            vm.contains(emitted, "dependencies: LibRainDeploy.decodedDependencies(AddressRegistry_0_0_2_DEPENDENCIES)"),
             "the second release does not read its own frozen dependency list"
         );
 
@@ -1903,25 +1913,25 @@ contract LibRainDeploySnapshotTest is Test {
         return source;
     }
 
-    /// The `NetworkDependency[]` a snapshot's `NETWORK_DEPENDENCIES` constant holds,
+    /// The `NetworkDependency[]` a snapshot's `DEPENDENCIES` constant holds,
     /// decoded out of the source the generator wrote.
     ///
     /// Read back out of the FILE rather than returned by the writer, because
     /// the file is the whole point: what a release required has to survive as
     /// bytes on disk that a repo whose source has since changed can still read.
-    /// `abi.decode` here is the same expression `releasedLibraryBlock` emits
+    /// `decodedDependencies` here is the same call `releasedLibraryBlock` emits
     /// into the released lib, so what that expression evaluates to is what this
     /// asserts about.
     /// @param source The snapshot source.
     /// @return The frozen dependency list.
     function frozenDependencies(string memory source) internal pure returns (NetworkDependency[] memory) {
-        string[] memory afterName = vm.split(source, "bytes constant NETWORK_DEPENDENCIES =");
+        string[] memory afterName = vm.split(source, "bytes constant DEPENDENCIES =");
         string[] memory afterOpen = vm.split(afterName[1], "hex\"");
-        return abi.decode(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])), (NetworkDependency[]));
+        return LibRainDeploy.decodedDependencies(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])));
     }
 
     /// A snapshot MUST record the dependency list it is handed, exactly, and
-    /// `abi.decode` MUST give that list back. This is the half of the freeze
+    /// `decodedDependencies` MUST give that list back. This is the half of the freeze
     /// that lives on disk: the released lib only ever names the constant, so a
     /// list the constant does not hold is a list no release can read.
     ///
@@ -1937,23 +1947,24 @@ contract LibRainDeploySnapshotTest is Test {
 
         NetworkDependency[] memory one = new NetworkDependency[](1);
         one[0] = NetworkDependency({
-            network: "arbitrum",
+            networks: onlyOn("arbitrum"),
             dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
         });
 
         NetworkDependency[] memory three = new NetworkDependency[](3);
         three[0] = NetworkDependency({
-            network: "arbitrum",
+            networks: onlyOn("arbitrum", "base"),
             dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
         });
         // Empty values in the middle: `abi.encode` is not self-delimiting, so a
         // wrong length or offset reads a neighbour rather than failing, and
         // these are the values that would hide it.
         three[1] = NetworkDependency({
-            network: "", dependency: DeployDependency({deployedAddress: address(0), runtimeCode: hex""})
+            networks: new string[](0), dependency: DeployDependency({deployedAddress: address(0), runtimeCode: hex""})
         });
         three[2] = NetworkDependency({
-            network: "polygon", dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
+            networks: onlyOn("polygon"),
+            dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
         });
 
         // Read while the snapshots are still there, asserted once they are
@@ -2144,11 +2155,13 @@ contract LibRainDeploySnapshotTest is Test {
             vm.contains(
                 constants,
                 "/// @dev What MUST already be on each network before this release can be\n"
-                "/// broadcast there: a network, an address, and the runtime code that belongs at it.\n"
-                "/// `abi.encode`d as a `NetworkDependency[]` because Solidity has no\n"
-                "/// file-scope constant of dynamic array type.\n" "bytes constant NETWORK_DEPENDENCIES ="
+                "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
+                "/// networks it is required on. `abi.encode`d as parallel `string[][]` networks\n"
+                "/// and `DeployDependency[]` dependencies of the same length,\n"
+                "/// because Solidity has no file-scope constant of dynamic array type.\n"
+                "bytes constant DEPENDENCIES ="
             ),
-            "NETWORK_DEPENDENCIES is not documented"
+            "DEPENDENCIES is not documented"
         );
     }
 

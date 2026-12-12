@@ -12,7 +12,7 @@ import {
     BYTECODE_HASH as PreStateChecker_0_1_57_BYTECODE_HASH,
     CREATION_CODE as PreStateChecker_0_1_57_CREATION_CODE,
     RUNTIME_CODE as PreStateChecker_0_1_57_RUNTIME_CODE,
-    NETWORK_DEPENDENCIES as PreStateChecker_0_1_57_NETWORK_DEPENDENCIES
+    DEPENDENCIES as PreStateChecker_0_1_57_DEPENDENCIES
 } from "./0_1_57/PreStateChecker.sol";
 
 /// @title LibPreStateCheckerReleased
@@ -44,7 +44,7 @@ library LibPreStateCheckerReleased {
             storedBytecodeHash: PreStateChecker_0_1_57_BYTECODE_HASH,
             storedRuntimeCode: PreStateChecker_0_1_57_RUNTIME_CODE,
             artifactPath: "src/concrete/PreStateChecker.sol:PreStateChecker",
-            dependencies: abi.decode(PreStateChecker_0_1_57_NETWORK_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(PreStateChecker_0_1_57_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

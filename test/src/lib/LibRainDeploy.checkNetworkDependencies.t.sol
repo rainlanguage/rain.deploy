@@ -10,11 +10,25 @@ contract LibRainDeployCheckNetworkDependenciesTest is Test {
         LibRainDeploy.checkNetworkDependencies(network, dependencies);
     }
 
-    function only(string memory network, address at) internal pure returns (NetworkDependency[] memory deps) {
-        deps = new NetworkDependency[](1);
+    function only(string[] memory networks, address at) internal pure returns (NetworkDependency[] memory) {
+        NetworkDependency[] memory deps = new NetworkDependency[](1);
         deps[0] = NetworkDependency({
-            network: network, dependency: DeployDependency({deployedAddress: at, runtimeCode: hex"00"})
+            networks: networks, dependency: DeployDependency({deployedAddress: at, runtimeCode: hex"00"})
         });
+        return deps;
+    }
+
+    function only(string memory network, address at) internal pure returns (NetworkDependency[] memory) {
+        string[] memory networks = new string[](1);
+        networks[0] = network;
+        return only(networks, at);
+    }
+
+    function baseAndPolygon() internal pure returns (string[] memory) {
+        string[] memory networks = new string[](2);
+        networks[0] = "base";
+        networks[1] = "polygon";
+        return networks;
     }
 
     function testOtherNetworkDependencyNotRequired() external view {
@@ -29,5 +43,15 @@ contract LibRainDeployCheckNetworkDependenciesTest is Test {
     function testOwnNetworkDependencyPresentPasses() external {
         vm.etch(address(0x1234), hex"00");
         this.externalCheck("base", only("base", address(0x1234)));
+    }
+
+    /// One entry listing several networks is required on each of them and on no other.
+    function testMultiNetworkDependencyRequiredOnEachListedNetwork() external {
+        NetworkDependency[] memory deps = only(baseAndPolygon(), address(0x1234));
+        vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, "base", address(0x1234)));
+        this.externalCheck("base", deps);
+        vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, "polygon", address(0x1234)));
+        this.externalCheck("polygon", deps);
+        this.externalCheck("arbitrum", deps);
     }
 }

@@ -3,6 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
+import {FrozenDependenciesCanonicaliser} from "./FrozenDependenciesCanonicaliser.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {
     DeployDeclaration,
@@ -26,7 +27,8 @@ struct GeneratedContract {
     string suite;
     /// `<path>:<Name>`, the artifact the build compiles.
     string artifactPath;
-    /// What its code reaches, on each network, each address with the runtime code that MUST be at it.
+    /// What its code reaches: each address once, the runtime code that MUST be at it, and the networks it is
+    /// required on.
     NetworkDependency[] dependencies;
     /// What its mechanism needs.
     bytes mechanismData;
@@ -459,6 +461,12 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         LibRainDeploySnapshot.declareGenerated(generatedPaths(d, generated));
     }
 
+    /// Rewrites every frozen record's dependency declaration in canonical form, in its own call frame.
+    /// @param d The declaration whose networks a pre-0.1.57 record's dependencies apply on.
+    function canonicaliseFrozenDependencies(DeployDeclaration memory d) internal {
+        new FrozenDependenciesCanonicaliser().canonicalise(recordRoot(), d.networks);
+    }
+
     /// @notice Regenerate everything this repo generates. Freezes nothing.
     function run() external {
         DeployDeclaration memory d = declaration();
@@ -466,6 +474,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         declareGeneratedPaths(d, generated);
         regenerateConfig(d);
         regenerateSnapshots();
+        canonicaliseFrozenDependencies(d);
         regenerateLibs(d, generated);
     }
 
