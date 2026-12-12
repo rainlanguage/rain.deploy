@@ -4,6 +4,8 @@ pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {LibAffix} from "rain-string-0.3.11/src/lib/affix/LibAffix.sol";
+import {LibBytes} from "rain-solmem-0.1.28/src/lib/LibBytes.sol";
+import {LibMemCpy, LibPointer, Pointer} from "rain-solmem-0.1.28/src/lib/LibMemCpy.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {
     LibCodeGen,
@@ -161,6 +163,9 @@ string constant DEPENDENCIES_COMMENT = "/// @dev What MUST already be on each ne
 /// alongside read-write access to `./src`.
 /// The NatSpec `snapshotConstants` writes above a record's `DEPENDENCIES`.
 library LibRainDeploySnapshot {
+    using LibBytes for bytes;
+    using LibPointer for Pointer;
+
     /// The rolling snapshot's directory name. A sibling of the frozen tag
     /// directories rather than a file beside them, so `src/generated/` reads as
     /// `candidate/ 0_1_6/ 0_1_7/` and "which one is current" is answered by
@@ -742,12 +747,7 @@ library LibRainDeploySnapshot {
             LibCodeGen.bytesConstantString(
                 vm, "/// @dev The runtime bytecode of the contract.", "RUNTIME_CODE", deployed.code
             ),
-            LibCodeGen.bytesConstantString(
-                vm,
-                DEPENDENCIES_COMMENT,
-                "DEPENDENCIES",
-                abi.encode(dependencies)
-            )
+            LibCodeGen.bytesConstantString(vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", abi.encode(dependencies))
         );
     }
 
@@ -1817,7 +1817,8 @@ library LibRainDeploySnapshot {
     }
 
     function releasedRuntimeCodeAndDependenciesImport(string memory prefix) private pure returns (string memory) {
-        return string.concat("RUNTIME_CODE as ", prefix, "_RUNTIME_CODE,\n    DEPENDENCIES as ", prefix, "_DEPENDENCIES");
+        return
+            string.concat("RUNTIME_CODE as ", prefix, "_RUNTIME_CODE,\n    DEPENDENCIES as ", prefix, "_DEPENDENCIES");
     }
 
     /// The import block of a generated released-suites lib.
@@ -2685,103 +2686,132 @@ library LibRainDeploySnapshot {
     /// @return The canonical record.
     function canonicalDependencies(Vm vm, string memory path, string memory record, string[] memory networks)
         internal
-        view
+        pure
         returns (string memory)
     {
-        string[] memory lines = vm.split(record, "\n");
-        (uint256 declaration, bool perNetwork) = dependenciesDeclaration(lines);
-        if (declaration == lines.length) {
-            return record;
-        }
-        uint256 start = declaration;
-        while (start > 0 && LibAffix.startsWith(lines[start - 1], "///")) {
-            start--;
-        }
-        uint256 end = declaration;
-        while (end < lines.length && !LibAffix.endsWith(lines[end], "\";")) {
-            end++;
-        }
-        if (end == lines.length) {
-            revert FrozenSnapshotUnreadable(path);
-        }
-        string memory block_ = canonicalDependenciesBlock(vm, lines, declaration, end, perNetwork, networks);
-        return splicedLines(lines, start, end, block_);
-    }
-
-    /// The line declaring `record`'s dependencies, `lines.length` if it has none, and whether it is per network.
-    /// @param lines The record's lines.
-    /// @return The declaration line.
-    /// @return Whether the declaration is `NETWORK_DEPENDENCIES`.
-    function dependenciesDeclaration(string[] memory lines) internal pure returns (uint256, bool) {
-        for (uint256 i = 0; i < lines.length; i++) {
-            if (LibAffix.startsWith(lines[i], "bytes constant DEPENDENCIES =")) {
-                return (i, false);
+        bool perNetwork = false;
+        uint256 declaration = vm.indexOf(record, "\nbytes constant DEPENDENCIES =");
+        if (declaration == type(uint256).max) {
+            declaration = vm.indexOf(record, "\nbytes constant NETWORK_DEPENDENCIES =");
+            if (declaration == type(uint256).max) {
+                return record;
             }
-            if (LibAffix.startsWith(lines[i], "bytes constant NETWORK_DEPENDENCIES =")) {
-                return (i, true);
-            }
+            perNetwork = true;
         }
-        return (lines.length, false);
-    }
-
-    /// The canonical NatSpec and declaration for the dependencies declared on `lines[declaration..end]`.
-    /// @param vm The Vm instance for string operations.
-    /// @param lines The record's lines.
-    /// @param declaration The first line of the declaration.
-    /// @param end The last line of the declaration.
-    /// @param perNetwork Whether the declaration is `NETWORK_DEPENDENCIES`.
-    /// @param networks The networks a pre-0.1.57 record's dependencies apply on.
-    /// @return The canonical block, without a leading blank line.
-    function canonicalDependenciesBlock(
-        Vm vm,
-        string[] memory lines,
-        uint256 declaration,
-        uint256 end,
-        bool perNetwork,
-        string[] memory networks
-    ) internal view returns (string memory) {
-        string memory value = lines[declaration];
-        for (uint256 i = declaration + 1; i <= end; i++) {
-            value = string.concat(value, lines[i]);
-        }
-        string[] memory hexParts = vm.split(value, "hex\"");
-        string memory hexData = vm.split(hexParts[hexParts.length - 1], "\"")[0];
-        bytes memory encoded = vm.parseBytes(string.concat("0x", hexData));
-
+        declaration++;
+        bytes memory data = bytes(record);
+        uint256 end = declarationEnd(path, data, declaration);
+        bytes memory encoded = declaredHex(vm, path, data, declaration, end);
         NetworkDependency[] memory dependencies = perNetwork
             ? mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])))
             : LibRainDeploy.onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
-
-        bytes memory blockBytes =
+        bytes memory block_ =
             bytes(LibCodeGen.bytesConstantString(vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", abi.encode(dependencies)));
-        // `bytesConstantString` leads with a blank line the record already has above the comment.
-        bytes memory trimmed = new bytes(blockBytes.length - 1);
-        for (uint256 i = 1; i < blockBytes.length; i++) {
-            trimmed[i - 1] = blockBytes[i];
-        }
-        return string(trimmed);
+        return spliced(data, natSpecStart(data, declaration), end, block_);
     }
 
-    /// `lines` with `lines[start..end]` replaced by `block_`.
-    /// @param lines The record's lines.
-    /// @param start The first line replaced.
-    /// @param end The last line replaced.
-    /// @param block_ The replacement.
+    /// The offset of the first `///` line in the unbroken run directly above `declaration`, `declaration` if none.
+    /// @param data The record.
+    /// @param declaration The offset of the declaration line.
+    /// @return The offset the replaced range starts at.
+    function natSpecStart(bytes memory data, uint256 declaration) internal pure returns (uint256) {
+        uint256 start = declaration;
+        while (start > 0) {
+            uint256 lineStart = start - 1;
+            while (lineStart > 0 && data[lineStart - 1] != "\n") {
+                lineStart--;
+            }
+            if (
+                start - 1 - lineStart < 3 || data[lineStart] != "/" || data[lineStart + 1] != "/"
+                    || data[lineStart + 2] != "/"
+            ) {
+                break;
+            }
+            start = lineStart;
+        }
+        return start;
+    }
+
+    /// The offset just past the first line from `declaration` on that ends `";`, its newline included.
+    /// @param path The record file, named in a failure.
+    /// @param data The record.
+    /// @param declaration The offset of the declaration line.
+    /// @return The offset the replaced range ends at, exclusive.
+    function declarationEnd(string memory path, bytes memory data, uint256 declaration)
+        internal
+        pure
+        returns (uint256)
+    {
+        for (uint256 i = declaration; i + 1 < data.length; i++) {
+            if (data[i] == "\"" && data[i + 1] == ";") {
+                if (i + 2 == data.length) {
+                    return i + 2;
+                }
+                if (data[i + 2] == "\n") {
+                    return i + 3;
+                }
+            }
+        }
+        revert FrozenSnapshotUnreadable(path);
+    }
+
+    /// The bytes of the last `hex"..."` literal in `data[declaration:end]`.
+    /// @param vm The Vm instance for parsing.
+    /// @param path The record file, named in a failure.
+    /// @param data The record.
+    /// @param declaration The offset of the declaration line.
+    /// @param end The offset the declaration ends at, exclusive.
+    /// @return The decoded bytes.
+    function declaredHex(Vm vm, string memory path, bytes memory data, uint256 declaration, uint256 end)
+        internal
+        pure
+        returns (bytes memory)
+    {
+        uint256 open = end;
+        while (
+            open > declaration + 3
+                && !(data[open - 4] == "h" && data[open - 3] == "e" && data[open - 2] == "x" && data[open - 1] == "\"")
+        ) {
+            open--;
+        }
+        if (open <= declaration + 3) {
+            revert FrozenSnapshotUnreadable(path);
+        }
+        uint256 close = open;
+        while (close < end && data[close] != "\"") {
+            close++;
+        }
+        bytes memory hexString = new bytes(2 + close - open);
+        hexString[0] = "0";
+        hexString[1] = "x";
+        LibMemCpy.unsafeCopyBytesTo(
+            data.dataPointer().unsafeAddBytes(open), hexString.dataPointer().unsafeAddBytes(2), close - open
+        );
+        return vm.parseBytes(string(hexString));
+    }
+
+    /// `data` with `data[start:end]` replaced by `block_` less its leading blank line, which the record already has
+    /// above `start`.
+    /// @param data The record.
+    /// @param start The offset the replaced range starts at.
+    /// @param end The offset the replaced range ends at, exclusive.
+    /// @param block_ The replacement, as `LibCodeGen.bytesConstantString` writes it.
     /// @return The spliced record.
-    function splicedLines(string[] memory lines, uint256 start, uint256 end, string memory block_)
+    function spliced(bytes memory data, uint256 start, uint256 end, bytes memory block_)
         internal
         pure
         returns (string memory)
     {
-        string memory head = "";
-        for (uint256 i = 0; i < start; i++) {
-            head = string.concat(head, lines[i], "\n");
-        }
-        string memory tail = "";
-        for (uint256 i = end + 1; i < lines.length; i++) {
-            tail = string.concat(tail, i == end + 1 ? "" : "\n", lines[i]);
-        }
-        return string.concat(head, block_, tail);
+        uint256 blockLength = block_.length - 1;
+        uint256 suffixLength = data.length - end;
+        bytes memory out = new bytes(start + blockLength + suffixLength);
+        Pointer target = out.dataPointer();
+        LibMemCpy.unsafeCopyBytesTo(data.dataPointer(), target, start);
+        LibMemCpy.unsafeCopyBytesTo(block_.dataPointer().unsafeAddBytes(1), target.unsafeAddBytes(start), blockLength);
+        LibMemCpy.unsafeCopyBytesTo(
+            data.dataPointer().unsafeAddBytes(end), target.unsafeAddBytes(start + blockLength), suffixLength
+        );
+        return string(out);
     }
 
     /// One `NetworkDependency` per distinct address and runtime code, on every network the record lists it on.
