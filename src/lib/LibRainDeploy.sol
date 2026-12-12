@@ -932,7 +932,8 @@ library LibRainDeploy {
         for (uint256 i = 0; i < heads.length; i++) {
             bytes memory item = tail(encoded, base + heads[i]);
             (, uint256 dependencyOffset) = abi.decode(item, (uint256, uint256));
-            (address deployedAddress, bytes memory runtimeCode) = abi.decode(tail(item, dependencyOffset), (address, bytes));
+            (address deployedAddress, bytes memory runtimeCode) =
+                abi.decode(tail(item, dependencyOffset), (address, bytes));
             out[i] = NetworkDependency(abi.decode(item, (string[])), DeployDependency(deployedAddress, runtimeCode));
         }
         return out;
@@ -949,6 +950,7 @@ library LibRainDeploy {
         }
         return out;
     }
+
     /// The ZOLTU mechanism as a `deployStepToNetworks` step.
     /// @param vm The Vm instance to broadcast with.
     /// @param network The network being deployed to, for a refusal to name.
