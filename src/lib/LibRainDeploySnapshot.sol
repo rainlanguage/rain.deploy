@@ -123,7 +123,8 @@ struct RecordFacts {
 
 string constant DEPENDENCIES_COMMENT = "/// @dev What MUST already be on each network before this release can be\n"
     "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
-    "/// networks it is required on. `abi.encode`d as a `NetworkDependency[]`\n"
+    "/// networks it is required on. `abi.encode`d as parallel `string[][]` networks\n"
+    "/// and `DeployDependency[]` dependencies of the same length,\n"
     "/// because Solidity has no file-scope constant of dynamic array type.";
 
 /// @title LibRainDeploySnapshot
@@ -747,7 +748,9 @@ library LibRainDeploySnapshot {
             LibCodeGen.bytesConstantString(
                 vm, "/// @dev The runtime bytecode of the contract.", "RUNTIME_CODE", deployed.code
             ),
-            LibCodeGen.bytesConstantString(vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", abi.encode(dependencies))
+            LibCodeGen.bytesConstantString(
+                vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", LibRainDeploy.encodedDependencies(dependencies)
+            )
         );
     }
 
@@ -2665,7 +2668,7 @@ library LibRainDeploySnapshot {
     }
 
     /// Rewrite every frozen record's dependency declaration, NatSpec included, as the one `snapshotConstants` writes
-    /// now: `DEPENDENCIES`, `abi.encode`d as a `NetworkDependency[]`. Every other byte of the record is kept.
+    /// now: `DEPENDENCIES`, as `LibRainDeploy.encodedDependencies` encodes it. Every other byte of the record is kept.
     /// @param vm The Vm instance for file and string operations.
     /// @param root The record root.
     /// @param networks The networks the released suites are on, which a pre-0.1.57 record's dependencies apply on.
@@ -2710,7 +2713,9 @@ library LibRainDeploySnapshot {
             ? mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])))
             : LibRainDeploy.onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
         bytes memory block_ =
-            bytes(LibCodeGen.bytesConstantString(vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", abi.encode(dependencies)));
+            bytes(LibCodeGen.bytesConstantString(
+                vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", LibRainDeploy.encodedDependencies(dependencies)
+            ));
         return spliced(data, natSpecStart(data, declaration), end, block_);
     }
 

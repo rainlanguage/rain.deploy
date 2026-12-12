@@ -922,33 +922,29 @@ library LibRainDeploy {
     }
 
     /// A record's `DEPENDENCIES` constant.
-    /// Decoded per tuple: one `abi.decode` of the whole array is stack too deep.
-    /// @param encoded The `abi.encode`d `NetworkDependency[]`.
+    /// @param encoded The `abi.encode`d networks and dependencies, as `encodedDependencies` writes them.
     /// @return The dependencies.
     function decodedDependencies(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
-        uint256[] memory heads = abi.decode(encoded, (uint256[]));
-        uint256 base = abi.decode(encoded, (uint256)) + 0x20;
-        NetworkDependency[] memory out = new NetworkDependency[](heads.length);
-        for (uint256 i = 0; i < heads.length; i++) {
-            bytes memory item = tail(encoded, base + heads[i]);
-            (, uint256 dependencyOffset) = abi.decode(item, (uint256, uint256));
-            (address deployedAddress, bytes memory runtimeCode) =
-                abi.decode(tail(item, dependencyOffset), (address, bytes));
-            out[i] = NetworkDependency(abi.decode(item, (string[])), DeployDependency(deployedAddress, runtimeCode));
+        (string[][] memory networks, DeployDependency[] memory dependencies) =
+            abi.decode(encoded, (string[][], DeployDependency[]));
+        NetworkDependency[] memory out = new NetworkDependency[](dependencies.length);
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            out[i] = NetworkDependency(networks[i], dependencies[i]);
         }
         return out;
     }
 
-    /// A copy of `data` from byte `start` onwards.
-    /// @param data The bytes to copy from.
-    /// @param start The first byte copied.
-    /// @return The copy.
-    function tail(bytes memory data, uint256 start) internal pure returns (bytes memory) {
-        bytes memory out = new bytes(data.length - start);
-        assembly ("memory-safe") {
-            mcopy(add(out, 0x20), add(add(data, 0x20), start), mload(out))
+    /// The `DEPENDENCIES` encoding of `dependencies`: `abi.encode(string[][], DeployDependency[])`, same length.
+    /// @param dependencies The dependencies.
+    /// @return The encoding.
+    function encodedDependencies(NetworkDependency[] memory dependencies) internal pure returns (bytes memory) {
+        string[][] memory networks = new string[][](dependencies.length);
+        DeployDependency[] memory deps = new DeployDependency[](dependencies.length);
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            networks[i] = dependencies[i].networks;
+            deps[i] = dependencies[i].dependency;
         }
-        return out;
+        return abi.encode(networks, deps);
     }
 
     /// The ZOLTU mechanism as a `deployStepToNetworks` step.
