@@ -469,6 +469,12 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         LibRainDeploySnapshot.declareGenerated(generatedPaths(d, generated));
     }
 
+    /// Rewrites every frozen record's dependency declaration in canonical form, in its own call frame.
+    /// @param d The declaration whose networks a pre-0.1.57 record's dependencies apply on.
+    function canonicaliseFrozenDependencies(DeployDeclaration memory d) internal {
+        new FrozenDependenciesCanonicaliser().canonicalise(recordRoot(), d.networks);
+    }
+
     /// @notice Regenerate everything this repo generates. Freezes nothing.
     function run() external {
         DeployDeclaration memory d = declaration();
@@ -476,7 +482,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         declareGeneratedPaths(d, generated);
         regenerateConfig(d);
         regenerateSnapshots();
-        new FrozenDependenciesCanonicaliser().canonicalise(recordRoot(), d.networks);
+        canonicaliseFrozenDependencies(d);
         regenerateLibs(d, generated);
     }
 

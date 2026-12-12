@@ -2033,7 +2033,7 @@ library LibRainDeploySnapshot {
             "_RUNTIME_CODE,\n            artifactPath: \"",
             template.artifactPath,
             "\",\n            dependencies: ",
-            string.concat("abi.decode(", prefix, "_DEPENDENCIES, (NetworkDependency[]))"),
+            string.concat("LibRainDeploy.decodedDependencies(", prefix, "_DEPENDENCIES)"),
             ",\n            mechanismData: ",
             mechanismData,
             ",\n            networks: networks,\n            describedByMeta: ",
@@ -2671,19 +2671,15 @@ library LibRainDeploySnapshot {
     /// @param networks The networks the released suites are on, which a pre-0.1.57 record's dependencies apply on.
     function canonicaliseFrozenDependencies(Vm vm, string memory root, string[] memory networks) internal {
         string[] memory paths = frozenSnapshotPaths(vm, root);
-        string memory canonicalDeclaration = string.concat(DEPENDENCIES_COMMENT, "\nbytes constant DEPENDENCIES =");
         for (uint256 i = 0; i < paths.length; i++) {
-            string memory record = vm.readFile(paths[i]);
-            if (vm.contains(record, canonicalDeclaration)) {
-                continue;
-            }
-            string memory canonical = canonicalDependencies(vm, paths[i], record, networks);
+            string memory canonical = canonicalDependencies(vm, paths[i], vm.readFile(paths[i]), networks);
             //forge-lint: disable-next-line(unsafe-cheatcode)
             vm.writeFile(paths[i], canonical);
         }
     }
 
-    /// `record` with its dependency declaration and the NatSpec above it rewritten in canonical form.
+    /// `record` with its dependency declaration and the NatSpec above it rewritten in canonical form. Unchanged if already
+    /// canonical.
     /// @param vm The Vm instance for string operations.
     /// @param path The record file, named in a failure.
     /// @param record The record file's contents.
@@ -2694,6 +2690,9 @@ library LibRainDeploySnapshot {
         pure
         returns (string memory)
     {
+        if (vm.contains(record, string.concat(DEPENDENCIES_COMMENT, "\nbytes constant DEPENDENCIES ="))) {
+            return record;
+        }
         bool perNetwork = false;
         uint256 declaration = vm.indexOf(record, "\nbytes constant DEPENDENCIES =");
         if (declaration == type(uint256).max) {

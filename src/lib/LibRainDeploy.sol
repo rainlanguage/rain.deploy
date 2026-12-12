@@ -921,6 +921,13 @@ library LibRainDeploy {
         return out;
     }
 
+    /// A record's `DEPENDENCIES` constant.
+    /// @param encoded The `abi.encode`d `NetworkDependency[]`.
+    /// @return The dependencies.
+    function decodedDependencies(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
+        return abi.decode(encoded, (NetworkDependency[]));
+    }
+
     /// The ZOLTU mechanism as a `deployStepToNetworks` step.
     /// @param vm The Vm instance to broadcast with.
     /// @param network The network being deployed to, for a refusal to name.
