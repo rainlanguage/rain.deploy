@@ -3,6 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
+import {CommonBase} from "forge-std-1.17.0/src/Base.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {
     DeployDeclaration,
@@ -76,6 +77,14 @@ error GeneratedSourceCompiles(string contractName, string artifactPath);
 /// @param contractName The generated contract.
 /// @param length Its runtime code length.
 error GeneratedRuntimeCodeExceedsEip170(string contractName, uint256 length);
+
+/// Runs `LibRainDeploySnapshot.canonicaliseFrozenDependencies` in its own call
+/// frame so the records it reads are discarded on return.
+contract FrozenDependenciesCanonicaliser is CommonBase {
+    function canonicalise(string memory root, string[] memory networks) external {
+        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, root, networks);
+    }
+}
 
 /// @title BuildScript
 /// @notice The two entry points of a deploy repo's `script/Build.sol`, concrete
@@ -460,12 +469,6 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         LibRainDeploySnapshot.declareGenerated(generatedPaths(d, generated));
     }
 
-    /// External so its memory is discarded on return.
-    /// @param networks `declaration().networks`.
-    function canonicaliseFrozenDependencies(string[] memory networks) external {
-        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, recordRoot(), networks);
-    }
-
     /// @notice Regenerate everything this repo generates. Freezes nothing.
     function run() external {
         DeployDeclaration memory d = declaration();
@@ -473,7 +476,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         declareGeneratedPaths(d, generated);
         regenerateConfig(d);
         regenerateSnapshots();
-        this.canonicaliseFrozenDependencies(d.networks);
+        new FrozenDependenciesCanonicaliser().canonicalise(recordRoot(), d.networks);
         regenerateLibs(d, generated);
     }
 
