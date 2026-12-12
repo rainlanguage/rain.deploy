@@ -884,7 +884,7 @@ library LibMigrationRegistryReleased {
             storedBytecodeHash: MigrationRegistry_0_1_57_BYTECODE_HASH,
             storedRuntimeCode: MigrationRegistry_0_1_57_RUNTIME_CODE,
             artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
-            dependencies: abi.decode(MigrationRegistry_0_1_57_NETWORK_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.fromPerNetwork(MigrationRegistry_0_1_57_NETWORK_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
