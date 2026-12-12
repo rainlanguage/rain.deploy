@@ -31,8 +31,10 @@ contract LibDeploySuiteCopyTest is Test {
         suite.artifactPath = "src/A.sol:A";
         suite.dependencies = new NetworkDependency[](1);
         suite.dependencies[0] = NetworkDependency({
-            network: "base", dependency: DeployDependency({deployedAddress: address(0xD0), runtimeCode: code})
+            networks: new string[](2), dependency: DeployDependency({deployedAddress: address(0xD0), runtimeCode: code})
         });
+        suite.dependencies[0].networks[0] = "base";
+        suite.dependencies[0].networks[1] = "polygon";
         suite.mechanismData = hex"03";
         suite.networks = new string[](1);
         suite.networks[0] = "base";
@@ -59,7 +61,8 @@ contract LibDeploySuiteCopyTest is Test {
         DeploySuite memory copied = LibDeploySuiteCopy.copy(suite);
         copied.storedDeployedAddress = address(0xBEEF);
         copied.dependencies[0].dependency.deployedAddress = address(0xBEEF);
-        copied.dependencies[0].network = "arbitrum";
+        copied.dependencies[0].networks[0] = "arbitrum";
+        copied.dependencies[0].networks = new string[](0);
         copied.networks[0] = "arbitrum";
         copied.networks = new string[](0);
         assertEq(abi.encode(suite), before, "original");

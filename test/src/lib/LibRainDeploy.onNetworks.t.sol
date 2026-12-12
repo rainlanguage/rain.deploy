@@ -48,24 +48,35 @@ contract LibRainDeployOnNetworksTest is Test {
     /// With no networks passed, an old record requires nothing anywhere.
     function testOldRecordDependenciesNotRequiredWithNoNetworks() external view {
         NetworkDependency[] memory deps = released(new string[](0));
-        assertEq(deps.length, 0);
+        assertEq(deps.length, 2);
+        assertEq(deps[0].networks.length, 0);
+        assertEq(deps[1].networks.length, 0);
         this.externalCheck("arbitrum", deps);
     }
 
-    /// Every dependency on every given network, once, and nothing else.
-    function testOnNetworksIsEachDependencyOnEachNetwork(
-        DeployDependency[] memory dependencies,
-        string[] memory networks
-    ) external pure {
-        vm.assume(dependencies.length * networks.length < 64);
+    /// One entry per dependency, in order, each listing exactly the given networks.
+    function testOnNetworksIsOneEntryPerDependency(DeployDependency[] memory dependencies, string[] memory networks)
+        external
+        pure
+    {
+        vm.assume(dependencies.length < 16 && networks.length < 16);
         NetworkDependency[] memory out = LibRainDeploy.onNetworks(dependencies, networks);
-        assertEq(out.length, dependencies.length * networks.length);
-        for (uint256 i = 0; i < networks.length; i++) {
-            for (uint256 j = 0; j < dependencies.length; j++) {
-                NetworkDependency memory entry = out[i * dependencies.length + j];
-                assertEq(entry.network, networks[i]);
-                assertEq(abi.encode(entry.dependency), abi.encode(dependencies[j]));
-            }
+        assertEq(out.length, dependencies.length);
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            assertEq(out[i].networks, networks);
+            assertEq(abi.encode(out[i].dependency), abi.encode(dependencies[i]));
         }
+    }
+
+    /// The encoded overload decodes and gives one entry per dependency on all the given networks.
+    function testOnNetworksEncodedIsOneEntryPerDependency() external pure {
+        NetworkDependency[] memory out = released(arbitrumAndPolygon());
+        assertEq(out.length, 2);
+        assertEq(out[0].networks, arbitrumAndPolygon());
+        assertEq(out[1].networks, arbitrumAndPolygon());
+        assertEq(out[0].dependency.deployedAddress, address(0x1234));
+        assertEq(out[0].dependency.runtimeCode, hex"00");
+        assertEq(out[1].dependency.deployedAddress, address(0x5678));
+        assertEq(out[1].dependency.runtimeCode, hex"01");
     }
 }

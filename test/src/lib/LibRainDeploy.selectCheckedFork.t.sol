@@ -30,14 +30,20 @@ contract LibRainDeploySelectCheckedForkTest is Test {
         return LibRainDeploy.declaredNetworkConfigs(names)[0];
     }
 
+    function one(string memory network) internal pure returns (string[] memory) {
+        string[] memory networks = new string[](1);
+        networks[0] = network;
+        return networks;
+    }
+
     function declaredDependencies(string memory network, address first, address second)
         internal
         pure
         returns (NetworkDependency[] memory)
     {
         NetworkDependency[] memory declared = new NetworkDependency[](2);
-        declared[0] = NetworkDependency(network, DeployDependency({deployedAddress: first, runtimeCode: hex"00"}));
-        declared[1] = NetworkDependency(network, DeployDependency({deployedAddress: second, runtimeCode: hex"01"}));
+        declared[0] = NetworkDependency(one(network), DeployDependency({deployedAddress: first, runtimeCode: hex"00"}));
+        declared[1] = NetworkDependency(one(network), DeployDependency({deployedAddress: second, runtimeCode: hex"01"}));
         return declared;
     }
 
@@ -57,10 +63,10 @@ contract LibRainDeploySelectCheckedForkTest is Test {
     function testChecksOnlyTheSelectedNetworksEntries() external {
         NetworkDependency[] memory declared = new NetworkDependency[](2);
         declared[0] = NetworkDependency(
-            LibRainDeploy.ARBITRUM_ONE, DeployDependency({deployedAddress: address(0xabc), runtimeCode: hex"00"})
+            one(LibRainDeploy.ARBITRUM_ONE), DeployDependency({deployedAddress: address(0xabc), runtimeCode: hex"00"})
         );
         declared[1] = NetworkDependency(
-            LibRainDeploy.POLYGON, DeployDependency({deployedAddress: address(0xdef), runtimeCode: hex"01"})
+            one(LibRainDeploy.POLYGON), DeployDependency({deployedAddress: address(0xdef), runtimeCode: hex"01"})
         );
         vm.expectRevert(
             abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.POLYGON, address(0xdef))
