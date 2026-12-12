@@ -922,12 +922,33 @@ library LibRainDeploy {
     }
 
     /// A record's `DEPENDENCIES` constant.
+    /// Decoded per tuple: one `abi.decode` of the whole array is stack too deep.
     /// @param encoded The `abi.encode`d `NetworkDependency[]`.
     /// @return The dependencies.
     function decodedDependencies(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
-        return abi.decode(encoded, (NetworkDependency[]));
+        uint256[] memory heads = abi.decode(encoded, (uint256[]));
+        uint256 base = abi.decode(encoded, (uint256)) + 0x20;
+        NetworkDependency[] memory out = new NetworkDependency[](heads.length);
+        for (uint256 i = 0; i < heads.length; i++) {
+            bytes memory item = tail(encoded, base + heads[i]);
+            (, uint256 dependencyOffset) = abi.decode(item, (uint256, uint256));
+            (address deployedAddress, bytes memory runtimeCode) = abi.decode(tail(item, dependencyOffset), (address, bytes));
+            out[i] = NetworkDependency(abi.decode(item, (string[])), DeployDependency(deployedAddress, runtimeCode));
+        }
+        return out;
     }
 
+    /// A copy of `data` from byte `start` onwards.
+    /// @param data The bytes to copy from.
+    /// @param start The first byte copied.
+    /// @return The copy.
+    function tail(bytes memory data, uint256 start) internal pure returns (bytes memory) {
+        bytes memory out = new bytes(data.length - start);
+        assembly ("memory-safe") {
+            mcopy(add(out, 0x20), add(add(data, 0x20), start), mload(out))
+        }
+        return out;
+    }
     /// The ZOLTU mechanism as a `deployStepToNetworks` step.
     /// @param vm The Vm instance to broadcast with.
     /// @param network The network being deployed to, for a refusal to name.
