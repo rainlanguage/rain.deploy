@@ -2689,19 +2689,7 @@ library LibRainDeploySnapshot {
         returns (string memory)
     {
         string[] memory lines = vm.split(record, "\n");
-        uint256 declaration = lines.length;
-        bool perNetwork = false;
-        for (uint256 i = 0; i < lines.length; i++) {
-            if (LibAffix.startsWith(lines[i], "bytes constant DEPENDENCIES =")) {
-                declaration = i;
-                break;
-            }
-            if (LibAffix.startsWith(lines[i], "bytes constant NETWORK_DEPENDENCIES =")) {
-                declaration = i;
-                perNetwork = true;
-                break;
-            }
-        }
+        (uint256 declaration, bool perNetwork) = dependenciesDeclaration(lines);
         if (declaration == lines.length) {
             return record;
         }
@@ -2716,6 +2704,42 @@ library LibRainDeploySnapshot {
         if (end == lines.length) {
             revert FrozenSnapshotUnreadable(path);
         }
+        string memory block_ = canonicalDependenciesBlock(vm, lines, declaration, end, perNetwork, networks);
+        return splicedLines(lines, start, end, block_);
+    }
+
+    /// The line declaring `record`'s dependencies, `lines.length` if it has none, and whether it is per network.
+    /// @param lines The record's lines.
+    /// @return The declaration line.
+    /// @return Whether the declaration is `NETWORK_DEPENDENCIES`.
+    function dependenciesDeclaration(string[] memory lines) internal pure returns (uint256, bool) {
+        for (uint256 i = 0; i < lines.length; i++) {
+            if (LibAffix.startsWith(lines[i], "bytes constant DEPENDENCIES =")) {
+                return (i, false);
+            }
+            if (LibAffix.startsWith(lines[i], "bytes constant NETWORK_DEPENDENCIES =")) {
+                return (i, true);
+            }
+        }
+        return (lines.length, false);
+    }
+
+    /// The canonical NatSpec and declaration for the dependencies declared on `lines[declaration..end]`.
+    /// @param vm The Vm instance for string operations.
+    /// @param lines The record's lines.
+    /// @param declaration The first line of the declaration.
+    /// @param end The last line of the declaration.
+    /// @param perNetwork Whether the declaration is `NETWORK_DEPENDENCIES`.
+    /// @param networks The networks a pre-0.1.57 record's dependencies apply on.
+    /// @return The canonical block, without a leading blank line.
+    function canonicalDependenciesBlock(
+        Vm vm,
+        string[] memory lines,
+        uint256 declaration,
+        uint256 end,
+        bool perNetwork,
+        string[] memory networks
+    ) internal view returns (string memory) {
         string memory value = lines[declaration];
         for (uint256 i = declaration + 1; i <= end; i++) {
             value = string.concat(value, lines[i]);
@@ -2728,9 +2752,27 @@ library LibRainDeploySnapshot {
             ? mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])))
             : LibRainDeploy.onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
 
-        string memory block_ = LibCodeGen.bytesConstantString(
-            vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", abi.encode(dependencies)
-        );
+        bytes memory blockBytes =
+            bytes(LibCodeGen.bytesConstantString(vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", abi.encode(dependencies)));
+        // `bytesConstantString` leads with a blank line the record already has above the comment.
+        bytes memory trimmed = new bytes(blockBytes.length - 1);
+        for (uint256 i = 1; i < blockBytes.length; i++) {
+            trimmed[i - 1] = blockBytes[i];
+        }
+        return string(trimmed);
+    }
+
+    /// `lines` with `lines[start..end]` replaced by `block_`.
+    /// @param lines The record's lines.
+    /// @param start The first line replaced.
+    /// @param end The last line replaced.
+    /// @param block_ The replacement.
+    /// @return The spliced record.
+    function splicedLines(string[] memory lines, uint256 start, uint256 end, string memory block_)
+        internal
+        pure
+        returns (string memory)
+    {
         string memory head = "";
         for (uint256 i = 0; i < start; i++) {
             head = string.concat(head, lines[i], "\n");
@@ -2739,13 +2781,7 @@ library LibRainDeploySnapshot {
         for (uint256 i = end + 1; i < lines.length; i++) {
             tail = string.concat(tail, i == end + 1 ? "" : "\n", lines[i]);
         }
-        // `bytesConstantString` leads with a blank line the record already has above the comment.
-        bytes memory blockBytes = bytes(block_);
-        bytes memory trimmed = new bytes(blockBytes.length - 1);
-        for (uint256 i = 1; i < blockBytes.length; i++) {
-            trimmed[i - 1] = blockBytes[i];
-        }
-        return string.concat(head, string(trimmed), tail);
+        return string.concat(head, block_, tail);
     }
 
     /// One `NetworkDependency` per distinct address and runtime code, on every network the record lists it on.
