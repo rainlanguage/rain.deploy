@@ -23,5 +23,5 @@ bytes constant RUNTIME_CODE =
 /// broadcast there: an address, the runtime code that belongs at it, and the
 /// networks it is required on. `abi.encode`d as a `NetworkDependency[]`
 /// because Solidity has no file-scope constant of dynamic array type.
-bytes constant DEPENDENCIES_WITH_NETWORKS =
+bytes constant DEPENDENCIES =
     hex"00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000";

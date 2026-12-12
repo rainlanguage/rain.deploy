@@ -108,7 +108,7 @@ library LibAddressRegistryReleased {
             storedBytecodeHash: AddressRegistry_0_1_7_BYTECODE_HASH,
             storedRuntimeCode: AddressRegistry_0_1_7_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_1_7_DEPENDENCIES, networks),
+            dependencies: abi.decode(AddressRegistry_0_1_7_DEPENDENCIES, (NetworkDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -120,7 +120,7 @@ library LibAddressRegistryReleased {
             storedBytecodeHash: AddressRegistry_0_1_8_BYTECODE_HASH,
             storedRuntimeCode: AddressRegistry_0_1_8_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_1_8_DEPENDENCIES, networks),
+            dependencies: abi.decode(AddressRegistry_0_1_8_DEPENDENCIES, (NetworkDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -132,7 +132,7 @@ library LibAddressRegistryReleased {
             storedBytecodeHash: AddressRegistry_0_1_10_BYTECODE_HASH,
             storedRuntimeCode: AddressRegistry_0_1_10_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_1_10_DEPENDENCIES, networks),
+            dependencies: abi.decode(AddressRegistry_0_1_10_DEPENDENCIES, (NetworkDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -144,7 +144,7 @@ library LibAddressRegistryReleased {
             storedBytecodeHash: AddressRegistry_0_1_11_BYTECODE_HASH,
             storedRuntimeCode: AddressRegistry_0_1_11_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_1_11_DEPENDENCIES, networks),
+            dependencies: abi.decode(AddressRegistry_0_1_11_DEPENDENCIES, (NetworkDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -156,7 +156,7 @@ library LibAddressRegistryReleased {
             storedBytecodeHash: AddressRegistry_0_1_12_BYTECODE_HASH,
             storedRuntimeCode: AddressRegistry_0_1_12_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_1_12_DEPENDENCIES, networks),
+            dependencies: abi.decode(AddressRegistry_0_1_12_DEPENDENCIES, (NetworkDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -168,7 +168,7 @@ library LibAddressRegistryReleased {
             storedBytecodeHash: AddressRegistry_0_1_14_BYTECODE_HASH,
             storedRuntimeCode: AddressRegistry_0_1_14_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_1_14_DEPENDENCIES, networks),
+            dependencies: abi.decode(AddressRegistry_0_1_14_DEPENDENCIES, (NetworkDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -180,7 +180,7 @@ library LibAddressRegistryReleased {
             storedBytecodeHash: AddressRegistry_0_1_15_BYTECODE_HASH,
             storedRuntimeCode: AddressRegistry_0_1_15_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_1_15_DEPENDENCIES, networks),
+            dependencies: abi.decode(AddressRegistry_0_1_15_DEPENDENCIES, (NetworkDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -192,7 +192,7 @@ library LibAddressRegistryReleased {
             storedBytecodeHash: AddressRegistry_0_1_17_BYTECODE_HASH,
             storedRuntimeCode: AddressRegistry_0_1_17_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_1_17_DEPENDENCIES, networks),
+            dependencies: abi.decode(AddressRegistry_0_1_17_DEPENDENCIES, (NetworkDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -204,7 +204,7 @@ library LibAddressRegistryReleased {
             storedBytecodeHash: AddressRegistry_0_1_18_BYTECODE_HASH,
             storedRuntimeCode: AddressRegistry_0_1_18_RUNTIME_CODE,
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: LibRainDeploy.onNetworks(AddressRegistry_0_1_18_DEPENDENCIES, networks),
+            dependencies: abi.decode(AddressRegistry_0_1_18_DEPENDENCIES, (NetworkDependency[])),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
