@@ -460,6 +460,12 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         LibRainDeploySnapshot.declareGenerated(generatedPaths(d, generated));
     }
 
+    /// External so its memory is discarded on return.
+    /// @param networks `declaration().networks`.
+    function canonicaliseFrozenDependencies(string[] memory networks) external {
+        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, recordRoot(), networks);
+    }
+
     /// @notice Regenerate everything this repo generates. Freezes nothing.
     function run() external {
         DeployDeclaration memory d = declaration();
@@ -467,7 +473,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         declareGeneratedPaths(d, generated);
         regenerateConfig(d);
         regenerateSnapshots();
-        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, recordRoot(), d.networks);
+        this.canonicaliseFrozenDependencies(d.networks);
         regenerateLibs(d, generated);
     }
 
