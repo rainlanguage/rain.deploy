@@ -885,9 +885,9 @@ library LibRainDeploy {
         }
     }
 
-    /// Checks each of `dependencies` whose network is `network`, and none other.
+    /// Checks each of `dependencies` required on `network`, and none other.
     /// @param network The network being checked.
-    /// @param dependencies The per-network dependencies.
+    /// @param dependencies Each dependency with the networks it is required on.
     function checkNetworkDependencies(string memory network, NetworkDependency[] memory dependencies) internal view {
         for (uint256 j = 0; j < dependencies.length; j++) {
             if (requiredOn(dependencies[j], network)) {
@@ -1029,7 +1029,7 @@ library LibRainDeploy {
     /// @param vm The Vm instance to select the fork with.
     /// @param network The network, as a catalogue entry.
     /// @param forkId Its fork.
-    /// @param dependencies Those on `network` checked whether the step deploys or not.
+    /// @param dependencies Those required on `network` checked whether the step deploys or not.
     function selectCheckedFork(
         Vm vm,
         SupportedNetwork memory network,
@@ -1099,7 +1099,7 @@ library LibRainDeploy {
     /// @param deployStep Puts code at the expected address on the selected fork.
     /// @param deploys The per-network step data, expected and derived addresses.
     /// @param expectedCodeHash The code hash expected on every network.
-    /// @param dependencies Each checked only on its own network, deployed or not.
+    /// @param dependencies Each checked only on the networks it is required on, deployed or not.
     /// @return The fork of each network.
     function deployStepToNetworks(
         Vm vm,
@@ -1122,7 +1122,7 @@ library LibRainDeploy {
     /// @param deployer The address to broadcast as.
     /// @param deployStep Puts code at the expected address on the selected fork.
     /// @param rows The steps, in deploy order.
-    /// @param dependencies Each checked only on its own network, deployed or not.
+    /// @param dependencies Each checked only on the networks it is required on, deployed or not.
     /// @return The fork of each network.
     function deployStepsToNetworks(
         Vm vm,
@@ -1194,7 +1194,7 @@ library LibRainDeploy {
     /// @param contractPath The contract path the verify commands name.
     /// @param expectedAddress The expected address on every network.
     /// @param expectedCodeHash The expected code hash.
-    /// @param dependencies Each checked before deploying on its own network.
+    /// @param dependencies Each checked before deploying on each network it is required on.
     /// @return The deployed address.
     /// @return The fork of each network.
     function deployToNetworks(
@@ -1266,7 +1266,7 @@ library LibRainDeploy {
     /// @param expectedAddress The expected deterministic address, which MUST be
     /// the address the Zoltu factory derives for `creationCode`.
     /// @param expectedCodeHash The expected code hash of the deployed contract.
-    /// @param dependencies The dependencies to check, each on its own network.
+    /// @param dependencies The dependencies to check, each on the networks it is required on.
     /// @return The address of the deployed contract.
     /// @return The fork each network was deployed on, as
     /// `deployToNetworks` returns them.
