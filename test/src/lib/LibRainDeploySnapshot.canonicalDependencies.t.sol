@@ -13,7 +13,9 @@ import {
 
 contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
     string constant PATH = "Record.sol";
-    string constant ROOT = "fixture-lib/canonical-dependencies";
+    string constant REWRITE_ROOT = "fixture-lib/canonical-dependencies/rewrite";
+    string constant CANONICAL_ROOT = "fixture-lib/canonical-dependencies/canonical";
+    string constant IDEMPOTENT_ROOT = "fixture-lib/canonical-dependencies/idempotent";
 
     string constant HEAD = "// SPDX-License-Identifier: LicenseRef-DCL-1.0\npragma solidity ^0.8.25;\n\n"
         "/// @dev The runtime bytecode of the contract.\nbytes constant RUNTIME_CODE = hex\"aabb\";\n\n";
@@ -296,8 +298,8 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         );
     }
 
-    function writeRecord(string memory tag, string memory record) internal returns (string memory) {
-        string memory dir = string.concat(ROOT, "/", tag);
+    function writeRecord(string memory root, string memory tag, string memory record) internal returns (string memory) {
+        string memory dir = string.concat(root, "/", tag);
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.createDir(dir, true);
         string memory path = string.concat(dir, "/Record.sol");
@@ -308,17 +310,17 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
 
     function testCanonicaliseFrozenDependenciesRewritesEveryFrozenRecordAndNothingElse() external {
         string[] memory networks = names("arbitrum", "polygon");
-        string memory perNetworkPath = writeRecord("0_1_57", perNetworkRecord());
-        string memory oldPath = writeRecord("0_1_8", oldRecord(twoOld()));
-        string memory candidatePath = writeRecord("candidate", perNetworkRecord());
+        string memory perNetworkPath = writeRecord(REWRITE_ROOT, "0_1_57", perNetworkRecord());
+        string memory oldPath = writeRecord(REWRITE_ROOT, "0_1_8", oldRecord(twoOld()));
+        string memory candidatePath = writeRecord(REWRITE_ROOT, "candidate", perNetworkRecord());
 
-        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, ROOT, networks);
+        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, REWRITE_ROOT, networks);
 
         string memory perNetworkOut = vm.readFile(perNetworkPath);
         string memory oldOut = vm.readFile(oldPath);
         string memory candidateOut = vm.readFile(candidatePath);
         //forge-lint: disable-next-line(unsafe-cheatcode)
-        vm.removeDir(ROOT, true);
+        vm.removeDir(REWRITE_ROOT, true);
 
         NetworkDependency[] memory expectedOld = new NetworkDependency[](2);
         expectedOld[0] = NetworkDependency({networks: networks, dependency: dependency(A, hex"01")});
@@ -330,25 +332,25 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
 
     function testCanonicaliseFrozenDependenciesLeavesACanonicalRecordUnchanged() external {
         string memory record = canonicalRecord(mergedPerNetwork());
-        string memory path = writeRecord("0_1_58", record);
-        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, ROOT, names("flare"));
+        string memory path = writeRecord(CANONICAL_ROOT, "0_1_58", record);
+        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, CANONICAL_ROOT, names("flare"));
         string memory out = vm.readFile(path);
         //forge-lint: disable-next-line(unsafe-cheatcode)
-        vm.removeDir(ROOT, true);
+        vm.removeDir(CANONICAL_ROOT, true);
         assertEq(out, record);
     }
 
     function testCanonicaliseFrozenDependenciesIsIdempotent() external {
-        string memory perNetworkPath = writeRecord("0_1_57", perNetworkRecord());
-        string memory oldPath = writeRecord("0_1_8", oldRecord(twoOld()));
-        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, ROOT, names("arbitrum"));
+        string memory perNetworkPath = writeRecord(IDEMPOTENT_ROOT, "0_1_57", perNetworkRecord());
+        string memory oldPath = writeRecord(IDEMPOTENT_ROOT, "0_1_8", oldRecord(twoOld()));
+        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, IDEMPOTENT_ROOT, names("arbitrum"));
         string memory perNetworkOnce = vm.readFile(perNetworkPath);
         string memory oldOnce = vm.readFile(oldPath);
-        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, ROOT, names("polygon"));
+        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, IDEMPOTENT_ROOT, names("polygon"));
         string memory perNetworkTwice = vm.readFile(perNetworkPath);
         string memory oldTwice = vm.readFile(oldPath);
         //forge-lint: disable-next-line(unsafe-cheatcode)
-        vm.removeDir(ROOT, true);
+        vm.removeDir(IDEMPOTENT_ROOT, true);
         assertEq(perNetworkTwice, perNetworkOnce);
         assertEq(oldTwice, oldOnce);
     }
