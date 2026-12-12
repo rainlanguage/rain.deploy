@@ -17,7 +17,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
     string constant CANONICAL_ROOT = "fixture-lib/canonical-dependencies/canonical";
     string constant IDEMPOTENT_ROOT = "fixture-lib/canonical-dependencies/idempotent";
 
-    string constant HEAD = "// SPDX-License-Identifier: LicenseRef-DCL-1.0\npragma solidity ^0.8.25;\n\n"
+    string constant HEAD = "// SPDX-" "License-Identifier: LicenseRef-DCL-1.0\npragma solidity ^0.8.25;\n\n"
         "/// @dev The runtime bytecode of the contract.\nbytes constant RUNTIME_CODE = hex\"aabb\";\n\n";
     string constant TAIL = "\n/// @dev The meta.\nbytes constant DESCRIBED_BY_META = hex\"cc\";\n";
 
@@ -204,7 +204,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         bool atEndOfFile
     ) external pure {
         string memory head = string.concat(
-            "// SPDX-License-Identifier: LicenseRef-DCL-1.0\npragma solidity ^0.8.25;\n\n",
+            "// SPDX-" "License-Identifier: LicenseRef-DCL-1.0\npragma solidity ^0.8.25;\n\n",
             "/// @dev The runtime bytecode of the contract.\nbytes constant RUNTIME_CODE =\n    hex\"",
             digits(runtimeCode),
             "\";\n\n// not NatSpec\n"
