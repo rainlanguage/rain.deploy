@@ -159,10 +159,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
                     revert ZeroDependency(suites[i].suite);
                 }
                 for (uint256 k = j + 1; k < deps.length; k++) {
-                    if (
-                        deps[j].dependency.deployedAddress == deps[k].dependency.deployedAddress
-                            && keccak256(bytes(deps[j].network)) == keccak256(bytes(deps[k].network))
-                    ) {
+                    if (deps[j].dependency.deployedAddress == deps[k].dependency.deployedAddress) {
                         revert RepeatedDependency(suites[i].suite, deps[j].dependency.deployedAddress);
                     }
                 }
@@ -326,8 +323,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     {
         for (uint256 i = 0; i < deps.length; i++) {
             if (
-                deps[i].dependency.deployedAddress == needle
-                    && keccak256(bytes(deps[i].network)) == keccak256(bytes(network))
+                deps[i].dependency.deployedAddress == needle && LibRainDeploy.requiredOn(deps[i], network)
             ) {
                 return true;
             }

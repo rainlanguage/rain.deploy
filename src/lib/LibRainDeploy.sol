@@ -46,8 +46,14 @@ struct DeployDependency {
     bytes runtimeCode;
 }
 
-/// A `DeployDependency` required only on the `[rpc_endpoints]` alias `network`.
+/// A `DeployDependency` required only on the `[rpc_endpoints]` aliases `networks`.
 struct NetworkDependency {
+    string[] networks;
+    DeployDependency dependency;
+}
+
+/// The 0.1.57 record shape: one entry per network per dependency.
+struct PerNetworkDependency {
     string network;
     DeployDependency dependency;
 }
@@ -884,7 +890,7 @@ library LibRainDeploy {
     /// @param dependencies The per-network dependencies.
     function checkNetworkDependencies(string memory network, NetworkDependency[] memory dependencies) internal view {
         for (uint256 j = 0; j < dependencies.length; j++) {
-            if (keccak256(bytes(dependencies[j].network)) == keccak256(bytes(network))) {
+            if (requiredOn(dependencies[j], network)) {
                 DeployDependency[] memory one = new DeployDependency[](1);
                 one[0] = dependencies[j].dependency;
                 checkDeclaredDependencies(network, one);
@@ -892,21 +898,31 @@ library LibRainDeploy {
         }
     }
 
-    /// `dependencies` required on each of `networks`: how a frozen record's network-free list maps into the
-    /// per-network shape, holding only on the networks that release was deployed to.
+    /// @param dependency The dependency.
+    /// @param network The `[rpc_endpoints]` alias.
+    /// @return Whether `dependency` is required on `network`.
+    function requiredOn(NetworkDependency memory dependency, string memory network) internal pure returns (bool) {
+        bytes32 needle = keccak256(bytes(network));
+        for (uint256 i = 0; i < dependency.networks.length; i++) {
+            if (keccak256(bytes(dependency.networks[i])) == needle) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Each of `dependencies` required on all of `networks`.
     /// @param dependencies The frozen record's dependencies.
     /// @param networks The networks the frozen record was released on.
-    /// @return The dependencies, one entry per network each.
+    /// @return The dependencies, one entry each.
     function onNetworks(DeployDependency[] memory dependencies, string[] memory networks)
         internal
         pure
         returns (NetworkDependency[] memory)
     {
-        NetworkDependency[] memory out = new NetworkDependency[](dependencies.length * networks.length);
-        for (uint256 i = 0; i < networks.length; i++) {
-            for (uint256 j = 0; j < dependencies.length; j++) {
-                out[i * dependencies.length + j] = NetworkDependency(networks[i], dependencies[j]);
-            }
+        NetworkDependency[] memory out = new NetworkDependency[](dependencies.length);
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            out[i] = NetworkDependency(networks, dependencies[i]);
         }
         return out;
     }
@@ -914,13 +930,46 @@ library LibRainDeploy {
     /// `onNetworks` over an `abi.encode`d `DeployDependency[]`.
     /// @param encoded The frozen record's encoded dependencies.
     /// @param networks The networks the frozen record was released on.
-    /// @return The dependencies, one entry per network each.
+    /// @return The dependencies, one entry each.
     function onNetworks(bytes memory encoded, string[] memory networks)
         internal
         pure
         returns (NetworkDependency[] memory)
     {
         return onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
+    }
+
+    /// Merges an `abi.encode`d 0.1.57 `PerNetworkDependency[]` into one entry per dependency address.
+    /// @param encoded The frozen record's encoded per-network dependencies.
+    /// @return The dependencies, one entry each with every network it was recorded on.
+    function fromPerNetwork(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
+        PerNetworkDependency[] memory flat = abi.decode(encoded, (PerNetworkDependency[]));
+        NetworkDependency[] memory out = new NetworkDependency[](flat.length);
+        uint256[] memory counts = new uint256[](flat.length);
+        uint256 count = 0;
+        for (uint256 i = 0; i < flat.length; i++) {
+            uint256 j = 0;
+            while (j < count && out[j].dependency.deployedAddress != flat[i].dependency.deployedAddress) {
+                j++;
+            }
+            if (j == count) {
+                out[count] = NetworkDependency(new string[](flat.length), flat[i].dependency);
+                count++;
+            }
+            out[j].networks[counts[j]] = flat[i].network;
+            counts[j]++;
+        }
+        for (uint256 j = 0; j < count; j++) {
+            string[] memory networks = out[j].networks;
+            uint256 n = counts[j];
+            assembly ("memory-safe") {
+                mstore(networks, n)
+            }
+        }
+        assembly ("memory-safe") {
+            mstore(out, count)
+        }
+        return out;
     }
 
     /// The ZOLTU mechanism as a `deployStepToNetworks` step.
