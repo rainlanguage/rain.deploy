@@ -1799,15 +1799,29 @@ contract LibRainDeploySnapshotTest is Test {
     ///
     /// The template differs from every record in BOTH halves, so an emitter
     /// that still read it would be seen writing them out.
+    function onlyOn(string memory a) internal pure returns (string[] memory) {
+        string[] memory networks = new string[](1);
+        networks[0] = a;
+        return networks;
+    }
+
+    function onlyOn(string memory a, string memory b) internal pure returns (string[] memory) {
+        string[] memory networks = new string[](2);
+        networks[0] = a;
+        networks[1] = b;
+        return networks;
+    }
+
     function testReleasedEntriesTakeDependenciesFromTheFrozenRecord() external view {
         DeploySuite memory declared = emitterTemplate();
         declared.dependencies = new NetworkDependency[](2);
         declared.dependencies[0] = NetworkDependency({
-            network: "arbitrum",
+            networks: onlyOn("arbitrum"),
             dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
         });
         declared.dependencies[1] = NetworkDependency({
-            network: "polygon", dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
+            networks: onlyOn("polygon"),
+            dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
         });
 
         string memory emitted = LibRainDeploySnapshot.releasedLibraryBlock(
@@ -1937,23 +1951,24 @@ contract LibRainDeploySnapshotTest is Test {
 
         NetworkDependency[] memory one = new NetworkDependency[](1);
         one[0] = NetworkDependency({
-            network: "arbitrum",
+            networks: onlyOn("arbitrum"),
             dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
         });
 
         NetworkDependency[] memory three = new NetworkDependency[](3);
         three[0] = NetworkDependency({
-            network: "arbitrum",
+            networks: onlyOn("arbitrum", "base"),
             dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
         });
         // Empty values in the middle: `abi.encode` is not self-delimiting, so a
         // wrong length or offset reads a neighbour rather than failing, and
         // these are the values that would hide it.
         three[1] = NetworkDependency({
-            network: "", dependency: DeployDependency({deployedAddress: address(0), runtimeCode: hex""})
+            networks: new string[](0), dependency: DeployDependency({deployedAddress: address(0), runtimeCode: hex""})
         });
         three[2] = NetworkDependency({
-            network: "polygon", dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
+            networks: onlyOn("polygon"),
+            dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
         });
 
         // Read while the snapshots are still there, asserted once they are
