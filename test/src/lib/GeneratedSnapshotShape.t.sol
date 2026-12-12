@@ -406,7 +406,7 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
     /// record is for, of these types, in this order. A rename, a retype, a
     /// reorder or a sixth constant each fail here and name what broke.
     ///
-    /// `DEPENDENCIES_WITH_NETWORKS` is `bytes` rather than an array because Solidity has
+    /// `DEPENDENCIES` is `bytes` rather than an array because Solidity has
     /// no file-scope constant of dynamic array type. It is the `abi.encode` of
     /// the list, which `releasedLibraryBlock` emits the `abi.decode` of — the
     /// type is a language constraint, so it is asserted here as one rather than
@@ -421,11 +421,7 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
             assertEq(declarations[1], "address DEPLOYED_ADDRESS", "second constant is not address DEPLOYED_ADDRESS");
             assertEq(declarations[2], "bytes CREATION_CODE", "third constant is not bytes CREATION_CODE");
             assertEq(declarations[3], "bytes RUNTIME_CODE", "fourth constant is not bytes RUNTIME_CODE");
-            assertEq(
-                declarations[4],
-                "bytes DEPENDENCIES_WITH_NETWORKS",
-                "fifth constant is not bytes DEPENDENCIES_WITH_NETWORKS"
-            );
+            assertEq(declarations[4], "bytes DEPENDENCIES", "fifth constant is not bytes DEPENDENCIES");
         }
     }
 
