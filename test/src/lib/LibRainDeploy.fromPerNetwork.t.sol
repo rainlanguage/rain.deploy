@@ -110,10 +110,11 @@ contract LibRainDeployFromPerNetworkTest is Test {
 
     /// Every recorded (network, address, code) is required by exactly the merged entries' networks: nothing is
     /// lost, nothing is added, and no two entries share an address and code.
-    function testMergeKeepsEveryRecordedRequirement(uint8[] memory networkIds, uint8[] memory addressIds, uint8[] memory codeIds)
-        external
-        pure
-    {
+    function testMergeKeepsEveryRecordedRequirement(
+        uint8[] memory networkIds,
+        uint8[] memory addressIds,
+        uint8[] memory codeIds
+    ) external pure {
         uint256 n = networkIds.length;
         if (addressIds.length < n) n = addressIds.length;
         if (codeIds.length < n) n = codeIds.length;

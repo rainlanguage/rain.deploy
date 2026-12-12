@@ -1189,8 +1189,8 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(rest.length, 2, "CREATION_CODE is not declared exactly once, after DEPLOYED_ADDRESS");
         rest = vm.split(rest[1], "\nbytes constant RUNTIME_CODE =");
         assertEq(rest.length, 2, "RUNTIME_CODE is not declared exactly once, after CREATION_CODE");
-        rest = vm.split(rest[1], "\nbytes constant NETWORK_DEPENDENCIES =");
-        assertEq(rest.length, 2, "NETWORK_DEPENDENCIES is not declared exactly once, after RUNTIME_CODE");
+        rest = vm.split(rest[1], "\nbytes constant DEPENDENCIES_WITH_NETWORKS =");
+        assertEq(rest.length, 2, "DEPENDENCIES_WITH_NETWORKS is not declared exactly once, after RUNTIME_CODE");
 
         // And nothing else is declared. Counted by type at the start of a line,
         // because the word `constant` also occurs in the prose above
@@ -1903,7 +1903,7 @@ contract LibRainDeploySnapshotTest is Test {
         return source;
     }
 
-    /// The `NetworkDependency[]` a snapshot's `NETWORK_DEPENDENCIES` constant holds,
+    /// The `NetworkDependency[]` a snapshot's `DEPENDENCIES_WITH_NETWORKS` constant holds,
     /// decoded out of the source the generator wrote.
     ///
     /// Read back out of the FILE rather than returned by the writer, because
@@ -1915,7 +1915,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// @param source The snapshot source.
     /// @return The frozen dependency list.
     function frozenDependencies(string memory source) internal pure returns (NetworkDependency[] memory) {
-        string[] memory afterName = vm.split(source, "bytes constant NETWORK_DEPENDENCIES =");
+        string[] memory afterName = vm.split(source, "bytes constant DEPENDENCIES_WITH_NETWORKS =");
         string[] memory afterOpen = vm.split(afterName[1], "hex\"");
         return abi.decode(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])), (NetworkDependency[]));
     }
@@ -2144,11 +2144,12 @@ contract LibRainDeploySnapshotTest is Test {
             vm.contains(
                 constants,
                 "/// @dev What MUST already be on each network before this release can be\n"
-                "/// broadcast there: a network, an address, and the runtime code that belongs at it.\n"
-                "/// `abi.encode`d as a `NetworkDependency[]` because Solidity has no\n"
-                "/// file-scope constant of dynamic array type.\n" "bytes constant NETWORK_DEPENDENCIES ="
+                "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
+                "/// networks it is required on. `abi.encode`d as a `NetworkDependency[]`\n"
+                "/// because Solidity has no file-scope constant of dynamic array type.\n"
+                "bytes constant DEPENDENCIES_WITH_NETWORKS ="
             ),
-            "NETWORK_DEPENDENCIES is not documented"
+            "DEPENDENCIES_WITH_NETWORKS is not documented"
         );
     }
 
