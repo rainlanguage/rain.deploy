@@ -939,35 +939,43 @@ library LibRainDeploy {
         return onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
     }
 
-    /// Merges an `abi.encode`d 0.1.57 `PerNetworkDependency[]` into one entry per dependency address.
+    /// Merges an `abi.encode`d 0.1.57 `PerNetworkDependency[]` into one entry per dependency address and runtime code.
     /// @param encoded The frozen record's encoded per-network dependencies.
     /// @return The dependencies, one entry each with every network it was recorded on.
     function fromPerNetwork(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
         PerNetworkDependency[] memory flat = abi.decode(encoded, (PerNetworkDependency[]));
-        NetworkDependency[] memory out = new NetworkDependency[](flat.length);
+        uint256[] memory group = new uint256[](flat.length);
         uint256[] memory counts = new uint256[](flat.length);
+        uint256[] memory firsts = new uint256[](flat.length);
         uint256 count = 0;
         for (uint256 i = 0; i < flat.length; i++) {
+            bytes32 codeHash = keccak256(flat[i].dependency.runtimeCode);
             uint256 j = 0;
-            while (j < count && out[j].dependency.deployedAddress != flat[i].dependency.deployedAddress) {
+            while (
+                j < count
+                    && (
+                        flat[firsts[j]].dependency.deployedAddress != flat[i].dependency.deployedAddress
+                            || keccak256(flat[firsts[j]].dependency.runtimeCode) != codeHash
+                    )
+            ) {
                 j++;
             }
             if (j == count) {
-                out[count] = NetworkDependency(new string[](flat.length), flat[i].dependency);
+                firsts[count] = i;
                 count++;
             }
-            out[j].networks[counts[j]] = flat[i].network;
+            group[i] = j;
             counts[j]++;
         }
+        NetworkDependency[] memory out = new NetworkDependency[](count);
         for (uint256 j = 0; j < count; j++) {
-            string[] memory networks = out[j].networks;
-            uint256 n = counts[j];
-            assembly ("memory-safe") {
-                mstore(networks, n)
-            }
+            out[j] = NetworkDependency(new string[](counts[j]), flat[firsts[j]].dependency);
+            counts[j] = 0;
         }
-        assembly ("memory-safe") {
-            mstore(out, count)
+        for (uint256 i = 0; i < flat.length; i++) {
+            uint256 j = group[i];
+            out[j].networks[counts[j]] = flat[i].network;
+            counts[j]++;
         }
         return out;
     }
