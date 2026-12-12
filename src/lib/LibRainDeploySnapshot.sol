@@ -104,6 +104,18 @@ error FrozenSnapshotMechanismDataMissing(string path);
 /// @param mechanismData Whether it declares `MECHANISM_DATA`.
 /// @param perNetwork Whether it declares its addresses per network.
 /// @param describedByMeta Whether it declares `DESCRIBED_BY_META`.
+/// Thrown when a frozen record declares a non-empty pre-0.1.57 `DEPENDENCIES`, which names no networks.
+/// @param path The record file.
+error FrozenSnapshotDependenciesWithoutNetworks(string path);
+
+/// A 0.1.57 record entry: one dependency on one network.
+/// @param network The network.
+/// @param dependency The dependency.
+struct RecordedNetworkDependency {
+    string network;
+    DeployDependency dependency;
+}
+
 struct RecordFacts {
     bytes32 mechanismId;
     bool mechanismData;
@@ -146,6 +158,12 @@ struct RecordFacts {
 /// `deployTag` can read it:
 /// `fs_permissions = [{ access = "read", path = "./foundry.toml" }, ...]`
 /// alongside read-write access to `./src`.
+/// The NatSpec `snapshotConstants` writes above a record's `DEPENDENCIES`.
+string constant DEPENDENCIES_COMMENT = "/// @dev What MUST already be on each network before this release can be\n"
+    "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
+    "/// networks it is required on. `abi.encode`d as a `NetworkDependency[]`\n"
+    "/// because Solidity has no file-scope constant of dynamic array type.";
+
 library LibRainDeploySnapshot {
     /// The rolling snapshot's directory name. A sibling of the frozen tag
     /// directories rather than a file beside them, so `src/generated/` reads as
@@ -730,10 +748,7 @@ library LibRainDeploySnapshot {
             ),
             LibCodeGen.bytesConstantString(
                 vm,
-                "/// @dev What MUST already be on each network before this release can be\n"
-                "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
-                "/// networks it is required on. `abi.encode`d as a `NetworkDependency[]`\n"
-                "/// because Solidity has no file-scope constant of dynamic array type.",
+                DEPENDENCIES_COMMENT,
                 "DEPENDENCIES",
                 abi.encode(dependencies)
             )
@@ -2650,5 +2665,142 @@ library LibRainDeploySnapshot {
             //forge-lint: disable-next-line(unsafe-cheatcode)
             vm.writeFile(pathForSnapshot(root, tag, contractNames[i]), records[i]);
         }
+    }
+
+    /// Rewrite every frozen record's dependency declaration, NatSpec included, as the one `snapshotConstants` writes
+    /// now: `DEPENDENCIES`, `abi.encode`d as a `NetworkDependency[]`. Every other byte of the record is kept.
+    /// @param vm The Vm instance for file and string operations.
+    /// @param root The record root.
+    function canonicaliseFrozenDependencies(Vm vm, string memory root) internal {
+        string[] memory paths = frozenSnapshotPaths(vm, root);
+        for (uint256 i = 0; i < paths.length; i++) {
+            string memory canonical = canonicalDependencies(vm, paths[i], vm.readFile(paths[i]));
+            //forge-lint: disable-next-line(unsafe-cheatcode)
+            vm.writeFile(paths[i], canonical);
+        }
+    }
+
+    /// `record` with its dependency declaration and the NatSpec above it rewritten in canonical form.
+    /// @param vm The Vm instance for string operations.
+    /// @param path The record file, named in a failure.
+    /// @param record The record file's contents.
+    /// @return The canonical record.
+    function canonicalDependencies(Vm vm, string memory path, string memory record)
+        internal
+        view
+        returns (string memory)
+    {
+        string[] memory lines = vm.split(record, "\n");
+        uint256 declaration = lines.length;
+        bool perNetwork = false;
+        for (uint256 i = 0; i < lines.length; i++) {
+            if (LibAffix.startsWith(lines[i], "bytes constant DEPENDENCIES =")) {
+                declaration = i;
+                break;
+            }
+            if (LibAffix.startsWith(lines[i], "bytes constant NETWORK_DEPENDENCIES =")) {
+                declaration = i;
+                perNetwork = true;
+                break;
+            }
+        }
+        if (declaration == lines.length) {
+            return record;
+        }
+        uint256 start = declaration;
+        while (start > 0 && LibAffix.startsWith(lines[start - 1], "///")) {
+            start--;
+        }
+        uint256 end = declaration;
+        while (end < lines.length && !LibAffix.endsWith(lines[end], "\";")) {
+            end++;
+        }
+        if (end == lines.length) {
+            revert FrozenSnapshotUnreadable(path);
+        }
+        string memory value = lines[declaration];
+        for (uint256 i = declaration + 1; i <= end; i++) {
+            value = string.concat(value, lines[i]);
+        }
+        string[] memory hexParts = vm.split(value, "hex\"");
+        string memory hexData = vm.split(hexParts[hexParts.length - 1], "\"")[0];
+        bytes memory encoded = vm.parseBytes(string.concat("0x", hexData));
+
+        NetworkDependency[] memory dependencies = perNetwork
+            ? mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])))
+            : legacyDependencies(path, abi.decode(encoded, (DeployDependency[])));
+
+        string memory block_ = LibCodeGen.bytesConstantString(
+            vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", abi.encode(dependencies)
+        );
+        string memory head = "";
+        for (uint256 i = 0; i < start; i++) {
+            head = string.concat(head, lines[i], "\n");
+        }
+        string memory tail = "";
+        for (uint256 i = end + 1; i < lines.length; i++) {
+            tail = string.concat(tail, i == end + 1 ? "" : "\n", lines[i]);
+        }
+        // `bytesConstantString` leads with a blank line the record already has above the comment.
+        bytes memory blockBytes = bytes(block_);
+        bytes memory trimmed = new bytes(blockBytes.length - 1);
+        for (uint256 i = 1; i < blockBytes.length; i++) {
+            trimmed[i - 1] = blockBytes[i];
+        }
+        return string.concat(head, string(trimmed), tail);
+    }
+
+    /// One `NetworkDependency` per distinct address and runtime code, on every network the record lists it on.
+    /// @param recorded The record's entries, one per network per dependency.
+    /// @return The merged dependencies.
+    function mergedPerNetworkDependencies(RecordedNetworkDependency[] memory recorded)
+        internal
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        NetworkDependency[] memory merged = new NetworkDependency[](recorded.length);
+        uint256 count = 0;
+        for (uint256 i = 0; i < recorded.length; i++) {
+            DeployDependency memory dependency = recorded[i].dependency;
+            uint256 j = 0;
+            while (
+                j < count
+                    && (merged[j].dependency.deployedAddress != dependency.deployedAddress
+                        || keccak256(merged[j].dependency.runtimeCode) != keccak256(dependency.runtimeCode))
+            ) {
+                j++;
+            }
+            if (j == count) {
+                merged[count] = NetworkDependency({networks: new string[](0), dependency: dependency});
+                count++;
+            }
+            string[] memory networks = new string[](merged[j].networks.length + 1);
+            for (uint256 k = 0; k < merged[j].networks.length; k++) {
+                networks[k] = merged[j].networks[k];
+            }
+            networks[networks.length - 1] = recorded[i].network;
+            merged[j].networks = networks;
+        }
+        NetworkDependency[] memory dependencies = new NetworkDependency[](count);
+        for (uint256 i = 0; i < count; i++) {
+            dependencies[i] = merged[i];
+        }
+        return dependencies;
+    }
+
+    /// A pre-0.1.57 `DeployDependency[]` record value in canonical form. Such a record names no networks, so only
+    /// an empty list has a canonical form that adds nothing to the record.
+    /// @param path The record file, named in a failure.
+    /// @param recorded The recorded dependencies.
+    /// @return The canonical dependencies.
+    function legacyDependencies(string memory path, DeployDependency[] memory recorded)
+        internal
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        if (recorded.length > 0) {
+            revert FrozenSnapshotDependenciesWithoutNetworks(path);
+        }
+        return new NetworkDependency[](0);
     }
 }
