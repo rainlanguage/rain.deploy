@@ -953,10 +953,8 @@ library LibRainDeploy {
             uint256 j = 0;
             while (
                 j < count
-                    && (
-                        flat[firsts[j]].dependency.deployedAddress != flat[i].dependency.deployedAddress
-                            || keccak256(flat[firsts[j]].dependency.runtimeCode) != codeHash
-                    )
+                    && (flat[firsts[j]].dependency.deployedAddress != flat[i].dependency.deployedAddress
+                        || keccak256(flat[firsts[j]].dependency.runtimeCode) != codeHash)
             ) {
                 j++;
             }

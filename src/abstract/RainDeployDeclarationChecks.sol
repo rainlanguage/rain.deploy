@@ -335,9 +335,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         returns (bool)
     {
         for (uint256 i = 0; i < deps.length; i++) {
-            if (
-                deps[i].dependency.deployedAddress == needle && LibRainDeploy.requiredOn(deps[i], network)
-            ) {
+            if (deps[i].dependency.deployedAddress == needle && LibRainDeploy.requiredOn(deps[i], network)) {
                 return true;
             }
         }
