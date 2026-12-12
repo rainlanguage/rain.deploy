@@ -101,14 +101,6 @@ error FrozenSnapshotDescribedByMetaAmbiguous(string path);
 /// @param path The record file.
 error FrozenSnapshotMechanismDataMissing(string path);
 
-/// A 0.1.57 record entry: one dependency on one network.
-/// @param network The network.
-/// @param dependency The dependency.
-struct RecordedNetworkDependency {
-    string network;
-    DeployDependency dependency;
-}
-
 /// What a released-suites lib needs from one frozen record, read once per lib write.
 /// @param mechanismId Its `recordedMechanismId`.
 /// @param mechanismData Whether it declares `MECHANISM_DATA`.
@@ -2708,9 +2700,7 @@ library LibRainDeploySnapshot {
         bytes memory encoded = declaredHex(vm, path, data, declaration, end);
         // Canonical `abi.encode(string[][], DeployDependency[])` heads with 0x40; pre-0.1.57 `DeployDependency[]` with 0x20.
         if (perNetwork) {
-            encoded = LibRainDeploy.encodedDependencies(
-                mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])))
-            );
+            encoded = LibRainDeploy.encodedDependencies(abi.decode(encoded, (NetworkDependency[])));
         } else if (abi.decode(encoded, (uint256)) != 0x40) {
             encoded = LibRainDeploy.encodedDependencies(
                 LibRainDeploy.onNetworks(abi.decode(encoded, (DeployDependency[])), networks)
@@ -2824,41 +2814,4 @@ library LibRainDeploySnapshot {
         return string(out);
     }
 
-    /// One `NetworkDependency` per distinct address and runtime code, on every network the record lists it on.
-    /// @param recorded The record's entries, one per network per dependency.
-    /// @return The merged dependencies.
-    function mergedPerNetworkDependencies(RecordedNetworkDependency[] memory recorded)
-        internal
-        pure
-        returns (NetworkDependency[] memory)
-    {
-        NetworkDependency[] memory merged = new NetworkDependency[](recorded.length);
-        uint256 count = 0;
-        for (uint256 i = 0; i < recorded.length; i++) {
-            DeployDependency memory dependency = recorded[i].dependency;
-            uint256 j = 0;
-            while (
-                j < count
-                    && (merged[j].dependency.deployedAddress != dependency.deployedAddress
-                        || keccak256(merged[j].dependency.runtimeCode) != keccak256(dependency.runtimeCode))
-            ) {
-                j++;
-            }
-            if (j == count) {
-                merged[count] = NetworkDependency({networks: new string[](0), dependency: dependency});
-                count++;
-            }
-            string[] memory networks = new string[](merged[j].networks.length + 1);
-            for (uint256 k = 0; k < merged[j].networks.length; k++) {
-                networks[k] = merged[j].networks[k];
-            }
-            networks[networks.length - 1] = recorded[i].network;
-            merged[j].networks = networks;
-        }
-        NetworkDependency[] memory dependencies = new NetworkDependency[](count);
-        for (uint256 i = 0; i < count; i++) {
-            dependencies[i] = merged[i];
-        }
-        return dependencies;
-    }
 }

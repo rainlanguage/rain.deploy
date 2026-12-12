@@ -149,7 +149,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         }
     }
 
-    /// No suite MAY declare the zero address as a dependency, or one address twice on any one network.
+    /// No suite MAY declare the zero address, or one address twice, as a dependency.
     function checkDependenciesAreNonZeroAndUnique(DeployDeclaration memory d) internal pure {
         DeploySuite[] memory suites = allSuites(d);
         for (uint256 i = 0; i < suites.length; i++) {
@@ -161,23 +161,13 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
                 for (uint256 k = j + 1; k < deps.length; k++) {
                     if (
                         deps[j].dependency.deployedAddress == deps[k].dependency.deployedAddress
-                            && networksOverlap(deps[j], deps[k])
+                            && keccak256(bytes(deps[j].network)) == keccak256(bytes(deps[k].network))
                     ) {
                         revert RepeatedDependency(suites[i].suite, deps[j].dependency.deployedAddress);
                     }
                 }
             }
         }
-    }
-
-    /// Whether any network is in both `a.networks` and `b.networks`.
-    function networksOverlap(NetworkDependency memory a, NetworkDependency memory b) internal pure returns (bool) {
-        for (uint256 i = 0; i < a.networks.length; i++) {
-            if (LibRainDeploy.requiredOn(b, a.networks[i])) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /// Every sibling or external deployment a suite embeds MUST be a declared
@@ -335,7 +325,10 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         returns (bool)
     {
         for (uint256 i = 0; i < deps.length; i++) {
-            if (deps[i].dependency.deployedAddress == needle && LibRainDeploy.requiredOn(deps[i], network)) {
+            if (
+                deps[i].dependency.deployedAddress == needle
+                    && keccak256(bytes(deps[i].network)) == keccak256(bytes(network))
+            ) {
                 return true;
             }
         }
