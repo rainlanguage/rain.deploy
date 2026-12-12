@@ -99,28 +99,16 @@ error FrozenSnapshotDescribedByMetaAmbiguous(string path);
 /// @param path The record file.
 error FrozenSnapshotMechanismDataMissing(string path);
 
-/// Which dependency constant a frozen record declares.
-/// @param Networkless `DEPENDENCIES`: a network-free `DeployDependency[]`.
-/// @param PerNetwork `NETWORK_DEPENDENCIES`: a 0.1.57 `PerNetworkDependency[]`, one entry per network.
-/// @param WithNetworks `DEPENDENCIES_WITH_NETWORKS`: a `NetworkDependency[]`, one entry per address and code.
-enum DependencyShape {
-    Networkless,
-    PerNetwork,
-    WithNetworks
-}
-
 /// What a released-suites lib needs from one frozen record, read once per lib write.
 /// @param mechanismId Its `recordedMechanismId`.
 /// @param mechanismData Whether it declares `MECHANISM_DATA`.
 /// @param perNetwork Whether it declares its addresses per network.
 /// @param describedByMeta Whether it declares `DESCRIBED_BY_META`.
-/// @param dependencyShape Which dependency constant it declares.
 struct RecordFacts {
     bytes32 mechanismId;
     bool mechanismData;
     bool perNetwork;
     bool describedByMeta;
-    DependencyShape dependencyShape;
 }
 
 /// @title LibRainDeploySnapshot
@@ -746,7 +734,7 @@ library LibRainDeploySnapshot {
                 "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
                 "/// networks it is required on. `abi.encode`d as a `NetworkDependency[]`\n"
                 "/// because Solidity has no file-scope constant of dynamic array type.",
-                DEPENDENCIES_WITH_NETWORKS_NAME,
+                "DEPENDENCIES",
                 abi.encode(dependencies)
             )
         );
@@ -1365,17 +1353,6 @@ library LibRainDeploySnapshot {
 
     string constant DESCRIBED_BY_META_DECLARATION = "bytes constant DESCRIBED_BY_META =";
 
-    /// The per-network dependency constant: declared by records written since dependencies became per network, in
-    /// place of the network-free `DEPENDENCIES` older records declare.
-    string constant NETWORK_DEPENDENCIES_NAME = "NETWORK_DEPENDENCIES";
-
-    string constant NETWORK_DEPENDENCIES_DECLARATION = "bytes constant NETWORK_DEPENDENCIES =";
-
-    /// The dependency constant `snapshotConstants` writes: each dependency once, with the networks it is required on.
-    string constant DEPENDENCIES_WITH_NETWORKS_NAME = "DEPENDENCIES_WITH_NETWORKS";
-
-    string constant DEPENDENCIES_WITH_NETWORKS_DECLARATION = "bytes constant DEPENDENCIES_WITH_NETWORKS =";
-
     /// The addresses a frozen record declares as its deploy addresses, and the chain id each is
     /// for.
     /// @param vm The Vm instance for string operations.
@@ -1698,21 +1675,6 @@ library LibRainDeploySnapshot {
         return declarations == 1;
     }
 
-    /// Which dependency constant a record's `recordLines` declare.
-    /// @param lines The record's `recordLines`.
-    /// @return The record's `DependencyShape`.
-    function recordedDependencyShape(string[] memory lines) internal pure returns (DependencyShape) {
-        for (uint256 i = 0; i < lines.length; i++) {
-            if (LibAffix.startsWith(lines[i], DEPENDENCIES_WITH_NETWORKS_DECLARATION)) {
-                return DependencyShape.WithNetworks;
-            }
-            if (LibAffix.startsWith(lines[i], NETWORK_DEPENDENCIES_DECLARATION)) {
-                return DependencyShape.PerNetwork;
-            }
-        }
-        return DependencyShape.Networkless;
-    }
-
     /// The mechanism id a record declares: `ZOLTU_MECHANISM_ID` without `MECHANISM_DATA`, else its leading word when
     /// that is one of `d.mechanisms`' ids, else the one id of `d.mechanisms` whose `legacyRecordId` claims the record.
     /// Refuses `MechanismUnclaimed` for no claim, `LegacyRecordAmbiguous` for more than one, `FrozenSnapshotUnreadable`
@@ -1830,7 +1792,7 @@ library LibRainDeploySnapshot {
             "_BYTECODE_HASH,\n    CREATION_CODE as ",
             prefix,
             "_CREATION_CODE,\n    ",
-            releasedRuntimeCodeAndDependenciesImport(prefix, facts.dependencyShape),
+            releasedRuntimeCodeAndDependenciesImport(prefix),
             !facts.mechanismData ? string("") : string.concat(",\n    MECHANISM_DATA as ", prefix, "_MECHANISM_DATA"),
             facts.describedByMeta
                 ? string.concat(",\n    DESCRIBED_BY_META as ", prefix, "_DESCRIBED_BY_META")
@@ -1843,26 +1805,8 @@ library LibRainDeploySnapshot {
         );
     }
 
-    function releasedRuntimeCodeAndDependenciesImport(string memory prefix, DependencyShape shape)
-        private
-        pure
-        returns (string memory)
-    {
-        string memory name = dependencyConstantName(shape);
-        return string.concat("RUNTIME_CODE as ", prefix, "_RUNTIME_CODE,\n    ", name, " as ", prefix, "_", name);
-    }
-
-    /// The name of the dependency constant a record of `shape` declares.
-    /// @param shape The record's `DependencyShape`.
-    /// @return The constant's name.
-    function dependencyConstantName(DependencyShape shape) private pure returns (string memory) {
-        if (shape == DependencyShape.WithNetworks) {
-            return DEPENDENCIES_WITH_NETWORKS_NAME;
-        }
-        if (shape == DependencyShape.PerNetwork) {
-            return NETWORK_DEPENDENCIES_NAME;
-        }
-        return "DEPENDENCIES";
+    function releasedRuntimeCodeAndDependenciesImport(string memory prefix) private pure returns (string memory) {
+        return string.concat("RUNTIME_CODE as ", prefix, "_RUNTIME_CODE,\n    DEPENDENCIES as ", prefix, "_DEPENDENCIES");
     }
 
     /// The import block of a generated released-suites lib.
@@ -1899,8 +1843,7 @@ library LibRainDeploySnapshot {
             mechanismId: recordedMechanismId(d, vm, path, lines, mechanismData),
             mechanismData: mechanismData,
             perNetwork: perNetwork,
-            describedByMeta: recordedDescribedByMeta(vm, path, lines),
-            dependencyShape: recordedDependencyShape(lines)
+            describedByMeta: recordedDescribedByMeta(vm, path, lines)
         });
     }
 
@@ -2078,27 +2021,13 @@ library LibRainDeploySnapshot {
             "_RUNTIME_CODE,\n            artifactPath: \"",
             template.artifactPath,
             "\",\n            dependencies: ",
-            releasedDependencies(facts.dependencyShape, prefix),
+            string.concat("abi.decode(", prefix, "_DEPENDENCIES, (NetworkDependency[]))"),
             ",\n            mechanismData: ",
             mechanismData,
             ",\n            networks: networks,\n            describedByMeta: ",
             facts.describedByMeta ? string.concat(prefix, "_DESCRIBED_BY_META") : string("\"\""),
             "\n        });\n"
         );
-    }
-
-    /// The `dependencies` expression of a released suite entry.
-    /// @param shape The record's `DependencyShape`.
-    /// @param prefix The record's constant prefix.
-    /// @return The expression.
-    function releasedDependencies(DependencyShape shape, string memory prefix) private pure returns (string memory) {
-        if (shape == DependencyShape.WithNetworks) {
-            return string.concat("abi.decode(", prefix, "_DEPENDENCIES_WITH_NETWORKS, (NetworkDependency[]))");
-        }
-        if (shape == DependencyShape.PerNetwork) {
-            return string.concat("LibRainDeploy.fromPerNetwork(", prefix, "_NETWORK_DEPENDENCIES)");
-        }
-        return string.concat("LibRainDeploy.onNetworks(", prefix, "_DEPENDENCIES, networks)");
     }
 
     /// The library block of a generated released-suites lib.

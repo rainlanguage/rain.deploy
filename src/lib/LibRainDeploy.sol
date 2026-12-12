@@ -52,12 +52,6 @@ struct NetworkDependency {
     DeployDependency dependency;
 }
 
-/// The 0.1.57 record shape: one entry per network per dependency.
-struct PerNetworkDependency {
-    string network;
-    DeployDependency dependency;
-}
-
 /// What `LibRainDeploy.deployStepsToNetworks` deploys on each network, per row.
 struct NetworkDeploys {
     /// Whatever the step needs on each network.
@@ -923,57 +917,6 @@ library LibRainDeploy {
         NetworkDependency[] memory out = new NetworkDependency[](dependencies.length);
         for (uint256 i = 0; i < dependencies.length; i++) {
             out[i] = NetworkDependency(networks, dependencies[i]);
-        }
-        return out;
-    }
-
-    /// `onNetworks` over an `abi.encode`d `DeployDependency[]`.
-    /// @param encoded The frozen record's encoded dependencies.
-    /// @param networks The networks the frozen record was released on.
-    /// @return The dependencies, one entry each.
-    function onNetworks(bytes memory encoded, string[] memory networks)
-        internal
-        pure
-        returns (NetworkDependency[] memory)
-    {
-        return onNetworks(abi.decode(encoded, (DeployDependency[])), networks);
-    }
-
-    /// Merges an `abi.encode`d 0.1.57 `PerNetworkDependency[]` into one entry per dependency address and runtime code.
-    /// @param encoded The frozen record's encoded per-network dependencies.
-    /// @return The dependencies, one entry each with every network it was recorded on.
-    function fromPerNetwork(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
-        PerNetworkDependency[] memory flat = abi.decode(encoded, (PerNetworkDependency[]));
-        uint256[] memory group = new uint256[](flat.length);
-        uint256[] memory counts = new uint256[](flat.length);
-        uint256[] memory firsts = new uint256[](flat.length);
-        uint256 count = 0;
-        for (uint256 i = 0; i < flat.length; i++) {
-            bytes32 codeHash = keccak256(flat[i].dependency.runtimeCode);
-            uint256 j = 0;
-            while (
-                j < count
-                    && (flat[firsts[j]].dependency.deployedAddress != flat[i].dependency.deployedAddress
-                        || keccak256(flat[firsts[j]].dependency.runtimeCode) != codeHash)
-            ) {
-                j++;
-            }
-            if (j == count) {
-                firsts[count] = i;
-                count++;
-            }
-            group[i] = j;
-            counts[j]++;
-        }
-        NetworkDependency[] memory out = new NetworkDependency[](count);
-        for (uint256 j = 0; j < count; j++) {
-            out[j] = NetworkDependency(new string[](counts[j]), flat[firsts[j]].dependency);
-            counts[j] = 0;
-        }
-        for (uint256 i = 0; i < flat.length; i++) {
-            uint256 j = group[i];
-            out[j].networks[counts[j]] = flat[i].network;
-            counts[j]++;
         }
         return out;
     }
