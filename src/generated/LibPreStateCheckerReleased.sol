@@ -15,6 +15,14 @@ import {
     DEPENDENCIES as PreStateChecker_0_1_57_DEPENDENCIES
 } from "./0_1_57/PreStateChecker.sol";
 
+import {
+    DEPLOYED_ADDRESS as PreStateChecker_0_1_58_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as PreStateChecker_0_1_58_BYTECODE_HASH,
+    CREATION_CODE as PreStateChecker_0_1_58_CREATION_CODE,
+    RUNTIME_CODE as PreStateChecker_0_1_58_RUNTIME_CODE,
+    DEPENDENCIES as PreStateChecker_0_1_58_DEPENDENCIES
+} from "./0_1_58/PreStateChecker.sol";
+
 /// @title LibPreStateCheckerReleased
 /// @notice Every frozen release of `PreStateChecker`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -36,7 +44,7 @@ library LibPreStateCheckerReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](1);
+        DeploySuite[] memory suites = new DeploySuite[](2);
         suites[0] = DeploySuite({
             suite: "pre-state-checker@0_1_57",
             creationCode: PreStateChecker_0_1_57_CREATION_CODE,
@@ -45,6 +53,18 @@ library LibPreStateCheckerReleased {
             storedRuntimeCode: PreStateChecker_0_1_57_RUNTIME_CODE,
             artifactPath: "src/concrete/PreStateChecker.sol:PreStateChecker",
             dependencies: LibRainDeploy.decodedDependencies(PreStateChecker_0_1_57_DEPENDENCIES),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: networks,
+            describedByMeta: ""
+        });
+        suites[1] = DeploySuite({
+            suite: "pre-state-checker@0_1_58",
+            creationCode: PreStateChecker_0_1_58_CREATION_CODE,
+            storedDeployedAddress: PreStateChecker_0_1_58_DEPLOYED_ADDRESS,
+            storedBytecodeHash: PreStateChecker_0_1_58_BYTECODE_HASH,
+            storedRuntimeCode: PreStateChecker_0_1_58_RUNTIME_CODE,
+            artifactPath: "src/concrete/PreStateChecker.sol:PreStateChecker",
+            dependencies: LibRainDeploy.decodedDependencies(PreStateChecker_0_1_58_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

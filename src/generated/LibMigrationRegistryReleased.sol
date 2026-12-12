@@ -351,6 +351,14 @@ import {
     DEPENDENCIES as MigrationRegistry_0_1_57_DEPENDENCIES
 } from "./0_1_57/MigrationRegistry.sol";
 
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_58_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_58_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_58_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_58_RUNTIME_CODE,
+    DEPENDENCIES as MigrationRegistry_0_1_58_DEPENDENCIES
+} from "./0_1_58/MigrationRegistry.sol";
+
 /// @title LibMigrationRegistryReleased
 /// @notice Every frozen release of `MigrationRegistry`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -372,7 +380,7 @@ library LibMigrationRegistryReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](43);
+        DeploySuite[] memory suites = new DeploySuite[](44);
         suites[0] = DeploySuite({
             suite: "migration-registry@0_1_7",
             creationCode: MigrationRegistry_0_1_7_CREATION_CODE,
@@ -885,6 +893,18 @@ library LibMigrationRegistryReleased {
             storedRuntimeCode: MigrationRegistry_0_1_57_RUNTIME_CODE,
             artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
             dependencies: LibRainDeploy.decodedDependencies(MigrationRegistry_0_1_57_DEPENDENCIES),
+            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            networks: networks,
+            describedByMeta: ""
+        });
+        suites[43] = DeploySuite({
+            suite: "migration-registry@0_1_58",
+            creationCode: MigrationRegistry_0_1_58_CREATION_CODE,
+            storedDeployedAddress: MigrationRegistry_0_1_58_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_58_BYTECODE_HASH,
+            storedRuntimeCode: MigrationRegistry_0_1_58_RUNTIME_CODE,
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: LibRainDeploy.decodedDependencies(MigrationRegistry_0_1_58_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
