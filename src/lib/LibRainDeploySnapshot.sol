@@ -2671,8 +2671,13 @@ library LibRainDeploySnapshot {
     /// @param networks The networks the released suites are on, which a pre-0.1.57 record's dependencies apply on.
     function canonicaliseFrozenDependencies(Vm vm, string memory root, string[] memory networks) internal {
         string[] memory paths = frozenSnapshotPaths(vm, root);
+        string memory canonicalDeclaration = string.concat(DEPENDENCIES_COMMENT, "\nbytes constant DEPENDENCIES =");
         for (uint256 i = 0; i < paths.length; i++) {
-            string memory canonical = canonicalDependencies(vm, paths[i], vm.readFile(paths[i]), networks);
+            string memory record = vm.readFile(paths[i]);
+            if (vm.contains(record, canonicalDeclaration)) {
+                continue;
+            }
+            string memory canonical = canonicalDependencies(vm, paths[i], record, networks);
             //forge-lint: disable-next-line(unsafe-cheatcode)
             vm.writeFile(paths[i], canonical);
         }
