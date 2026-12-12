@@ -308,7 +308,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_19_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_19_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_19_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_19_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -320,7 +320,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_20_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_20_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_20_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_20_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -332,7 +332,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_21_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_21_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_21_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_21_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -344,7 +344,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_22_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_22_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_22_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_22_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -356,7 +356,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_25_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_25_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_25_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_25_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -368,7 +368,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_26_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_26_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_26_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_26_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -380,7 +380,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_27_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_27_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_27_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_27_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -392,7 +392,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_28_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_28_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_28_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_28_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -404,7 +404,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_29_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_29_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_29_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_29_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -416,7 +416,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_30_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_30_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_30_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_30_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -428,7 +428,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_32_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_32_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_32_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_32_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -440,7 +440,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_33_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_33_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_33_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_33_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -452,7 +452,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_34_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_34_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_34_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_34_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -464,7 +464,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_35_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_35_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_35_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_35_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -476,7 +476,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_36_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_36_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_36_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_36_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -488,7 +488,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_37_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_37_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_37_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_37_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -500,7 +500,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_38_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_38_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_38_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_38_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -512,7 +512,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_40_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_40_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_40_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_40_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -524,7 +524,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_41_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_41_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_41_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_41_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -536,7 +536,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_42_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_42_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_42_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_42_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -548,7 +548,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_43_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_43_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_43_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_43_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -560,7 +560,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_44_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_44_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_44_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_44_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -572,7 +572,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_45_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_45_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_45_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_45_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -584,7 +584,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_46_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_46_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_46_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_46_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -596,7 +596,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_47_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_47_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_47_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_47_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -608,7 +608,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_49_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_49_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_49_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_49_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -620,7 +620,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_50_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_50_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_50_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_50_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -632,7 +632,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_51_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_51_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_51_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_51_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -644,7 +644,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_52_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_52_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_52_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_52_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -656,7 +656,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_53_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_53_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_53_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_53_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -668,7 +668,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_54_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_54_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_54_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_54_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -680,7 +680,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_55_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_55_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_55_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_55_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -692,7 +692,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_56_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_56_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_56_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_56_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
@@ -704,7 +704,7 @@ library LibConfigRegistryReleased {
             storedBytecodeHash: ConfigRegistry_0_1_57_BYTECODE_HASH,
             storedRuntimeCode: ConfigRegistry_0_1_57_RUNTIME_CODE,
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: abi.decode(ConfigRegistry_0_1_57_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_57_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""

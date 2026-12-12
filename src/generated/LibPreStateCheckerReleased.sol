@@ -44,7 +44,7 @@ library LibPreStateCheckerReleased {
             storedBytecodeHash: PreStateChecker_0_1_57_BYTECODE_HASH,
             storedRuntimeCode: PreStateChecker_0_1_57_RUNTIME_CODE,
             artifactPath: "src/concrete/PreStateChecker.sol:PreStateChecker",
-            dependencies: abi.decode(PreStateChecker_0_1_57_DEPENDENCIES, (NetworkDependency[])),
+            dependencies: LibRainDeploy.decodedDependencies(PreStateChecker_0_1_57_DEPENDENCIES),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             networks: networks,
             describedByMeta: ""
