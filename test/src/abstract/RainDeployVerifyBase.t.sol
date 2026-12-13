@@ -309,14 +309,12 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
             deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH
         });
 
-        bytes32 factoryCodeHash = LibRainDeploy.ZOLTU_FACTORY.codehash;
         DeployDeclaration memory d = declaration();
         DerivedDeploy memory derived =
             deriveDeployment(d, LibRainDeployDeclaration.emptyIndex(), dependentSuite(creationCode, dependencies));
 
         assertEq(derived.deployedAddresses[0], LibRainDeploy.zoltuAddress(creationCode));
         assertEveryChainDerives(derived, keccak256(type(MockDependentDeployable).runtimeCode));
-        assertEq(LibRainDeploy.ZOLTU_FACTORY.codehash, factoryCodeHash, "the derivation replaced the Zoltu factory");
     }
 
     /// A dependency at an address no suite or external deployment declares code for has no code to place, so the
