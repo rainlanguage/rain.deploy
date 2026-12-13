@@ -7,6 +7,7 @@ import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncoda
 import {DerivedDeploy, RainDeployVerifyBase} from "../../../src/abstract/RainDeployVerifyBase.sol";
 import {
     DependencyCycle,
+    DependencyRuntimeCodeMismatch,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
@@ -265,9 +266,37 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(dependentSuite(creationCode, dependencies)));
     }
 
-    /// A declaration MUST NOT replace the Zoltu factory bytecode the derivation
-    /// deploys THROUGH, and the factory is a legitimate dependency to declare.
+    /// A declared Zoltu factory whose code hash is not the factory's is refused, so the declaration cannot replace
+    /// the factory the derivation deploys THROUGH.
     function testDerivationDoesNotLetTheDeclarationReplaceTheZoltuFactory() external {
+        address[] memory addresses = new address[](1);
+        addresses[0] = FIRST_DEPENDENCY;
+
+        DeployDependency[] memory dependencies = new DeployDependency[](2);
+        dependencies[0] = DeployDependency({
+            deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
+        dependencies[1] = DeployDependency({
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DependencyRuntimeCodeMismatch.selector,
+                "a-dependent-key",
+                LibRainDeploy.ZOLTU_FACTORY,
+                keccak256(type(MockDeployable).runtimeCode),
+                LibRainDeploy.ZOLTU_FACTORY_CODEHASH
+            )
+        );
+        this.externalDeriveDeployment(
+            LibEncodableDeploySuite.encodable(dependentSuite(dependentCreationCode(addresses), dependencies))
+        );
+    }
+
+    /// The Zoltu factory declared with its true code hash is a legitimate dependency: the derivation proceeds and
+    /// the factory is not replaced.
+    function testDerivationAcceptsTheZoltuFactoryDeclaredWithItsTrueCodeHash() external {
         address[] memory addresses = new address[](1);
         addresses[0] = FIRST_DEPENDENCY;
         bytes memory creationCode = dependentCreationCode(addresses);
@@ -276,9 +305,8 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         dependencies[0] = DeployDependency({
             deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
         });
-        // The factory's address, carrying code that is not the factory's.
         dependencies[1] = DeployDependency({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH
         });
 
         DeployDeclaration memory d = declaration();
@@ -287,6 +315,7 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
 
         assertEq(derived.deployedAddresses[0], LibRainDeploy.zoltuAddress(creationCode));
         assertEveryChainDerives(derived, keccak256(type(MockDependentDeployable).runtimeCode));
+        assertEq(LibRainDeploy.ZOLTU_FACTORY.codehash, LibRainDeploy.ZOLTU_FACTORY_CODEHASH);
     }
 
     /// A dependency at an address no suite or external deployment declares code for has no code to place, so the
