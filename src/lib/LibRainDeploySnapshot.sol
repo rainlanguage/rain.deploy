@@ -761,10 +761,7 @@ library LibRainDeploySnapshot {
                 vm, "/// @dev The runtime bytecode of the contract.", "RUNTIME_CODE", deployed.code
             ),
             LibCodeGen.bytesConstantString(
-                vm,
-                DEPENDENCY_HASHES_COMMENT,
-                "DEPENDENCY_HASHES",
-                LibRainDeploy.encodedDependencyHashes(dependencies)
+                vm, DEPENDENCY_HASHES_COMMENT, "DEPENDENCY_HASHES", LibRainDeploy.encodedDependencyHashes(dependencies)
             )
         );
     }
