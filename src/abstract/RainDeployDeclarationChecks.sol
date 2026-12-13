@@ -15,6 +15,7 @@ import {
     RainDeploySuitesBase
 } from "./RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployMemory} from "../lib/LibRainDeployMemory.sol";
 
 /// The dispatch workflow has no `suite` input with an `options` list.
 /// @param workflow The workflow path.
@@ -191,19 +192,35 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         address[][] memory siblings = siblingDeployments(d, suites);
         uint256[] memory deployments = sortedDeployments(siblings, externals);
         for (uint256 i = 0; i < suites.length; i++) {
-            uint256[] memory chainIds = suiteChainIds(suites[i]);
-            (bool[] memory recorded,) = recordedAddresses(d, suites[i]);
-            uint256[] memory networkIndexes = recordedIndexes(recorded);
-            uint256[] memory recordedChainIds = new uint256[](networkIndexes.length);
-            for (uint256 n = 0; n < networkIndexes.length; n++) {
-                recordedChainIds[n] = chainIds[networkIndexes[n]];
-            }
-            uint256[][] memory references = mechanismOf(d, suites[i]).references(d, suites[i], recordedChainIds);
-            for (uint256 n = 0; n < networkIndexes.length; n++) {
-                checkReferencesDeclared(
-                    suites[i], suites[i].networks[networkIndexes[n]], references[n], deployments, siblings[i], externals
-                );
-            }
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+            checkSuiteReferencesDeclared(d, suites[i], deployments, siblings[i], externals);
+            LibRainDeployMemory.reclaim(pointer);
+        }
+    }
+
+    /// @param suite The suite.
+    /// @param deployments Every sibling and external deployment, ascending.
+    /// @param own The suite's own recorded deployments.
+    /// @param externals The external deployments.
+    function checkSuiteReferencesDeclared(
+        DeployDeclaration memory d,
+        DeploySuite memory suite,
+        uint256[] memory deployments,
+        address[] memory own,
+        ExternalDeployment[] memory externals
+    ) internal view {
+        uint256[] memory chainIds = suiteChainIds(suite);
+        (bool[] memory recorded,) = recordedAddresses(d, suite);
+        uint256[] memory networkIndexes = recordedIndexes(recorded);
+        uint256[] memory recordedChainIds = new uint256[](networkIndexes.length);
+        for (uint256 n = 0; n < networkIndexes.length; n++) {
+            recordedChainIds[n] = chainIds[networkIndexes[n]];
+        }
+        uint256[][] memory references = mechanismOf(d, suite).references(d, suite, recordedChainIds);
+        for (uint256 n = 0; n < networkIndexes.length; n++) {
+            checkReferencesDeclared(
+                suite, suite.networks[networkIndexes[n]], references[n], deployments, own, externals
+            );
         }
     }
 

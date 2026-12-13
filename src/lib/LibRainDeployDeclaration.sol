@@ -420,7 +420,7 @@ library LibRainDeployDeclaration {
     }
 
     /// Builds `index` from `d` unless it is already built.
-    function buildIndex(DeployDeclaration memory d, DeploySuiteIndex memory index) private view {
+    function buildIndex(DeployDeclaration memory d, DeploySuiteIndex memory index) internal view {
         if (index.built) {
             return;
         }
