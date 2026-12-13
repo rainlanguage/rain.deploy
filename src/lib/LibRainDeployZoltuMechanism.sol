@@ -3,6 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtrospectBytecode.sol";
 import {
     DeployDeclaration,
     DeployMechanismHandler,
@@ -34,6 +35,7 @@ library LibRainDeployZoltuMechanism {
             deployedAddress: deployedAddress,
             recordedAddress: recordedAddress,
             deployStepData: deployStepData,
+            references: references,
             deployStep: deployStep,
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
@@ -100,6 +102,17 @@ library LibRainDeployZoltuMechanism {
     {
         checkMechanismData(suite);
         return suite.creationCode;
+    }
+
+    /// @return The constants reachable in its creation code, on every network. A data contract's payload is not
+    /// reachable.
+    function references(DeployDeclaration memory, DeploySuite memory suite, uint256)
+        internal
+        pure
+        returns (uint256[] memory)
+    {
+        checkMechanismData(suite);
+        return LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode);
     }
 
     function deployStep(DeployDeclaration memory, DeploySuite memory suite)
