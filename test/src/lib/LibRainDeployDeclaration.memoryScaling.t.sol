@@ -10,11 +10,15 @@ import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaratio
 import {LibRainDeployMemory} from "../../../src/lib/LibRainDeployMemory.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 
-uint256 constant CODE_SIZE = 0x6000;
+uint256 constant LARGE_CODE_SIZE = 0x6000;
 
 contract LibRainDeployDeclarationMemoryScalingTest is Test {
-    function code(uint256) internal pure returns (bytes memory) {
-        return new bytes(CODE_SIZE);
+    function largeCode(uint256) internal pure returns (bytes memory) {
+        return new bytes(LARGE_CODE_SIZE);
+    }
+
+    function smallCode(uint256) internal pure returns (bytes memory) {
+        return hex"00";
     }
 
     function noDependencies(uint256) internal pure returns (NetworkDependency[] memory) {
@@ -25,7 +29,11 @@ contract LibRainDeployDeclarationMemoryScalingTest is Test {
         return LibRainDeployZoltuMechanism.mechanismData();
     }
 
-    function declarationOf(uint256 count) internal view returns (DeployDeclaration memory) {
+    function declarationOf(uint256 count, function(uint256) internal pure returns (bytes memory) code)
+        internal
+        view
+        returns (DeployDeclaration memory)
+    {
         DeployDeclaration memory d;
         LibRainDeployZoltuMechanism.extend(d);
         LibRainDeployDeclaration.extend(d);
@@ -48,21 +56,24 @@ contract LibRainDeployDeclarationMemoryScalingTest is Test {
         return d;
     }
 
-    function growth(uint256 count) internal view returns (uint256) {
+    function growth(uint256 count, function(uint256) internal pure returns (bytes memory) code)
+        internal
+        view
+        returns (uint256)
+    {
         uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
-        declarationOf(count);
+        declarationOf(count, code);
         uint256 grown = LibRainDeployMemory.freeMemoryPointer() - pointer;
         LibRainDeployMemory.reclaim(pointer);
         return grown;
     }
 
-    /// Doubling the suites doubles what the declaration adds per suite, and none of it is code.
+    /// Doubling the suites doubles what the declaration adds, and the size of the suites' code changes none of it.
     function testDeclarationMemoryIsLinearInSuitesAndHoldsNoCode() external view {
         uint256 n = 16;
-        uint256 none = growth(0);
-        uint256 single = growth(n) - none;
-        uint256 double = growth(2 * n) - none;
-        assertApproxEqRel(double, 2 * single, 0.01e18);
-        assertLt(single / n, CODE_SIZE / 8);
+        uint256 none = growth(0, largeCode);
+        uint256 single = growth(n, largeCode) - none;
+        assertApproxEqRel(growth(2 * n, largeCode) - none, 2 * single, 0.01e18);
+        assertEq(growth(n, largeCode), growth(n, smallCode));
     }
 }

@@ -1624,13 +1624,13 @@ contract LibRainDeploySnapshotTest is Test {
     function testReleasedImportBlockAliasesEveryRecord() external view {
         assertEq(
             LibRainDeploySnapshot.releasedImportBlock(vm, recordOf(0), zoltuDeclaration()),
-            "import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from \"../abstract/RainDeploySuitesBase.sol\";\n\n"
+            "import {\n    DeployDependency,\n    DeploySuite,\n    LazyBytes,\n    LazyDependencies,\n    LazyKeyOutOfRange,\n    LibLazyBytes,\n    LibRainDeploy,\n    NetworkDependency\n} from \"../abstract/RainDeploySuitesBase.sol\";\n\n"
         );
 
         assertEq(
             LibRainDeploySnapshot.releasedImportBlock(vm, recordOf(1), zoltuDeclaration()),
             string.concat(
-                "import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from \"../abstract/RainDeploySuitesBase.sol\";\n",
+                "import {\n    DeployDependency,\n    DeploySuite,\n    LazyBytes,\n    LazyDependencies,\n    LazyKeyOutOfRange,\n    LibLazyBytes,\n    LibRainDeploy,\n    NetworkDependency\n} from \"../abstract/RainDeploySuitesBase.sol\";\n",
                 "import {LibRainDeployZoltuMechanism} from \"../lib/LibRainDeployZoltuMechanism.sol\";\n\n",
                 expectedImport("0_0_1")
             )
@@ -1639,7 +1639,7 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(
             LibRainDeploySnapshot.releasedImportBlock(vm, recordOf(2), zoltuDeclaration()),
             string.concat(
-                "import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from \"../abstract/RainDeploySuitesBase.sol\";\n",
+                "import {\n    DeployDependency,\n    DeploySuite,\n    LazyBytes,\n    LazyDependencies,\n    LazyKeyOutOfRange,\n    LibLazyBytes,\n    LibRainDeploy,\n    NetworkDependency\n} from \"../abstract/RainDeploySuitesBase.sol\";\n",
                 "import {LibRainDeployZoltuMechanism} from \"../lib/LibRainDeployZoltuMechanism.sol\";\n\n",
                 expectedImport("0_0_1"),
                 expectedImport("0_0_2")
@@ -1664,7 +1664,7 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(
             LibRainDeploySnapshot.releasedImportBlock(vm, recordOf(1), consumerPath, zoltuDeclaration()),
             string.concat(
-                "import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from \"rain-deploy-0.1.11/src/abstract/RainDeploySuitesBase.sol\";\n",
+                "import {\n    DeployDependency,\n    DeploySuite,\n    LazyBytes,\n    LazyDependencies,\n    LazyKeyOutOfRange,\n    LibLazyBytes,\n    LibRainDeploy,\n    NetworkDependency\n} from \"rain-deploy-0.1.11/src/abstract/RainDeploySuitesBase.sol\";\n",
                 "import {LibRainDeployZoltuMechanism} from \"rain-deploy-0.1.11/src/lib/LibRainDeployZoltuMechanism.sol\";\n\n",
                 expectedImport("0_0_1")
             )

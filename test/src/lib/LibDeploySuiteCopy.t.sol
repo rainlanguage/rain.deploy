@@ -62,10 +62,8 @@ contract LibDeploySuiteCopyTest is Test {
         bytes memory before = abi.encode(LibEncodableDeploySuite.encodable(suite));
         DeploySuite memory copied = LibDeploySuiteCopy.copy(suite);
         copied.storedDeployedAddress = address(0xBEEF);
-        copied.dependencies.get()[0].dependency.deployedAddress = address(0xBEEF);
-        copied.dependencies.get()[0].dependency.codeHash = bytes32(uint256(0xBEEF));
-        copied.dependencies.get()[0].networks[0] = "arbitrum";
-        copied.dependencies.get()[0].networks = new string[](0);
+        copied.dependencies = LibLazyBytes.inlined(new NetworkDependency[](0));
+        copied.mechanismData = LibLazyBytes.empty();
         copied.networks[0] = "arbitrum";
         copied.networks = new string[](0);
         assertEq(abi.encode(LibEncodableDeploySuite.encodable(suite)), before, "original");

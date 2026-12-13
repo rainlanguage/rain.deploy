@@ -94,9 +94,12 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
         return LibRainDeploySnapshot.recordedFacts(zoltuDeclaration(), vm, path);
     }
 
-    function entry(string memory path) internal view returns (string memory) {
-        return
-            LibRainDeploySnapshot.releasedSuiteEntry(vm, 0, path, suite(new NetworkDependency[](0)), zoltuDeclaration());
+    function loaders(string memory path) internal view returns (string memory) {
+        string[] memory paths = new string[](1);
+        paths[0] = path;
+        RecordFacts[] memory recordFacts = new RecordFacts[](1);
+        recordFacts[0] = facts(path);
+        return LibRainDeploySnapshot.releasedLoaders(vm, paths, recordFacts, zoltuDeclaration());
     }
 
     function imported(string memory path) internal view returns (string memory) {
@@ -126,7 +129,7 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
         bool hashes = recorded(path);
         bool factsHashes = facts(path).dependencyHashes;
         string memory importText = imported(path);
-        string memory entryText = entry(path);
+        string memory loaderText = loaders(path);
         removeRoot(root);
         assertTrue(hashes);
         assertTrue(factsHashes);
@@ -134,11 +137,11 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
         assertFalse(vm.contains(importText, "    DEPENDENCIES as"));
         assertTrue(
             vm.contains(
-                entryText,
-                "            dependencies: LibRainDeploy.decodedDependencyHashes(Record_0_1_0_DEPENDENCY_HASHES),\n"
+                loaderText,
+                "        if (i == 0) return LibRainDeploy.decodedDependencyHashes(Record_0_1_0_DEPENDENCY_HASHES);\n"
             )
         );
-        assertFalse(vm.contains(entryText, "decodedDependencies("));
+        assertFalse(vm.contains(loaderText, "decodedDependencies("));
     }
 
     function testADependenciesRecordIsReleasedThroughItsDependencies() external {
@@ -146,7 +149,7 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
             writeRecord("dependencies", string.concat(addressLine(), "bytes constant DEPENDENCIES = hex\"00\";\n"));
         bool hashes = recorded(path);
         string memory importText = imported(path);
-        string memory entryText = entry(path);
+        string memory loaderText = loaders(path);
         removeRoot(root);
         assertFalse(hashes);
         assertEq(
@@ -158,10 +161,10 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
         );
         assertTrue(
             vm.contains(
-                entryText, "            dependencies: LibRainDeploy.decodedDependencies(Record_0_1_0_DEPENDENCIES),\n"
+                loaderText, "        if (i == 0) return LibRainDeploy.decodedDependencies(Record_0_1_0_DEPENDENCIES);\n"
             )
         );
-        assertFalse(vm.contains(entryText, "DEPENDENCY_HASHES"));
+        assertFalse(vm.contains(loaderText, "DEPENDENCY_HASHES"));
     }
 
     function testADependencyHashesRecordIsReleasedThroughItsDependencyHashes() external {
@@ -169,7 +172,7 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
             "dependency-hashes", string.concat(addressLine(), "bytes constant DEPENDENCY_HASHES = hex\"00\";\n")
         );
         string memory importText = imported(path);
-        string memory entryText = entry(path);
+        string memory loaderText = loaders(path);
         removeRoot(root);
         assertEq(
             importText,
@@ -180,8 +183,8 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
         );
         assertTrue(
             vm.contains(
-                entryText,
-                "            dependencies: LibRainDeploy.decodedDependencyHashes(Record_0_1_0_DEPENDENCY_HASHES),\n"
+                loaderText,
+                "        if (i == 0) return LibRainDeploy.decodedDependencyHashes(Record_0_1_0_DEPENDENCY_HASHES);\n"
             )
         );
     }

@@ -6,12 +6,19 @@ import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibDeploySuiteConcat} from "../../../src/lib/LibDeploySuiteConcat.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
+import {NetworkDependency} from "../../../src/lib/LibRainDeploy.sol";
 
 contract LibDeploySuiteConcatTest is Test {
     function suiteAt(uint256 i, uint256 j) internal pure returns (DeploySuite memory) {
         DeploySuite memory suite;
         suite.suite = string.concat(vm.toString(i), "-", vm.toString(j));
         suite.storedDeployedAddress = address(uint160(uint256(keccak256(abi.encode(i, j)))));
+        suite.creationCode = LibLazyBytes.empty();
+        suite.storedRuntimeCode = LibLazyBytes.empty();
+        suite.dependencies = LibLazyBytes.inlined(new NetworkDependency[](0));
+        suite.mechanismData = LibLazyBytes.empty();
+        suite.describedByMeta = LibLazyBytes.empty();
         return suite;
     }
 

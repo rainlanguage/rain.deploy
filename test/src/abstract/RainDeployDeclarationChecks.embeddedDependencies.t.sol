@@ -226,7 +226,6 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     function testExternalDeploymentCarryingCodeOtherThanItsHashIsRefused(bytes memory runtimeCode, bool second)
         external
     {
-        vm.assume(keccak256(runtimeCode) != keccak256(MOCK_EXTERNAL_RUNTIME_CODE));
         ExternalDeployment[] memory externals = new ExternalDeployment[](2);
         externals[0] = reachingExternalDeployments()[0];
         externals[1] = ExternalDeployment({
@@ -234,6 +233,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         });
         uint256 changed = second ? 1 : 0;
         bytes32 codeHash = externals[changed].codeHash;
+        vm.assume(keccak256(runtimeCode) != codeHash);
         externals[changed].runtimeCode = LibLazyBytes.inlined(runtimeCode);
         vm.expectRevert(
             abi.encodeWithSelector(
