@@ -1989,8 +1989,8 @@ library LibRainDeploySnapshot {
     ) internal pure returns (string[] memory) {
         string[] memory imports = new string[](paths.length);
         for (uint256 i = 0; i < paths.length; i++) {
-            imports[i] =
-                LibRainDeployDeclaration.mechanismById(d, facts[i].mechanismId, paths[i]).releasedImport(d, root);
+            uint256 mechanism = LibRainDeployDeclaration.mechanismIndexById(d, facts[i].mechanismId, paths[i]);
+            imports[i] = d.mechanisms[mechanism].releasedImport(d, root);
         }
         return imports;
     }
@@ -2230,7 +2230,7 @@ library LibRainDeploySnapshot {
         view
         returns (string memory)
     {
-        return LibRainDeployDeclaration.mechanismById(d, fact.mechanismId, path)
+        return d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, fact.mechanismId, path)]
             .releasedMechanismData(d, vm, path, fact.mechanismData, releasedConstantPrefix(vm, path));
     }
 

@@ -107,7 +107,7 @@ library LibRainDeployDeclaration {
         for (uint256 i = 0; i < suites.length; i++) {
             DeploySuite memory suite = LibDeploySuiteCopy.copy(suites[i]);
             fillNetworks(suite, d);
-            mechanismOf(d, suite).addRecordedNetworks(d, suite);
+            d.mechanisms[mechanismIndexOf(d, suite)].addRecordedNetworks(d, suite);
             released[d.released.length + i] = suite;
         }
         d.released = released;
@@ -119,16 +119,16 @@ library LibRainDeployDeclaration {
         }
     }
 
-    /// The one of `d.mechanisms` whose id is `id`, refusing `DuplicateMechanism` for a list repeating an id and
-    /// `MechanismUnclaimed` for none.
+    /// The index in `d.mechanisms` of the one whose id is `id`, refusing `DuplicateMechanism` for a list repeating
+    /// an id and `MechanismUnclaimed` for none.
     /// @param d The declaration.
     /// @param id The mechanism id.
     /// @param subject The suite key or record file `MechanismUnclaimed` names.
-    /// @return Its handler, by reference.
-    function mechanismById(DeployDeclaration memory d, bytes32 id, string memory subject)
+    /// @return Its index.
+    function mechanismIndexById(DeployDeclaration memory d, bytes32 id, string memory subject)
         internal
         pure
-        returns (DeployMechanismHandler memory)
+        returns (uint256)
     {
         DeployMechanismHandler[] memory handlers = d.mechanisms;
         uint256 found = handlers.length;
@@ -145,7 +145,19 @@ library LibRainDeployDeclaration {
         if (found == handlers.length) {
             revert MechanismUnclaimed(subject);
         }
-        return handlers[found];
+        return found;
+    }
+
+    /// @param d The declaration.
+    /// @param id The mechanism id.
+    /// @param subject The suite key or record file `MechanismUnclaimed` names.
+    /// @return Its handler, by reference.
+    function mechanismById(DeployDeclaration memory d, bytes32 id, string memory subject)
+        internal
+        pure
+        returns (DeployMechanismHandler memory)
+    {
+        return d.mechanisms[mechanismIndexById(d, id, subject)];
     }
 
     /// @param h The handler.
@@ -225,13 +237,20 @@ library LibRainDeployDeclaration {
 
     /// @param d The declaration.
     /// @param suite The suite.
+    /// @return The index in `d.mechanisms` of the mechanism its data declares.
+    function mechanismIndexOf(DeployDeclaration memory d, DeploySuite memory suite) internal view returns (uint256) {
+        return mechanismIndexById(d, mechanismIdOf(suite), suite.suite);
+    }
+
+    /// @param d The declaration.
+    /// @param suite The suite.
     /// @return The handler of the mechanism its data declares.
     function mechanismOf(DeployDeclaration memory d, DeploySuite memory suite)
         internal
         view
         returns (DeployMechanismHandler memory)
     {
-        return mechanismById(d, mechanismIdOf(suite), suite.suite);
+        return d.mechanisms[mechanismIndexOf(d, suite)];
     }
 
     /// Refuses `InvalidDeploySuiteKey` for a key outside the registry's alphabet.
@@ -309,7 +328,7 @@ library LibRainDeployDeclaration {
         returns (bool[] memory, address[] memory)
     {
         uint256[] memory chainIds = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks));
-        DeployMechanismHandler memory mechanism = mechanismOf(d, suite);
+        DeployMechanismHandler memory mechanism = d.mechanisms[mechanismIndexOf(d, suite)];
         bool[] memory recorded = new bool[](chainIds.length);
         address[] memory addresses = new address[](chainIds.length);
         for (uint256 i = 0; i < chainIds.length; i++) {
@@ -354,7 +373,8 @@ library LibRainDeployDeclaration {
         view
         returns (address)
     {
-        (bool recorded, address recordedAt) = mechanismOf(d, suite).recordedAddress(d, suite, chainId);
+        uint256 mechanism = mechanismIndexOf(d, suite);
+        (bool recorded, address recordedAt) = d.mechanisms[mechanism].recordedAddress(d, suite, chainId);
         if (!recorded) {
             revert UnrecordedOnNetwork(suite.suite, chainId);
         }
@@ -590,7 +610,7 @@ library LibRainDeployDeclaration {
                 continue;
             }
             DeploySuite memory placing = ctx.index.suites[suiteIndexes[0]];
-            mechanismOf(ctx.d, placing).deployLocally(ctx, placing);
+            ctx.d.mechanisms[mechanismIndexOf(ctx.d, placing)].deployLocally(ctx, placing);
             bytes32 expectedCodeHash = dependency.codeHash;
             bytes32 actualCodeHash = keccak256(dependency.deployedAddress.code);
             if (actualCodeHash != expectedCodeHash) {

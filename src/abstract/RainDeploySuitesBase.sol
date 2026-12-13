@@ -366,13 +366,19 @@ abstract contract RainDeploySuitesBase {
         return LibRainDeployDeclaration.mechanismOf(d, suite);
     }
 
+    /// @param suite The suite.
+    /// @return The index in `d.mechanisms` of the mechanism its data declares.
+    function mechanismIndexOf(DeployDeclaration memory d, DeploySuite memory suite) internal view returns (uint256) {
+        return LibRainDeployDeclaration.mechanismIndexOf(d, suite);
+    }
+
     function deployedAddress(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
         internal
         view
         virtual
         returns (address)
     {
-        return mechanismOf(d, suite).deployedAddress(d, suite, chainId);
+        return d.mechanisms[mechanismIndexOf(d, suite)].deployedAddress(d, suite, chainId);
     }
 
     function recordedAddress(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
@@ -418,7 +424,7 @@ abstract contract RainDeploySuitesBase {
         virtual
         returns (bytes memory)
     {
-        return mechanismOf(d, suite).deployStepData(d, suite, chainId);
+        return d.mechanisms[mechanismIndexOf(d, suite)].deployStepData(d, suite, chainId);
     }
 
     function deployStep(DeployDeclaration memory d, DeploySuite memory suite)
@@ -426,11 +432,11 @@ abstract contract RainDeploySuitesBase {
         view
         returns (function(Vm, string memory, address, bytes memory) internal returns (address))
     {
-        return mechanismOf(d, suite).deployStep(d, suite);
+        return d.mechanisms[mechanismIndexOf(d, suite)].deployStep(d, suite);
     }
 
     function deployLocally(LocalDeployContext memory ctx, DeploySuite memory suite) internal returns (address) {
-        return mechanismOf(ctx.d, suite).deployLocally(ctx, suite);
+        return ctx.d.mechanisms[mechanismIndexOf(ctx.d, suite)].deployLocally(ctx, suite);
     }
 
     /// Deploys `deployStepData(ctx.d, suite, chainId)` through the local twin of the suite's deploy step with its
@@ -467,15 +473,16 @@ abstract contract RainDeploySuitesBase {
         uint256 chainId,
         address deployer
     ) private returns (address) {
-        return mechanismOf(d, suite).deployStepLocally(d, suite)(vm, deployer, deployStepData(d, suite, chainId));
+        uint256 mechanism = mechanismIndexOf(d, suite);
+        return d.mechanisms[mechanism].deployStepLocally(d, suite)(vm, deployer, deployStepData(d, suite, chainId));
     }
 
     function deployLocallyOnChain(LocalDeployContext memory ctx, DeploySuite memory suite) internal {
-        mechanismOf(ctx.d, suite).deployLocallyOnChain(ctx, suite);
+        ctx.d.mechanisms[mechanismIndexOf(ctx.d, suite)].deployLocallyOnChain(ctx, suite);
     }
 
     function addRecordedNetworks(DeployDeclaration memory d, DeploySuite memory suite) internal view {
-        mechanismOf(d, suite).addRecordedNetworks(d, suite);
+        d.mechanisms[mechanismIndexOf(d, suite)].addRecordedNetworks(d, suite);
     }
 
     function checkNetworkFrozen(
@@ -485,7 +492,7 @@ abstract contract RainDeploySuitesBase {
         uint256 chainId,
         address where
     ) internal view {
-        mechanismOf(d, frozen).checkNetworkFrozen(d, frozen, network, chainId, where);
+        d.mechanisms[mechanismIndexOf(d, frozen)].checkNetworkFrozen(d, frozen, network, chainId, where);
     }
 
     function checkOnChain(
@@ -495,13 +502,13 @@ abstract contract RainDeploySuitesBase {
         uint256 chainId,
         address deployed
     ) internal {
-        mechanismOf(d, suite).checkOnChain(d, suite, network, chainId, deployed);
+        d.mechanisms[mechanismIndexOf(d, suite)].checkOnChain(d, suite, network, chainId, deployed);
     }
 
     function checkBroadcastSeat(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId, address deployer)
         internal
     {
-        mechanismOf(d, suite).checkBroadcastSeat(d, suite, chainId, deployer);
+        d.mechanisms[mechanismIndexOf(d, suite)].checkBroadcastSeat(d, suite, chainId, deployer);
     }
 
     function logVerification(
@@ -511,7 +518,7 @@ abstract contract RainDeploySuitesBase {
         DeploySuite memory suite,
         address[] memory deployed
     ) internal {
-        mechanismOf(d, suite).logVerification(d, vm, networks, suite, deployed);
+        d.mechanisms[mechanismIndexOf(d, suite)].logVerification(d, vm, networks, suite, deployed);
     }
 
     function writeSuiteSnapshot(
@@ -521,7 +528,7 @@ abstract contract RainDeploySuitesBase {
         SnapshotFile memory file,
         DeploySuite memory suite
     ) internal returns (string memory) {
-        return mechanismOf(d, suite).writeSuiteSnapshot(d, index, vm, file, suite);
+        return d.mechanisms[mechanismIndexOf(d, suite)].writeSuiteSnapshot(d, index, vm, file, suite);
     }
 
     /// @param suite The suite.
