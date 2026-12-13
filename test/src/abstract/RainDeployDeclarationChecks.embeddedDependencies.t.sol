@@ -15,6 +15,7 @@ import {
     UndeclaredDependency,
     ZeroRecordedAddress
 } from "../../../src/abstract/RainDeployDeclarationChecks.sol";
+import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtrospectBytecode.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
@@ -227,18 +228,16 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function checkNotEmbedded(uint256 constantValue) internal view {
-        bytes memory creationCode = bytes.concat(push(constantValue, 32), STOP);
-        assertTrue(containsAddress(creationCode, MOCK_DEPLOYABLE_ADDRESS));
-        checkEmbedsNothing(creationCode);
+        checkEmbedsNothing(bytes.concat(push(constantValue, 32), STOP));
     }
 
     function dataContractPushingBoth() internal pure returns (bytes memory) {
-        bytes memory creationCode = dataContract(
-            bytes.concat(hex"5b", pushAddress(MOCK_DEPLOYABLE_ADDRESS), hex"5b", pushAddress(MOCK_EXTERNAL_ADDRESS))
-        );
-        assertTrue(containsAddress(creationCode, MOCK_DEPLOYABLE_ADDRESS));
-        assertTrue(containsAddress(creationCode, MOCK_EXTERNAL_ADDRESS));
-        return creationCode;
+        bytes memory payload =
+            bytes.concat(hex"5b", pushAddress(MOCK_DEPLOYABLE_ADDRESS), hex"5b", pushAddress(MOCK_EXTERNAL_ADDRESS));
+        uint256[] memory pushed = LibExtrospectBytecode.scanConstantsReachableInBytecode(payload);
+        assertTrue(holdsValue(pushed, MOCK_DEPLOYABLE_ADDRESS));
+        assertTrue(holdsValue(pushed, MOCK_EXTERNAL_ADDRESS));
+        return dataContract(payload);
     }
 
     function testDataContractDataNeedsNoDeclaration() external view {
@@ -683,88 +682,100 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         this.externalPerNetworkRuntimeCodeCheck(dependingOn(address(0), ""), recording(address(0)));
     }
 
-    string constant STEP_DATA_SUITE = "mock-step-data";
+    string constant NETWORK_DATA_SUITE = "mock-network-data";
 
-    /// `STEP_DATA_SUITE`'s deploy step data on a network is that network's payload in its per-network mechanism data.
-    function deployStepData(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
-        internal
-        view
-        override
-        returns (bytes memory)
-    {
-        if (keccak256(bytes(suite.suite)) != keccak256(bytes(STEP_DATA_SUITE))) {
-            return super.deployStepData(d, suite, chainId);
-        }
-        MockCreate2Mechanism memory mechanism = LibMockCreate2Mechanism.decode(suite);
-        (bool found, uint256 index) = LibMockCreate2Mechanism.networkIndex(mechanism, chainId);
-        return found ? mechanism.networks[index].data : bytes("");
-    }
-
-    function stepDataNetwork(uint256 index) internal pure returns (string memory) {
+    function networkDataNetwork(uint256 index) internal pure returns (string memory) {
         return LibMockCreate2Mechanism.networkName(perNetworkChainId(index));
     }
 
-    function onStepDataNetworks(bool first, bool second) internal pure returns (string[] memory) {
+    function onNetworkDataNetworks(bool first, bool second) internal pure returns (string[] memory) {
         string[] memory networks = new string[]((first ? 1 : 0) + (second ? 1 : 0));
         if (first) {
-            networks[0] = stepDataNetwork(0);
+            networks[0] = networkDataNetwork(0);
         }
         if (second) {
-            networks[networks.length - 1] = stepDataNetwork(1);
+            networks[networks.length - 1] = networkDataNetwork(1);
         }
         return networks;
     }
 
-    /// `STEP_DATA_SUITE` on the first two networks, its deploy step data holding `MOCK_EXTERNAL_ADDRESS` on the first
-    /// alone, declaring the external on `dependencyNetworks`.
-    function stepDataSuite(bytes memory creationCode, string[] memory dependencyNetworks)
-        internal
-        pure
-        returns (DeploySuite memory)
-    {
-        MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](1);
-        networks[0] = LibMockCreate2Mechanism.network(
-            MOCK_CREATE2_FACTORY,
-            MOCK_CREATE2_SALT,
-            creationCode,
-            perNetworkChainId(0),
-            abi.encode(MOCK_EXTERNAL_ADDRESS)
-        );
+    /// `NETWORK_DATA_SUITE` through `factory`, recorded on the first two networks, `data[i]` its data on the `i`th,
+    /// listed on `listed` networks, declaring the external on `dependencyNetworks`.
+    function networkDataSuite(
+        address factory,
+        bytes memory creationCode,
+        bytes[2] memory data,
+        uint256 listed,
+        string[] memory dependencyNetworks
+    ) internal pure returns (DeploySuite memory) {
+        MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](2);
+        for (uint256 i = 0; i < 2; i++) {
+            networks[i] =
+                LibMockCreate2Mechanism.network(factory, MOCK_CREATE2_SALT, creationCode, perNetworkChainId(i), data[i]);
+        }
         NetworkDependency[] memory dependencies = new NetworkDependency[](1);
         dependencies[0] = NetworkDependency({networks: dependencyNetworks, dependency: externalDependency()});
         DeploySuite memory suite = suiteOf(creationCode, new DeployDependency[](0));
-        suite.suite = STEP_DATA_SUITE;
-        suite.networks = onStepDataNetworks(true, true);
+        suite.suite = NETWORK_DATA_SUITE;
+        suite.networks = new string[](listed);
+        for (uint256 i = 0; i < listed; i++) {
+            suite.networks[i] = networkDataNetwork(i);
+        }
         suite.storedDeployedAddress = address(0);
         suite.dependencies = dependencies;
         suite.mechanismData = LibMockCreate2Mechanism.encode(
             MockCreate2Mechanism({
-                factory: MOCK_CREATE2_FACTORY, salt: MOCK_CREATE2_SALT, perNetwork: true, networks: networks, root: ""
+                factory: factory, salt: MOCK_CREATE2_SALT, perNetwork: true, networks: networks, root: ""
             })
         );
         return suite;
     }
 
-    function checkStepDataUndeclared(DeploySuite memory suite) internal {
-        vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, STEP_DATA_SUITE, MOCK_EXTERNAL_ADDRESS));
+    /// `NETWORK_DATA_SUITE` on the first two networks, its data holding `MOCK_EXTERNAL_ADDRESS` on the first alone.
+    function externalInFirstNetworkData(bytes memory creationCode, string[] memory dependencyNetworks)
+        internal
+        pure
+        returns (DeploySuite memory)
+    {
+        return networkDataSuite(
+            MOCK_CREATE2_FACTORY, creationCode, [abi.encode(MOCK_EXTERNAL_ADDRESS), bytes("")], 2, dependencyNetworks
+        );
+    }
+
+    /// `NETWORK_DATA_SUITE` through `MOCK_EXTERNAL_ADDRESS` as its factory, recorded on the first two networks and
+    /// listed on three.
+    function externalFactory(string[] memory dependencyNetworks) internal pure returns (DeploySuite memory) {
+        return networkDataSuite(MOCK_EXTERNAL_ADDRESS, STOP, [bytes(hex"01"), bytes(hex"02")], 3, dependencyNetworks);
+    }
+
+    function checkNetworkDataUndeclared(DeploySuite memory suite) internal {
+        vm.expectRevert(
+            abi.encodeWithSelector(UndeclaredDependency.selector, NETWORK_DATA_SUITE, MOCK_EXTERNAL_ADDRESS)
+        );
         this.externalMockCreate2Check(suite);
     }
 
-    function testDeployStepDataOnOneNetworkNeedsTheDependencyDeclaredThereAlone() external view {
-        this.externalMockCreate2Check(stepDataSuite(STOP, onStepDataNetworks(true, false)));
-        this.externalMockCreate2Check(stepDataSuite(STOP, onStepDataNetworks(true, true)));
+    function testAddressInOneNetworksDataNeedsDeclaringThereAlone() external view {
+        this.externalMockCreate2Check(externalInFirstNetworkData(STOP, onNetworkDataNetworks(true, false)));
+        this.externalMockCreate2Check(externalInFirstNetworkData(STOP, onNetworkDataNetworks(true, true)));
     }
 
-    function testDeployStepDataOnOneNetworkEmbedsADependencyDeclaredNowhereElse() external {
-        checkStepDataUndeclared(stepDataSuite(STOP, onStepDataNetworks(false, false)));
-        checkStepDataUndeclared(stepDataSuite(STOP, onStepDataNetworks(false, true)));
+    function testAddressInOneNetworksDataDeclaredOnlyElsewhereIsUndeclared() external {
+        checkNetworkDataUndeclared(externalInFirstNetworkData(STOP, onNetworkDataNetworks(false, false)));
+        checkNetworkDataUndeclared(externalInFirstNetworkData(STOP, onNetworkDataNetworks(false, true)));
     }
 
     function testCreationCodeConstantMustBeDeclaredOnEveryNetwork() external {
         bytes memory creationCode = bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP);
-        checkStepDataUndeclared(stepDataSuite(creationCode, onStepDataNetworks(true, false)));
-        checkStepDataUndeclared(stepDataSuite(creationCode, onStepDataNetworks(false, true)));
-        this.externalMockCreate2Check(stepDataSuite(creationCode, onStepDataNetworks(true, true)));
+        checkNetworkDataUndeclared(externalInFirstNetworkData(creationCode, onNetworkDataNetworks(true, false)));
+        checkNetworkDataUndeclared(externalInFirstNetworkData(creationCode, onNetworkDataNetworks(false, true)));
+        this.externalMockCreate2Check(externalInFirstNetworkData(creationCode, onNetworkDataNetworks(true, true)));
+    }
+
+    function testFactoryMustBeDeclaredOnEveryRecordedNetwork() external {
+        checkNetworkDataUndeclared(externalFactory(onNetworkDataNetworks(true, false)));
+        checkNetworkDataUndeclared(externalFactory(onNetworkDataNetworks(false, true)));
+        this.externalMockCreate2Check(externalFactory(onNetworkDataNetworks(true, true)));
     }
 
     function externalCheckWithoutNetworks(DeploySuite memory suite) external view {
@@ -773,10 +784,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         checkEmbeddedDeploymentsAreDependencies(d);
     }
 
-    function testSuiteWithoutNetworksEmbedsAnAddressOnlyItsMechanismDataHolds() external {
-        DeploySuite memory suite = suiteOf(STOP, new DeployDependency[](0));
+    function testSuiteWithoutNetworksReferencesNothing() external view {
+        DeploySuite memory suite = suiteOf(bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), new DeployDependency[](0));
         suite.mechanismData = mechanismNaming(MOCK_EXTERNAL_ADDRESS);
-        vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, SUITE, MOCK_EXTERNAL_ADDRESS));
         this.externalCheckWithoutNetworks(suite);
     }
 }

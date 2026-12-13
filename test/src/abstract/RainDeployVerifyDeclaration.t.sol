@@ -244,17 +244,6 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         assertFalse(isInert("          - mock-deployable"));
     }
 
-    function testContainsAddressFindsTheStrippedPushImmediate() external pure {
-        bytes memory stripped = hex"c0ffee0000000000000000000000000000c0de";
-        assertTrue(containsAddress(stripped, MOCK_EXTERNAL_ADDRESS));
-        assertTrue(containsAddress(abi.encodePacked(hex"5f72", stripped), MOCK_EXTERNAL_ADDRESS));
-        assertTrue(containsAddress(abi.encodePacked(hex"72", stripped, hex"5f"), MOCK_EXTERNAL_ADDRESS));
-        assertFalse(containsAddress(hex"c0ffee0000000000000000000000000000c0", MOCK_EXTERNAL_ADDRESS));
-        assertFalse(containsAddress(hex"c0ffee0000000000000000000000000000c0df", MOCK_EXTERNAL_ADDRESS));
-        assertFalse(containsAddress(abi.encodePacked(MOCK_EXTERNAL_ADDRESS), address(0)));
-        assertFalse(containsAddress("", MOCK_EXTERNAL_ADDRESS));
-    }
-
     function testEveryEntryPointRunsItsCheck() external {
         sWorkflow = "test/fixture-dispatch/undeclared-choice.yaml";
         vm.expectRevert(abi.encodeWithSelector(DispatchChoiceNotDeclared.selector, "mock-undeclared"));
