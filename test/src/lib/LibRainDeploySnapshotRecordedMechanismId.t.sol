@@ -104,15 +104,15 @@ contract LibRainDeploySnapshotRecordedMechanismIdTest is Test {
     function externalReleasedSuiteEntry(string memory path) external view returns (string memory) {
         DeploySuite memory template = DeploySuite({
             suite: "Record",
-            creationCode: "",
+            creationCode: LibLazyBytes.empty(),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
             networks: new string[](0),
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         return LibRainDeploySnapshot.releasedSuiteEntry(vm, 0, path, template, declaration());
     }

@@ -49,7 +49,7 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         networks[1] = LibRainDeploy.ARBITRUM_ONE;
         networks[2] = LibRainDeploy.POLYGON;
 
-        DerivedDeploy memory derived = this.externalDeriveDeployment(releaseOn(networks));
+        DerivedDeploy memory derived = this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(releaseOn(networks)));
 
         assertEq(derived.deployedAddresses.length, 3);
         assertEq(derived.deployedAddresses[0], address(0));
@@ -67,7 +67,7 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         networks[1] = LibRainDeploy.BASE;
         networks[2] = LibRainDeploy.POLYGON;
 
-        DerivedDeploy memory derived = this.externalDeriveDeployment(releaseOn(networks));
+        DerivedDeploy memory derived = this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(releaseOn(networks)));
 
         assertEq(derived.deployedAddresses[0], mockNetwork(42161).deployedAddress);
         assertEq(derived.deployedAddresses[1], address(0));
@@ -85,7 +85,7 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         DeploySuite memory release = releaseOn(networks);
 
         vm.expectRevert(abi.encodeWithSelector(NoDerivedDeployment.selector, release.suite));
-        this.externalDeriveDeployment(release);
+        this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(release));
     }
 
     /// No networks at all is the same refusal, not an out-of-bounds panic.
@@ -93,7 +93,7 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         DeploySuite memory release = releaseOn(new string[](0));
 
         vm.expectRevert(abi.encodeWithSelector(NoDerivedDeployment.selector, release.suite));
-        this.externalDeriveDeployment(release);
+        this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(release));
     }
 
     function externalDerivedBytecodeHash(DerivedDeploy memory derived, uint256 chainId)
@@ -112,7 +112,7 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         networks[1] = LibRainDeploy.BASE;
         networks[2] = LibRainDeploy.POLYGON;
         DeploySuite memory release = releaseOn(networks);
-        DerivedDeploy memory derived = this.externalDeriveDeployment(release);
+        DerivedDeploy memory derived = this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(release));
 
         vm.expectRevert(abi.encodeWithSelector(NotDerivedOnChain.selector, release.suite, uint256(8453)));
         this.externalDerivedBytecodeHash(derived, 8453);
@@ -123,7 +123,7 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
     function testDerivedHashRefusesAChainOffTheSuitesNetworks(uint256 chainId) external {
         vm.assume(chainId != 42161 && chainId != 137);
         DeploySuite memory release = mockRelease();
-        DerivedDeploy memory derived = this.externalDeriveDeployment(release);
+        DerivedDeploy memory derived = this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(release));
 
         vm.expectRevert(abi.encodeWithSelector(NotDerivedOnChain.selector, release.suite, chainId));
         this.externalDerivedBytecodeHash(derived, chainId);

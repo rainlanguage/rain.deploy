@@ -1471,14 +1471,14 @@ contract LibRainDeploySnapshotTest is Test {
         return DeploySuite({
             networks: new string[](0),
             suite: "address-registry",
-            creationCode: "",
+            creationCode: LibLazyBytes.empty(),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: "",
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.empty(),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -1857,12 +1857,12 @@ contract LibRainDeploySnapshotTest is Test {
 
     function testReleasedEntriesTakeDependenciesFromTheFrozenRecord() external view {
         DeploySuite memory declared = emitterTemplate();
-        declared.dependencies = new NetworkDependency[](2);
-        declared.dependencies[0] = NetworkDependency({
+        declared.dependencies = LibLazyBytes.inlined(new NetworkDependency[](2));
+        declared.dependencies.get()[0] = NetworkDependency({
             networks: onlyOn("arbitrum"),
             dependency: DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(hex"d0d0")})
         });
-        declared.dependencies[1] = NetworkDependency({
+        declared.dependencies.get()[1] = NetworkDependency({
             networks: onlyOn("polygon"),
             dependency: DeployDependency({deployedAddress: address(0xbeef), codeHash: keccak256(hex"b0b0")})
         });
@@ -1903,7 +1903,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// @param dependencies Any template dependency list.
     function testReleasedEntriesIgnoreTheTemplateDependencies(NetworkDependency[] memory dependencies) external view {
         DeploySuite memory declared = emitterTemplate();
-        declared.dependencies = dependencies;
+        declared.dependencies = LibLazyBytes.inlined(dependencies);
 
         assertEq(
             LibRainDeploySnapshot.releasedLibraryBlock(
@@ -3879,19 +3879,19 @@ contract LibRainDeploySnapshotTest is Test {
         DeploySuite memory suite = DeploySuite({
             networks: new string[](0),
             suite: "zoltu-with-data",
-            creationCode: type(MockDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployable).creationCode),
             storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode),
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
-            storedRuntimeCode: type(MockDeployable).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: hex"00",
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(hex"00"),
+            describedByMeta: LibLazyBytes.empty()
         });
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMechanismData.selector, suite.suite));
         this.externalZoltuWriteSuiteSnapshot(
             SnapshotFile(ZOLTU_DATA_ROOT, "0_0_1", FIXTURE_CONTRACT, RAIN_SPDX_LICENSE_IDENTIFIER, RAIN_COPYRIGHT_TEXT),
-            suite
+            LibEncodableDeploySuite.encodable(suite)
         );
         assertFalse(vm.exists(LibRainDeploySnapshot.pathForSnapshot(ZOLTU_DATA_ROOT, "0_0_1", FIXTURE_CONTRACT)));
     }

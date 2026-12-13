@@ -77,7 +77,7 @@ contract DescribedByMetaDeploy is ExternalDeployBroadcast {
         });
     }
 
-    function perNetworkDescribedSuite(string memory suite, bytes memory meta) internal pure returns (DeploySuite memory) {
+    function perNetworkDescribedSuite(string memory suite, bytes memory meta) internal view returns (DeploySuite memory) {
         DeploySuite memory described = describedSuite(suite, meta);
         MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](2);
         networks[0] = LibMockCreate2Mechanism.network(

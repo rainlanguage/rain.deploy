@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtrospectBytecode.sol";
@@ -21,20 +22,20 @@ contract LibRainDeployZoltuMechanismReferencesTest is Test {
         return DeploySuite({
             networks: new string[](0),
             suite: "zoltu-references",
-            creationCode: code,
+            creationCode: LibLazyBytes.inlined(code),
             storedDeployedAddress: LibRainDeploy.zoltuAddress(code),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
     function references(EncodableDeploySuite memory encodedSuite, uint256[] memory chainIds)
         external
-        pure
+        view
         returns (uint256[][] memory)
     {
         DeploySuite memory suite = encodedSuite.lazy();
@@ -46,14 +47,14 @@ contract LibRainDeployZoltuMechanismReferencesTest is Test {
         DeploySuite memory suite = suiteOf(creationCode());
         uint256[] memory expected = new uint256[](1);
         expected[0] = uint256(PUSHED);
-        assertEq(LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode), expected);
+        assertEq(LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode.get()), expected);
         SupportedNetwork[] memory configs = LibRainDeploy.supportedNetworkConfigs();
         uint256[] memory chainIds = new uint256[](configs.length + 1);
         for (uint256 i = 0; i < configs.length; i++) {
             chainIds[i] = configs[i].chainId;
         }
         chainIds[configs.length] = chainId;
-        uint256[][] memory perChain = this.references(suite, chainIds);
+        uint256[][] memory perChain = this.references(LibEncodableDeploySuite.encodable(suite), chainIds);
         assertEq(perChain.length, chainIds.length);
         for (uint256 i = 0; i < perChain.length; i++) {
             assertEq(perChain[i], expected);
@@ -62,8 +63,8 @@ contract LibRainDeployZoltuMechanismReferencesTest is Test {
 
     function testReferencesRefuseOtherMechanismData() external {
         DeploySuite memory suite = suiteOf(creationCode());
-        suite.mechanismData = abi.encode(bytes32(0));
+        suite.mechanismData = LibLazyBytes.inlined(abi.encode(bytes32(0)));
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMechanismData.selector, suite.suite));
-        this.references(suite, new uint256[](1));
+        this.references(LibEncodableDeploySuite.encodable(suite), new uint256[](1));
     }
 }

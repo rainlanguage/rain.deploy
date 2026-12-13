@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {
@@ -38,14 +39,14 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
         return DeploySuite({
             networks: new string[](0),
             suite: "Record",
-            creationCode: type(MockDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployable).creationCode),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: deps,
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(deps),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 

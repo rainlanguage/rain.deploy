@@ -66,14 +66,14 @@ library LibMockSaltMechanism {
         return abi.encode(MOCK_SALT_MECHANISM_ID, create2Salt);
     }
 
-    function salt(DeploySuite memory suite) internal pure returns (bytes32) {
+    function salt(DeploySuite memory suite) internal view returns (bytes32) {
         (, bytes32 create2Salt) = abi.decode(suite.mechanismData.get(), (bytes32, bytes32));
         return create2Salt;
     }
 
     function deployedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
-        pure
+        view
         returns (address)
     {
         return LibMockCreate2Mechanism.create2Address(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode.get());
@@ -90,7 +90,7 @@ library LibMockSaltMechanism {
 
     function deployStepData(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
-        pure
+        view
         returns (bytes memory)
     {
         return abi.encode(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode.get());
@@ -99,7 +99,7 @@ library LibMockSaltMechanism {
     /// @return Per chain id: the constants reachable in its creation code, then its factory.
     function references(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
         internal
-        pure
+        view
         returns (uint256[][] memory)
     {
         uint256[] memory factory = new uint256[](1);

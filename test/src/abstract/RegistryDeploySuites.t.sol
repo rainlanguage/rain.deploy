@@ -34,7 +34,7 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
         }
         DeploySuite[] memory released = declaration().released;
         for (uint256 i = 0; i < released.length; i++) {
-            assertEq(released[i].dependencies.length, 0, released[i].suite);
+            assertEq(released[i].dependencies.get().length, 0, released[i].suite);
         }
     }
 

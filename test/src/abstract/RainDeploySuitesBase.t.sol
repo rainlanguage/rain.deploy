@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 
 import {
@@ -41,7 +42,7 @@ contract RainDeploySuitesBaseTest is Test {
     /// what makes deploying one thing and verifying another unrepresentable
     /// rather than merely unlikely.
     function testAllSuitesIsTheReleasedSuitesInOrder() external view {
-        DeploySuite[] memory suites = sSuites.externalAllSuites();
+        DeploySuite[] memory suites = LibEncodableDeploySuite.lazy(sSuites.externalAllSuites());
 
         assertEq(suites.length, 4);
         assertEq(suites[0].suite, "config-registry@0_0_1");
@@ -54,12 +55,12 @@ contract RainDeploySuitesBaseTest is Test {
     /// suite, so each has to be individually selectable — including a frozen
     /// release, which is how an old snapshot reaches a chain added after it.
     function testEverySuiteIsSelectableByKey() external view {
-        DeploySuite[] memory suites = sSuites.externalAllSuites();
+        DeploySuite[] memory suites = LibEncodableDeploySuite.lazy(sSuites.externalAllSuites());
 
         for (uint256 i = 0; i < suites.length; i++) {
-            DeploySuite memory selected = sSuites.externalSuiteByName(suites[i].suite);
+            DeploySuite memory selected = LibEncodableDeploySuite.lazy(sSuites.externalSuiteByName(suites[i].suite));
             assertEq(selected.suite, suites[i].suite);
-            assertEq(keccak256(selected.creationCode), keccak256(suites[i].creationCode));
+            assertEq(keccak256(selected.creationCode.get()), keccak256(suites[i].creationCode.get()));
             assertEq(selected.storedDeployedAddress, suites[i].storedDeployedAddress);
             assertEq(selected.artifactPath, suites[i].artifactPath);
         }
@@ -69,10 +70,10 @@ contract RainDeploySuitesBaseTest is Test {
     /// apart: they are separately deployable records, so the key is the only
     /// thing that distinguishes them.
     function testSuitesSharingCreationCodeSelectApart() external view {
-        DeploySuite memory released = sSuites.externalSuiteByName("config-registry@0_0_1");
-        DeploySuite memory rereleased = sSuites.externalSuiteByName("config-registry@0_0_2");
+        DeploySuite memory released = LibEncodableDeploySuite.lazy(sSuites.externalSuiteByName("config-registry@0_0_1"));
+        DeploySuite memory rereleased = LibEncodableDeploySuite.lazy(sSuites.externalSuiteByName("config-registry@0_0_2"));
 
-        assertEq(keccak256(released.creationCode), keccak256(rereleased.creationCode));
+        assertEq(keccak256(released.creationCode.get()), keccak256(rereleased.creationCode.get()));
         assertEq(released.storedDeployedAddress, rereleased.storedDeployedAddress);
         assertNotEq(keccak256(bytes(released.suite)), keccak256(bytes(rereleased.suite)));
     }
@@ -92,7 +93,7 @@ contract RainDeploySuitesBaseTest is Test {
     }
 
     function testSuiteIndexIsEachKeysPositionAndTheLengthForAnUnknownKey() external view {
-        DeploySuite[] memory suites = sSuites.externalAllSuites();
+        DeploySuite[] memory suites = LibEncodableDeploySuite.lazy(sSuites.externalAllSuites());
         for (uint256 i = 0; i < suites.length; i++) {
             assertEq(sSuites.externalSuiteIndex(suites[i].suite), i);
         }
@@ -102,13 +103,13 @@ contract RainDeploySuitesBaseTest is Test {
 
     /// `resolveReleased` searches `releasedSuites()` as declared, where nothing has refused a repeated key yet.
     function testSuiteIndexIsTheFirstOfARepeatedKey() external view {
-        DeploySuite[] memory declared = sSuites.externalAllSuites();
+        DeploySuite[] memory declared = LibEncodableDeploySuite.lazy(sSuites.externalAllSuites());
         DeploySuite[] memory suites = new DeploySuite[](3);
         suites[0] = declared[0];
         suites[1] = declared[1];
         suites[2] = declared[0];
-        assertEq(sSuites.externalSuiteIndexIn(suites, declared[0].suite), 0);
-        assertEq(sSuites.externalSuiteIndexIn(suites, declared[1].suite), 1);
+        assertEq(sSuites.externalSuiteIndexIn(LibEncodableDeploySuite.encodable(suites), declared[0].suite), 0);
+        assertEq(sSuites.externalSuiteIndexIn(LibEncodableDeploySuite.encodable(suites), declared[1].suite), 1);
     }
 
     /// An empty key is just another unknown key, so an unset `DEPLOYMENT_SUITE`
@@ -182,16 +183,16 @@ contract RainDeploySuitesBaseTest is Test {
     function testShortestKeysSelectApart() external {
         ShortestKeyDeploySuites shortest = new ShortestKeyDeploySuites();
 
-        DeploySuite[] memory suites = shortest.externalAllSuites();
+        DeploySuite[] memory suites = LibEncodableDeploySuite.lazy(shortest.externalAllSuites());
         assertEq(suites.length, 2);
         assertEq(suites[0].suite, "a");
         assertEq(suites[1].suite, "z");
         assertEq(shortest.externalSuiteNames(), "a, z");
 
-        DeploySuite memory released = shortest.externalSuiteByName("a");
+        DeploySuite memory released = LibEncodableDeploySuite.lazy(shortest.externalSuiteByName("a"));
         assertEq(released.artifactPath, "src/concrete/ConfigRegistry.sol:ConfigRegistry");
 
-        DeploySuite memory second = shortest.externalSuiteByName("z");
+        DeploySuite memory second = LibEncodableDeploySuite.lazy(shortest.externalSuiteByName("z"));
         assertEq(second.artifactPath, "test/concrete/MockDeployableV2.sol:MockDeployableV2");
         assertEq(second.storedDeployedAddress, LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode));
     }
@@ -231,21 +232,21 @@ contract RainDeploySuitesBaseTest is Test {
     function testSameLengthKeysSelectApart() external {
         SameLengthKeyDeploySuites sameLength = new SameLengthKeyDeploySuites();
 
-        DeploySuite[] memory suites = sameLength.externalAllSuites();
+        DeploySuite[] memory suites = LibEncodableDeploySuite.lazy(sameLength.externalAllSuites());
         assertEq(suites.length, 2);
         assertEq(suites[0].suite, "same-length-aaa");
         assertEq(suites[1].suite, "same-length-zzz");
         assertEq(bytes(suites[0].suite).length, bytes(suites[1].suite).length);
 
-        DeploySuite memory first = sameLength.externalSuiteByName("same-length-aaa");
+        DeploySuite memory first = LibEncodableDeploySuite.lazy(sameLength.externalSuiteByName("same-length-aaa"));
         assertEq(first.suite, "same-length-aaa");
         assertEq(first.storedDeployedAddress, suites[0].storedDeployedAddress);
-        assertEq(keccak256(first.creationCode), keccak256(suites[0].creationCode));
+        assertEq(keccak256(first.creationCode.get()), keccak256(suites[0].creationCode.get()));
 
-        DeploySuite memory second = sameLength.externalSuiteByName("same-length-zzz");
+        DeploySuite memory second = LibEncodableDeploySuite.lazy(sameLength.externalSuiteByName("same-length-zzz"));
         assertEq(second.suite, "same-length-zzz");
         assertEq(second.storedDeployedAddress, suites[1].storedDeployedAddress);
-        assertEq(keccak256(second.creationCode), keccak256(suites[1].creationCode));
+        assertEq(keccak256(second.creationCode.get()), keccak256(suites[1].creationCode.get()));
 
         assertNotEq(first.storedDeployedAddress, second.storedDeployedAddress);
 
@@ -355,7 +356,7 @@ contract RainDeploySuitesBaseTest is Test {
     /// A suite declared without networks takes every declared network.
     function testUnlistedSuitesTakeEveryDeclaredNetwork() external view {
         string[] memory declared = sSuites.externalNetworks();
-        DeploySuite[] memory suites = sSuites.externalAllSuites();
+        DeploySuite[] memory suites = LibEncodableDeploySuite.lazy(sSuites.externalAllSuites());
         for (uint256 i = 0; i < suites.length; i++) {
             assertEq(suites[i].networks.length, declared.length);
             for (uint256 j = 0; j < declared.length; j++) {

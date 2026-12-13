@@ -19,7 +19,7 @@ contract RainDeploySuitesBaseCheckedMetaBoardTest is RainDeploySuitesBase, Test 
 
     function externalCheckedMetaBoard(address metaBoard, string memory key, bytes memory meta)
         external
-        pure
+        view
         returns (address)
     {
         DeployDeclaration memory d = declaration();

@@ -105,7 +105,7 @@ library LibMockCreate2Mechanism {
         return abi.encode(MOCK_CREATE2_MECHANISM_ID, mechanism);
     }
 
-    function decode(DeploySuite memory suite) internal pure returns (MockCreate2Mechanism memory) {
+    function decode(DeploySuite memory suite) internal view returns (MockCreate2Mechanism memory) {
         (, MockCreate2Mechanism memory mechanism) = abi.decode(suite.mechanismData.get(), (bytes32, MockCreate2Mechanism));
         return mechanism;
     }
@@ -155,7 +155,7 @@ library LibMockCreate2Mechanism {
         return (found, found ? i : 0);
     }
 
-    function salt(DeploySuite memory suite, uint256 chainId) internal pure returns (bytes32) {
+    function salt(DeploySuite memory suite, uint256 chainId) internal view returns (bytes32) {
         MockCreate2Mechanism memory mechanism = decode(suite);
         if (!mechanism.perNetwork) {
             return mechanism.salt;
@@ -199,7 +199,7 @@ library LibMockCreate2Mechanism {
 
     function deployedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         returns (address)
     {
         return create2Address(decode(suite).factory, salt(suite, chainId), suite.creationCode.get());
@@ -207,7 +207,7 @@ library LibMockCreate2Mechanism {
 
     function recordedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         returns (bool, address)
     {
         MockCreate2Mechanism memory mechanism = decode(suite);
@@ -221,7 +221,7 @@ library LibMockCreate2Mechanism {
 
     function deployStepData(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         returns (bytes memory)
     {
         return abi.encode(decode(suite).factory, salt(suite, chainId), suite.creationCode.get());
@@ -231,7 +231,7 @@ library LibMockCreate2Mechanism {
     /// word of its data on that chain.
     function references(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
         internal
-        pure
+        view
         returns (uint256[][] memory)
     {
         MockCreate2Mechanism memory mechanism = decode(suite);
@@ -344,7 +344,7 @@ library LibMockCreate2Mechanism {
         string memory frozenNetwork,
         uint256 chainId,
         address where
-    ) internal pure {
+    ) internal view {
         MockCreate2Mechanism memory mechanism = decode(frozen);
         if (!mechanism.perNetwork) {
             return;

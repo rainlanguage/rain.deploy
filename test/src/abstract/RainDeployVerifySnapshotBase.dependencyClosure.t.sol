@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {
     DeployDeclaration,
     DeployDependency,
@@ -42,12 +44,12 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
 
     /// `count` Zoltu suites on Arbitrum One, each with `size` bytes of code past its index and depending on the
     /// external, or with `chained` on the suite before it where there is one.
-    function synthetic(uint256 count, uint256 size, bool chained) internal pure returns (DeployDeclaration memory) {
+    function synthetic(uint256 count, uint256 size, bool chained) internal view returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
         LibRainDeployZoltuMechanism.extend(d);
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({
-            deployedAddress: EXTERNAL, codeHash: keccak256(EXTERNAL_CODE), runtimeCode: EXTERNAL_CODE
+            deployedAddress: EXTERNAL, codeHash: keccak256(EXTERNAL_CODE), runtimeCode: LibLazyBytes.inlined(EXTERNAL_CODE)
         });
         d.released = new DeploySuite[](count);
         DeployDependency memory previous =
@@ -61,10 +63,10 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
             suite.networks[0] = LibRainDeploy.ARBITRUM_ONE;
             DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
             declaredDependencies[0] = previous;
-            suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
+            suite.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(declaredDependencies, suite.networks));
             if (chained) {
                 previous = DeployDependency({
-                    deployedAddress: suite.storedDeployedAddress, codeHash: keccak256(suite.storedRuntimeCode)
+                    deployedAddress: suite.storedDeployedAddress, codeHash: keccak256(suite.storedRuntimeCode.get())
                 });
             }
             d.released[i] = suite;
@@ -102,13 +104,13 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
 
     function testPerSuiteCheckLeavesTheDeclaredSuitesUnchanged() external {
         DeployDeclaration memory d = synthetic(3, 0, true);
-        bytes memory declared = abi.encode(d.released);
+        bytes memory declared = abi.encode(LibEncodableDeploySuite.encodable(d.released));
 
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
         for (uint256 i = 0; i < d.released.length; i++) {
             checkInternallyConsistent(d, index, d.released[i]);
         }
 
-        assertEq(abi.encode(d.released), declared);
+        assertEq(abi.encode(LibEncodableDeploySuite.encodable(d.released)), declared);
     }
 }

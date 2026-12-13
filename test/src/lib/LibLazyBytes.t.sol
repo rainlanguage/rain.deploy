@@ -15,7 +15,7 @@ contract LibLazyBytesTest is Test {
         return abi.encodePacked(key, key, uint8(key));
     }
 
-    function testGetReturnsTheInlinedBytesThemselves(bytes memory value) external pure {
+    function testGetReturnsTheInlinedBytesThemselves(bytes memory value) external view {
         LazyBytes memory lazy = LibLazyBytes.inlined(value);
         bytes memory got = lazy.get();
         uint256 valueAt;
@@ -28,11 +28,11 @@ contract LibLazyBytesTest is Test {
         assertEq(lazy.get(), value);
     }
 
-    function testGetLoadsTheKey(uint256 key) external pure {
+    function testGetLoadsTheKey(uint256 key) external view {
         assertEq(LazyBytes(repeated, key).get(), repeated(key));
     }
 
-    function testEmptyIsEmpty() external pure {
+    function testEmptyIsEmpty() external view {
         assertEq(LibLazyBytes.empty().get(), "");
         assertEq(LibLazyBytes.empty().length(), 0);
         assertEq(LibLazyBytes.empty().hash(), keccak256(""));
@@ -41,29 +41,29 @@ contract LibLazyBytesTest is Test {
         assertEq(word, bytes32(0));
     }
 
-    function testHashIsTheKeccakOfTheBytes(bytes memory value) external pure {
+    function testHashIsTheKeccakOfTheBytes(bytes memory value) external view {
         assertEq(LibLazyBytes.inlined(value).hash(), keccak256(value));
     }
 
-    function testLengthIsTheLengthOfTheBytes(bytes memory value) external pure {
+    function testLengthIsTheLengthOfTheBytes(bytes memory value) external view {
         assertEq(LibLazyBytes.inlined(value).length(), value.length);
     }
 
-    function testFirstWordOfAtLeastAWord(bytes memory value) external pure {
+    function testFirstWordOfAtLeastAWord(bytes memory value) external view {
         vm.assume(value.length >= 0x20);
         (bool full, bytes32 word) = LibLazyBytes.inlined(value).firstWord();
         assertTrue(full);
         assertEq(word, bytes32(value));
     }
 
-    function testFirstWordOfLessThanAWordIsZero(bytes memory value) external pure {
+    function testFirstWordOfLessThanAWordIsZero(bytes memory value) external view {
         vm.assume(value.length < 0x20);
         (bool full, bytes32 word) = LibLazyBytes.inlined(value).firstWord();
         assertFalse(full);
         assertEq(word, bytes32(0));
     }
 
-    function testHashRestoresTheFreeMemoryPointer(uint256 key) external pure {
+    function testHashRestoresTheFreeMemoryPointer(uint256 key) external view {
         LazyBytes memory lazy = LazyBytes(repeated, key);
         uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
         assertEq(lazy.hash(), keccak256(repeated(key)));
@@ -72,14 +72,14 @@ contract LibLazyBytesTest is Test {
         assertEq(LibRainDeployMemory.freeMemoryPointer(), pointer);
     }
 
-    function testLengthRestoresTheFreeMemoryPointer(uint256 key) external pure {
+    function testLengthRestoresTheFreeMemoryPointer(uint256 key) external view {
         LazyBytes memory lazy = LazyBytes(repeated, key);
         uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
         assertEq(lazy.length(), 0x41);
         assertEq(LibRainDeployMemory.freeMemoryPointer(), pointer);
     }
 
-    function testFirstWordRestoresTheFreeMemoryPointer(uint256 key) external pure {
+    function testFirstWordRestoresTheFreeMemoryPointer(uint256 key) external view {
         LazyBytes memory lazy = LazyBytes(repeated, key);
         uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
         (bool full, bytes32 word) = lazy.firstWord();
@@ -88,7 +88,7 @@ contract LibLazyBytesTest is Test {
         assertEq(word, bytes32(key));
     }
 
-    function testGetReturnsTheInlinedDependenciesThemselves(address deployedAddress, bytes32 codeHash) external pure {
+    function testGetReturnsTheInlinedDependenciesThemselves(address deployedAddress, bytes32 codeHash) external view {
         NetworkDependency[] memory value = new NetworkDependency[](1);
         value[0] = NetworkDependency({
             networks: new string[](1),

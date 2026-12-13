@@ -24,7 +24,7 @@ contract TwoMechanismBuildScriptHarness is TwoMechanismDeploySuites, ExternalDep
 
     function generated(string memory contractName, DeploySuite memory suite)
         internal
-        pure
+        view
         returns (GeneratedContract memory)
     {
         return GeneratedContract({
@@ -38,7 +38,7 @@ contract TwoMechanismBuildScriptHarness is TwoMechanismDeploySuites, ExternalDep
         });
     }
 
-    function generatedContracts(DeployDeclaration memory) internal pure override returns (GeneratedContract[] memory) {
+    function generatedContracts(DeployDeclaration memory) internal view override returns (GeneratedContract[] memory) {
         GeneratedContract[] memory contracts = new GeneratedContract[](2);
         contracts[0] = generated("MockDeployable", create2Suite());
         contracts[1] = generated("MockDeployableV2", saltSuite());

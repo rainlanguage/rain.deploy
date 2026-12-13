@@ -18,7 +18,7 @@ contract TransitiveDependencyDeploy is TransitiveDependencyDeploySuites, Externa
         return LibEncodableDeploySuite.encodable(siblingSuite());
     }
 
-    function declaredSuites(DeployDeclaration memory d) internal pure returns (bytes memory) {
+    function declaredSuites(DeployDeclaration memory d) internal view returns (bytes memory) {
         return abi.encode(LibEncodableDeploySuite.encodable(d.released));
     }
 

@@ -43,7 +43,7 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
         return suite;
     }
 
-    function declarationHash(DeployDeclaration memory d) internal pure returns (bytes32) {
+    function declarationHash(DeployDeclaration memory d) internal view returns (bytes32) {
         return keccak256(abi.encode(LibEncodableDeploySuite.encodable(d.released), d.networks));
     }
 

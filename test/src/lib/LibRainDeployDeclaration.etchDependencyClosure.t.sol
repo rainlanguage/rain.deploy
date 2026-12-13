@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
+import {EncodableDeploySuite, EncodableExternalDeployment, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DependencyRuntimeCodeMismatch,
@@ -53,7 +54,7 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
         declaredDependencies[0] =
             DeployDependency({deployedAddress: dependency, codeHash: keccak256(declaredRuntimeCode)});
-        suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
+        suite.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(declaredDependencies, suite.networks));
         return suite;
     }
 
@@ -73,7 +74,7 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         d.externalDeployments[0] = ExternalDeployment({
             deployedAddress: EXTERNAL,
             codeHash: keccak256(type(MockBoundOwner).runtimeCode),
-            runtimeCode: type(MockBoundOwner).runtimeCode
+            runtimeCode: LibLazyBytes.inlined(type(MockBoundOwner).runtimeCode)
         });
         d.released = new DeploySuite[](3);
         d.released[0] = first;
@@ -108,7 +109,7 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeploySuite memory subject =
             dependentSuite("subject", owned.storedDeployedAddress, type(MockBoundOwner).runtimeCode);
 
-        address deployed = this.deployLocallyOf(owned, subject, otherSuite(), subject);
+        address deployed = this.deployLocallyOf(LibEncodableDeploySuite.encodable(owned), LibEncodableDeploySuite.encodable(subject), LibEncodableDeploySuite.encodable(otherSuite()), LibEncodableDeploySuite.encodable(subject));
 
         assertEq(deployed.code, type(MockDeployable).runtimeCode);
         assertEq(owned.storedDeployedAddress.code, type(MockBoundOwner).runtimeCode);
@@ -122,13 +123,13 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeploySuite memory second =
             dependentSuite("second", owned.storedDeployedAddress, type(MockBoundOwner).runtimeCode);
 
-        this.deployLocallyOf(owned, first, second, owned);
+        this.deployLocallyOf(LibEncodableDeploySuite.encodable(owned), LibEncodableDeploySuite.encodable(first), LibEncodableDeploySuite.encodable(second), LibEncodableDeploySuite.encodable(owned));
         assertEq(MockBoundOwner(owned.storedDeployedAddress).owner(), OWNER);
 
-        address firstDeployed = this.deployLocallyOf(owned, first, second, first);
+        address firstDeployed = this.deployLocallyOf(LibEncodableDeploySuite.encodable(owned), LibEncodableDeploySuite.encodable(first), LibEncodableDeploySuite.encodable(second), LibEncodableDeploySuite.encodable(first));
         assertEq(MockBoundOwner(owned.storedDeployedAddress).owner(), OWNER);
 
-        address secondDeployed = this.deployLocallyOf(owned, first, second, second);
+        address secondDeployed = this.deployLocallyOf(LibEncodableDeploySuite.encodable(owned), LibEncodableDeploySuite.encodable(first), LibEncodableDeploySuite.encodable(second), LibEncodableDeploySuite.encodable(second));
         assertEq(MockBoundOwner(owned.storedDeployedAddress).owner(), OWNER);
         assertEq(owned.storedDeployedAddress.code, type(MockBoundOwner).runtimeCode);
         assertEq(firstDeployed.code, type(MockDeployable).runtimeCode);
@@ -149,13 +150,13 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
                 keccak256(type(MockBoundOwner).runtimeCode)
             )
         );
-        this.deployLocallyOf(owned, subject, otherSuite(), subject);
+        this.deployLocallyOf(LibEncodableDeploySuite.encodable(owned), LibEncodableDeploySuite.encodable(subject), LibEncodableDeploySuite.encodable(otherSuite()), LibEncodableDeploySuite.encodable(subject));
     }
 
     function testForeignDependencyIsEtchedWithoutConstructorStorage() external {
         DeploySuite memory subject = dependentSuite("subject", EXTERNAL, type(MockBoundOwner).runtimeCode);
 
-        this.deployLocallyOf(ownedSuite(), subject, otherSuite(), subject);
+        this.deployLocallyOf(LibEncodableDeploySuite.encodable(ownedSuite()), LibEncodableDeploySuite.encodable(subject), LibEncodableDeploySuite.encodable(otherSuite()), LibEncodableDeploySuite.encodable(subject));
 
         assertEq(EXTERNAL.code, type(MockBoundOwner).runtimeCode);
         assertEq(MockBoundOwner(EXTERNAL).owner(), address(0));
@@ -164,12 +165,12 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
     function deployLocallyAmong(
         EncodableDeploySuite memory encodedReleased,
         EncodableDeploySuite memory encodedSuite,
-        ExternalDeployment[] memory externals
+        EncodableExternalDeployment[] memory encodedExternals
     ) external returns (address) {
         DeploySuite memory released = encodedReleased.lazy();
         DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationOf(released, suite, otherSuite());
-        d.externalDeployments = externals;
+        d.externalDeployments = LibEncodableDeploySuite.lazy(encodedExternals);
         return LibRainDeployZoltuMechanism.deployLocally(
             LocalDeployContext({
                 d: d, index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: suite.networks[0]
@@ -187,14 +188,14 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         externals[0] = ExternalDeployment({
             deployedAddress: EXTERNAL,
             codeHash: keccak256(type(MockBoundOwner).runtimeCode),
-            runtimeCode: type(MockBoundOwner).runtimeCode
+            runtimeCode: LibLazyBytes.inlined(type(MockBoundOwner).runtimeCode)
         });
-        externals[1] = ExternalDeployment({deployedAddress: second, codeHash: keccak256(code), runtimeCode: code});
+        externals[1] = ExternalDeployment({deployedAddress: second, codeHash: keccak256(code), runtimeCode: LibLazyBytes.inlined(code)});
         externals[2] =
-            ExternalDeployment({deployedAddress: address(0xe2), codeHash: keccak256(hex"ee"), runtimeCode: hex"ee"});
+            ExternalDeployment({deployedAddress: address(0xe2), codeHash: keccak256(hex"ee"), runtimeCode: LibLazyBytes.inlined(hex"ee")});
         DeploySuite memory subject = dependentSuite("subject", second, code);
 
-        address deployed = this.deployLocallyAmong(ownedSuite(), subject, externals);
+        address deployed = this.deployLocallyAmong(LibEncodableDeploySuite.encodable(ownedSuite()), LibEncodableDeploySuite.encodable(subject), LibEncodableDeploySuite.encodable(externals));
 
         assertEq(deployed.code, type(MockDeployable).runtimeCode);
         assertEq(second.code, code);
@@ -207,10 +208,10 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         string[] memory polygon = new string[](1);
         polygon[0] = LibRainDeploy.POLYGON;
         DeployDependency[] memory declared = new DeployDependency[](1);
-        declared[0] = subject.dependencies[0].dependency;
-        subject.dependencies = LibRainDeploy.onNetworks(declared, polygon);
+        declared[0] = subject.dependencies.get()[0].dependency;
+        subject.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(declared, polygon));
 
-        address deployed = this.deployLocallyOf(ownedSuite(), subject, otherSuite(), subject);
+        address deployed = this.deployLocallyOf(LibEncodableDeploySuite.encodable(ownedSuite()), LibEncodableDeploySuite.encodable(subject), LibEncodableDeploySuite.encodable(otherSuite()), LibEncodableDeploySuite.encodable(subject));
 
         assertEq(deployed.code, type(MockDeployable).runtimeCode);
         assertEq(EXTERNAL.code.length, 0);
@@ -225,13 +226,13 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeploySuite memory subject =
             dependentSuite("subject", creator.storedDeployedAddress, type(MockConstructorCreator).runtimeCode);
         DeployDependency[] memory dependencies = new DeployDependency[](2);
-        dependencies[0] = subject.dependencies[0].dependency;
+        dependencies[0] = subject.dependencies.get()[0].dependency;
         dependencies[1] = DeployDependency({
             deployedAddress: mid.storedDeployedAddress, codeHash: keccak256(type(MockDeployable).runtimeCode)
         });
-        subject.dependencies = LibRainDeploy.onNetworks(dependencies, subject.networks);
+        subject.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(dependencies, subject.networks));
 
-        address deployed = this.deployLocallyOf(creator, mid, subject, subject);
+        address deployed = this.deployLocallyOf(LibEncodableDeploySuite.encodable(creator), LibEncodableDeploySuite.encodable(mid), LibEncodableDeploySuite.encodable(subject), LibEncodableDeploySuite.encodable(subject));
 
         assertEq(deployed.code, type(MockDeployable).runtimeCode);
         assertEq(mid.storedDeployedAddress.code, type(MockDeployable).runtimeCode);
