@@ -544,7 +544,7 @@ contract LibRainDeployTest is Test {
     /// The chain id is checked before dependencies.
     function testDeployStepToNetworksRefusesAMisboundEndpointBeforeDependencies() external {
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"00"});
+        dependencies[0] = DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(hex"00")});
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -668,7 +668,7 @@ contract LibRainDeployTest is Test {
 
         DeployDependency[] memory dependencies = new DeployDependency[](1);
         dependencies[0] = DeployDependency({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: LibRainDeploy.ZOLTU_FACTORY_BYTECODE
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(LibRainDeploy.ZOLTU_FACTORY_BYTECODE)
         });
 
         (address result,) = this.externalDeployToNetworks(
@@ -930,7 +930,7 @@ contract LibRainDeployTest is Test {
     function testDeployToNetworksRefusesAnAlreadyDeployedNetworkMissingADependency() external {
         string[] memory networks = alreadyDeployedOnArbitrum();
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: ABSENT_RUNTIME_CODE});
+        dependencies[0] = DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(ABSENT_RUNTIME_CODE)});
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -952,7 +952,7 @@ contract LibRainDeployTest is Test {
         string[] memory networks = alreadyDeployedOnArbitrum();
         DeployDependency[] memory dependencies = new DeployDependency[](1);
         dependencies[0] =
-            DeployDependency({deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: WRONG_RUNTIME_CODE});
+            DeployDependency({deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(WRONG_RUNTIME_CODE)});
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -1077,7 +1077,7 @@ contract LibRainDeployTest is Test {
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: ABSENT_RUNTIME_CODE});
+        dependencies[0] = DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(ABSENT_RUNTIME_CODE)});
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -1110,9 +1110,9 @@ contract LibRainDeployTest is Test {
         // passes both of its checks and only a loop that reaches index 1
         // reverts at all.
         dependencies[0] = DeployDependency({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: LibRainDeploy.ZOLTU_FACTORY_BYTECODE
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(LibRainDeploy.ZOLTU_FACTORY_BYTECODE)
         });
-        dependencies[1] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: ABSENT_RUNTIME_CODE});
+        dependencies[1] = DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(ABSENT_RUNTIME_CODE)});
 
         // The revert names the LAST dependency, so a loop that reached index 1
         // but reported index 0 fails here too.
@@ -1172,7 +1172,7 @@ contract LibRainDeployTest is Test {
 
         DeployDependency[] memory dependencies = new DeployDependency[](1);
         dependencies[0] =
-            DeployDependency({deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: WRONG_RUNTIME_CODE});
+            DeployDependency({deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(WRONG_RUNTIME_CODE)});
 
         // The expectation is the hash of the DECLARED bytes and the actual is
         // the factory's own, so a check that compared anything else — the
@@ -1217,9 +1217,9 @@ contract LibRainDeployTest is Test {
 
         DeployDependency[] memory dependencies = new DeployDependency[](2);
         dependencies[0] = DeployDependency({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: LibRainDeploy.ZOLTU_FACTORY_BYTECODE
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(LibRainDeploy.ZOLTU_FACTORY_BYTECODE)
         });
-        dependencies[1] = DeployDependency({deployedAddress: dependency, runtimeCode: WRONG_RUNTIME_CODE});
+        dependencies[1] = DeployDependency({deployedAddress: dependency, codeHash: keccak256(WRONG_RUNTIME_CODE)});
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -1255,7 +1255,7 @@ contract LibRainDeployTest is Test {
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
 
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex""});
+        dependencies[0] = DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(hex"")});
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -1285,7 +1285,7 @@ contract LibRainDeployTest is Test {
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
 
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency({deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: hex""});
+        dependencies[0] = DeployDependency({deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(hex"")});
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -2300,7 +2300,7 @@ contract LibRainDeployTest is Test {
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         DeployDependency[] memory dependencies = new DeployDependency[](1);
         dependencies[0] = DeployDependency({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: LibRainDeploy.ZOLTU_FACTORY_BYTECODE
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(LibRainDeploy.ZOLTU_FACTORY_BYTECODE)
         });
 
         (address result,) = this.externalDeployToNetworks(
@@ -2337,10 +2337,10 @@ contract LibRainDeployTest is Test {
 
         DeployDependency[] memory dependencies = new DeployDependency[](2);
         dependencies[0] = DeployDependency({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: LibRainDeploy.ZOLTU_FACTORY_BYTECODE
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(LibRainDeploy.ZOLTU_FACTORY_BYTECODE)
         });
         dependencies[1] =
-            DeployDependency({deployedAddress: dependency, runtimeCode: type(MockDeployableV2).runtimeCode});
+            DeployDependency({deployedAddress: dependency, codeHash: keccak256(type(MockDeployableV2).runtimeCode)});
 
         (address result,) = this.externalDeployToNetworks(
             networks,

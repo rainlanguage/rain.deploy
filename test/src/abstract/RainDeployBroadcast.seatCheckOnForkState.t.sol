@@ -52,7 +52,7 @@ contract RainDeployBroadcastSeatCheckOnForkStateTest is Test {
         );
         suite.networks = sDeploy.externalNetworks();
         DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
-        declaredDependencies[0] = DeployDependency({deployedAddress: sRegistry, runtimeCode: sRegistry.code});
+        declaredDependencies[0] = DeployDependency({deployedAddress: sRegistry, codeHash: keccak256(sRegistry.code)});
         suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
         return suite;
     }

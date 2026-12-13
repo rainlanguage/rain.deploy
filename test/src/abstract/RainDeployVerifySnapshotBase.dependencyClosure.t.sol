@@ -46,9 +46,12 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
         DeployDeclaration memory d;
         LibRainDeployZoltuMechanism.extend(d);
         d.externalDeployments = new ExternalDeployment[](1);
-        d.externalDeployments[0] = ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(EXTERNAL_CODE)});
+        d.externalDeployments[0] = ExternalDeployment({
+            deployedAddress: EXTERNAL, codeHash: keccak256(EXTERNAL_CODE), runtimeCode: EXTERNAL_CODE
+        });
         d.released = new DeploySuite[](count);
-        DeployDependency memory previous = DeployDependency({deployedAddress: EXTERNAL, runtimeCode: EXTERNAL_CODE});
+        DeployDependency memory previous =
+            DeployDependency({deployedAddress: EXTERNAL, codeHash: keccak256(EXTERNAL_CODE)});
         for (uint256 i = 0; i < count; i++) {
             bytes memory data = bytes.concat(abi.encode(i), new bytes(size));
             DeploySuite memory suite = LibBeaconTest.zoltuSuite(
@@ -61,7 +64,7 @@ contract RainDeployVerifySnapshotBaseDependencyClosureTest is ExampleDeploySuite
             suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
             if (chained) {
                 previous = DeployDependency({
-                    deployedAddress: suite.storedDeployedAddress, runtimeCode: suite.storedRuntimeCode
+                    deployedAddress: suite.storedDeployedAddress, codeHash: keccak256(suite.storedRuntimeCode)
                 });
             }
             d.released[i] = suite;

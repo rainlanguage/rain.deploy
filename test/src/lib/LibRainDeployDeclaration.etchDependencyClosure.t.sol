@@ -50,7 +50,8 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
             key, bytes.concat(type(MockDeployable).creationCode, bytes(key)), type(MockDeployable).runtimeCode
         );
         DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
-        declaredDependencies[0] = DeployDependency({deployedAddress: dependency, runtimeCode: declaredRuntimeCode});
+        declaredDependencies[0] =
+            DeployDependency({deployedAddress: dependency, codeHash: keccak256(declaredRuntimeCode)});
         suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
         return suite;
     }
@@ -68,8 +69,11 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeployDeclaration memory d;
         LibRainDeployZoltuMechanism.extend(d);
         d.externalDeployments = new ExternalDeployment[](1);
-        d.externalDeployments[0] =
-            ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(type(MockBoundOwner).runtimeCode)});
+        d.externalDeployments[0] = ExternalDeployment({
+            deployedAddress: EXTERNAL,
+            codeHash: keccak256(type(MockBoundOwner).runtimeCode),
+            runtimeCode: type(MockBoundOwner).runtimeCode
+        });
         d.released = new DeploySuite[](3);
         d.released[0] = first;
         d.released[1] = a;
@@ -177,7 +181,7 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeployDependency[] memory dependencies = new DeployDependency[](2);
         dependencies[0] = subject.dependencies[0].dependency;
         dependencies[1] = DeployDependency({
-            deployedAddress: mid.storedDeployedAddress, runtimeCode: type(MockDeployable).runtimeCode
+            deployedAddress: mid.storedDeployedAddress, codeHash: keccak256(type(MockDeployable).runtimeCode)
         });
         subject.dependencies = LibRainDeploy.onNetworks(dependencies, subject.networks);
 

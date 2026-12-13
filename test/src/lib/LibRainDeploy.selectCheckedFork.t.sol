@@ -42,8 +42,10 @@ contract LibRainDeploySelectCheckedForkTest is Test {
         returns (NetworkDependency[] memory)
     {
         NetworkDependency[] memory declared = new NetworkDependency[](2);
-        declared[0] = NetworkDependency(one(network), DeployDependency({deployedAddress: first, runtimeCode: hex"00"}));
-        declared[1] = NetworkDependency(one(network), DeployDependency({deployedAddress: second, runtimeCode: hex"01"}));
+        declared[0] =
+            NetworkDependency(one(network), DeployDependency({deployedAddress: first, codeHash: keccak256(hex"00")}));
+        declared[1] =
+            NetworkDependency(one(network), DeployDependency({deployedAddress: second, codeHash: keccak256(hex"01")}));
         return declared;
     }
 
@@ -63,10 +65,12 @@ contract LibRainDeploySelectCheckedForkTest is Test {
     function testChecksOnlyTheSelectedNetworksEntries() external {
         NetworkDependency[] memory declared = new NetworkDependency[](2);
         declared[0] = NetworkDependency(
-            one(LibRainDeploy.ARBITRUM_ONE), DeployDependency({deployedAddress: address(0xabc), runtimeCode: hex"00"})
+            one(LibRainDeploy.ARBITRUM_ONE),
+            DeployDependency({deployedAddress: address(0xabc), codeHash: keccak256(hex"00")})
         );
         declared[1] = NetworkDependency(
-            one(LibRainDeploy.POLYGON), DeployDependency({deployedAddress: address(0xdef), runtimeCode: hex"01"})
+            one(LibRainDeploy.POLYGON),
+            DeployDependency({deployedAddress: address(0xdef), codeHash: keccak256(hex"01")})
         );
         vm.expectRevert(
             abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.POLYGON, address(0xdef))

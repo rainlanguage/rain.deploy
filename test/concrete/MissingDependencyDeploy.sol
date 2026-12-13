@@ -48,7 +48,9 @@ contract MissingDependencyDeploy is RainDeployBroadcast {
         LibRainDeployDeclaration.addReleased(d, moreReleased());
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({
-            deployedAddress: ABSENT_DEPENDENCY, codeHash: keccak256(ABSENT_DEPENDENCY_RUNTIME_CODE)
+            deployedAddress: ABSENT_DEPENDENCY,
+            codeHash: keccak256(ABSENT_DEPENDENCY_RUNTIME_CODE),
+            runtimeCode: ABSENT_DEPENDENCY_RUNTIME_CODE
         });
         return d;
     }
@@ -61,7 +63,7 @@ contract MissingDependencyDeploy is RainDeployBroadcast {
     function moreReleased() internal pure returns (DeploySuite[] memory) {
         DeployDependency[] memory dependencies = new DeployDependency[](1);
         dependencies[0] =
-            DeployDependency({deployedAddress: ABSENT_DEPENDENCY, runtimeCode: ABSENT_DEPENDENCY_RUNTIME_CODE});
+            DeployDependency({deployedAddress: ABSENT_DEPENDENCY, codeHash: keccak256(ABSENT_DEPENDENCY_RUNTIME_CODE)});
 
         DeploySuite[] memory more = new DeploySuite[](1);
         more[0] = DeploySuite({

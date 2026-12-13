@@ -28,7 +28,9 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
         LibRainDeployDeclaration.addReleased(d, released);
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({
-            deployedAddress: READ_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+            deployedAddress: READ_DEPENDENCY,
+            codeHash: keccak256(type(MockDeployable).runtimeCode),
+            runtimeCode: type(MockDeployable).runtimeCode
         });
         return d;
     }
@@ -41,7 +43,8 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
             "test/concrete/MockDependencyReader.sol:MockDependencyReader"
         );
         DeployDependency[] memory deps = new DeployDependency[](1);
-        deps[0] = DeployDependency({deployedAddress: READ_DEPENDENCY, runtimeCode: type(MockDeployable).runtimeCode});
+        deps[0] =
+            DeployDependency({deployedAddress: READ_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)});
         suite.dependencies = LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks());
         return suite;
     }
@@ -55,7 +58,8 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
             "test/concrete/MockDependencyReaderCaller.sol:MockDependencyReaderCaller"
         );
         DeployDependency[] memory deps = new DeployDependency[](1);
-        deps[0] = DeployDependency({deployedAddress: sibling, runtimeCode: type(MockDependencyReader).runtimeCode});
+        deps[0] =
+            DeployDependency({deployedAddress: sibling, codeHash: keccak256(type(MockDependencyReader).runtimeCode)});
         suite.dependencies = LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks());
         return suite;
     }

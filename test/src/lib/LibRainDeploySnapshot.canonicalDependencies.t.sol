@@ -87,7 +87,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         pure
         returns (DeployDependency memory)
     {
-        return DeployDependency({deployedAddress: deployedAddress, runtimeCode: runtimeCode});
+        return DeployDependency({deployedAddress: deployedAddress, codeHash: keccak256(runtimeCode)});
     }
 
     function onNetwork(string memory network, address deployedAddress, bytes memory runtimeCode)

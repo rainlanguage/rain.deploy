@@ -31,7 +31,8 @@ contract LibDeploySuiteCopyTest is Test {
         suite.artifactPath = "src/A.sol:A";
         suite.dependencies = new NetworkDependency[](1);
         suite.dependencies[0] = NetworkDependency({
-            networks: new string[](2), dependency: DeployDependency({deployedAddress: address(0xD0), runtimeCode: code})
+            networks: new string[](2),
+            dependency: DeployDependency({deployedAddress: address(0xD0), codeHash: keccak256(code)})
         });
         suite.dependencies[0].networks[0] = "base";
         suite.dependencies[0].networks[1] = "polygon";

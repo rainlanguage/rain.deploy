@@ -33,7 +33,8 @@ contract RainDeployChecksScalingHarness is RainDeployVerifySnapshotBase, RainDep
         NetworkDependency[] memory dependencies = new NetworkDependency[](i == 0 ? 0 : 1);
         if (i != 0) {
             dependencies[0] = NetworkDependency({
-                networks: networks, dependency: DeployDependency({deployedAddress: rootAddress, runtimeCode: root()})
+                networks: networks,
+                dependency: DeployDependency({deployedAddress: rootAddress, codeHash: keccak256(root())})
             });
         }
         bytes memory code = creationCode(runtime);

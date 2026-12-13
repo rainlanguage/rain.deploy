@@ -8,7 +8,8 @@ import {LibRainDeploy, DeployDependency, NetworkDependency} from "../../../src/l
 contract LibRainDeployRequiredOnTest is Test {
     function on(string[] memory networks) internal pure returns (NetworkDependency memory) {
         return NetworkDependency({
-            networks: networks, dependency: DeployDependency({deployedAddress: address(0x1234), runtimeCode: hex"00"})
+            networks: networks,
+            dependency: DeployDependency({deployedAddress: address(0x1234), codeHash: keccak256(hex"00")})
         });
     }
 

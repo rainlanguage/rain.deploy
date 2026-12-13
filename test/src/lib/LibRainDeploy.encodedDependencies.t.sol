@@ -24,14 +24,15 @@ contract LibRainDeployEncodedDependenciesTest is Test {
         NetworkDependency[] memory deps = new NetworkDependency[](3);
         deps[0] = NetworkDependency({
             networks: names("arbitrum", "polygon", "base"),
-            dependency: DeployDependency({deployedAddress: address(0xA), runtimeCode: hex"01"})
+            dependency: DeployDependency({deployedAddress: address(0xA), codeHash: keccak256(hex"01")})
         });
         deps[1] = NetworkDependency({
             networks: names("flare"),
-            dependency: DeployDependency({deployedAddress: address(0xB), runtimeCode: hex"0203"})
+            dependency: DeployDependency({deployedAddress: address(0xB), codeHash: keccak256(hex"0203")})
         });
         deps[2] = NetworkDependency({
-            networks: new string[](0), dependency: DeployDependency({deployedAddress: address(0xC), runtimeCode: ""})
+            networks: new string[](0),
+            dependency: DeployDependency({deployedAddress: address(0xC), codeHash: keccak256("")})
         });
         return deps;
     }
@@ -90,7 +91,9 @@ contract LibRainDeployEncodedDependenciesTest is Test {
             }
             deps[i] = NetworkDependency({
                 networks: networks,
-                dependency: DeployDependency({deployedAddress: address(uint160(uint256(entropy))), runtimeCode: code})
+                dependency: DeployDependency({
+                    deployedAddress: address(uint160(uint256(entropy))), codeHash: keccak256(code)
+                })
             });
         }
         return deps;

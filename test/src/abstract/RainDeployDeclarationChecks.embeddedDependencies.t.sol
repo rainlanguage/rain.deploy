@@ -106,12 +106,14 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function siblingDependency() internal pure returns (DeployDependency memory) {
-        return
-            DeployDependency({deployedAddress: MOCK_DEPLOYABLE_ADDRESS, runtimeCode: type(MockDeployable).runtimeCode});
+        return DeployDependency({
+            deployedAddress: MOCK_DEPLOYABLE_ADDRESS, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
     }
 
     function externalDependency() internal pure returns (DeployDependency memory) {
-        return DeployDependency({deployedAddress: MOCK_EXTERNAL_ADDRESS, runtimeCode: MOCK_EXTERNAL_RUNTIME_CODE});
+        return
+            DeployDependency({deployedAddress: MOCK_EXTERNAL_ADDRESS, codeHash: keccak256(MOCK_EXTERNAL_RUNTIME_CODE)});
     }
 
     function only(DeployDependency memory dependency) internal pure returns (DeployDependency[] memory) {
@@ -193,7 +195,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
 
     function testSuiteMustDeclareAnExternalListedAfterAnother() external {
         ExternalDeployment[] memory externals = new ExternalDeployment[](2);
-        externals[0] = ExternalDeployment({deployedAddress: address(0xdead), codeHash: keccak256("")});
+        externals[0] = ExternalDeployment({deployedAddress: address(0xdead), codeHash: keccak256(""), runtimeCode: ""});
         externals[1] = reachingExternalDeployments()[0];
         vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, SUITE, MOCK_EXTERNAL_ADDRESS));
         this.externalCheckAmong(
@@ -590,7 +592,7 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function dependingOn(address dependency, bytes memory runtimeCode) internal pure returns (DeploySuite memory) {
-        return suiteOf(STOP, only(DeployDependency({deployedAddress: dependency, runtimeCode: runtimeCode})));
+        return suiteOf(STOP, only(DeployDependency({deployedAddress: dependency, codeHash: keccak256(runtimeCode)})));
     }
 
     function externalPerNetworkRuntimeCodeCheck(DeploySuite memory suite, address[] memory recorded) external view {
@@ -652,7 +654,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     function testDependencyAtASiblingAndAnExternalIsHeldToTheExternalsHash() external {
         bytes memory code = type(MockDeployable).runtimeCode;
         ExternalDeployment[] memory externals = new ExternalDeployment[](1);
-        externals[0] = ExternalDeployment({deployedAddress: MOCK_DEPLOYABLE_ADDRESS, codeHash: keccak256(STOP)});
+        externals[0] = ExternalDeployment({
+            deployedAddress: MOCK_DEPLOYABLE_ADDRESS, codeHash: keccak256(STOP), runtimeCode: STOP
+        });
         vm.expectRevert(
             abi.encodeWithSelector(
                 DependencyRuntimeCodeMismatch.selector, SUITE, MOCK_DEPLOYABLE_ADDRESS, keccak256(code), keccak256(STOP)

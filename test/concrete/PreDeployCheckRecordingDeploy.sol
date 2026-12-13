@@ -36,8 +36,9 @@ contract PreDeployCheckRecordingDeploy is MockCreate2Deploy {
     function declaration() internal view override returns (DeployDeclaration memory) {
         DeployDeclaration memory d = super.declaration();
         d.externalDeployments = new ExternalDeployment[](1);
-        d.externalDeployments[0] =
-            ExternalDeployment({deployedAddress: PRE_DEPLOY_CHECK_DEPENDENCY, codeHash: keccak256(hex"00")});
+        d.externalDeployments[0] = ExternalDeployment({
+            deployedAddress: PRE_DEPLOY_CHECK_DEPENDENCY, codeHash: keccak256(hex"00"), runtimeCode: hex"00"
+        });
         return d;
     }
 

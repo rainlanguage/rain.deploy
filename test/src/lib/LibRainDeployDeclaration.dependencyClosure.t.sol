@@ -36,7 +36,8 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         LibRainDeployZoltuMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
         d.externalDeployments = new ExternalDeployment[](1);
-        d.externalDeployments[0] = ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(hex"ee")});
+        d.externalDeployments[0] =
+            ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(hex"ee"), runtimeCode: hex"ee"});
         return d;
     }
 
@@ -97,7 +98,7 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
     }
 
     function dep(address at, bytes memory code) internal pure returns (DeployDependency memory) {
-        return DeployDependency({deployedAddress: at, runtimeCode: code});
+        return DeployDependency({deployedAddress: at, codeHash: keccak256(code)});
     }
 
     function deps(DeployDependency memory a) internal pure returns (DeployDependency[] memory) {

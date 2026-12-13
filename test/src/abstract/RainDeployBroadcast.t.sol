@@ -541,7 +541,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         assertEq(dependency.code.length, 0);
         DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
         declaredDependencies[0] =
-            DeployDependency({deployedAddress: dependency, runtimeCode: type(MockDeployableV2).runtimeCode});
+            DeployDependency({deployedAddress: dependency, codeHash: keccak256(type(MockDeployableV2).runtimeCode)});
         suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, LibRainDeploy.supportedNetworks());
         bytes32 factoryCodeHash = LibRainDeploy.ZOLTU_FACTORY.codehash;
         deploy.externalCheckSeatsNoDeployKey(localForkVm(), suite, deploy.externalNetworks(), vm.addr(1));

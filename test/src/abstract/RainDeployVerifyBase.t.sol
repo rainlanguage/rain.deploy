@@ -33,13 +33,19 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         addExample(d);
         d.externalDeployments = new ExternalDeployment[](3);
         d.externalDeployments[0] = ExternalDeployment({
-            deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+            deployedAddress: FIRST_DEPENDENCY,
+            codeHash: keccak256(type(MockDeployable).runtimeCode),
+            runtimeCode: type(MockDeployable).runtimeCode
         });
         d.externalDeployments[1] = ExternalDeployment({
-            deployedAddress: SECOND_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+            deployedAddress: SECOND_DEPENDENCY,
+            codeHash: keccak256(type(MockDeployable).runtimeCode),
+            runtimeCode: type(MockDeployable).runtimeCode
         });
         d.externalDeployments[2] = ExternalDeployment({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY,
+            codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH,
+            runtimeCode: LibRainDeploy.ZOLTU_FACTORY_BYTECODE
         });
         return d;
     }
@@ -129,8 +135,9 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
     function mockDeployableDependencies(address[] memory addresses) internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory dependencies = new DeployDependency[](addresses.length);
         for (uint256 i = 0; i < addresses.length; i++) {
-            dependencies[i] =
-                DeployDependency({deployedAddress: addresses[i], runtimeCode: type(MockDeployable).runtimeCode});
+            dependencies[i] = DeployDependency({
+                deployedAddress: addresses[i], codeHash: keccak256(type(MockDeployable).runtimeCode)
+            });
         }
         return dependencies;
     }
@@ -232,10 +239,12 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         address subject = LibRainDeploy.zoltuAddress(creationCode);
 
         DeployDependency[] memory dependencies = new DeployDependency[](2);
-        dependencies[0] =
-            DeployDependency({deployedAddress: FIRST_DEPENDENCY, runtimeCode: type(MockDeployable).runtimeCode});
+        dependencies[0] = DeployDependency({
+            deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
         // The subject's own address, carrying code that is not the subject's.
-        dependencies[1] = DeployDependency({deployedAddress: subject, runtimeCode: type(MockDeployable).runtimeCode});
+        dependencies[1] =
+            DeployDependency({deployedAddress: subject, codeHash: keccak256(type(MockDeployable).runtimeCode)});
 
         vm.expectRevert(abi.encodeWithSelector(DependencyCycle.selector, "a-dependent-key"));
         this.externalDeriveDeployment(dependentSuite(creationCode, dependencies));
@@ -249,11 +258,12 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         bytes memory creationCode = dependentCreationCode(addresses);
 
         DeployDependency[] memory dependencies = new DeployDependency[](2);
-        dependencies[0] =
-            DeployDependency({deployedAddress: FIRST_DEPENDENCY, runtimeCode: type(MockDeployable).runtimeCode});
+        dependencies[0] = DeployDependency({
+            deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
         // The factory's address, carrying code that is not the factory's.
         dependencies[1] = DeployDependency({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: type(MockDeployable).runtimeCode
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(type(MockDeployable).runtimeCode)
         });
 
         DeployDeclaration memory d = declaration();
@@ -271,7 +281,7 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         addresses[0] = FIRST_DEPENDENCY;
 
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency({deployedAddress: FIRST_DEPENDENCY, runtimeCode: hex""});
+        dependencies[0] = DeployDependency({deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(hex"")});
 
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
         this.externalDeriveDeployment(dependentSuite(dependentCreationCode(addresses), dependencies));

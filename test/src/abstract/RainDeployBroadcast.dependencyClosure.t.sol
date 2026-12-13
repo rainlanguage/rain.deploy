@@ -65,7 +65,7 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
         DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
         declaredDependencies[0] = DeployDependency({
             deployedAddress: sDeploy.externalDependentSuite().storedDeployedAddress,
-            runtimeCode: type(MockDependencyReaderCaller).runtimeCode
+            codeHash: keccak256(type(MockDependencyReaderCaller).runtimeCode)
         });
         suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
         return suite;

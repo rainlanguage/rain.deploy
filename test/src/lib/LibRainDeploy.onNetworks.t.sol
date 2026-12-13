@@ -12,8 +12,8 @@ contract LibRainDeployOnNetworksTest is Test {
 
     function oldRecordDependencies() internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory deps = new DeployDependency[](2);
-        deps[0] = DeployDependency({deployedAddress: address(0x1234), runtimeCode: hex"00"});
-        deps[1] = DeployDependency({deployedAddress: address(0x5678), runtimeCode: hex"01"});
+        deps[0] = DeployDependency({deployedAddress: address(0x1234), codeHash: keccak256(hex"00")});
+        deps[1] = DeployDependency({deployedAddress: address(0x5678), codeHash: keccak256(hex"01")});
         return deps;
     }
 

@@ -21,7 +21,7 @@ contract UnknownDependencyReleaseDeploySuites is DefectiveReleaseDeploySuites {
         DeploySuite[] memory suites = new DeploySuite[](1);
         suites[0] = leafSuite("mock-deployable@0_0_1");
         DeployDependency[] memory deps = new DeployDependency[](1);
-        deps[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: ""});
+        deps[0] = DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256("")});
         suites[0].dependencies = onEveryNetwork(deps);
         return suites;
     }
