@@ -294,8 +294,7 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         );
     }
 
-    /// The Zoltu factory declared with its true code hash is a legitimate dependency: the derivation proceeds and
-    /// the factory is not replaced.
+    /// The Zoltu factory declared with its true code hash is a legitimate dependency: the derivation proceeds.
     function testDerivationAcceptsTheZoltuFactoryDeclaredWithItsTrueCodeHash() external {
         address[] memory addresses = new address[](1);
         addresses[0] = FIRST_DEPENDENCY;
