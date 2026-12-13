@@ -23,6 +23,18 @@ import {DeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeplo
 import {LibDeploySuiteCopy} from "./LibDeploySuiteCopy.sol";
 import {LibRainDeployMemory} from "./LibRainDeployMemory.sol";
 
+/// The `@` between a suite key's name and its tag.
+uint256 constant SUITE_TAG_SEPARATOR = uint8(bytes1("@"));
+
+/// Bit `c` set for each byte `c` a suite key's name may hold, `a-z` and `-`: one shift tests a byte.
+uint256 constant SUITE_NAME_ALPHABET = ((uint256(1) << (uint256(uint8(bytes1("z"))) + 1))
+        - (uint256(1) << uint8(bytes1("a")))) | (uint256(1) << uint8(bytes1("-")));
+
+/// The name alphabet plus `0-9` and `_`, the bytes a suite key's tag may hold.
+uint256 constant SUITE_TAG_ALPHABET = SUITE_NAME_ALPHABET
+    | ((uint256(1) << (uint256(uint8(bytes1("9"))) + 1)) - (uint256(1) << uint8(bytes1("0"))))
+    | (uint256(1) << uint8(bytes1("_")));
+
 /// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, those addresses
 /// as `recordedByAddress` sorts them, once `built`.
 struct DeploySuiteIndex {
@@ -225,29 +237,31 @@ library LibRainDeployDeclaration {
     /// Refuses `InvalidDeploySuiteKey` for a key outside the registry's alphabet.
     function checkSuiteKey(uint256 index, string memory suite) internal pure {
         bytes memory key = bytes(suite);
+        uint256 length = key.length;
+        uint256 alphabet = SUITE_NAME_ALPHABET;
         // Where the tag starts, and zero until an `@` is seen. Zero is not a
         // position a tag can start at, because an `@` opening the key leaves
         // the name half empty and is refused below.
         uint256 tagStart = 0;
 
-        for (uint256 i = 0; i < key.length; i++) {
-            bytes1 char = key[i];
-            if (char == "@") {
+        for (uint256 i = 0; i < length; i++) {
+            uint256 char;
+            assembly ("memory-safe") {
+                char := byte(0, mload(add(add(key, 0x20), i)))
+            }
+            if (char == SUITE_TAG_SEPARATOR) {
                 if (i == 0 || tagStart != 0) {
                     revert InvalidDeploySuiteKey(index, suite);
                 }
                 tagStart = i + 1;
-            } else {
-                bool nameAlphabet = (char >= "a" && char <= "z") || char == "-";
-                bool tagAlphabet = (char >= "0" && char <= "9") || char == "_";
-                if (!(nameAlphabet || (tagStart != 0 && tagAlphabet))) {
-                    revert InvalidDeploySuiteKey(index, suite);
-                }
+                alphabet = SUITE_TAG_ALPHABET;
+            } else if ((alphabet >> char) & 1 == 0) {
+                revert InvalidDeploySuiteKey(index, suite);
             }
         }
 
         // The empty key and a trailing at sign: the loop only refuses bytes that are there.
-        if (tagStart == key.length) {
+        if (tagStart == length) {
             revert InvalidDeploySuiteKey(index, suite);
         }
     }
