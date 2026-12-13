@@ -360,7 +360,7 @@ abstract contract RainDeploySuitesBase {
     /// @return The handler of the mechanism its data declares.
     function mechanismOf(DeployDeclaration memory d, DeploySuite memory suite)
         internal
-        pure
+        view
         returns (DeployMechanismHandler memory)
     {
         return LibRainDeployDeclaration.mechanismOf(d, suite);
