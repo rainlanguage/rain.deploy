@@ -2230,8 +2230,9 @@ library LibRainDeploySnapshot {
         view
         returns (string memory)
     {
-        return d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, fact.mechanismId, path)]
-            .releasedMechanismData(d, vm, path, fact.mechanismData, releasedConstantPrefix(vm, path));
+        return d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(
+                d, fact.mechanismId, path
+            )].releasedMechanismData(d, vm, path, fact.mechanismData, releasedConstantPrefix(vm, path));
     }
 
     function releasedLoader(string memory name, string memory returnType, string memory branches)

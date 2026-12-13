@@ -23,14 +23,15 @@ import {DeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeplo
 import {LibDeploySuiteCopy} from "./LibDeploySuiteCopy.sol";
 import {LibRainDeployMemory} from "./LibRainDeployMemory.sol";
 
-/// The `@` between a suite key's name and its tag.
+/// @dev The at sign between a suite key's name and its tag.
 uint256 constant SUITE_TAG_SEPARATOR = uint8(bytes1("@"));
 
-/// Bit `c` set for each byte `c` a suite key's name may hold, `a-z` and `-`: one shift tests a byte.
-uint256 constant SUITE_NAME_ALPHABET = ((uint256(1) << (uint256(uint8(bytes1("z"))) + 1))
-        - (uint256(1) << uint8(bytes1("a")))) | (uint256(1) << uint8(bytes1("-")));
+/// @dev Bit `c` set for each byte `c` a suite key's name may hold, `a-z` and `-`: one shift tests a byte.
+uint256 constant SUITE_NAME_ALPHABET =
+    ((uint256(1) << (uint256(uint8(bytes1("z"))) + 1)) - (uint256(1) << uint8(bytes1("a"))))
+        | (uint256(1) << uint8(bytes1("-")));
 
-/// The name alphabet plus `0-9` and `_`, the bytes a suite key's tag may hold.
+/// @dev The name alphabet plus `0-9` and `_`, the bytes a suite key's tag may hold.
 uint256 constant SUITE_TAG_ALPHABET = SUITE_NAME_ALPHABET
     | ((uint256(1) << (uint256(uint8(bytes1("9"))) + 1)) - (uint256(1) << uint8(bytes1("0"))))
     | (uint256(1) << uint8(bytes1("_")));
