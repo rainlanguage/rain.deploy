@@ -132,4 +132,89 @@ contract LibRainDeployEncodedDependenciesTest is Test {
             abi.encode(new string[][](networksLength), new DeployDependency[](dependenciesLength))
         );
     }
+
+    function expectMalformed(bytes memory encoded) internal {
+        vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DependenciesMalformed.selector));
+        this.externalDecodedDependencies(encoded);
+    }
+
+    function setWord(bytes memory encoded, uint256 at, uint256 value) internal pure returns (bytes memory) {
+        assembly ("memory-safe") {
+            mstore(add(add(encoded, 0x20), at), value)
+        }
+        return encoded;
+    }
+
+    /// The in-place decoder reads exactly what `abi.decode` reads, field for field.
+    function testDecodedDependenciesMatchesAbiDecode(uint256 count, uint256 seed) external pure {
+        bytes memory encoded = parallel(seeded(count, seed));
+        (string[][] memory networks, DeployDependency[] memory dependencies) =
+            abi.decode(encoded, (string[][], DeployDependency[]));
+        NetworkDependency[] memory out = LibRainDeploy.decodedDependencies(encoded);
+        assertEq(out.length, dependencies.length);
+        for (uint256 i = 0; i < out.length; i++) {
+            assertEq(abi.encode(out[i].networks), abi.encode(networks[i]));
+            assertEq(out[i].dependency.deployedAddress, dependencies[i].deployedAddress);
+            assertEq(out[i].dependency.runtimeCode, dependencies[i].runtimeCode);
+        }
+    }
+
+    function testDecodedDependenciesRevertsShorterThanItsHead() external {
+        expectMalformed(hex"");
+        expectMalformed(new bytes(0x3f));
+    }
+
+    function testDecodedDependenciesRevertsOnAHeadOffsetPastTheEnd() external {
+        bytes memory encoded = parallel(several());
+        expectMalformed(setWord(bytes.concat(encoded), 0, encoded.length));
+        expectMalformed(setWord(bytes.concat(encoded), 0x20, type(uint256).max));
+    }
+
+    function testDecodedDependenciesRevertsOnACountPastTheEnd() external {
+        bytes memory encoded = abi.encode(new string[][](0), new DeployDependency[](0));
+        uint256 huge = type(uint256).max / 0x20;
+        expectMalformed(setWord(setWord(bytes.concat(encoded), 0x40, huge), 0x60, huge));
+    }
+
+    function testDecodedDependenciesRevertsOnAnAddressWiderThan160Bits() external {
+        NetworkDependency[] memory deps = new NetworkDependency[](1);
+        deps[0] = NetworkDependency(new string[](0), DeployDependency(address(0xA), hex"01"));
+        bytes memory encoded = parallel(deps);
+        uint256 at = locate(encoded, uint256(0xA));
+        expectMalformed(setWord(encoded, at, uint256(1) << 160 | 0xA));
+    }
+
+    function testDecodedDependenciesRevertsOnRuntimeCodeLongerThanTheEncoding() external {
+        NetworkDependency[] memory deps = new NetworkDependency[](1);
+        deps[0] = NetworkDependency(new string[](0), DeployDependency(address(0xA), hex"0102"));
+        bytes memory encoded = parallel(deps);
+        uint256 at = locate(encoded, 2);
+        assertEq(uint256(bytes32(slice(encoded, at + 0x20))), uint256(bytes32(hex"0102")));
+        expectMalformed(setWord(encoded, at, encoded.length));
+    }
+
+    function testDecodedDependenciesRevertsOnANetworkNameLongerThanTheEncoding() external {
+        NetworkDependency[] memory deps = new NetworkDependency[](1);
+        deps[0] = NetworkDependency(names("zz"), DeployDependency(address(0xA), ""));
+        bytes memory encoded = parallel(deps);
+        uint256 at = locate(encoded, 2);
+        assertEq(uint256(bytes32(slice(encoded, at + 0x20))), uint256(bytes32("zz")));
+        expectMalformed(setWord(encoded, at, encoded.length));
+    }
+
+    /// The offset of the first word of `encoded` equal to `value`.
+    function locate(bytes memory encoded, uint256 value) internal pure returns (uint256) {
+        for (uint256 at = 0; at + 0x20 <= encoded.length; at += 0x20) {
+            if (uint256(bytes32(slice(encoded, at))) == value) {
+                return at;
+            }
+        }
+        revert("not found");
+    }
+
+    function slice(bytes memory encoded, uint256 at) internal pure returns (bytes32 word) {
+        assembly ("memory-safe") {
+            word := mload(add(add(encoded, 0x20), at))
+        }
+    }
 }
