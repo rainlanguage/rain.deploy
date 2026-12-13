@@ -10,7 +10,7 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 // released lib names, and the struct lives beside `deployToNetworks`, which is
 // what holds a declared pair to a chain.
 import {LibDeploySuiteCopy} from "../lib/LibDeploySuiteCopy.sol";
-import {LazyBytes, LazyDependencies, LibLazyBytes} from "../lib/LibLazyBytes.sol";
+import {LazyBytes, LazyDependencies, LazyKeyOutOfRange, LibLazyBytes} from "../lib/LibLazyBytes.sol";
 import {DeployDependency, LibRainDeploy, NetworkDependency, SupportedNetwork} from "../lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
 import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "../lib/LibRainDeployDeclaration.sol";
