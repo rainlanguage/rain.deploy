@@ -1552,7 +1552,8 @@ library LibRainDeploySnapshot {
     /// @param record The record file's contents.
     /// @return The lines.
     function splitRecordLines(Vm vm, string memory record) internal pure returns (string[] memory) {
-        return vm.split(withoutBlockComments(record), "\n");
+        // Without a `/*` there is no block comment to remove, and the scan costs hundreds of gas a byte.
+        return vm.split(vm.contains(record, "/*") ? withoutBlockComments(record) : record, "\n");
     }
 
     /// Whether a record holds a line break solc honours other than `\n`: `\r`, `\x0b`, `\x0c`, NEL, LS or PS.

@@ -3944,4 +3944,18 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(lines[0], "rainix-codegen owns src/generated/candidate/Alpha.sol");
         assertEq(lines[1], "rainix-codegen owns src/generated/LibReleasedSuites.sol");
     }
+
+    /// A record's lines drop its block comments, and a record without one splits unchanged.
+    function testSplitRecordLinesDropsBlockCommentsOnly() external pure {
+        string[] memory commented = LibRainDeploySnapshot.splitRecordLines(vm, "a/* b\nc */d\ne");
+        assertEq(commented.length, 3);
+        assertEq(commented[0], "a");
+        assertEq(commented[1], "d");
+        assertEq(commented[2], "e");
+        string[] memory plain = LibRainDeploySnapshot.splitRecordLines(vm, "a // b\n\"*/\"\ne");
+        assertEq(plain.length, 3);
+        assertEq(plain[0], "a // b");
+        assertEq(plain[1], "\"*/\"");
+        assertEq(plain[2], "e");
+    }
 }

@@ -155,7 +155,13 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         address[][] memory releasedAddresses = new address[][](released.length);
         for (uint256 j = 0; j < released.length; j++) {
             releasedChainIds[j] = suiteChainIds(released[j]);
-            releasedAddresses[j] = deployedAddresses(d, released[j]);
+            releasedAddresses[j] = new address[](releasedChainIds[j].length);
+            for (uint256 n = 0; n < releasedChainIds[j].length; n++) {
+                uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+                address deployment = deployedAddress(d, released[j], releasedChainIds[j][n]);
+                LibRainDeployMemory.reclaim(pointer);
+                releasedAddresses[j][n] = deployment;
+            }
         }
 
         bytes32[] memory recorded = new bytes32[](paths.length);
