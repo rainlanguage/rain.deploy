@@ -123,21 +123,21 @@ struct RecordFacts {
     bool dependencyHashes;
 }
 
-/// The NatSpec above a record's `DEPENDENCIES`, as `canonicaliseFrozenDependencies` writes it.
+/// @dev The NatSpec above a record's `DEPENDENCIES`, as `canonicaliseFrozenDependencies` writes it.
 string constant DEPENDENCIES_COMMENT = "/// @dev What MUST already be on each network before this release can be\n"
     "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
     "/// networks it is required on. `abi.encode`d as parallel `string[][]` networks\n"
     "/// and `DeployDependency[]` dependencies of the same length,\n"
     "/// because Solidity has no file-scope constant of dynamic array type.";
 
-/// The NatSpec `snapshotConstants` writes above a record's `DEPENDENCY_HASHES`.
+/// @dev The NatSpec `snapshotConstants` writes above a record's `DEPENDENCY_HASHES`.
 string constant DEPENDENCY_HASHES_COMMENT = "/// @dev What MUST already be on each network before this release can be\n"
     "/// broadcast there: an address, the hash of the runtime code that belongs at\n"
     "/// it, and the networks it is required on. `abi.encode`d as parallel\n"
     "/// `string[][]` networks and `DeployDependency[]` dependencies of the same\n"
     "/// length, because Solidity has no file-scope constant of dynamic array type.";
 
-/// The declaration line of a record's `DEPENDENCY_HASHES`, which a record declares in place of `DEPENDENCIES`.
+/// @dev The declaration line of a record's `DEPENDENCY_HASHES`, which a record declares in place of `DEPENDENCIES`.
 string constant DEPENDENCY_HASHES_DECLARATION = "bytes constant DEPENDENCY_HASHES =";
 
 /// @title LibRainDeploySnapshot
