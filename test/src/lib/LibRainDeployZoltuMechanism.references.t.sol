@@ -9,11 +9,11 @@ import {NetworkDependency, LibRainDeploy, SupportedNetwork} from "../../../src/l
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 
 contract LibRainDeployZoltuMechanismReferencesTest is Test {
-    uint256 constant PUSHED = 0xc0ffee0000000000000000000000000000c0de;
+    uint160 constant PUSHED = 0xc0ffee0000000000000000000000000000c0de;
 
     /// Pushes `PUSHED` then stops before a data contract payload that would push `PUSHED + 1`.
     function creationCode() internal pure returns (bytes memory) {
-        return bytes.concat(hex"73", bytes20(uint160(PUSHED)), hex"00", hex"73", bytes20(uint160(PUSHED + 1)));
+        return bytes.concat(hex"73", bytes20(PUSHED), hex"00", hex"73", bytes20(PUSHED + 1));
     }
 
     function suiteOf(bytes memory code) internal pure returns (DeploySuite memory) {
@@ -39,7 +39,7 @@ contract LibRainDeployZoltuMechanismReferencesTest is Test {
     function testReferencesAreTheReachableConstantsOnEveryChain(uint256 chainId) external view {
         DeploySuite memory suite = suiteOf(creationCode());
         uint256[] memory expected = new uint256[](1);
-        expected[0] = PUSHED;
+        expected[0] = uint256(PUSHED);
         assertEq(LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode), expected);
         assertEq(this.references(suite, chainId), expected);
         SupportedNetwork[] memory configs = LibRainDeploy.supportedNetworkConfigs();
