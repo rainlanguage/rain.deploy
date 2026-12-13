@@ -23,6 +23,19 @@ import {DeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeplo
 import {LibDeploySuiteCopy} from "./LibDeploySuiteCopy.sol";
 import {LibRainDeployMemory} from "./LibRainDeployMemory.sol";
 
+/// @dev The at sign between a suite key's name and its tag.
+uint256 constant SUITE_TAG_SEPARATOR = uint8(bytes1("@"));
+
+/// @dev Bit `c` set for each byte `c` a suite key's name may hold, `a-z` and `-`: one shift tests a byte.
+uint256 constant SUITE_NAME_ALPHABET =
+    ((uint256(1) << (uint256(uint8(bytes1("z"))) + 1)) - (uint256(1) << uint8(bytes1("a"))))
+        | (uint256(1) << uint8(bytes1("-")));
+
+/// @dev The name alphabet plus `0-9` and `_`, the bytes a suite key's tag may hold.
+uint256 constant SUITE_TAG_ALPHABET = SUITE_NAME_ALPHABET
+    | ((uint256(1) << (uint256(uint8(bytes1("9"))) + 1)) - (uint256(1) << uint8(bytes1("0"))))
+    | (uint256(1) << uint8(bytes1("_")));
+
 /// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, those addresses
 /// as `recordedByAddress` sorts them, once `built`.
 struct DeploySuiteIndex {
@@ -95,7 +108,7 @@ library LibRainDeployDeclaration {
         for (uint256 i = 0; i < suites.length; i++) {
             DeploySuite memory suite = LibDeploySuiteCopy.copy(suites[i]);
             fillNetworks(suite, d);
-            mechanismOf(d, suite).addRecordedNetworks(d, suite);
+            d.mechanisms[mechanismIndexOf(d, suite)].addRecordedNetworks(d, suite);
             released[d.released.length + i] = suite;
         }
         d.released = released;
@@ -107,16 +120,16 @@ library LibRainDeployDeclaration {
         }
     }
 
-    /// The one of `d.mechanisms` whose id is `id`, refusing `DuplicateMechanism` for a list repeating an id and
-    /// `MechanismUnclaimed` for none.
+    /// The index in `d.mechanisms` of the one whose id is `id`, refusing `DuplicateMechanism` for a list repeating
+    /// an id and `MechanismUnclaimed` for none.
     /// @param d The declaration.
     /// @param id The mechanism id.
     /// @param subject The suite key or record file `MechanismUnclaimed` names.
-    /// @return Its handler, by reference.
-    function mechanismById(DeployDeclaration memory d, bytes32 id, string memory subject)
+    /// @return Its index.
+    function mechanismIndexById(DeployDeclaration memory d, bytes32 id, string memory subject)
         internal
         pure
-        returns (DeployMechanismHandler memory)
+        returns (uint256)
     {
         DeployMechanismHandler[] memory handlers = d.mechanisms;
         uint256 found = handlers.length;
@@ -133,7 +146,19 @@ library LibRainDeployDeclaration {
         if (found == handlers.length) {
             revert MechanismUnclaimed(subject);
         }
-        return handlers[found];
+        return found;
+    }
+
+    /// @param d The declaration.
+    /// @param id The mechanism id.
+    /// @param subject The suite key or record file `MechanismUnclaimed` names.
+    /// @return Its handler, by reference.
+    function mechanismById(DeployDeclaration memory d, bytes32 id, string memory subject)
+        internal
+        pure
+        returns (DeployMechanismHandler memory)
+    {
+        return d.mechanisms[mechanismIndexById(d, id, subject)];
     }
 
     /// @param h The handler.
@@ -213,41 +238,50 @@ library LibRainDeployDeclaration {
 
     /// @param d The declaration.
     /// @param suite The suite.
+    /// @return The index in `d.mechanisms` of the mechanism its data declares.
+    function mechanismIndexOf(DeployDeclaration memory d, DeploySuite memory suite) internal view returns (uint256) {
+        return mechanismIndexById(d, mechanismIdOf(suite), suite.suite);
+    }
+
+    /// @param d The declaration.
+    /// @param suite The suite.
     /// @return The handler of the mechanism its data declares.
     function mechanismOf(DeployDeclaration memory d, DeploySuite memory suite)
         internal
         view
         returns (DeployMechanismHandler memory)
     {
-        return mechanismById(d, mechanismIdOf(suite), suite.suite);
+        return d.mechanisms[mechanismIndexOf(d, suite)];
     }
 
     /// Refuses `InvalidDeploySuiteKey` for a key outside the registry's alphabet.
     function checkSuiteKey(uint256 index, string memory suite) internal pure {
         bytes memory key = bytes(suite);
+        uint256 length = key.length;
+        uint256 alphabet = SUITE_NAME_ALPHABET;
         // Where the tag starts, and zero until an `@` is seen. Zero is not a
         // position a tag can start at, because an `@` opening the key leaves
         // the name half empty and is refused below.
         uint256 tagStart = 0;
 
-        for (uint256 i = 0; i < key.length; i++) {
-            bytes1 char = key[i];
-            if (char == "@") {
+        for (uint256 i = 0; i < length; i++) {
+            uint256 char;
+            assembly ("memory-safe") {
+                char := byte(0, mload(add(add(key, 0x20), i)))
+            }
+            if (char == SUITE_TAG_SEPARATOR) {
                 if (i == 0 || tagStart != 0) {
                     revert InvalidDeploySuiteKey(index, suite);
                 }
                 tagStart = i + 1;
-            } else {
-                bool nameAlphabet = (char >= "a" && char <= "z") || char == "-";
-                bool tagAlphabet = (char >= "0" && char <= "9") || char == "_";
-                if (!(nameAlphabet || (tagStart != 0 && tagAlphabet))) {
-                    revert InvalidDeploySuiteKey(index, suite);
-                }
+                alphabet = SUITE_TAG_ALPHABET;
+            } else if ((alphabet >> char) & 1 == 0) {
+                revert InvalidDeploySuiteKey(index, suite);
             }
         }
 
         // The empty key and a trailing at sign: the loop only refuses bytes that are there.
-        if (tagStart == key.length) {
+        if (tagStart == length) {
             revert InvalidDeploySuiteKey(index, suite);
         }
     }
@@ -295,7 +329,7 @@ library LibRainDeployDeclaration {
         returns (bool[] memory, address[] memory)
     {
         uint256[] memory chainIds = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks));
-        DeployMechanismHandler memory mechanism = mechanismOf(d, suite);
+        DeployMechanismHandler memory mechanism = d.mechanisms[mechanismIndexOf(d, suite)];
         bool[] memory recorded = new bool[](chainIds.length);
         address[] memory addresses = new address[](chainIds.length);
         for (uint256 i = 0; i < chainIds.length; i++) {
@@ -340,7 +374,8 @@ library LibRainDeployDeclaration {
         view
         returns (address)
     {
-        (bool recorded, address recordedAt) = mechanismOf(d, suite).recordedAddress(d, suite, chainId);
+        uint256 mechanism = mechanismIndexOf(d, suite);
+        (bool recorded, address recordedAt) = d.mechanisms[mechanism].recordedAddress(d, suite, chainId);
         if (!recorded) {
             revert UnrecordedOnNetwork(suite.suite, chainId);
         }
@@ -576,7 +611,7 @@ library LibRainDeployDeclaration {
                 continue;
             }
             DeploySuite memory placing = ctx.index.suites[suiteIndexes[0]];
-            mechanismOf(ctx.d, placing).deployLocally(ctx, placing);
+            ctx.d.mechanisms[mechanismIndexOf(ctx.d, placing)].deployLocally(ctx, placing);
             bytes32 expectedCodeHash = dependency.codeHash;
             bytes32 actualCodeHash = keccak256(dependency.deployedAddress.code);
             if (actualCodeHash != expectedCodeHash) {

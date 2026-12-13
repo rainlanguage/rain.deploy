@@ -229,7 +229,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         for (uint256 n = 0; n < networkIndexes.length; n++) {
             recordedChainIds[n] = chainIds[networkIndexes[n]];
         }
-        uint256[][] memory references = mechanismOf(d, suite).references(d, suite, recordedChainIds);
+        uint256[][] memory references = d.mechanisms[mechanismIndexOf(d, suite)].references(d, suite, recordedChainIds);
         NetworkDependency[] memory deps = suite.dependencies.get();
         for (uint256 n = 0; n < networkIndexes.length; n++) {
             checkReferencesDeclared(
