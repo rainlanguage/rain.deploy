@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 
@@ -134,10 +135,11 @@ contract LibRainDeploySnapshotTest is Test {
     /// @param file Where the snapshot lands.
     /// @param suite The suite written.
     /// @return The written path.
-    function externalZoltuWriteSuiteSnapshot(SnapshotFile memory file, DeploySuite memory suite)
+    function externalZoltuWriteSuiteSnapshot(SnapshotFile memory file, EncodableDeploySuite memory encodedSuite)
         external
         returns (string memory)
     {
+        DeploySuite memory suite = encodedSuite.lazy();
         return LibRainDeployZoltuMechanism.writeSuiteSnapshot(
             zoltuDeclaration(), LibRainDeployDeclaration.emptyIndex(), vm, file, suite
         );

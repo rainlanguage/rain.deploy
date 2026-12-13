@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {DeployDeclaration, NetworkDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {IDescribedByMetaV1} from "rain-metadata-0.1.46/src/interface/IDescribedByMetaV1.sol";
 import {RainDeployVerifySnapshotBase} from "../../../src/abstract/RainDeployVerifySnapshotBase.sol";
@@ -31,13 +32,15 @@ contract RainDeployVerifySnapshotBaseDescribedByMetaTest is ExampleDeploySuites,
         return d;
     }
 
-    function externalCheckInternallyConsistent(address metaBoard, DeploySuite memory suite) external {
+    function externalCheckInternallyConsistent(address metaBoard, EncodableDeploySuite memory encodedSuite) external {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         d.metaBoard = metaBoard;
         checkInternallyConsistent(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }
 
-    function externalCheckDescribedByMeta(DeploySuite memory suite) external {
+    function externalCheckDescribedByMeta(EncodableDeploySuite memory encodedSuite) external {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         LibMockCreate2Mechanism.extend(d);
         d.metaBoard = META_BOARD;

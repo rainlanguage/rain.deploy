@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     NetworkDependency,
@@ -85,7 +86,8 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// External wrapper for `checkInternallyConsistent` so `vm.expectRevert`
     /// works at the correct call depth.
     /// @param suite The suite to check.
-    function externalCheckInternallyConsistent(DeploySuite memory suite) external {
+    function externalCheckInternallyConsistent(EncodableDeploySuite memory encodedSuite) external {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         checkInternallyConsistent(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }
@@ -94,7 +96,8 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// works at the correct call depth.
     /// @param paths The frozen record's files.
     /// @param released The declared released suites.
-    function externalCheckFrozenSnapshotsReleased(string[] memory paths, DeploySuite[] memory released) external view {
+    function externalCheckFrozenSnapshotsReleased(string[] memory paths, EncodableDeploySuite[] memory encodedReleased) external view {
+        DeploySuite[] memory released = encodedReleased.lazy();
         checkFrozenSnapshotsReleased(declaration(), paths, released);
     }
 

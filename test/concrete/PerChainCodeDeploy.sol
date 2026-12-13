@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
 import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {ExternalDeployBroadcast} from "../abstract/ExternalDeployBroadcast.sol";
@@ -53,8 +54,8 @@ contract PerChainCodeDeploy is PerChainCodeDeploySuites, ExternalDeployBroadcast
             : super.expectedBytecodeHash(d, suite, chainId);
     }
 
-    function externalPerChainCodeSuite() external view returns (DeploySuite memory) {
-        return perChainCodeSuite(perChainCodeChainIds());
+    function externalPerChainCodeSuite() external view returns (EncodableDeploySuite memory) {
+        return LibEncodableDeploySuite.encodable(perChainCodeSuite(perChainCodeChainIds()));
     }
 
     function externalPerChainBeacon(uint256 chainId) external pure returns (address) {

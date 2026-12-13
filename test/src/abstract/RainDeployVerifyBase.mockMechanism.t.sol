@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {
     DerivedDeploy,
     NoDerivedDeployment,
@@ -27,7 +28,8 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         return d;
     }
 
-    function externalDeriveDeployment(DeploySuite memory suite) external returns (DerivedDeploy memory) {
+    function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite) external returns (DerivedDeploy memory) {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         return deriveDeployment(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }

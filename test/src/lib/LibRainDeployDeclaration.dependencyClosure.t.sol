@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DependencyCycle,
@@ -58,11 +59,14 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         return d;
     }
 
-    function closureOf(DeploySuite[] memory released, DeploySuite[] memory more, DeploySuite memory suite)
+    function closureOf(EncodableDeploySuite[] memory encodedReleased, EncodableDeploySuite[] memory encodedMore, EncodableDeploySuite memory encodedSuite)
         public
         view
         returns (DeployDependency[] memory)
     {
+        DeploySuite[] memory released = encodedReleased.lazy();
+        DeploySuite[] memory more = encodedMore.lazy();
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationOf(released, more);
         return LibRainDeployDeclaration.dependencyClosure(
             LocalDeployContext({
@@ -75,10 +79,13 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
 
     function closureOn(
         string memory network,
-        DeploySuite[] memory released,
-        DeploySuite[] memory more,
-        DeploySuite memory suite
+        EncodableDeploySuite[] memory encodedReleased,
+        EncodableDeploySuite[] memory encodedMore,
+        EncodableDeploySuite memory encodedSuite
     ) public view returns (DeployDependency[] memory) {
+        DeploySuite[] memory released = encodedReleased.lazy();
+        DeploySuite[] memory more = encodedMore.lazy();
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationOf(released, more);
         return LibRainDeployDeclaration.dependencyClosure(
             LocalDeployContext({d: d, index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network}),
@@ -87,10 +94,12 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         );
     }
 
-    function deployLocallyOf(DeploySuite[] memory released, DeploySuite memory suite, string memory network)
+    function deployLocallyOf(EncodableDeploySuite[] memory encodedReleased, EncodableDeploySuite memory encodedSuite, string memory network)
         external
         returns (address)
     {
+        DeploySuite[] memory released = encodedReleased.lazy();
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationOf(new DeploySuite[](0), released);
         return LibMockCreate2Mechanism.deployLocally(
             LocalDeployContext({d: d, index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: network}), suite

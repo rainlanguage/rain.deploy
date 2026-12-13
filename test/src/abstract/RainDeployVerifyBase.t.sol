@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {DerivedDeploy, RainDeployVerifyBase} from "../../../src/abstract/RainDeployVerifyBase.sol";
 import {
     DependencyCycle,
@@ -164,7 +165,8 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
     /// failed CALL rather than a reverted test.
     /// @param suite The suite to derive.
     /// @return The derivation.
-    function externalDeriveDeployment(DeploySuite memory suite) external returns (DerivedDeploy memory) {
+    function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite) external returns (DerivedDeploy memory) {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         return deriveDeployment(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }

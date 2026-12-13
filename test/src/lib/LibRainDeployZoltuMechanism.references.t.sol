@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtrospectBytecode.sol";
 import {DeployDeclaration, DeploySuite, UnexpectedMechanismData} from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -31,11 +32,12 @@ contract LibRainDeployZoltuMechanismReferencesTest is Test {
         });
     }
 
-    function references(DeploySuite memory suite, uint256[] memory chainIds)
+    function references(EncodableDeploySuite memory encodedSuite, uint256[] memory chainIds)
         external
         pure
         returns (uint256[][] memory)
     {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d;
         return LibRainDeployZoltuMechanism.references(d, suite, chainIds);
     }

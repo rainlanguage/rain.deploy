@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     DeploySuite,
@@ -67,7 +68,8 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
             : super.expectedBytecodeHash(d, suite, chainId);
     }
 
-    function externalDeriveDeployment(DeploySuite memory suite) external returns (DerivedDeploy memory) {
+    function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite) external returns (DerivedDeploy memory) {
+        DeploySuite memory suite = encodedSuite.lazy();
         return deriveDeployment(declaration(), LibRainDeployDeclaration.emptyIndex(), suite);
     }
 
@@ -79,11 +81,13 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         return LibRainDeploy.derivedBytecodeHash(derived, chainId);
     }
 
-    function externalCheckInternallyConsistent(DeploySuite memory suite) external {
+    function externalCheckInternallyConsistent(EncodableDeploySuite memory encodedSuite) external {
+        DeploySuite memory suite = encodedSuite.lazy();
         checkInternallyConsistent(declaration(), LibRainDeployDeclaration.emptyIndex(), suite);
     }
 
-    function externalExpectedBytecodeHash(DeploySuite memory suite, uint256 chainId) external view returns (bytes32) {
+    function externalExpectedBytecodeHash(EncodableDeploySuite memory encodedSuite, uint256 chainId) external view returns (bytes32) {
+        DeploySuite memory suite = encodedSuite.lazy();
         return expectedBytecodeHash(declaration(), suite, chainId);
     }
 

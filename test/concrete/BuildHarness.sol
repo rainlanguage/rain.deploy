@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
 import {Build} from "../../script/Build.sol";
 import {BuildScript, GeneratedContract, RetiredContract} from "../../src/abstract/BuildScript.sol";
 import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
@@ -91,8 +92,9 @@ contract BuildHarness is Build {
         string memory libraryName,
         string memory contractName,
         string[] memory paths,
-        DeploySuite memory template
+        EncodableDeploySuite memory encodedTemplate
     ) external view returns (string memory) {
+        DeploySuite memory template = encodedTemplate.lazy();
         return LibRainDeploySnapshot.releasedLibraryBlock(vm, libraryName, contractName, paths, template, declaration());
     }
 

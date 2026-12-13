@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {
     RainDeployVerifySnapshotBase,
@@ -68,7 +69,8 @@ contract RainDeployVerifySnapshotBaseMockMechanismTest is MockCreate2DeploySuite
         this.externalCheckInternallyConsistent(release);
     }
 
-    function externalCheckInternallyConsistent(DeploySuite memory suite) external {
+    function externalCheckInternallyConsistent(EncodableDeploySuite memory encodedSuite) external {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         checkInternallyConsistent(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }

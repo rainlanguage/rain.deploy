@@ -41,7 +41,7 @@ contract DescribedByMetaDeploy is ExternalDeployBroadcast {
         return networks;
     }
 
-    function describedSuite(string memory suite, bytes memory meta) public pure returns (DeploySuite memory) {
+    function describedSuite(string memory suite, bytes memory meta) internal pure returns (DeploySuite memory) {
         bytes memory creationCode =
             abi.encodePacked(type(MockDescribedByMeta).creationCode, abi.encode(keccak256(meta)));
         return DeploySuite({
@@ -58,7 +58,7 @@ contract DescribedByMetaDeploy is ExternalDeployBroadcast {
         });
     }
 
-    function perNetworkDescribedSuite(string memory suite, bytes memory meta) public pure returns (DeploySuite memory) {
+    function perNetworkDescribedSuite(string memory suite, bytes memory meta) internal pure returns (DeploySuite memory) {
         DeploySuite memory described = describedSuite(suite, meta);
         MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](2);
         networks[0] = LibMockCreate2Mechanism.network(

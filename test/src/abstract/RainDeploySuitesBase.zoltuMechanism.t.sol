@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {
@@ -46,12 +47,14 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
         });
     }
 
-    function zoltuDeployedAddress(DeploySuite memory suite) external pure returns (address) {
+    function zoltuDeployedAddress(EncodableDeploySuite memory encodedSuite) external pure returns (address) {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d;
         return LibRainDeployZoltuMechanism.deployedAddress(d, suite, 0);
     }
 
-    function zoltuDeployStepData(DeploySuite memory suite) external pure returns (bytes memory) {
+    function zoltuDeployStepData(EncodableDeploySuite memory encodedSuite) external pure returns (bytes memory) {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d;
         return LibRainDeployZoltuMechanism.deployStepData(d, suite, 0);
     }

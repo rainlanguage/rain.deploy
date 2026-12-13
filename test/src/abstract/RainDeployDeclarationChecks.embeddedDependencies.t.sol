@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     DeployDependency,
@@ -71,17 +72,20 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         return d;
     }
 
-    function externalCheck(DeploySuite memory suite) external view {
+    function externalCheck(EncodableDeploySuite memory encodedSuite) external view {
+        DeploySuite memory suite = encodedSuite.lazy();
         checkEmbeddedDeploymentsAreDependencies(declarationWith(suite));
     }
 
-    function externalCheckBeforeItsSibling(DeploySuite memory suite) external view {
+    function externalCheckBeforeItsSibling(EncodableDeploySuite memory encodedSuite) external view {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationWith(suite);
         (d.released[0], d.released[1]) = (d.released[1], d.released[0]);
         checkEmbeddedDeploymentsAreDependencies(d);
     }
 
-    function externalCheckAmong(DeploySuite memory suite, ExternalDeployment[] memory externals) external view {
+    function externalCheckAmong(EncodableDeploySuite memory encodedSuite, ExternalDeployment[] memory externals) external view {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationWith(suite);
         d.externalDeployments = externals;
         checkEmbeddedDeploymentsAreDependencies(d);
@@ -305,7 +309,8 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         return declarationOver(d, suite);
     }
 
-    function externalMockCreate2Check(DeploySuite memory suite) external view {
+    function externalMockCreate2Check(EncodableDeploySuite memory encodedSuite) external view {
+        DeploySuite memory suite = encodedSuite.lazy();
         checkEmbeddedDeploymentsAreDependencies(mockCreate2DeclarationWith(suite));
     }
 
@@ -341,7 +346,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         return release;
     }
 
-    function externalCheckWithRelease(DeploySuite memory release, DeploySuite memory suite) external view {
+    function externalCheckWithRelease(EncodableDeploySuite memory encodedRelease, EncodableDeploySuite memory encodedSuite) external view {
+        DeploySuite memory release = encodedRelease.lazy();
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationWith(suite);
         DeploySuite[] memory released = new DeploySuite[](1);
         released[0] = release;
@@ -452,7 +459,8 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         return d;
     }
 
-    function externalPerNetworkCheck(DeploySuite memory suite, address[] memory recorded) external view {
+    function externalPerNetworkCheck(EncodableDeploySuite memory encodedSuite, address[] memory recorded) external view {
+        DeploySuite memory suite = encodedSuite.lazy();
         checkEmbeddedDeploymentsAreDependencies(perNetworkDeclarationWith(suite, recorded));
     }
 
@@ -545,7 +553,8 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         );
     }
 
-    function externalPartlyRecordedRuntimeCodeCheck(DeploySuite memory suite) external view {
+    function externalPartlyRecordedRuntimeCodeCheck(EncodableDeploySuite memory encodedSuite) external view {
+        DeploySuite memory suite = encodedSuite.lazy();
         checkDependencyRuntimeCodeIsKnown(partlyRecordedDeclarationWith(suite, PER_NETWORK_ADDRESS));
     }
 
@@ -590,7 +599,8 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         this.externalPartlyRecordedRuntimeCodeCheck(dependingOn(address(0), ""));
     }
 
-    function externalCheckOver(DeploySuite memory suite, string[] memory networks) external view {
+    function externalCheckOver(EncodableDeploySuite memory encodedSuite, string[] memory networks) external view {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationWith(suite);
         d.networks = networks;
         checkEmbeddedDeploymentsAreDependencies(d);
@@ -636,7 +646,8 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         return suiteOf(STOP, only(DeployDependency({deployedAddress: dependency, codeHash: keccak256(runtimeCode)})));
     }
 
-    function externalPerNetworkRuntimeCodeCheck(DeploySuite memory suite, address[] memory recorded) external view {
+    function externalPerNetworkRuntimeCodeCheck(EncodableDeploySuite memory encodedSuite, address[] memory recorded) external view {
+        DeploySuite memory suite = encodedSuite.lazy();
         checkDependencyRuntimeCodeIsKnown(perNetworkDeclarationWith(suite, recorded));
     }
 
@@ -675,16 +686,19 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         checkPerNetworkRuntimeCodeMismatch(LATER_NETWORK_ADDRESS, recording(PER_NETWORK_ADDRESS, LATER_NETWORK_ADDRESS));
     }
 
-    function externalRuntimeCodeCheckAmong(DeploySuite memory suite, ExternalDeployment[] memory externals)
+    function externalRuntimeCodeCheckAmong(EncodableDeploySuite memory encodedSuite, ExternalDeployment[] memory externals)
         external
         view
     {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationWith(suite);
         d.externalDeployments = externals;
         checkDependencyRuntimeCodeIsKnown(d);
     }
 
-    function externalRuntimeCodeCheckWithRelease(DeploySuite memory suite, DeploySuite memory release) external view {
+    function externalRuntimeCodeCheckWithRelease(EncodableDeploySuite memory encodedSuite, EncodableDeploySuite memory encodedRelease) external view {
+        DeploySuite memory suite = encodedSuite.lazy();
+        DeploySuite memory release = encodedRelease.lazy();
         DeployDeclaration memory d = declarationWith(suite);
         DeploySuite[] memory released = new DeploySuite[](1);
         released[0] = release;
@@ -833,7 +847,8 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         this.externalMockCreate2Check(externalFactory(onNetworkDataNetworks(true, true)));
     }
 
-    function externalCheckWithoutNetworks(DeploySuite memory suite) external view {
+    function externalCheckWithoutNetworks(EncodableDeploySuite memory encodedSuite) external view {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = mockCreate2DeclarationWith(suite);
         d.released[1].networks = new string[](0);
         checkEmbeddedDeploymentsAreDependencies(d);

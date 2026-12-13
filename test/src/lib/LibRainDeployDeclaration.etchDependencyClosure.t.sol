@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DependencyRuntimeCodeMismatch,
@@ -82,11 +83,15 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
     }
 
     function deployLocallyOf(
-        DeploySuite memory released,
-        DeploySuite memory a,
-        DeploySuite memory b,
-        DeploySuite memory suite
+        EncodableDeploySuite memory encodedReleased,
+        EncodableDeploySuite memory encodedA,
+        EncodableDeploySuite memory encodedB,
+        EncodableDeploySuite memory encodedSuite
     ) external returns (address) {
+        DeploySuite memory released = encodedReleased.lazy();
+        DeploySuite memory a = encodedA.lazy();
+        DeploySuite memory b = encodedB.lazy();
+        DeploySuite memory suite = encodedSuite.lazy();
         return LibRainDeployZoltuMechanism.deployLocally(
             LocalDeployContext({
                 d: declarationOf(released, a, b),
@@ -157,10 +162,12 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
     }
 
     function deployLocallyAmong(
-        DeploySuite memory released,
-        DeploySuite memory suite,
+        EncodableDeploySuite memory encodedReleased,
+        EncodableDeploySuite memory encodedSuite,
         ExternalDeployment[] memory externals
     ) external returns (address) {
+        DeploySuite memory released = encodedReleased.lazy();
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationOf(released, suite, otherSuite());
         d.externalDeployments = externals;
         return LibRainDeployZoltuMechanism.deployLocally(

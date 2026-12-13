@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     NetworkDependency,
@@ -108,7 +109,7 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
         LibRainDeployDeclaration.addReleased(d, released);
     }
 
-    function externalMockRelease() external view returns (DeploySuite memory) {
-        return mockRelease();
+    function externalMockRelease() external view returns (EncodableDeploySuite memory) {
+        return LibEncodableDeploySuite.encodable(mockRelease());
     }
 }
