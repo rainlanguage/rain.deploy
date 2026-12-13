@@ -981,14 +981,15 @@ library LibRainDeploy {
 
     /// @return The `DeployDependency` encoded at `tuple`, its runtime code in place.
     function decodedDependency(uint256 tuple, uint256 end) private pure returns (DeployDependency memory) {
-        uint256 deployedAddress = encodedWord(tuple, end);
-        if (deployedAddress > type(uint160).max) {
+        uint256 word = encodedWord(tuple, end);
+        if (word > type(uint160).max) {
             revert DependenciesMalformed();
         }
-        return
-            DeployDependency(
-                address(uint160(deployedAddress)), encodedBytes(encodedOffset(tuple, tuple + 0x20, end), end)
-            );
+        address deployedAddress;
+        assembly ("memory-safe") {
+            deployedAddress := word
+        }
+        return DeployDependency(deployedAddress, encodedBytes(encodedOffset(tuple, tuple + 0x20, end), end));
     }
 
     /// @return The word at `at`, refusing `DependenciesMalformed` unless it lies before `end`.

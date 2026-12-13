@@ -189,7 +189,8 @@ contract LibRainDeployEncodedDependenciesTest is Test {
         deps[0] = NetworkDependency(new string[](0), DeployDependency(address(0xA), hex"0102"));
         bytes memory encoded = parallel(deps);
         uint256 at = locate(encoded, 2);
-        assertEq(uint256(bytes32(slice(encoded, at + 0x20))), uint256(bytes32(hex"0102")));
+        bytes32 code = hex"0102";
+        assertEq(slice(encoded, at + 0x20), code);
         expectMalformed(setWord(encoded, at, encoded.length));
     }
 
@@ -198,7 +199,8 @@ contract LibRainDeployEncodedDependenciesTest is Test {
         deps[0] = NetworkDependency(names("zz"), DeployDependency(address(0xA), ""));
         bytes memory encoded = parallel(deps);
         uint256 at = locate(encoded, 2);
-        assertEq(uint256(bytes32(slice(encoded, at + 0x20))), uint256(bytes32("zz")));
+        bytes32 name = "zz";
+        assertEq(slice(encoded, at + 0x20), name);
         expectMalformed(setWord(encoded, at, encoded.length));
     }
 
