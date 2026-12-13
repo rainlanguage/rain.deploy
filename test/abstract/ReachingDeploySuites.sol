@@ -135,10 +135,10 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
             deps[0] = DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256("")});
             leaf.dependencies = onEveryNetwork(deps);
         } else if (defect == DeclarationDefect.SiblingRuntimeCode) {
-            reached[0].runtimeCode = type(MockReachingDeployable).runtimeCode;
+            reached[0].codeHash = keccak256(type(MockReachingDeployable).runtimeCode);
             reaching.dependencies = onEveryNetwork(reached);
         } else if (defect == DeclarationDefect.ExternalRuntimeCode) {
-            reached[1].runtimeCode = hex"00";
+            reached[1].codeHash = keccak256(hex"00");
             reaching.dependencies = onEveryNetwork(reached);
         } else if (defect == DeclarationDefect.DisjointNetworksRepeatedDependency) {
             reaching.dependencies = splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.FLARE));

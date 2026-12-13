@@ -12,6 +12,7 @@ import {
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {
     DependencyRuntimeCodeMismatch,
+    ExternalRuntimeCodeMismatch,
     UndeclaredDependency,
     ZeroRecordedAddress
 } from "../../../src/abstract/RainDeployDeclarationChecks.sol";
@@ -200,6 +201,46 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, SUITE, MOCK_EXTERNAL_ADDRESS));
         this.externalCheckAmong(
             suiteOf(bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), new DeployDependency[](0)), externals
+        );
+    }
+
+    function testExternalDeploymentCarryingCodeOtherThanItsHashIsRefused(bytes memory runtimeCode, bool second)
+        external
+    {
+        vm.assume(keccak256(runtimeCode) != keccak256(MOCK_EXTERNAL_RUNTIME_CODE));
+        ExternalDeployment[] memory externals = new ExternalDeployment[](2);
+        externals[0] = reachingExternalDeployments()[0];
+        externals[1] =
+            ExternalDeployment({deployedAddress: address(0xdead), codeHash: keccak256(hex"00"), runtimeCode: hex"00"});
+        uint256 changed = second ? 1 : 0;
+        bytes32 codeHash = externals[changed].codeHash;
+        externals[changed].runtimeCode = runtimeCode;
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                ExternalRuntimeCodeMismatch.selector,
+                externals[changed].deployedAddress,
+                codeHash,
+                keccak256(runtimeCode)
+            )
+        );
+        this.externalCheckAmong(
+            suiteOf(
+                bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
+            ),
+            externals
+        );
+    }
+
+    function testExternalDeploymentsCarryingCodeOfTheirHashPass() external view {
+        ExternalDeployment[] memory externals = new ExternalDeployment[](2);
+        externals[0] = reachingExternalDeployments()[0];
+        externals[1] =
+            ExternalDeployment({deployedAddress: address(0xdead), codeHash: keccak256(hex"00"), runtimeCode: hex"00"});
+        this.externalCheckAmong(
+            suiteOf(
+                bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
+            ),
+            externals
         );
     }
 

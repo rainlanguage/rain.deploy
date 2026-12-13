@@ -156,6 +156,45 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         assertEq(MockBoundOwner(EXTERNAL).owner(), address(0));
     }
 
+    function deployLocallyAmong(
+        DeploySuite memory released,
+        DeploySuite memory suite,
+        ExternalDeployment[] memory externals
+    ) external returns (address) {
+        DeployDeclaration memory d = declarationOf(released, suite, otherSuite());
+        d.externalDeployments = externals;
+        return LibRainDeployZoltuMechanism.deployLocally(
+            LocalDeployContext({
+                d: d, index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: suite.networks[0]
+            }),
+            suite
+        );
+    }
+
+    function testForeignDependencyIsEtchedWithTheRuntimeCodeOfTheExternalDeploymentAtItsAddress(bytes memory code)
+        external
+    {
+        vm.assume(code.length > 0);
+        address second = address(0xe1);
+        ExternalDeployment[] memory externals = new ExternalDeployment[](3);
+        externals[0] = ExternalDeployment({
+            deployedAddress: EXTERNAL,
+            codeHash: keccak256(type(MockBoundOwner).runtimeCode),
+            runtimeCode: type(MockBoundOwner).runtimeCode
+        });
+        externals[1] = ExternalDeployment({deployedAddress: second, codeHash: keccak256(code), runtimeCode: code});
+        externals[2] =
+            ExternalDeployment({deployedAddress: address(0xe2), codeHash: keccak256(hex"ee"), runtimeCode: hex"ee"});
+        DeploySuite memory subject = dependentSuite("subject", second, code);
+
+        address deployed = this.deployLocallyAmong(ownedSuite(), subject, externals);
+
+        assertEq(deployed.code, type(MockDeployable).runtimeCode);
+        assertEq(second.code, code);
+        assertEq(EXTERNAL.code.length, 0);
+        assertEq(address(0xe2).code.length, 0);
+    }
+
     function testDependencyDeclaredOnlyOnAnotherNetworkIsNotEtched() external {
         DeploySuite memory subject = dependentSuite("subject", EXTERNAL, type(MockBoundOwner).runtimeCode);
         string[] memory polygon = new string[](1);

@@ -108,19 +108,13 @@ contract LibRainDeployEncodedDependenciesTest is Test {
         vm.etch(address(0xC0), "");
         vm.expectRevert(
             abi.encodeWithSelector(
-                LibRainDeploy.DependencyChanged.selector,
-                "",
-                address(0xC0),
-                keccak256(hex"04"),
-                address(0xC0).codehash
+                LibRainDeploy.DependencyChanged.selector, "", address(0xC0), keccak256(hex"04"), address(0xC0).codehash
             )
         );
         this.externalEncodedDependencies(several());
     }
 
-    function testEncodedDependenciesRefusesAChangedCodeAnywhere(uint256 count, uint256 seed, uint256 changed)
-        external
-    {
+    function testEncodedDependenciesRefusesAChangedCodeAnywhere(uint256 count, uint256 seed, uint256 changed) external {
         (NetworkDependency[] memory deps, bytes[] memory codes) = seeded(count, seed);
         vm.assume(deps.length > 0);
         place(deps, codes);
@@ -181,7 +175,8 @@ contract LibRainDeployEncodedDependenciesTest is Test {
             deps[i] = NetworkDependency({
                 networks: networks,
                 dependency: DeployDependency({
-                    deployedAddress: address(uint160(uint256(keccak256(abi.encode(entropy))))), codeHash: keccak256(code)
+                    deployedAddress: address(uint160(uint256(keccak256(abi.encode(entropy))))),
+                    codeHash: keccak256(code)
                 })
             });
         }
