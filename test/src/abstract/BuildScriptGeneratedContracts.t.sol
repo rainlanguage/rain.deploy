@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DuplicateConstantPrefix,
@@ -83,15 +85,15 @@ contract BuildScriptGeneratedContractsTest is Test {
             contractName: name,
             template: DeploySuite({
                 networks: LibRainDeploy.supportedNetworks(),
-                describedByMeta: "",
+                describedByMeta: LibLazyBytes.empty(),
                 suite: string.concat("retired-", name),
-                creationCode: "",
+                creationCode: LibLazyBytes.empty(),
                 storedDeployedAddress: address(0),
                 storedBytecodeHash: bytes32(0),
-                storedRuntimeCode: "",
+                storedRuntimeCode: LibLazyBytes.empty(),
                 artifactPath: "src/R.sol:R",
-                dependencies: new NetworkDependency[](0),
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData()
+                dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+                mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData())
             })
         });
     }
@@ -131,7 +133,7 @@ contract BuildScriptGeneratedContractsTest is Test {
         RetiredContract[] memory retiredList
     ) internal returns (GeneratedContractsBuildScriptHarness) {
         GeneratedContractsBuildScriptHarness harness = new GeneratedContractsBuildScriptHarness(root, dir);
-        harness.declare(abi.encode(generatedList), abi.encode(retiredList));
+        harness.declare(abi.encode(generatedList), abi.encode(LibEncodableDeploySuite.encodable(retiredList)));
         return harness;
     }
 

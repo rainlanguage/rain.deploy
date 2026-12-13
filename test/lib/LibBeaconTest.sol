@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {NetworkDependency, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
@@ -38,14 +39,14 @@ library LibBeaconTest {
         return DeploySuite({
             networks: new string[](0),
             suite: key,
-            creationCode: creationCode,
+            creationCode: LibLazyBytes.inlined(creationCode),
             storedDeployedAddress: LibRainDeploy.zoltuAddress(creationCode),
             storedBytecodeHash: keccak256(runtimeCode),
-            storedRuntimeCode: runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(runtimeCode),
             artifactPath: artifactPath,
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {RainDeployBroadcast} from "../../src/abstract/RainDeployBroadcast.sol";
 import {
     NetworkDependency,
@@ -56,14 +57,14 @@ contract StaleCodeHashDeploy is RainDeployBroadcast {
         more[0] = DeploySuite({
             networks: new string[](0),
             suite: "second-address@0_0_2",
-            creationCode: type(MockDeployableV2).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployableV2).creationCode),
             storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployableV2).creationCode),
             storedBytecodeHash: STALE_CODE_HASH,
-            storedRuntimeCode: type(MockDeployableV2).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployableV2).runtimeCode),
             artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
         return more;
     }

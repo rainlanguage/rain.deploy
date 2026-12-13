@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableRetiredContract} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
@@ -133,7 +134,7 @@ contract LibRainDeploySnapshotTest is Test {
 
     /// External so `vm.expectRevert` sees the Zoltu suite writer's revert.
     /// @param file Where the snapshot lands.
-    /// @param suite The suite written.
+    /// @param encodedSuite The suite written.
     /// @return The written path.
     function externalZoltuWriteSuiteSnapshot(SnapshotFile memory file, EncodableDeploySuite memory encodedSuite)
         external
@@ -3537,7 +3538,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// the release before it holds, other than one `Build` has retired.
     function testNoReleaseDropsAContract() external {
         assertGt(LibRainDeploySnapshot.frozenSnapshotPaths(vm).length, 0);
-        RetiredContract[] memory retiredContracts = new BuildHarness("").externalRetiredContracts();
+        EncodableRetiredContract[] memory retiredContracts = new BuildHarness("").externalRetiredContracts();
         string[] memory retired = new string[](retiredContracts.length);
         for (uint256 i = 0; i < retiredContracts.length; i++) {
             retired[i] = retiredContracts[i].contractName;

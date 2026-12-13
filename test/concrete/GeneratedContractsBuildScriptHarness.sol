@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableRetiredContract} from "../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
 import {BuildScript, GeneratedContract, RetiredContract} from "../../src/abstract/BuildScript.sol";
 import {DeployDeclaration} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
@@ -28,7 +30,7 @@ contract GeneratedContractsBuildScriptHarness is BuildScript {
         sRoot = root;
         sLibDir = libDirectory;
         sGenerated = abi.encode(new GeneratedContract[](0));
-        sRetired = abi.encode(new RetiredContract[](0));
+        sRetired = abi.encode(new EncodableRetiredContract[](0));
     }
 
     /// @param generated `abi.encode` of what `generatedContracts` returns.
@@ -57,7 +59,7 @@ contract GeneratedContractsBuildScriptHarness is BuildScript {
 
     /// @inheritdoc BuildScript
     function retiredContracts() internal view override returns (RetiredContract[] memory) {
-        return abi.decode(sRetired, (RetiredContract[]));
+        return LibEncodableDeploySuite.lazy(abi.decode(sRetired, (EncodableRetiredContract[])));
     }
 
     /// @inheritdoc BuildScript

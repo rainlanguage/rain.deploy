@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {NetworkDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -74,13 +76,13 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
         return DeploySuite({
             networks: LibMockCreate2Mechanism.networkNames(recorded),
             suite: OWNER_BOUND_SUITE,
-            creationCode: boundCreationCode(OTHER_OWNER),
+            creationCode: LibLazyBytes.inlined(boundCreationCode(OTHER_OWNER)),
             storedDeployedAddress: address(0),
             storedBytecodeHash: keccak256(type(MockBoundOwner).runtimeCode),
-            storedRuntimeCode: type(MockBoundOwner).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockBoundOwner).runtimeCode),
             artifactPath: "test/concrete/MockBoundOwner.sol:MockBoundOwner",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibMockCreate2Mechanism.encode(
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
                 MockCreate2Mechanism({
                     factory: MOCK_CREATE2_FACTORY,
                     salt: MOCK_CREATE2_SALT,
@@ -88,8 +90,8 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
                     networks: recorded,
                     root: ""
                 })
-            ),
-            describedByMeta: ""
+            )),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -114,7 +116,7 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
                 SuiteSeatsDeployKey.selector, OWNER_BOUND_SUITE, boundAddress(chainIds()[seated], deployer)
             )
         );
-        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), suite, networks(), deployer);
+        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), networks(), deployer);
     }
 
     /// The broadcast refuses before broadcasting to any network when one network's own data seats the deploy key.
@@ -128,7 +130,7 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
                 SuiteSeatsDeployKey.selector, OWNER_BOUND_SUITE, boundAddress(chainIds()[seated], vm.addr(DEPLOYER_KEY))
             )
         );
-        sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), suite, networks(), DEPLOYER_KEY);
+        sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), networks(), DEPLOYER_KEY);
     }
 
     /// No network's own data seating the deploy key passes the seat check.
@@ -140,6 +142,6 @@ contract RainDeployBroadcastPerNetworkDeployKeySeatTest is Test {
         owners[0] = OTHER_OWNER;
         owners[1] = owner;
 
-        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), ownerBoundSuite(owners), networks(), deployer);
+        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(ownerBoundSuite(owners)), networks(), deployer);
     }
 }

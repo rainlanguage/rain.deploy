@@ -67,7 +67,7 @@ library LibMockSaltMechanism {
     }
 
     function salt(DeploySuite memory suite) internal pure returns (bytes32) {
-        (, bytes32 create2Salt) = abi.decode(suite.mechanismData, (bytes32, bytes32));
+        (, bytes32 create2Salt) = abi.decode(suite.mechanismData.get(), (bytes32, bytes32));
         return create2Salt;
     }
 
@@ -76,7 +76,7 @@ library LibMockSaltMechanism {
         pure
         returns (address)
     {
-        return LibMockCreate2Mechanism.create2Address(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode);
+        return LibMockCreate2Mechanism.create2Address(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode.get());
     }
 
     function recordedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256)
@@ -93,7 +93,7 @@ library LibMockSaltMechanism {
         pure
         returns (bytes memory)
     {
-        return abi.encode(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode);
+        return abi.encode(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode.get());
     }
 
     /// @return Per chain id: the constants reachable in its creation code, then its factory.
@@ -105,7 +105,7 @@ library LibMockSaltMechanism {
         uint256[] memory factory = new uint256[](1);
         factory[0] = uint256(uint160(MOCK_CREATE2_FACTORY));
         uint256[] memory values = LibRainDeployDeclaration.concatValues(
-            LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode), factory
+            LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode.get()), factory
         );
         uint256[][] memory perChain = new uint256[][](chainIds.length);
         for (uint256 i = 0; i < chainIds.length; i++) {
@@ -136,7 +136,7 @@ library LibMockSaltMechanism {
         own[0] = deployedAddress(ctx.d, suite, 0);
         LibRainDeployDeclaration.etchDependencyClosure(ctx, suite, own);
         ctx.vm.etch(MOCK_CREATE2_FACTORY, type(MockCreate2Factory).runtimeCode);
-        return MockCreate2Factory(MOCK_CREATE2_FACTORY).deploy(salt(suite), suite.creationCode);
+        return MockCreate2Factory(MOCK_CREATE2_FACTORY).deploy(salt(suite), suite.creationCode.get());
     }
 
     function deployLocallyOnChain(LocalDeployContext memory ctx, DeploySuite memory suite) internal {
@@ -199,13 +199,13 @@ library LibMockSaltMechanism {
             file.contractName,
             file.spdxLicenseIdentifier,
             file.copyrightText,
-            suite.creationCode,
-            suite.dependencies
+            suite.creationCode.get(),
+            suite.dependencies.get()
         );
         vm.writeLine(
             path,
             string.concat(
-                "bytes constant MECHANISM_DATA = hex\"", vm.replace(vm.toString(suite.mechanismData), "0x", ""), "\";"
+                "bytes constant MECHANISM_DATA = hex\"", vm.replace(vm.toString(suite.mechanismData.get()), "0x", ""), "\";"
             )
         );
         return path;

@@ -54,7 +54,7 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         pure
         returns (uint256)
     {
-        return suiteIndex(suites.lazy(), requested);
+        return suiteIndex(LibEncodableDeploySuite.lazy(suites), requested);
     }
 
     function externalSuiteNames() external view returns (string memory) {

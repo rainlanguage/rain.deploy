@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {DeployDependency, DeploySuite, UnknownDeploymentSuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {ExampleDeploy} from "../../concrete/ExampleDeploy.sol";
@@ -499,7 +500,7 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
                 "config-registry@0_0_1, second-address, config-registry@0_0_2, second-address@0_0_2"
             )
         );
-        deploy.externalBroadcastSuite(localForkVm(), suite, new string[](0), 1);
+        deploy.externalBroadcastSuite(localForkVm(), LibEncodableDeploySuite.encodable(suite), new string[](0), 1);
         assertEq(suite.storedDeployedAddress.code.length, 0);
     }
 

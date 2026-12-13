@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -24,14 +26,14 @@ contract RainDeployBroadcastDeployAndBroadcastTest is Test {
         return DeploySuite({
             networks: new string[](0),
             suite: "zoltu",
-            creationCode: type(MockDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployable).creationCode),
             storedDeployedAddress: recordedAddress,
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -54,7 +56,7 @@ contract RainDeployBroadcastDeployAndBroadcastTest is Test {
         suite.storedBytecodeHash = keccak256(type(MockDeployable).runtimeCode);
         LocalForkVm forkVm = new LocalForkVm();
         vm.expectCall(address(forkVm), abi.encodeWithSignature("toString(address)", suite.storedDeployedAddress), 2);
-        sDeploy.externalDeployAndBroadcast(Vm(address(forkVm)), arbitrumAndPolygon(), 1, suite);
+        sDeploy.externalDeployAndBroadcast(Vm(address(forkVm)), arbitrumAndPolygon(), 1, LibEncodableDeploySuite.encodable(suite));
     }
 
     /// Key zero has no wallet, so `NoNetworks` proves the list is refused before the key, and a
@@ -62,7 +64,7 @@ contract RainDeployBroadcastDeployAndBroadcastTest is Test {
     function testNoNetworksRevertsBeforeTheKeyAndTheAddress() external {
         DeploySuite memory suite = zoltuSuite(address(1));
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        sDeploy.externalDeployAndBroadcast(vm, new string[](0), 0, suite);
+        sDeploy.externalDeployAndBroadcast(vm, new string[](0), 0, LibEncodableDeploySuite.encodable(suite));
     }
 
     function testZoltuStaleRecordedAddressRevertsBeforeForking() external {
@@ -71,7 +73,7 @@ contract RainDeployBroadcastDeployAndBroadcastTest is Test {
         DeploySuite memory suite = zoltuSuite(stale);
 
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.UnexpectedDeployedAddress.selector, stale, derived));
-        sDeploy.externalDeployAndBroadcast(vm, arbitrumAndPolygon(), 1, suite);
+        sDeploy.externalDeployAndBroadcast(vm, arbitrumAndPolygon(), 1, LibEncodableDeploySuite.encodable(suite));
         assertFalse(anyForkExists());
     }
 }

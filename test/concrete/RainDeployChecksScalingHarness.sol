@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {
     DeployDeclaration,
     DeployDependency,
@@ -41,14 +42,14 @@ contract RainDeployChecksScalingHarness is RainDeployVerifySnapshotBase, RainDep
         return DeploySuite({
             networks: new string[](0),
             suite: string.concat("scaling@", vm.toString(i)),
-            creationCode: code,
+            creationCode: LibLazyBytes.inlined(code),
             storedDeployedAddress: LibRainDeploy.zoltuAddress(code),
             storedBytecodeHash: keccak256(runtime),
-            storedRuntimeCode: runtime,
+            storedRuntimeCode: LibLazyBytes.inlined(runtime),
             artifactPath: "",
-            dependencies: dependencies,
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(dependencies),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 

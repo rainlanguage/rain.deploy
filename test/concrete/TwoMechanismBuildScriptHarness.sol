@@ -32,8 +32,8 @@ contract TwoMechanismBuildScriptHarness is TwoMechanismDeploySuites, ExternalDep
             constantPrefix: "",
             suite: suite.suite,
             artifactPath: suite.artifactPath,
-            dependencies: suite.dependencies,
-            mechanismData: suite.mechanismData,
+            dependencies: suite.dependencies.get(),
+            mechanismData: suite.mechanismData.get(),
             unanchorableReason: ""
         });
     }

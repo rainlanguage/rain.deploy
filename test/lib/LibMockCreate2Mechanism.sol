@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {StdConstants} from "forge-std-1.17.0/src/StdConstants.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtrospectBytecode.sol";
@@ -105,7 +106,7 @@ library LibMockCreate2Mechanism {
     }
 
     function decode(DeploySuite memory suite) internal pure returns (MockCreate2Mechanism memory) {
-        (, MockCreate2Mechanism memory mechanism) = abi.decode(suite.mechanismData, (bytes32, MockCreate2Mechanism));
+        (, MockCreate2Mechanism memory mechanism) = abi.decode(suite.mechanismData.get(), (bytes32, MockCreate2Mechanism));
         return mechanism;
     }
 
@@ -185,7 +186,7 @@ library LibMockCreate2Mechanism {
     function deployAt(Vm vm, DeploySuite memory suite, bytes32 atSalt, address derived) internal {
         vm.etch(derived, hex"");
         vm.resetNonce(derived);
-        address deployed = MockCreate2Factory(decode(suite).factory).deploy(atSalt, suite.creationCode);
+        address deployed = MockCreate2Factory(decode(suite).factory).deploy(atSalt, suite.creationCode.get());
         if (deployed != derived) {
             revert MockCreate2DerivationMismatch(suite.suite, derived, deployed);
         }
@@ -201,7 +202,7 @@ library LibMockCreate2Mechanism {
         pure
         returns (address)
     {
-        return create2Address(decode(suite).factory, salt(suite, chainId), suite.creationCode);
+        return create2Address(decode(suite).factory, salt(suite, chainId), suite.creationCode.get());
     }
 
     function recordedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
@@ -223,7 +224,7 @@ library LibMockCreate2Mechanism {
         pure
         returns (bytes memory)
     {
-        return abi.encode(decode(suite).factory, salt(suite, chainId), suite.creationCode);
+        return abi.encode(decode(suite).factory, salt(suite, chainId), suite.creationCode.get());
     }
 
     /// @return Per chain id: the constants reachable in its creation code, then its factory, then, per network, each
@@ -237,7 +238,7 @@ library LibMockCreate2Mechanism {
         uint256[] memory factory = new uint256[](1);
         factory[0] = uint256(uint160(mechanism.factory));
         uint256[] memory values = LibRainDeployDeclaration.concatValues(
-            LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode), factory
+            LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode.get()), factory
         );
         uint256[][] memory perChain = new uint256[][](chainIds.length);
         for (uint256 i = 0; i < chainIds.length; i++) {
@@ -334,7 +335,7 @@ library LibMockCreate2Mechanism {
         }
         mechanism.networks = networks;
         suite.networks = names;
-        suite.mechanismData = encode(mechanism);
+        suite.mechanismData = LibLazyBytes.inlined(encode(mechanism));
     }
 
     function checkNetworkFrozen(
@@ -398,13 +399,13 @@ library LibMockCreate2Mechanism {
             file.contractName,
             file.spdxLicenseIdentifier,
             file.copyrightText,
-            suite.creationCode,
-            suite.dependencies
+            suite.creationCode.get(),
+            suite.dependencies.get()
         );
         vm.writeLine(
             path,
             string.concat(
-                "bytes constant MECHANISM_DATA = hex\"", vm.replace(vm.toString(suite.mechanismData), "0x", ""), "\";"
+                "bytes constant MECHANISM_DATA = hex\"", vm.replace(vm.toString(suite.mechanismData.get()), "0x", ""), "\";"
             )
         );
         return path;

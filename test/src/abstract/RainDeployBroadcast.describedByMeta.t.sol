@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -49,13 +50,13 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
 
     function broadcast(DeploySuite memory suite, string[] memory networks) internal returns (address[] memory) {
         (address[] memory deployed,) =
-            sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), suite, networks, DEPLOYER_KEY);
+            sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), networks, DEPLOYER_KEY);
         return deployed;
     }
 
     /// The suite is read before `expectRevert`, which the read would otherwise consume.
     function expectMetaBroadcastRefused(string[] memory networks, bytes memory refusal) internal {
-        DeploySuite memory suite = sDeploy.describedSuite(SUITE, META);
+        DeploySuite memory suite = LibEncodableDeploySuite.lazy(sDeploy.externalDescribedSuite(SUITE, META));
         vm.expectRevert(refusal);
         broadcast(suite, networks);
     }
@@ -93,7 +94,7 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
     }
 
     function testEachUndeclaredNetworkEmitsOnItsOwnChainAsTheDeployer() external {
-        address[] memory deployed = broadcast(sDeploy.describedSuite(SUITE, META), sDeploy.arbitrumAndPolygon());
+        address[] memory deployed = broadcast(LibEncodableDeploySuite.lazy(sDeploy.externalDescribedSuite(SUITE, META)), sDeploy.arbitrumAndPolygon());
         RecordedMetaEmission[] memory emissions = sMetaBoard.emissions();
         assertEq(emissions.length, 2);
         assertEq(emissions[0].chainId, ARBITRUM_CHAIN_ID);
@@ -108,7 +109,7 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
     function testEachNetworkEmitsAboutItsOwnDeployment() external {
         vm.etch(MOCK_CREATE2_FACTORY, type(MockCreate2Factory).runtimeCode);
         address[] memory deployed = broadcast(
-            sDeploy.perNetworkDescribedSuite("described-per-network@0_0_1", META), sDeploy.arbitrumAndPolygon()
+            LibEncodableDeploySuite.lazy(sDeploy.externalPerNetworkDescribedSuite("described-per-network@0_0_1", META)), sDeploy.arbitrumAndPolygon()
         );
         assertNotEq(deployed[0], deployed[1]);
         RecordedMetaEmission[] memory emissions = sMetaBoard.emissions();
@@ -121,7 +122,7 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
 
     function testASuiteWithoutAMetaEmitsNothing() external {
         declareBothBlocks();
-        broadcast(sDeploy.describedSuite(SUITE, ""), sDeploy.arbitrumAndPolygon());
+        broadcast(LibEncodableDeploySuite.lazy(sDeploy.externalDescribedSuite(SUITE, "")), sDeploy.arbitrumAndPolygon());
         assertEq(sMetaBoard.emissions().length, 0);
     }
 }

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
@@ -45,7 +46,7 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
         DeploySuite memory suite = mockSingleSuite(key);
         suite.storedDeployedAddress = address(0);
         suite.networks = LibMockCreate2Mechanism.networkNames(networks);
-        suite.mechanismData = LibMockCreate2Mechanism.encode(
+        suite.mechanismData = LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
             MockCreate2Mechanism({
                 factory: MOCK_CREATE2_FACTORY,
                 salt: MOCK_CREATE2_SALT,
@@ -53,7 +54,7 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
                 networks: networks,
                 root: sMockRecordRoot
             })
-        );
+        ));
         return suite;
     }
 
@@ -62,15 +63,15 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
         return DeploySuite({
             networks: new string[](0),
             suite: key,
-            creationCode: type(MockDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployable).creationCode),
             storedDeployedAddress: LibMockCreate2Mechanism.create2Address(
                 MOCK_CREATE2_FACTORY, MOCK_CREATE2_SALT, type(MockDeployable).creationCode
             ),
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
-            storedRuntimeCode: type(MockDeployable).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibMockCreate2Mechanism.encode(
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
                 MockCreate2Mechanism({
                     factory: MOCK_CREATE2_FACTORY,
                     salt: MOCK_CREATE2_SALT,
@@ -78,8 +79,8 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
                     networks: new MockNetworkDeploy[](0),
                     root: sMockRecordRoot
                 })
-            ),
-            describedByMeta: ""
+            )),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 

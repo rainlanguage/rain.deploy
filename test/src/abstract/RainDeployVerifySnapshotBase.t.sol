@@ -85,7 +85,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
 
     /// External wrapper for `checkInternallyConsistent` so `vm.expectRevert`
     /// works at the correct call depth.
-    /// @param suite The suite to check.
+    /// @param encodedSuite The suite to check.
     function externalCheckInternallyConsistent(EncodableDeploySuite memory encodedSuite) external {
         DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
@@ -95,7 +95,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// External wrapper for `checkFrozenSnapshotsReleased` so `vm.expectRevert`
     /// works at the correct call depth.
     /// @param paths The frozen record's files.
-    /// @param released The declared released suites.
+    /// @param encodedReleased The declared released suites.
     function externalCheckFrozenSnapshotsReleased(string[] memory paths, EncodableDeploySuite[] memory encodedReleased) external view {
         DeploySuite[] memory released = encodedReleased.lazy();
         checkFrozenSnapshotsReleased(declaration(), paths, released);

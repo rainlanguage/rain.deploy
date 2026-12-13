@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, EncodableRetiredContract, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
 import {Build} from "../../script/Build.sol";
 import {BuildScript, GeneratedContract, RetiredContract} from "../../src/abstract/BuildScript.sol";
 import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
@@ -60,8 +60,8 @@ contract BuildHarness is Build {
         return snapshotContractNames(checkedGeneratedContracts(declaration()));
     }
 
-    function externalRetiredContracts() external pure returns (RetiredContract[] memory) {
-        return retiredContracts();
+    function externalRetiredContracts() external view returns (EncodableRetiredContract[] memory) {
+        return LibEncodableDeploySuite.encodable(retiredContracts());
     }
 
     function externalGeneratedPaths() external view returns (string[] memory) {
@@ -86,7 +86,7 @@ contract BuildHarness is Build {
     /// @param libraryName The library name.
     /// @param contractName The contract the lib is for.
     /// @param paths The record paths.
-    /// @param template The template the entries are emitted from.
+    /// @param encodedTemplate The template the entries are emitted from.
     /// @return The library block.
     function externalReleasedLibraryBlock(
         string memory libraryName,

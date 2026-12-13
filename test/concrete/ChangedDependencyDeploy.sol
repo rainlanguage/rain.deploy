@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {RainDeployBroadcast} from "../../src/abstract/RainDeployBroadcast.sol";
 import {
     DeployDependency,
@@ -57,7 +58,7 @@ contract ChangedDependencyDeploy is RainDeployBroadcast {
         d.externalDeployments[0] = ExternalDeployment({
             deployedAddress: LibRainDeploy.ZOLTU_FACTORY,
             codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH,
-            runtimeCode: LibRainDeploy.ZOLTU_FACTORY_BYTECODE
+            runtimeCode: LibLazyBytes.inlined(LibRainDeploy.ZOLTU_FACTORY_BYTECODE)
         });
         return d;
     }
@@ -77,14 +78,14 @@ contract ChangedDependencyDeploy is RainDeployBroadcast {
         more[0] = DeploySuite({
             networks: new string[](0),
             suite: "second-address@0_0_2",
-            creationCode: type(MockDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployable).creationCode),
             storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode),
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
-            storedRuntimeCode: type(MockDeployable).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: LibRainDeploy.onNetworks(dependencies, arbitrumOnly()),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(LibRainDeploy.onNetworks(dependencies, arbitrumOnly())),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
         return more;
     }

@@ -163,7 +163,7 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
 
     /// External wrapper, so a derivation that cannot run its constructor is a
     /// failed CALL rather than a reverted test.
-    /// @param suite The suite to derive.
+    /// @param encodedSuite The suite to derive.
     /// @return The derivation.
     function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite) external returns (DerivedDeploy memory) {
         DeploySuite memory suite = encodedSuite.lazy();

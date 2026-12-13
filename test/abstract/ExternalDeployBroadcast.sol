@@ -28,7 +28,7 @@ abstract contract ExternalDeployBroadcast is ExternalDeploySuites, RainDeployBro
         return networkDeploys(declaration(), suite, LibRainDeploy.declaredNetworkConfigs(networks));
     }
 
-    /// @param suite The suite to broadcast.
+    /// @param encodedSuite The suite to broadcast.
     /// @param networks The networks to broadcast to.
     /// @param deployerPrivateKey The key to broadcast as.
     /// @return Where the suite is on each network.
@@ -42,7 +42,7 @@ abstract contract ExternalDeployBroadcast is ExternalDeploySuites, RainDeployBro
     }
 
     /// @param forkVm The Vm to fork and broadcast with.
-    /// @param suite The suite to broadcast.
+    /// @param encodedSuite The suite to broadcast.
     /// @param networks The networks to broadcast to.
     /// @param deployerPrivateKey The key to broadcast as.
     /// @return Where the suite is on each network.
@@ -59,7 +59,7 @@ abstract contract ExternalDeployBroadcast is ExternalDeploySuites, RainDeployBro
 
     /// `broadcastSuite` over `declaration()` with `suite` added to its released suites.
     /// @param forkVm The Vm to fork and broadcast with.
-    /// @param suite The suite to declare and broadcast.
+    /// @param encodedSuite The suite to declare and broadcast.
     /// @param networks The networks to broadcast to.
     /// @param deployerPrivateKey The key to broadcast as.
     /// @return Where the suite is on each network.
@@ -80,7 +80,7 @@ abstract contract ExternalDeployBroadcast is ExternalDeploySuites, RainDeployBro
 
     /// `checkSeatsNoDeployKey` on a fresh fork of each of `networks`.
     /// @param forkVm The Vm to fork with.
-    /// @param suite The suite to check.
+    /// @param encodedSuite The suite to check.
     /// @param networks The networks to deploy on.
     /// @param deployer The deploy key's address.
     function externalCheckSeatsNoDeployKey(
@@ -101,7 +101,7 @@ abstract contract ExternalDeployBroadcast is ExternalDeploySuites, RainDeployBro
     }
 
     /// @param forkVm The Vm to fork with.
-    /// @param suite The suite to check.
+    /// @param encodedSuite The suite to check.
     /// @param networks The networks to deploy on.
     /// @param deployer The deploy key's address.
     /// @return The origin of a contract this deploy creates once the check returns.
@@ -124,7 +124,7 @@ abstract contract ExternalDeployBroadcast is ExternalDeploySuites, RainDeployBro
     }
 
     /// `preDeployCheck` under an empty declaration.
-    /// @param suite The suite about to be deployed.
+    /// @param encodedSuite The suite about to be deployed.
     /// @param network The network.
     function externalPreDeployCheck(EncodableDeploySuite memory encodedSuite, SupportedNetwork memory network) external {
         DeploySuite memory suite = encodedSuite.lazy();
@@ -135,7 +135,7 @@ abstract contract ExternalDeployBroadcast is ExternalDeploySuites, RainDeployBro
     /// @param forkVm The Vm to fork and broadcast with.
     /// @param networks The networks to broadcast to.
     /// @param deployerPrivateKey The key to broadcast as.
-    /// @param frozen The release with its recorded networks.
+    /// @param encodedFrozen The release with its recorded networks.
     /// @return Where the suite is on each network.
     /// @return The fork each network was deployed on.
     function externalDeployAndBroadcast(

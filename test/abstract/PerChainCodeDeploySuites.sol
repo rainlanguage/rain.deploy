@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {StdConstants} from "forge-std-1.17.0/src/StdConstants.sol";
 import {NetworkDependency, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
@@ -130,13 +131,13 @@ abstract contract PerChainCodeDeploySuites is MockCreate2DeploySuites {
         return DeploySuite({
             networks: names,
             suite: PER_CHAIN_CODE_SUITE,
-            creationCode: type(MockImmutableBeaconBound).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockImmutableBeaconBound).creationCode),
             storedDeployedAddress: address(0),
             storedBytecodeHash: keccak256(storedRuntimeCode),
-            storedRuntimeCode: storedRuntimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(storedRuntimeCode),
             artifactPath: artifactPath,
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibMockCreate2Mechanism.encode(
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
                 MockCreate2Mechanism({
                     factory: MOCK_CREATE2_FACTORY,
                     salt: MOCK_CREATE2_SALT,
@@ -144,8 +145,8 @@ abstract contract PerChainCodeDeploySuites is MockCreate2DeploySuites {
                     networks: networks,
                     root: sMockRecordRoot
                 })
-            ),
-            describedByMeta: ""
+            )),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
