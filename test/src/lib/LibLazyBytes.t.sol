@@ -14,6 +14,7 @@ import {
 contract LibLazyBytesTest is Test {
     /// Builds fresh bytes from `key` on every load, so each load allocates.
     function repeated(uint256 key) internal pure returns (bytes memory) {
+        // forge-lint: disable-next-line(unsafe-typecast)
         return abi.encodePacked(key, key, uint8(key));
     }
 
@@ -55,6 +56,7 @@ contract LibLazyBytesTest is Test {
         vm.assume(value.length >= 0x20);
         (bool full, bytes32 word) = LibLazyBytes.inlined(value).firstWord();
         assertTrue(full);
+        // forge-lint: disable-next-line(unsafe-typecast)
         assertEq(word, bytes32(value));
     }
 
