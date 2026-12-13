@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
@@ -56,7 +56,9 @@ contract RainDeployBroadcastDeployAndBroadcastTest is Test {
         suite.storedBytecodeHash = keccak256(type(MockDeployable).runtimeCode);
         LocalForkVm forkVm = new LocalForkVm();
         vm.expectCall(address(forkVm), abi.encodeWithSignature("toString(address)", suite.storedDeployedAddress), 2);
-        sDeploy.externalDeployAndBroadcast(Vm(address(forkVm)), arbitrumAndPolygon(), 1, LibEncodableDeploySuite.encodable(suite));
+        sDeploy.externalDeployAndBroadcast(
+            Vm(address(forkVm)), arbitrumAndPolygon(), 1, LibEncodableDeploySuite.encodable(suite)
+        );
     }
 
     /// Key zero has no wallet, so `NoNetworks` proves the list is refused before the key, and a

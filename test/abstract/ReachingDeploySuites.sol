@@ -142,9 +142,11 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
             reached[1].codeHash = keccak256(hex"00");
             reaching.dependencies = LibLazyBytes.inlined(onEveryNetwork(reached));
         } else if (defect == DeclarationDefect.DisjointNetworksRepeatedDependency) {
-            reaching.dependencies = LibLazyBytes.inlined(splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.FLARE)));
+            reaching.dependencies =
+                LibLazyBytes.inlined(splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.FLARE)));
         } else if (defect == DeclarationDefect.OverlappingNetworksRepeatedDependency) {
-            reaching.dependencies = LibLazyBytes.inlined(splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.BASE)));
+            reaching.dependencies =
+                LibLazyBytes.inlined(splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.BASE)));
         }
         return suites;
     }

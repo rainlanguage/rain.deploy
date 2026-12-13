@@ -44,15 +44,17 @@ abstract contract TwoMechanismDeploySuites is RainDeploySuitesBase {
             storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
             dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
-            mechanismData: LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
-                MockCreate2Mechanism({
-                    factory: MOCK_CREATE2_FACTORY,
-                    salt: MOCK_CREATE2_SALT,
-                    perNetwork: true,
-                    networks: networks,
-                    root: ""
-                })
-            )),
+            mechanismData: LibLazyBytes.inlined(
+                LibMockCreate2Mechanism.encode(
+                    MockCreate2Mechanism({
+                        factory: MOCK_CREATE2_FACTORY,
+                        salt: MOCK_CREATE2_SALT,
+                        perNetwork: true,
+                        networks: networks,
+                        root: ""
+                    })
+                )
+            ),
             describedByMeta: LibLazyBytes.empty()
         });
     }
@@ -63,8 +65,8 @@ abstract contract TwoMechanismDeploySuites is RainDeploySuitesBase {
             suite: "mock-salt",
             creationCode: LibLazyBytes.inlined(type(MockDeployableV2).creationCode),
             storedDeployedAddress: LibMockCreate2Mechanism.create2Address(
-                MOCK_CREATE2_FACTORY, TWO_MECHANISM_SALT, type(MockDeployableV2).creationCode
-            ),
+                    MOCK_CREATE2_FACTORY, TWO_MECHANISM_SALT, type(MockDeployableV2).creationCode
+                ),
             storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
             storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployableV2).runtimeCode),
             artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -49,8 +49,9 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
     }
 
     function broadcast(DeploySuite memory suite, string[] memory networks) internal returns (address[] memory) {
-        (address[] memory deployed,) =
-            sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), networks, DEPLOYER_KEY);
+        (address[] memory deployed,) = sDeploy.externalDeclareAndBroadcastSuite(
+            Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), networks, DEPLOYER_KEY
+        );
         return deployed;
     }
 
@@ -94,7 +95,9 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
     }
 
     function testEachUndeclaredNetworkEmitsOnItsOwnChainAsTheDeployer() external {
-        address[] memory deployed = broadcast(LibEncodableDeploySuite.lazy(sDeploy.externalDescribedSuite(SUITE, META)), sDeploy.arbitrumAndPolygon());
+        address[] memory deployed = broadcast(
+            LibEncodableDeploySuite.lazy(sDeploy.externalDescribedSuite(SUITE, META)), sDeploy.arbitrumAndPolygon()
+        );
         RecordedMetaEmission[] memory emissions = sMetaBoard.emissions();
         assertEq(emissions.length, 2);
         assertEq(emissions[0].chainId, ARBITRUM_CHAIN_ID);
@@ -109,7 +112,8 @@ contract RainDeployBroadcastDescribedByMetaTest is Test {
     function testEachNetworkEmitsAboutItsOwnDeployment() external {
         vm.etch(MOCK_CREATE2_FACTORY, type(MockCreate2Factory).runtimeCode);
         address[] memory deployed = broadcast(
-            LibEncodableDeploySuite.lazy(sDeploy.externalPerNetworkDescribedSuite("described-per-network@0_0_1", META)), sDeploy.arbitrumAndPolygon()
+            LibEncodableDeploySuite.lazy(sDeploy.externalPerNetworkDescribedSuite("described-per-network@0_0_1", META)),
+            sDeploy.arbitrumAndPolygon()
         );
         assertNotEq(deployed[0], deployed[1]);
         RecordedMetaEmission[] memory emissions = sMetaBoard.emissions();

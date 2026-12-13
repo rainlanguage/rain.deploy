@@ -205,7 +205,9 @@ library LibMockSaltMechanism {
         vm.writeLine(
             path,
             string.concat(
-                "bytes constant MECHANISM_DATA = hex\"", vm.replace(vm.toString(suite.mechanismData.get()), "0x", ""), "\";"
+                "bytes constant MECHANISM_DATA = hex\"",
+                vm.replace(vm.toString(suite.mechanismData.get()), "0x", ""),
+                "\";"
             )
         );
         return path;

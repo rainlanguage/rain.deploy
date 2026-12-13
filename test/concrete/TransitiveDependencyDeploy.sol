@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";

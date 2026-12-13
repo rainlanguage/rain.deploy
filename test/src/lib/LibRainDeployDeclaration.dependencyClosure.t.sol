@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DependencyCycle,
@@ -38,8 +38,9 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         LibRainDeployZoltuMechanism.extend(d);
         LibMockCreate2Mechanism.extend(d);
         d.externalDeployments = new ExternalDeployment[](1);
-        d.externalDeployments[0] =
-            ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(hex"ee"), runtimeCode: LibLazyBytes.inlined(hex"ee")});
+        d.externalDeployments[0] = ExternalDeployment({
+            deployedAddress: EXTERNAL, codeHash: keccak256(hex"ee"), runtimeCode: LibLazyBytes.inlined(hex"ee")
+        });
         return d;
     }
 
@@ -60,11 +61,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         return d;
     }
 
-    function closureOf(EncodableDeploySuite[] memory encodedReleased, EncodableDeploySuite[] memory encodedMore, EncodableDeploySuite memory encodedSuite)
-        public
-        view
-        returns (DeployDependency[] memory)
-    {
+    function closureOf(
+        EncodableDeploySuite[] memory encodedReleased,
+        EncodableDeploySuite[] memory encodedMore,
+        EncodableDeploySuite memory encodedSuite
+    ) public view returns (DeployDependency[] memory) {
         DeploySuite[] memory released = LibEncodableDeploySuite.lazy(encodedReleased);
         DeploySuite[] memory more = LibEncodableDeploySuite.lazy(encodedMore);
         DeploySuite memory suite = encodedSuite.lazy();
@@ -95,10 +96,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         );
     }
 
-    function deployLocallyOf(EncodableDeploySuite[] memory encodedReleased, EncodableDeploySuite memory encodedSuite, string memory network)
-        external
-        returns (address)
-    {
+    function deployLocallyOf(
+        EncodableDeploySuite[] memory encodedReleased,
+        EncodableDeploySuite memory encodedSuite,
+        string memory network
+    ) external returns (address) {
         DeploySuite[] memory released = LibEncodableDeploySuite.lazy(encodedReleased);
         DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationOf(new DeploySuite[](0), released);
@@ -199,7 +201,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         DeploySuite memory suite
     ) internal {
         vm.expectRevert(err);
-        this.closureOf(LibEncodableDeploySuite.encodable(released), LibEncodableDeploySuite.encodable(more), LibEncodableDeploySuite.encodable(suite));
+        this.closureOf(
+            LibEncodableDeploySuite.encodable(released),
+            LibEncodableDeploySuite.encodable(more),
+            LibEncodableDeploySuite.encodable(suite)
+        );
     }
 
     function testClosureAppendsTransitiveDependenciesThroughEveryHopEndingAtAnExternal() external view {
@@ -208,7 +214,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         DeploySuite memory b = suiteAt("b", B, deps(dep(EXTERNAL, hex"ee")));
 
         assertClosure(
-            closureOf(LibEncodableDeploySuite.encodable(suites(a, b)), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)),
+            closureOf(
+                LibEncodableDeploySuite.encodable(suites(a, b)),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
+            ),
             deps(dep(A, hex"aa"), dep(B, hex"bb"), dep(EXTERNAL, hex"ee"))
         );
     }
@@ -219,7 +229,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         DeploySuite memory later = suiteAt("a@0_0_2", A, deps(dep(EXTERNAL, hex"ee")));
 
         assertClosure(
-            closureOf(LibEncodableDeploySuite.encodable(suites(earlier, leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject, later)), LibEncodableDeploySuite.encodable(subject)),
+            closureOf(
+                LibEncodableDeploySuite.encodable(suites(earlier, leafAt("b", B))),
+                LibEncodableDeploySuite.encodable(suites(subject, later)),
+                LibEncodableDeploySuite.encodable(subject)
+            ),
             deps(dep(A, hex"aa"), dep(B, hex"bb"), dep(EXTERNAL, hex"ee"))
         );
     }
@@ -230,7 +244,12 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         DeploySuite memory a = suiteAt("a", A, deps(dep(B, hex"b2")));
 
         assertClosure(
-            closureOf(LibEncodableDeploySuite.encodable(suites(a, leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)), deps(dep(A, hex"a1"), dep(B, hex"b1"))
+            closureOf(
+                LibEncodableDeploySuite.encodable(suites(a, leafAt("b", B))),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
+            ),
+            deps(dep(A, hex"a1"), dep(B, hex"b1"))
         );
     }
 
@@ -240,7 +259,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         DeploySuite memory subject = suiteAt("subject", SUBJECT, deps(dep(first, hex"70"), dep(later, hex"71")));
 
         assertClosure(
-            closureOf(LibEncodableDeploySuite.encodable(suites(releaseDependingOn(deps(dep(B, hex"bb"))), leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)),
+            closureOf(
+                LibEncodableDeploySuite.encodable(suites(releaseDependingOn(deps(dep(B, hex"bb"))), leafAt("b", B))),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
+            ),
             deps(dep(first, hex"70"), dep(later, hex"71"), dep(B, hex"bb"))
         );
     }
@@ -264,7 +287,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
 
         assertClosure(
             closureOf(
-                LibEncodableDeploySuite.encodable(suites(partlyRecorded("p@0_0_1", deps(dep(A, hex"aa"))), leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)
+                LibEncodableDeploySuite.encodable(
+                    suites(partlyRecorded("p@0_0_1", deps(dep(A, hex"aa"))), leafAt("b", B))
+                ),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
             ),
             deps(dep(B, hex"bb"))
         );
@@ -276,7 +303,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
 
         assertClosure(
             closureOf(
-                LibEncodableDeploySuite.encodable(suites(partlyRecorded("p@0_0_1", deps(dep(B, hex"bb"))), leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)
+                LibEncodableDeploySuite.encodable(
+                    suites(partlyRecorded("p@0_0_1", deps(dep(B, hex"bb"))), leafAt("b", B))
+                ),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
             ),
             deps(dep(first, hex"70"), dep(B, hex"bb"))
         );
@@ -297,7 +328,11 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         DeploySuite memory zero = suiteAt("zero", address(0), deps(dep(B, hex"bb")));
 
         assertClosure(
-            closureOf(LibEncodableDeploySuite.encodable(suites(zero, leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)),
+            closureOf(
+                LibEncodableDeploySuite.encodable(suites(zero, leafAt("b", B))),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
+            ),
             deps(dep(address(0), hex"00"), dep(B, hex"bb"))
         );
     }
@@ -382,11 +417,24 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         subject.networks = new string[](1);
         subject.networks[0] = LibRainDeploy.ARBITRUM_ONE;
 
-        assertEq(closureOf(LibEncodableDeploySuite.encodable(suites(uncatalogued())), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)).length, 0);
-        this.deployLocallyOf(LibEncodableDeploySuite.encodable(suites(uncatalogued(), subject)), LibEncodableDeploySuite.encodable(subject), LibRainDeploy.ARBITRUM_ONE);
+        assertEq(
+            closureOf(
+                LibEncodableDeploySuite.encodable(suites(uncatalogued())),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
+            )
+            .length,
+            0
+        );
+        this.deployLocallyOf(
+            LibEncodableDeploySuite.encodable(suites(uncatalogued(), subject)),
+            LibEncodableDeploySuite.encodable(subject),
+            LibRainDeploy.ARBITRUM_ONE
+        );
         assertEq(subject.storedDeployedAddress.code, subject.storedRuntimeCode.get());
 
-        subject.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(deps(dep(EXTERNAL, hex"ee")), subject.networks));
+        subject.dependencies =
+            LibLazyBytes.inlined(LibRainDeploy.onNetworks(deps(dep(EXTERNAL, hex"ee")), subject.networks));
         checkRefused(
             abi.encodeWithSelector(LibRainDeploy.NetworkNotInCatalogue.selector, "not-a-network"),
             suites(uncatalogued()),
@@ -596,14 +644,26 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         MockNetworkDeploy[] memory recorded = new MockNetworkDeploy[](1);
         recorded[0] = mockNetwork(42161);
         DeploySuite memory declared = mockSuite("p", recorded);
-        declared.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(deps(dep(address(0), hex"00")), mockRelease().networks));
+        declared.dependencies =
+            LibLazyBytes.inlined(LibRainDeploy.onNetworks(deps(dep(address(0), hex"00")), mockRelease().networks));
         DeploySuite memory local = copy(declared);
         local.networks = mockRelease().networks;
 
-        assertEq(this.deployLocallyOf(LibEncodableDeploySuite.encodable(suites(declared)), LibEncodableDeploySuite.encodable(local), LibRainDeploy.POLYGON), address(0));
+        assertEq(
+            this.deployLocallyOf(
+                LibEncodableDeploySuite.encodable(suites(declared)),
+                LibEncodableDeploySuite.encodable(local),
+                LibRainDeploy.POLYGON
+            ),
+            address(0)
+        );
 
         vm.expectRevert(abi.encodeWithSelector(UnknownDependency.selector, "p", address(0)));
-        this.deployLocallyOf(LibEncodableDeploySuite.encodable(suites(declared)), LibEncodableDeploySuite.encodable(local), LibRainDeploy.ARBITRUM_ONE);
+        this.deployLocallyOf(
+            LibEncodableDeploySuite.encodable(suites(declared)),
+            LibEncodableDeploySuite.encodable(local),
+            LibRainDeploy.ARBITRUM_ONE
+        );
     }
 
     function onNetwork(string memory network, DeployDependency[] memory dependencies)
@@ -624,13 +684,33 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         subject.dependencies = LibLazyBytes.inlined(declared);
 
         assertClosure(
-            closureOn(LibRainDeploy.ARBITRUM_ONE, LibEncodableDeploySuite.encodable(suites(leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)),
+            closureOn(
+                LibRainDeploy.ARBITRUM_ONE,
+                LibEncodableDeploySuite.encodable(suites(leafAt("b", B))),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
+            ),
             deps(dep(EXTERNAL, hex"ee"))
         );
         assertClosure(
-            closureOn(LibRainDeploy.POLYGON, LibEncodableDeploySuite.encodable(suites(leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)), deps(dep(B, hex"bb"))
+            closureOn(
+                LibRainDeploy.POLYGON,
+                LibEncodableDeploySuite.encodable(suites(leafAt("b", B))),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
+            ),
+            deps(dep(B, hex"bb"))
         );
-        assertEq(closureOn(LibRainDeploy.BASE, LibEncodableDeploySuite.encodable(suites(leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)).length, 0);
+        assertEq(
+            closureOn(
+                LibRainDeploy.BASE,
+                LibEncodableDeploySuite.encodable(suites(leafAt("b", B))),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
+            )
+            .length,
+            0
+        );
     }
 
     function testClosureFollowsAReachedSuiteOnlyThroughItsEntriesOnTheSameNetwork() external view {
@@ -645,11 +725,21 @@ contract LibRainDeployDeclarationDependencyClosureTest is MockCreate2DeploySuite
         a.dependencies = LibLazyBytes.inlined(onNetwork(LibRainDeploy.POLYGON, deps(dep(B, hex"bb"))));
 
         assertClosure(
-            closureOn(LibRainDeploy.ARBITRUM_ONE, LibEncodableDeploySuite.encodable(suites(a, leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)),
+            closureOn(
+                LibRainDeploy.ARBITRUM_ONE,
+                LibEncodableDeploySuite.encodable(suites(a, leafAt("b", B))),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
+            ),
             deps(dep(A, hex"aa"))
         );
         assertClosure(
-            closureOn(LibRainDeploy.POLYGON, LibEncodableDeploySuite.encodable(suites(a, leafAt("b", B))), LibEncodableDeploySuite.encodable(suites(subject)), LibEncodableDeploySuite.encodable(subject)),
+            closureOn(
+                LibRainDeploy.POLYGON,
+                LibEncodableDeploySuite.encodable(suites(a, leafAt("b", B))),
+                LibEncodableDeploySuite.encodable(suites(subject)),
+                LibEncodableDeploySuite.encodable(subject)
+            ),
             deps(dep(A, hex"aa"), dep(B, hex"bb"))
         );
     }

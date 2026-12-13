@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
@@ -88,7 +88,9 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         string[] memory networks = names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON);
         vm.expectEmit(address(sDeploy));
         emit MockCreate2Verification(networks, release.suite, expected);
-        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), networks, 1, LibEncodableDeploySuite.encodable(release));
+        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(
+            Vm(address(sForkVm)), networks, 1, LibEncodableDeploySuite.encodable(release)
+        );
         assertEq(deployed.length, 2);
         assertEq(deployed[0], expected[0]);
         assertEq(deployed[1], expected[1]);
@@ -101,7 +103,10 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
         vm.expectCall(address(sForkVm), abi.encodeWithSignature("toString(address)", networkAddress(42161)), 0);
         sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, LibEncodableDeploySuite.encodable(release)
+            Vm(address(sForkVm)),
+            names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON),
+            1,
+            LibEncodableDeploySuite.encodable(release)
         );
     }
 
@@ -114,7 +119,9 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         mechanism.networks = first;
         release.mechanismData = LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(mechanism));
         vm.expectRevert(abi.encodeWithSelector(UnrecordedOnNetwork.selector, release.suite, uint256(137)));
-        sDeploy.externalDeployAndBroadcast(vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, LibEncodableDeploySuite.encodable(release));
+        sDeploy.externalDeployAndBroadcast(
+            vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, LibEncodableDeploySuite.encodable(release)
+        );
         assertFalse(anyForkExists());
     }
 
@@ -122,7 +129,9 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         UnrecordedMockCreate2Deploy deploy = new UnrecordedMockCreate2Deploy();
         DeploySuite memory release = LibEncodableDeploySuite.lazy(deploy.externalMockRelease());
         vm.expectRevert(abi.encodeWithSelector(UnrecordedOnNetwork.selector, release.suite, uint256(42161)));
-        deploy.externalNetworkDeploys(LibEncodableDeploySuite.encodable(release), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON));
+        deploy.externalNetworkDeploys(
+            LibEncodableDeploySuite.encodable(release), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON)
+        );
     }
 
     /// A network the mechanism's own records add broadcasts at its recorded address.
@@ -136,11 +145,16 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         sDeploy.setMockRecordRoot(root);
         DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
         LibMockNetworkRecord.write(vm, root, release.suite, recorded);
-        DeploySuite memory frozen = LibEncodableDeploySuite.lazy(sDeploy.externalAddRecordedNetworks(LibEncodableDeploySuite.encodable(release)));
+        DeploySuite memory frozen = LibEncodableDeploySuite.lazy(
+            sDeploy.externalAddRecordedNetworks(LibEncodableDeploySuite.encodable(release))
+        );
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(root, true);
         (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.BASE, LibRainDeploy.POLYGON), 1, LibEncodableDeploySuite.encodable(frozen)
+            Vm(address(sForkVm)),
+            names(LibRainDeploy.BASE, LibRainDeploy.POLYGON),
+            1,
+            LibEncodableDeploySuite.encodable(frozen)
         );
         assertEq(deployed[0], networkAddress(8453));
         assertEq(deployed[1], networkAddress(137));
@@ -158,7 +172,9 @@ contract RainDeployBroadcastMockMechanismTest is Test {
                 LibRainDeploy.UnexpectedDeployedAddress.selector, address(0x5a1e), networkAddress(137)
             )
         );
-        sDeploy.externalDeployAndBroadcast(vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, LibEncodableDeploySuite.encodable(release));
+        sDeploy.externalDeployAndBroadcast(
+            vm, names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, LibEncodableDeploySuite.encodable(release)
+        );
         assertFalse(anyForkExists());
     }
 
@@ -171,7 +187,9 @@ contract RainDeployBroadcastMockMechanismTest is Test {
             1
         );
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
-        sDeploy.externalBroadcastSuite(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(release), new string[](0), 1);
+        sDeploy.externalBroadcastSuite(
+            Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(release), new string[](0), 1
+        );
     }
 
     /// The declared networks widen copies; the declared release, its records added, and the declaration are what
@@ -214,11 +232,17 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         suite.creationCode = LibLazyBytes.inlined(creationCode);
         suite.dependencies = LibLazyBytes.inlined(new NetworkDependency[](0));
         suite.networks = LibMockCreate2Mechanism.networkNames(networks);
-        suite.mechanismData = LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
-            MockCreate2Mechanism({
-                factory: MOCK_CREATE2_FACTORY, salt: MOCK_CREATE2_SALT, perNetwork: true, networks: networks, root: ""
-            })
-        ));
+        suite.mechanismData = LibLazyBytes.inlined(
+            LibMockCreate2Mechanism.encode(
+                MockCreate2Mechanism({
+                    factory: MOCK_CREATE2_FACTORY,
+                    salt: MOCK_CREATE2_SALT,
+                    perNetwork: true,
+                    networks: networks,
+                    root: ""
+                })
+            )
+        );
         return suite;
     }
 
@@ -228,9 +252,13 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         address deployer = vm.addr(1);
         DeploySuite memory suite = originOwnedOnSuite(137);
         vm.expectRevert(
-            abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, networkAddress(137, suite.creationCode.get()))
+            abi.encodeWithSelector(
+                SuiteSeatsDeployKey.selector, suite.suite, networkAddress(137, suite.creationCode.get())
+            )
         );
-        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrumAndPolygon(), deployer);
+        sDeploy.externalCheckSeatsNoDeployKey(
+            Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrumAndPolygon(), deployer
+        );
     }
 
     /// The codeless address answers `owner()` with a whole word naming someone else, so only its missing code refuses
@@ -243,14 +271,20 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         bytes memory refusal =
             abi.encodeWithSelector(SuiteOwnerUnreadable.selector, suite.suite, deployed, uint256(42161));
         vm.expectRevert(refusal);
-        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrumAndPolygon(), vm.addr(1));
+        sDeploy.externalCheckSeatsNoDeployKey(
+            Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrumAndPolygon(), vm.addr(1)
+        );
         vm.expectRevert(refusal);
-        sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), new string[](0), 1);
+        sDeploy.externalDeclareAndBroadcastSuite(
+            Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), new string[](0), 1
+        );
     }
 
     function testSeatCheckLeavesNothingDeployed() external {
         DeploySuite memory suite = originOwnedOnSuite(1);
-        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrumAndPolygon(), vm.addr(1));
+        sDeploy.externalCheckSeatsNoDeployKey(
+            Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrumAndPolygon(), vm.addr(1)
+        );
         assertEq(networkAddress(42161, suite.creationCode.get()).code.length, 0);
         assertEq(networkAddress(137, suite.creationCode.get()).code.length, 0);
     }
@@ -258,7 +292,9 @@ contract RainDeployBroadcastMockMechanismTest is Test {
     function testSeatCheckDeploysOnlyTheChainsOwnNetworkPerChain() external {
         DeploySuite memory suite = originOwnedOnSuite(1);
         vm.expectCall(MOCK_CREATE2_FACTORY, abi.encodeWithSelector(MockCreate2Factory.deploy.selector), 2);
-        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrumAndPolygon(), vm.addr(1));
+        sDeploy.externalCheckSeatsNoDeployKey(
+            Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrumAndPolygon(), vm.addr(1)
+        );
     }
 
     /// The broadcast runs the mechanism's `checkOnChain` once on each target's fork, at the suite's address there.
@@ -281,7 +317,10 @@ contract RainDeployBroadcastMockMechanismTest is Test {
             1
         );
         sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, LibEncodableDeploySuite.encodable(release)
+            Vm(address(sForkVm)),
+            names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON),
+            1,
+            LibEncodableDeploySuite.encodable(release)
         );
     }
 
@@ -309,7 +348,10 @@ contract RainDeployBroadcastMockMechanismTest is Test {
             1
         );
         sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, LibEncodableDeploySuite.encodable(release)
+            Vm(address(sForkVm)),
+            names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON),
+            1,
+            LibEncodableDeploySuite.encodable(release)
         );
     }
 
@@ -326,7 +368,10 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         );
         vm.expectRevert(abi.encode("refused"));
         sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, LibEncodableDeploySuite.encodable(release)
+            Vm(address(sForkVm)),
+            names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON),
+            1,
+            LibEncodableDeploySuite.encodable(release)
         );
         assertEq(networkAddress(137).code.length, 0);
     }
@@ -341,7 +386,10 @@ contract RainDeployBroadcastMockMechanismTest is Test {
         );
         vm.expectRevert(abi.encode("refused"));
         sDeploy.externalDeployAndBroadcast(
-            Vm(address(sForkVm)), names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON), 1, LibEncodableDeploySuite.encodable(release)
+            Vm(address(sForkVm)),
+            names(LibRainDeploy.ARBITRUM_ONE, LibRainDeploy.POLYGON),
+            1,
+            LibEncodableDeploySuite.encodable(release)
         );
         assertFalse(anyForkExists());
     }

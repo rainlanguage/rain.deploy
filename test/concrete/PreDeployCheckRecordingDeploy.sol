@@ -38,7 +38,9 @@ contract PreDeployCheckRecordingDeploy is MockCreate2Deploy {
         DeployDeclaration memory d = super.declaration();
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({
-            deployedAddress: PRE_DEPLOY_CHECK_DEPENDENCY, codeHash: keccak256(hex"00"), runtimeCode: LibLazyBytes.inlined(hex"00")
+            deployedAddress: PRE_DEPLOY_CHECK_DEPENDENCY,
+            codeHash: keccak256(hex"00"),
+            runtimeCode: LibLazyBytes.inlined(hex"00")
         });
         return d;
     }

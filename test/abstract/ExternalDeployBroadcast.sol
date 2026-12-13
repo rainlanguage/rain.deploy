@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
 import {RainDeployBroadcast} from "../../src/abstract/RainDeployBroadcast.sol";
 import {ExternalDeploySuites} from "./ExternalDeploySuites.sol";
 import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
@@ -33,10 +33,11 @@ abstract contract ExternalDeployBroadcast is ExternalDeploySuites, RainDeployBro
     /// @param deployerPrivateKey The key to broadcast as.
     /// @return Where the suite is on each network.
     /// @return The fork each network was deployed on.
-    function externalBroadcastSuite(EncodableDeploySuite memory encodedSuite, string[] memory networks, uint256 deployerPrivateKey)
-        external
-        returns (address[] memory, uint256[] memory)
-    {
+    function externalBroadcastSuite(
+        EncodableDeploySuite memory encodedSuite,
+        string[] memory networks,
+        uint256 deployerPrivateKey
+    ) external returns (address[] memory, uint256[] memory) {
         DeploySuite memory suite = encodedSuite.lazy();
         return broadcastSuite(declaration(), suite, networks, deployerPrivateKey);
     }
@@ -126,7 +127,9 @@ abstract contract ExternalDeployBroadcast is ExternalDeploySuites, RainDeployBro
     /// `preDeployCheck` under an empty declaration.
     /// @param encodedSuite The suite about to be deployed.
     /// @param network The network.
-    function externalPreDeployCheck(EncodableDeploySuite memory encodedSuite, SupportedNetwork memory network) external {
+    function externalPreDeployCheck(EncodableDeploySuite memory encodedSuite, SupportedNetwork memory network)
+        external
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d;
         preDeployCheck(d, suite, network);

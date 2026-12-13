@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
@@ -109,15 +109,17 @@ contract RainDeployBroadcastPerNetworkDeployStepDataTest is Test {
             storedRuntimeCode: LibLazyBytes.inlined(type(MockBeaconBound).runtimeCode),
             artifactPath: "test/concrete/MockBeaconBound.sol:MockBeaconBound",
             dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
-            mechanismData: LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
-                MockCreate2Mechanism({
-                    factory: MOCK_CREATE2_FACTORY,
-                    salt: MOCK_CREATE2_SALT,
-                    perNetwork: true,
-                    networks: recordedNetworks,
-                    root: ""
-                })
-            )),
+            mechanismData: LibLazyBytes.inlined(
+                LibMockCreate2Mechanism.encode(
+                    MockCreate2Mechanism({
+                        factory: MOCK_CREATE2_FACTORY,
+                        salt: MOCK_CREATE2_SALT,
+                        perNetwork: true,
+                        networks: recordedNetworks,
+                        root: ""
+                    })
+                )
+            ),
             networks: LibMockCreate2Mechanism.networkNames(recordedNetworks),
             describedByMeta: LibLazyBytes.empty()
         });
@@ -132,7 +134,8 @@ contract RainDeployBroadcastPerNetworkDeployStepDataTest is Test {
     /// at that network's own address.
     function testNetworkDeploysCarryEachNetworksOwnDataAndAddress() external view {
         address[] memory expected = boundAddresses();
-        NetworkDeploys memory deploys = sDeploy.externalNetworkDeploys(LibEncodableDeploySuite.encodable(beaconBoundSuite(expected)), networks());
+        NetworkDeploys memory deploys =
+            sDeploy.externalNetworkDeploys(LibEncodableDeploySuite.encodable(beaconBoundSuite(expected)), networks());
         uint256[] memory ids = chainIds();
         assertEq(deploys.deployStepData.length, ids.length);
         for (uint256 i = 0; i < ids.length; i++) {
@@ -160,7 +163,9 @@ contract RainDeployBroadcastPerNetworkDeployStepDataTest is Test {
         }
         vm.expectEmit(address(sDeploy));
         emit MockCreate2Verification(networks(), suite.suite, expected);
-        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), networks(), 1, LibEncodableDeploySuite.encodable(suite));
+        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(
+            Vm(address(sForkVm)), networks(), 1, LibEncodableDeploySuite.encodable(suite)
+        );
         assertEq(deployed.length, ids.length);
         for (uint256 i = 0; i < ids.length; i++) {
             assertEq(deployed[i], expected[i]);
@@ -206,7 +211,8 @@ contract RainDeployBroadcastPerNetworkDeployStepDataTest is Test {
             networks: new string[](0),
             describedByMeta: LibLazyBytes.empty()
         });
-        NetworkDeploys memory deploys = deploy.externalNetworkDeploys(LibEncodableDeploySuite.encodable(suite), networks());
+        NetworkDeploys memory deploys =
+            deploy.externalNetworkDeploys(LibEncodableDeploySuite.encodable(suite), networks());
         assertEq(deploys.deployStepData.length, chainIds().length);
         for (uint256 i = 0; i < deploys.deployStepData.length; i++) {
             assertEq(deploys.deployStepData[i], type(MockDeployable).creationCode);

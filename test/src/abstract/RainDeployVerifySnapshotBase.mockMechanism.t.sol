@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {
     RainDeployVerifySnapshotBase,

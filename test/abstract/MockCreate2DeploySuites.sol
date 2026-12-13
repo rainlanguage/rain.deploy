@@ -3,7 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     NetworkDependency,
@@ -46,15 +46,17 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
         DeploySuite memory suite = mockSingleSuite(key);
         suite.storedDeployedAddress = address(0);
         suite.networks = LibMockCreate2Mechanism.networkNames(networks);
-        suite.mechanismData = LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
-            MockCreate2Mechanism({
-                factory: MOCK_CREATE2_FACTORY,
-                salt: MOCK_CREATE2_SALT,
-                perNetwork: true,
-                networks: networks,
-                root: sMockRecordRoot
-            })
-        ));
+        suite.mechanismData = LibLazyBytes.inlined(
+            LibMockCreate2Mechanism.encode(
+                MockCreate2Mechanism({
+                    factory: MOCK_CREATE2_FACTORY,
+                    salt: MOCK_CREATE2_SALT,
+                    perNetwork: true,
+                    networks: networks,
+                    root: sMockRecordRoot
+                })
+            )
+        );
         return suite;
     }
 
@@ -71,15 +73,17 @@ abstract contract MockCreate2DeploySuites is RainDeploySuitesBase {
             storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
             dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
-            mechanismData: LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
-                MockCreate2Mechanism({
-                    factory: MOCK_CREATE2_FACTORY,
-                    salt: MOCK_CREATE2_SALT,
-                    perNetwork: false,
-                    networks: new MockNetworkDeploy[](0),
-                    root: sMockRecordRoot
-                })
-            )),
+            mechanismData: LibLazyBytes.inlined(
+                LibMockCreate2Mechanism.encode(
+                    MockCreate2Mechanism({
+                        factory: MOCK_CREATE2_FACTORY,
+                        salt: MOCK_CREATE2_SALT,
+                        perNetwork: false,
+                        networks: new MockNetworkDeploy[](0),
+                        root: sMockRecordRoot
+                    })
+                )
+            ),
             describedByMeta: LibLazyBytes.empty()
         });
     }

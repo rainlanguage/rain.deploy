@@ -2,8 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {EncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
-import {LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
 import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {
     DeployDeclaration,
@@ -77,7 +76,11 @@ contract DescribedByMetaDeploy is ExternalDeployBroadcast {
         });
     }
 
-    function perNetworkDescribedSuite(string memory suite, bytes memory meta) internal view returns (DeploySuite memory) {
+    function perNetworkDescribedSuite(string memory suite, bytes memory meta)
+        internal
+        view
+        returns (DeploySuite memory)
+    {
         DeploySuite memory described = describedSuite(suite, meta);
         MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](2);
         networks[0] = LibMockCreate2Mechanism.network(
@@ -87,11 +90,17 @@ contract DescribedByMetaDeploy is ExternalDeployBroadcast {
             MOCK_CREATE2_FACTORY, MOCK_CREATE2_SALT, described.creationCode.get(), 137, abi.encode(uint256(137))
         );
         described.storedDeployedAddress = address(0);
-        described.mechanismData = LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
-            MockCreate2Mechanism({
-                factory: MOCK_CREATE2_FACTORY, salt: MOCK_CREATE2_SALT, perNetwork: true, networks: networks, root: ""
-            })
-        ));
+        described.mechanismData = LibLazyBytes.inlined(
+            LibMockCreate2Mechanism.encode(
+                MockCreate2Mechanism({
+                    factory: MOCK_CREATE2_FACTORY,
+                    salt: MOCK_CREATE2_SALT,
+                    perNetwork: true,
+                    networks: networks,
+                    root: ""
+                })
+            )
+        );
         return described;
     }
 

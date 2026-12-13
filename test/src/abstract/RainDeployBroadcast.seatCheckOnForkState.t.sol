@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
@@ -78,8 +78,9 @@ contract RainDeployBroadcastSeatCheckOnForkStateTest is Test {
         DeploySuite memory suite = resolvedOwnerSuite();
 
         vm.expectCall(address(sForkVm), abi.encodeWithSelector(LocalForkVm.startBroadcast.selector), 1);
-        (address[] memory deployed,) =
-            sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrum(), DEPLOYER_KEY);
+        (address[] memory deployed,) = sDeploy.externalDeclareAndBroadcastSuite(
+            Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrum(), DEPLOYER_KEY
+        );
 
         assertEq(deployed.length, 1);
         assertEq(deployed[0], suite.storedDeployedAddress);
@@ -91,7 +92,9 @@ contract RainDeployBroadcastSeatCheckOnForkStateTest is Test {
         DeploySuite memory suite = resolvedOwnerSuite();
 
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
-        sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrum(), DEPLOYER_KEY);
+        sDeploy.externalDeclareAndBroadcastSuite(
+            Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrum(), DEPLOYER_KEY
+        );
     }
 
     /// One network's fork binding the deploy key refuses the broadcast before any network is broadcast to, the
@@ -103,7 +106,9 @@ contract RainDeployBroadcastSeatCheckOnForkStateTest is Test {
 
         vm.expectCall(address(sForkVm), abi.encodeWithSelector(LocalForkVm.startBroadcast.selector), 0);
         vm.expectRevert(abi.encodeWithSelector(SuiteSeatsDeployKey.selector, suite.suite, suite.storedDeployedAddress));
-        sDeploy.externalDeclareAndBroadcastSuite(Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrumAndBase(), DEPLOYER_KEY);
+        sDeploy.externalDeclareAndBroadcastSuite(
+            Vm(address(sForkVm)), LibEncodableDeploySuite.encodable(suite), arbitrumAndBase(), DEPLOYER_KEY
+        );
 
         assertEq(suite.storedDeployedAddress.code.length, 0);
     }

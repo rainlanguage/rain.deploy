@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     NetworkDependency,
@@ -97,7 +97,10 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// works at the correct call depth.
     /// @param paths The frozen record's files.
     /// @param encodedReleased The declared released suites.
-    function externalCheckFrozenSnapshotsReleased(string[] memory paths, EncodableDeploySuite[] memory encodedReleased) external view {
+    function externalCheckFrozenSnapshotsReleased(string[] memory paths, EncodableDeploySuite[] memory encodedReleased)
+        external
+        view
+    {
         DeploySuite[] memory released = LibEncodableDeploySuite.lazy(encodedReleased);
         checkFrozenSnapshotsReleased(declaration(), paths, released);
     }
@@ -184,7 +187,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// A record declared by a released suite MUST pass, so the failing cases
     /// below are discriminating rather than a check that cannot succeed.
     function testFrozenSnapshotDeclaredPasses() external view {
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(declaration().released));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(declaration().released)
+        );
     }
 
     /// A release in the record that the declaration does not name MUST fail,
@@ -193,7 +198,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// and every other assertion stays green.
     function testFrozenSnapshotUndeclaredReverts() external {
         vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotNotReleased.selector, recordOfTheGeneratedSnapshot()[0]));
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(new DeploySuite[](0)));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(new DeploySuite[](0))
+        );
     }
 
     /// The match MUST be against what each suite's creation code derives, not
@@ -206,7 +213,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         assertEq(wrongRelease[0].suite, "second-address");
 
         vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotNotReleased.selector, recordOfTheGeneratedSnapshot()[0]));
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(wrongRelease));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(wrongRelease)
+        );
     }
 
     function recordOfTheTwinReleases() internal pure returns (string[] memory) {
@@ -268,7 +277,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
                 uint256(1)
             )
         );
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheTwinReleases(), LibEncodableDeploySuite.encodable(released));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheTwinReleases(), LibEncodableDeploySuite.encodable(released)
+        );
     }
 
     function testFrozenSnapshotTwinReleasesBothDeclaredPasses() external view {
@@ -276,7 +287,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         released[0] = declaredOlderTwin();
         released[1] = declaredNewerTwin();
 
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheTwinReleases(), LibEncodableDeploySuite.encodable(released));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheTwinReleases(), LibEncodableDeploySuite.encodable(released)
+        );
     }
 
     function testFrozenSnapshotMoreDeclarationsThanRecordFilesPasses() external view {
@@ -569,7 +582,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         this.externalCheckFrozenSnapshotsReleased(first, LibEncodableDeploySuite.encodable(declaration().released));
 
         vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotNotReleased.selector, recordOfBothGeneratedSnapshots()[1]));
-        this.externalCheckFrozenSnapshotsReleased(recordOfBothGeneratedSnapshots(), LibEncodableDeploySuite.encodable(declaration().released));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfBothGeneratedSnapshots(), LibEncodableDeploySuite.encodable(declaration().released)
+        );
     }
 
     /// An unreadable file MUST be named as the file the loop is ON. Its path is
@@ -599,7 +614,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         reordered[1] = released[0];
         assertEq(reordered[1].suite, "config-registry@0_0_1");
 
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(reordered));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(reordered)
+        );
     }
 
     /// An empty declaration against a record with several files fails on the
@@ -608,15 +625,21 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// the last one in the record.
     function testFrozenSnapshotEmptyDeclarationFailsOnTheFirstRecordFile() external {
         vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotNotReleased.selector, recordOfBothGeneratedSnapshots()[0]));
-        this.externalCheckFrozenSnapshotsReleased(recordOfBothGeneratedSnapshots(), LibEncodableDeploySuite.encodable(new DeploySuite[](0)));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfBothGeneratedSnapshots(), LibEncodableDeploySuite.encodable(new DeploySuite[](0))
+        );
     }
 
     /// A record with no files at all is a repo that has released nothing —
     /// which is this repo's own state — and MUST pass rather than fail on a
     /// declaration it has nothing to check against.
     function testFrozenSnapshotEmptyRecordPasses() external view {
-        this.externalCheckFrozenSnapshotsReleased(new string[](0), LibEncodableDeploySuite.encodable(declaration().released));
-        this.externalCheckFrozenSnapshotsReleased(new string[](0), LibEncodableDeploySuite.encodable(new DeploySuite[](0)));
+        this.externalCheckFrozenSnapshotsReleased(
+            new string[](0), LibEncodableDeploySuite.encodable(declaration().released)
+        );
+        this.externalCheckFrozenSnapshotsReleased(
+            new string[](0), LibEncodableDeploySuite.encodable(new DeploySuite[](0))
+        );
     }
 
     /// The frozen `0_0_1` release, which every negative case below breaks one
@@ -760,7 +783,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         assertEq(LibRainDeploy.zoltuAddress(released[0].creationCode.get()), CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         assertNotEq(released[0].storedDeployedAddress, CONFIG_REGISTRY_DEPLOYED_ADDRESS);
 
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(released));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(released)
+        );
     }
 
     /// The inherited internal-consistency check MUST reach EVERY declared
@@ -784,7 +809,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         assertNotEq(keccak256(suites[0].creationCode.get()), keccak256(suites[1].creationCode.get()));
 
         vm.mockCall(
-            LibRainDeploy.ZOLTU_FACTORY, suites[1].creationCode.get(), abi.encodePacked(bytes20(LibRainDeploy.ZOLTU_FACTORY))
+            LibRainDeploy.ZOLTU_FACTORY,
+            suites[1].creationCode.get(),
+            abi.encodePacked(bytes20(LibRainDeploy.ZOLTU_FACTORY))
         );
 
         vm.expectRevert(

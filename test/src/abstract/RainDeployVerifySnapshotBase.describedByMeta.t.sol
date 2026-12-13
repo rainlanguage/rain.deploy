@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {DeployDeclaration, NetworkDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {IDescribedByMetaV1} from "rain-metadata-0.1.46/src/interface/IDescribedByMetaV1.sol";
 import {RainDeployVerifySnapshotBase} from "../../../src/abstract/RainDeployVerifySnapshotBase.sol";
@@ -96,11 +96,17 @@ contract RainDeployVerifySnapshotBaseDescribedByMetaTest is ExampleDeploySuites,
         networks[1] = LibMockCreate2Mechanism.networkName(137);
         suite.networks = networks;
         suite.storedDeployedAddress = address(0);
-        suite.mechanismData = LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
-            MockCreate2Mechanism({
-                factory: MOCK_CREATE2_FACTORY, salt: MOCK_CREATE2_SALT, perNetwork: true, networks: recorded, root: ""
-            })
-        ));
+        suite.mechanismData = LibLazyBytes.inlined(
+            LibMockCreate2Mechanism.encode(
+                MockCreate2Mechanism({
+                    factory: MOCK_CREATE2_FACTORY,
+                    salt: MOCK_CREATE2_SALT,
+                    perNetwork: true,
+                    networks: recorded,
+                    root: ""
+                })
+            )
+        );
         return suite;
     }
 
@@ -158,7 +164,9 @@ contract RainDeployVerifySnapshotBaseDescribedByMetaTest is ExampleDeploySuites,
         MockNetworkDeploy[] memory recorded = new MockNetworkDeploy[](1);
         recorded[0] = describedNetwork(creationCode, 137);
         vm.expectCall(recorded[0].deployedAddress, abi.encodeCall(IDescribedByMetaV1.describedByMetaV1, ()), 1);
-        this.externalCheckDescribedByMeta(LibEncodableDeploySuite.encodable(perNetworkDescribedSuite(creationCode, meta, recorded)));
+        this.externalCheckDescribedByMeta(
+            LibEncodableDeploySuite.encodable(perNetworkDescribedSuite(creationCode, meta, recorded))
+        );
     }
 
     function testALaterLocalDeploymentAnsweringAnotherHashIsAMismatch(bytes memory meta, bytes32 answer) external {
@@ -180,7 +188,10 @@ contract RainDeployVerifySnapshotBaseDescribedByMetaTest is ExampleDeploySuites,
 
     function testASuiteCarryingNoMetaNeedsNoMetaBoardNorAnAnswer() external {
         this.externalCheckInternallyConsistent(
-            address(0), LibEncodableDeploySuite.encodable(zoltuSuite(type(MockDeployable).creationCode, type(MockDeployable).runtimeCode, ""))
+            address(0),
+            LibEncodableDeploySuite.encodable(
+                zoltuSuite(type(MockDeployable).creationCode, type(MockDeployable).runtimeCode, "")
+            )
         );
     }
 }

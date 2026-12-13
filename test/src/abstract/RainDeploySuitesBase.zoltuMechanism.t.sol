@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {
@@ -63,7 +63,9 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
     /// Mechanism data shorter than an id is claimed by no mechanism.
     function testMechanismDataShorterThanAnIdIsUnclaimed() external {
         DeploySuite memory suite = zoltuMockDeployableSuite("zoltu-with-data");
-        assertEq(sDeploy.externalDeployedAddresses(LibEncodableDeploySuite.encodable(suite))[0], suite.storedDeployedAddress);
+        assertEq(
+            sDeploy.externalDeployedAddresses(LibEncodableDeploySuite.encodable(suite))[0], suite.storedDeployedAddress
+        );
 
         suite.mechanismData = LibLazyBytes.inlined(hex"00");
         string[] memory networks = new string[](1);
@@ -113,7 +115,8 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
     function testZoltuAnswersOneAddressOnEveryListedNetwork() external {
         DeploySuite memory zoltu = zoltuMockDeployableSuite("zoltu");
         address[] memory deployed = sDeploy.externalDeployedAddresses(LibEncodableDeploySuite.encodable(zoltu));
-        (bool[] memory isRecorded, address[] memory recorded) = sDeploy.externalRecordedAddresses(LibEncodableDeploySuite.encodable(zoltu));
+        (bool[] memory isRecorded, address[] memory recorded) =
+            sDeploy.externalRecordedAddresses(LibEncodableDeploySuite.encodable(zoltu));
         assertEq(deployed.length, 2);
         assertEq(isRecorded.length, 2);
         assertEq(recorded.length, 2);
@@ -121,7 +124,8 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
             assertEq(deployed[i], LibRainDeploy.zoltuAddress(zoltu.creationCode.get()));
             assertTrue(isRecorded[i]);
             assertEq(recorded[i], zoltu.storedDeployedAddress);
-            address local = sDeploy.externalDeployLocally(vm, LibEncodableDeploySuite.encodable(zoltu), zoltu.networks[i]);
+            address local =
+                sDeploy.externalDeployLocally(vm, LibEncodableDeploySuite.encodable(zoltu), zoltu.networks[i]);
             assertEq(local, deployed[i]);
             assertEq(local.code, zoltu.storedRuntimeCode.get());
         }

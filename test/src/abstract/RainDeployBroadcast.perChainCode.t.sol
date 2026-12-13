@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {DeploySuite, NoExpectedBytecodeHash} from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -35,8 +35,9 @@ contract RainDeployBroadcastPerChainCodeTest is Test {
 
     function broadcast() external returns (address[] memory) {
         DeploySuite memory suite = LibEncodableDeploySuite.lazy(sDeploy.externalPerChainCodeSuite());
-        (address[] memory deployed,) =
-            sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), sDeploy.externalPerChainCodeNetworks(), 1, LibEncodableDeploySuite.encodable(suite));
+        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(
+            Vm(address(sForkVm)), sDeploy.externalPerChainCodeNetworks(), 1, LibEncodableDeploySuite.encodable(suite)
+        );
         return deployed;
     }
 

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -48,7 +48,11 @@ contract LibDeploySuiteCopyTest is Test {
     function testCopyCarriesEveryFieldAndSharesTheCreationCode() external view {
         DeploySuite memory suite = suiteWith(new bytes(0x6000));
         DeploySuite memory copied = LibDeploySuiteCopy.copy(suite);
-        assertEq(abi.encode(LibEncodableDeploySuite.encodable(copied)), abi.encode(LibEncodableDeploySuite.encodable(suite)), "fields");
+        assertEq(
+            abi.encode(LibEncodableDeploySuite.encodable(copied)),
+            abi.encode(LibEncodableDeploySuite.encodable(suite)),
+            "fields"
+        );
         assertEq(pointer(copied.creationCode.get()), pointer(suite.creationCode.get()), "shared creation code");
     }
 

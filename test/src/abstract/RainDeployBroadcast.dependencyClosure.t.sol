@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
@@ -33,7 +33,9 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
         DeploySuite memory suite = LibEncodableDeploySuite.lazy(sDeploy.externalDependentSuite());
         address sibling = sDeploy.externalSiblingSuite().storedDeployedAddress;
 
-        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(new LocalForkVm())), LibEncodableDeploySuite.encodable(suite), suite.networks, vm.addr(1));
+        sDeploy.externalCheckSeatsNoDeployKey(
+            Vm(address(new LocalForkVm())), LibEncodableDeploySuite.encodable(suite), suite.networks, vm.addr(1)
+        );
 
         assertEq(sibling.code.length, 0);
         assertEq(READ_DEPENDENCY.code.length, 0);
@@ -80,8 +82,9 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
         vm.etch(sDeploy.externalSiblingSuite().storedDeployedAddress, type(MockDependencyReader).runtimeCode);
         vm.etch(READ_DEPENDENCY, type(MockDeployable).runtimeCode);
 
-        (bytes memory declared, bytes memory broadcast) =
-            sDeploy.externalDeclaredSuitesAroundDeployAndBroadcast(Vm(address(new LocalForkVm())), arbitrum(), 1, LibEncodableDeploySuite.encodable(suite));
+        (bytes memory declared, bytes memory broadcast) = sDeploy.externalDeclaredSuitesAroundDeployAndBroadcast(
+            Vm(address(new LocalForkVm())), arbitrum(), 1, LibEncodableDeploySuite.encodable(suite)
+        );
 
         assertEq(suite.storedDeployedAddress.code, type(MockDeployable).runtimeCode);
         assertEq(broadcast, declared);

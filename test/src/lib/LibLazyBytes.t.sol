@@ -7,7 +7,9 @@ import {LazyBytes, LazyDependencies, LazyKeyOutOfRange, LibLazyBytes} from "../.
 import {DeployDependency, NetworkDependency} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployMemory} from "../../../src/lib/LibRainDeployMemory.sol";
 import {LibAddressRegistryReleased} from "../../../src/generated/LibAddressRegistryReleased.sol";
-import {CREATION_CODE as ADDRESS_REGISTRY_0_1_18_CREATION_CODE} from "../../../src/generated/0_1_18/AddressRegistry.sol";
+import {
+    CREATION_CODE as ADDRESS_REGISTRY_0_1_18_CREATION_CODE
+} from "../../../src/generated/0_1_18/AddressRegistry.sol";
 
 contract LibLazyBytesTest is Test {
     /// Builds fresh bytes from `key` on every load, so each load allocates.

@@ -2,11 +2,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableRetiredContract, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
 import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
-import {EncodableRetiredContract} from "../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {GeneratedContract, RetiredContract} from "../../src/abstract/BuildScript.sol";
+import {GeneratedContract} from "../../src/abstract/BuildScript.sol";
 import {DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
@@ -201,7 +200,10 @@ contract BuildTest is Test {
                     "\n",
                     sBuild.externalReleasedImportBlock(paths),
                     sBuild.externalReleasedLibraryBlock(
-                        libraryName, generated[i].contractName, paths, LibEncodableDeploySuite.encodable(template(generated[i]))
+                        libraryName,
+                        generated[i].contractName,
+                        paths,
+                        LibEncodableDeploySuite.encodable(template(generated[i]))
                     )
                 ),
                 string.concat("committed released lib is not what the generator emits: ", generated[i].contractName)

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibDeploySuiteConcat} from "../../../src/lib/LibDeploySuiteConcat.sol";
@@ -32,7 +32,10 @@ contract LibDeploySuiteConcatTest is Test {
         uint256 k = 0;
         for (uint256 i = 0; i < lengths.length; i++) {
             for (uint256 j = 0; j < lengths[i]; j++) {
-                assertEq(abi.encode(LibEncodableDeploySuite.encodable(flat[k])), abi.encode(LibEncodableDeploySuite.encodable(suiteAt(i, j))));
+                assertEq(
+                    abi.encode(LibEncodableDeploySuite.encodable(flat[k])),
+                    abi.encode(LibEncodableDeploySuite.encodable(suiteAt(i, j)))
+                );
                 k++;
             }
         }

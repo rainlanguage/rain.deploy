@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     DeploySuite,
@@ -68,7 +68,10 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
             : super.expectedBytecodeHash(d, suite, chainId);
     }
 
-    function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite) external returns (DerivedDeploy memory) {
+    function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite)
+        external
+        returns (DerivedDeploy memory)
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         return deriveDeployment(declaration(), LibRainDeployDeclaration.emptyIndex(), suite);
     }
@@ -86,7 +89,11 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
         checkInternallyConsistent(declaration(), LibRainDeployDeclaration.emptyIndex(), suite);
     }
 
-    function externalExpectedBytecodeHash(EncodableDeploySuite memory encodedSuite, uint256 chainId) external view returns (bytes32) {
+    function externalExpectedBytecodeHash(EncodableDeploySuite memory encodedSuite, uint256 chainId)
+        external
+        view
+        returns (bytes32)
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         return expectedBytecodeHash(declaration(), suite, chainId);
     }
@@ -244,7 +251,10 @@ contract RainDeployVerifySnapshotBasePerChainCodeTest is PerChainCodeDeploySuite
     /// @param chainId Any chain.
     function testSingleHashSuiteExpectsItsStoredHashOnEveryChain(uint256 chainId) external view {
         DeploySuite memory release = mockRelease();
-        assertEq(this.externalExpectedBytecodeHash(LibEncodableDeploySuite.encodable(release), chainId), release.storedBytecodeHash);
+        assertEq(
+            this.externalExpectedBytecodeHash(LibEncodableDeploySuite.encodable(release), chainId),
+            release.storedBytecodeHash
+        );
     }
 
     /// A single-hash suite with no stored code hash is refused on its first chain.

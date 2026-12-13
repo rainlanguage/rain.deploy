@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
@@ -61,7 +61,9 @@ contract RainDeployBroadcastPreDeployCheckTest is Test {
         string[] memory networks = new string[](2);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         networks[1] = LibRainDeploy.POLYGON;
-        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), networks, 1, LibEncodableDeploySuite.encodable(release));
+        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(
+            Vm(address(sForkVm)), networks, 1, LibEncodableDeploySuite.encodable(release)
+        );
         return deployed;
     }
 
@@ -69,7 +71,8 @@ contract RainDeployBroadcastPreDeployCheckTest is Test {
         DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
         DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
         declaredDependencies[0] = DeployDependency({deployedAddress: DEPENDENCY, codeHash: keccak256(runtimeCode)});
-        release.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(declaredDependencies, LibRainDeploy.supportedNetworks()));
+        release.dependencies =
+            LibLazyBytes.inlined(LibRainDeploy.onNetworks(declaredDependencies, LibRainDeploy.supportedNetworks()));
         return release;
     }
 

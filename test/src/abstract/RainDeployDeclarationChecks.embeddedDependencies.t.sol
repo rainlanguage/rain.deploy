@@ -3,7 +3,11 @@
 pragma solidity =0.8.25;
 
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
-import {EncodableDeploySuite, EncodableExternalDeployment, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {
+    EncodableDeploySuite,
+    EncodableExternalDeployment,
+    LibEncodableDeploySuite
+} from "../../lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     DeployDependency,
@@ -85,7 +89,10 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         checkEmbeddedDeploymentsAreDependencies(d);
     }
 
-    function externalCheckAmong(EncodableDeploySuite memory encodedSuite, EncodableExternalDeployment[] memory encodedExternals) external view {
+    function externalCheckAmong(
+        EncodableDeploySuite memory encodedSuite,
+        EncodableExternalDeployment[] memory encodedExternals
+    ) external view {
         DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationWith(suite);
         d.externalDeployments = LibEncodableDeploySuite.lazy(encodedExternals);
@@ -105,7 +112,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
             storedBytecodeHash: keccak256(""),
             storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "test/concrete/MockEmbedding.sol:MockEmbedding",
-            dependencies: LibLazyBytes.inlined(LibRainDeploy.onNetworks(dependencies, LibRainDeploy.supportedNetworks())),
+            dependencies: LibLazyBytes.inlined(
+                LibRainDeploy.onNetworks(dependencies, LibRainDeploy.supportedNetworks())
+            ),
             mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
             describedByMeta: LibLazyBytes.empty()
         });
@@ -201,11 +210,16 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
 
     function testSuiteMustDeclareAnExternalListedAfterAnother() external {
         ExternalDeployment[] memory externals = new ExternalDeployment[](2);
-        externals[0] = ExternalDeployment({deployedAddress: address(0xdead), codeHash: keccak256(""), runtimeCode: LibLazyBytes.empty()});
+        externals[0] = ExternalDeployment({
+            deployedAddress: address(0xdead), codeHash: keccak256(""), runtimeCode: LibLazyBytes.empty()
+        });
         externals[1] = reachingExternalDeployments()[0];
         vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, SUITE, MOCK_EXTERNAL_ADDRESS));
         this.externalCheckAmong(
-            LibEncodableDeploySuite.encodable(suiteOf(bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), new DeployDependency[](0))), LibEncodableDeploySuite.encodable(externals)
+            LibEncodableDeploySuite.encodable(
+                suiteOf(bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), new DeployDependency[](0))
+            ),
+            LibEncodableDeploySuite.encodable(externals)
         );
     }
 
@@ -215,8 +229,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         vm.assume(keccak256(runtimeCode) != keccak256(MOCK_EXTERNAL_RUNTIME_CODE));
         ExternalDeployment[] memory externals = new ExternalDeployment[](2);
         externals[0] = reachingExternalDeployments()[0];
-        externals[1] =
-            ExternalDeployment({deployedAddress: address(0xdead), codeHash: keccak256(hex"00"), runtimeCode: LibLazyBytes.inlined(hex"00")});
+        externals[1] = ExternalDeployment({
+            deployedAddress: address(0xdead), codeHash: keccak256(hex"00"), runtimeCode: LibLazyBytes.inlined(hex"00")
+        });
         uint256 changed = second ? 1 : 0;
         bytes32 codeHash = externals[changed].codeHash;
         externals[changed].runtimeCode = LibLazyBytes.inlined(runtimeCode);
@@ -229,9 +244,11 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
             )
         );
         this.externalCheckAmong(
-            LibEncodableDeploySuite.encodable(suiteOf(
-                bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
-            )),
+            LibEncodableDeploySuite.encodable(
+                suiteOf(
+                    bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
+                )
+            ),
             LibEncodableDeploySuite.encodable(externals)
         );
     }
@@ -239,12 +256,15 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     function testExternalDeploymentsCarryingCodeOfTheirHashPass() external view {
         ExternalDeployment[] memory externals = new ExternalDeployment[](2);
         externals[0] = reachingExternalDeployments()[0];
-        externals[1] =
-            ExternalDeployment({deployedAddress: address(0xdead), codeHash: keccak256(hex"00"), runtimeCode: LibLazyBytes.inlined(hex"00")});
+        externals[1] = ExternalDeployment({
+            deployedAddress: address(0xdead), codeHash: keccak256(hex"00"), runtimeCode: LibLazyBytes.inlined(hex"00")
+        });
         this.externalCheckAmong(
-            LibEncodableDeploySuite.encodable(suiteOf(
-                bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
-            )),
+            LibEncodableDeploySuite.encodable(
+                suiteOf(
+                    bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
+                )
+            ),
             LibEncodableDeploySuite.encodable(externals)
         );
     }
@@ -252,7 +272,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     function testSuiteListedBeforeTheSiblingItEmbedsMustDeclareIt() external {
         vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, SUITE, MOCK_DEPLOYABLE_ADDRESS));
         this.externalCheckBeforeItsSibling(
-            LibEncodableDeploySuite.encodable(suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), new DeployDependency[](0)))
+            LibEncodableDeploySuite.encodable(
+                suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), new DeployDependency[](0))
+            )
         );
     }
 
@@ -331,7 +353,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     function testSuiteDeclaringADependencyNothingEmbedsPasses() external view {
         this.externalCheck(LibEncodableDeploySuite.encodable(suiteOf(STOP, only(siblingDependency()))));
         this.externalCheck(LibEncodableDeploySuite.encodable(suiteOf(STOP, only(externalDependency()))));
-        this.externalCheck(LibEncodableDeploySuite.encodable(suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both())));
+        this.externalCheck(
+            LibEncodableDeploySuite.encodable(suiteOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both()))
+        );
         this.externalCheck(LibEncodableDeploySuite.encodable(suiteOf(dataContractPushingBoth(), both())));
     }
 
@@ -347,7 +371,10 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         return release;
     }
 
-    function externalCheckWithRelease(EncodableDeploySuite memory encodedRelease, EncodableDeploySuite memory encodedSuite) external view {
+    function externalCheckWithRelease(
+        EncodableDeploySuite memory encodedRelease,
+        EncodableDeploySuite memory encodedSuite
+    ) external view {
         DeploySuite memory release = encodedRelease.lazy();
         DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationWith(suite);
@@ -365,22 +392,35 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function testReleaseDeclaringADependencyNothingEmbedsPasses() external view {
-        this.externalCheckWithRelease(LibEncodableDeploySuite.encodable(releaseOf(STOP, only(siblingDependency()))), LibEncodableDeploySuite.encodable(embeddingBoth()));
-        this.externalCheckWithRelease(LibEncodableDeploySuite.encodable(releaseOf(STOP, only(externalDependency()))), LibEncodableDeploySuite.encodable(embeddingBoth()));
         this.externalCheckWithRelease(
-            LibEncodableDeploySuite.encodable(releaseOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both())), LibEncodableDeploySuite.encodable(embeddingBoth())
+            LibEncodableDeploySuite.encodable(releaseOf(STOP, only(siblingDependency()))),
+            LibEncodableDeploySuite.encodable(embeddingBoth())
+        );
+        this.externalCheckWithRelease(
+            LibEncodableDeploySuite.encodable(releaseOf(STOP, only(externalDependency()))),
+            LibEncodableDeploySuite.encodable(embeddingBoth())
+        );
+        this.externalCheckWithRelease(
+            LibEncodableDeploySuite.encodable(
+                releaseOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), both())
+            ),
+            LibEncodableDeploySuite.encodable(embeddingBoth())
         );
     }
 
     function testReleaseEmbeddingAnUndeclaredDeploymentIsRefused() external {
         vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, RELEASE, MOCK_DEPLOYABLE_ADDRESS));
         this.externalCheckWithRelease(
-            LibEncodableDeploySuite.encodable(releaseOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), only(externalDependency()))),
+            LibEncodableDeploySuite.encodable(
+                releaseOf(bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), STOP), only(externalDependency()))
+            ),
             LibEncodableDeploySuite.encodable(embeddingBoth())
         );
         vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, RELEASE, MOCK_EXTERNAL_ADDRESS));
         this.externalCheckWithRelease(
-            LibEncodableDeploySuite.encodable(releaseOf(bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), only(siblingDependency()))),
+            LibEncodableDeploySuite.encodable(
+                releaseOf(bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), only(siblingDependency()))
+            ),
             LibEncodableDeploySuite.encodable(embeddingBoth())
         );
     }
@@ -429,15 +469,17 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
             storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "test/concrete/MockPerNetwork.sol:MockPerNetwork",
             dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
-            mechanismData: LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
-                MockCreate2Mechanism({
-                    factory: MOCK_CREATE2_FACTORY,
-                    salt: MOCK_CREATE2_SALT,
-                    perNetwork: true,
-                    networks: networks,
-                    root: ""
-                })
-            )),
+            mechanismData: LibLazyBytes.inlined(
+                LibMockCreate2Mechanism.encode(
+                    MockCreate2Mechanism({
+                        factory: MOCK_CREATE2_FACTORY,
+                        salt: MOCK_CREATE2_SALT,
+                        perNetwork: true,
+                        networks: networks,
+                        root: ""
+                    })
+                )
+            ),
             describedByMeta: LibLazyBytes.empty()
         });
     }
@@ -460,7 +502,10 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         return d;
     }
 
-    function externalPerNetworkCheck(EncodableDeploySuite memory encodedSuite, address[] memory recorded) external view {
+    function externalPerNetworkCheck(EncodableDeploySuite memory encodedSuite, address[] memory recorded)
+        external
+        view
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         checkEmbeddedDeploymentsAreDependencies(perNetworkDeclarationWith(suite, recorded));
     }
@@ -493,7 +538,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
             STOP
         );
         vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, SUITE, PER_NETWORK_ADDRESS));
-        this.externalPerNetworkCheck(LibEncodableDeploySuite.encodable(suiteOf(creationCode, both())), recording(PER_NETWORK_ADDRESS));
+        this.externalPerNetworkCheck(
+            LibEncodableDeploySuite.encodable(suiteOf(creationCode, both())), recording(PER_NETWORK_ADDRESS)
+        );
     }
 
     function testPushOfAPerNetworkSiblingAddressOnALaterNetworkMustBeDeclared() external {
@@ -505,7 +552,8 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         );
         vm.expectRevert(abi.encodeWithSelector(UndeclaredDependency.selector, SUITE, LATER_NETWORK_ADDRESS));
         this.externalPerNetworkCheck(
-            LibEncodableDeploySuite.encodable(suiteOf(creationCode, both())), recording(PER_NETWORK_ADDRESS, LATER_NETWORK_ADDRESS)
+            LibEncodableDeploySuite.encodable(suiteOf(creationCode, both())),
+            recording(PER_NETWORK_ADDRESS, LATER_NETWORK_ADDRESS)
         );
     }
 
@@ -561,7 +609,11 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
 
     function testDependencyOnAPartlyRecordedReleasesRecordedNetworkIsKnown() external view {
         this.externalPartlyRecordedRuntimeCodeCheck(
-            LibEncodableDeploySuite.encodable(dependingOn(PER_NETWORK_ADDRESS, perNetworkSuite(recording(PER_NETWORK_ADDRESS)).storedRuntimeCode.get()))
+            LibEncodableDeploySuite.encodable(
+                dependingOn(
+                    PER_NETWORK_ADDRESS, perNetworkSuite(recording(PER_NETWORK_ADDRESS)).storedRuntimeCode.get()
+                )
+            )
         );
     }
 
@@ -610,9 +662,11 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     function testDeclarationWithoutNetworksIsRefused() external {
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NoNetworks.selector));
         this.externalCheckOver(
-            LibEncodableDeploySuite.encodable(suiteOf(
-                bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
-            )),
+            LibEncodableDeploySuite.encodable(
+                suiteOf(
+                    bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
+                )
+            ),
             new string[](0)
         );
     }
@@ -622,9 +676,11 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         networks[0] = "not-a-network";
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.NetworkNotInCatalogue.selector, "not-a-network"));
         this.externalCheckOver(
-            LibEncodableDeploySuite.encodable(suiteOf(
-                bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
-            )),
+            LibEncodableDeploySuite.encodable(
+                suiteOf(
+                    bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), both()
+                )
+            ),
             networks
         );
     }
@@ -633,21 +689,28 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         bytes memory creationCode =
             bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP);
         vm.expectRevert(abi.encodeWithSelector(ZeroRecordedAddress.selector, PER_NETWORK, perNetworkChainId(0)));
-        this.externalPerNetworkCheck(LibEncodableDeploySuite.encodable(suiteOf(creationCode, both())), recording(address(0)));
+        this.externalPerNetworkCheck(
+            LibEncodableDeploySuite.encodable(suiteOf(creationCode, both())), recording(address(0))
+        );
     }
 
     function testZeroRecordedAddressOnALaterNetworkIsRefused() external {
         bytes memory creationCode =
             bytes.concat(pushAddress(MOCK_DEPLOYABLE_ADDRESS), pushAddress(MOCK_EXTERNAL_ADDRESS), STOP);
         vm.expectRevert(abi.encodeWithSelector(ZeroRecordedAddress.selector, PER_NETWORK, perNetworkChainId(1)));
-        this.externalPerNetworkCheck(LibEncodableDeploySuite.encodable(suiteOf(creationCode, both())), recording(PER_NETWORK_ADDRESS, address(0)));
+        this.externalPerNetworkCheck(
+            LibEncodableDeploySuite.encodable(suiteOf(creationCode, both())), recording(PER_NETWORK_ADDRESS, address(0))
+        );
     }
 
     function dependingOn(address dependency, bytes memory runtimeCode) internal pure returns (DeploySuite memory) {
         return suiteOf(STOP, only(DeployDependency({deployedAddress: dependency, codeHash: keccak256(runtimeCode)})));
     }
 
-    function externalPerNetworkRuntimeCodeCheck(EncodableDeploySuite memory encodedSuite, address[] memory recorded) external view {
+    function externalPerNetworkRuntimeCodeCheck(EncodableDeploySuite memory encodedSuite, address[] memory recorded)
+        external
+        view
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         checkDependencyRuntimeCodeIsKnown(perNetworkDeclarationWith(suite, recorded));
     }
@@ -676,7 +739,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         vm.expectRevert(
             abi.encodeWithSelector(DependencyRuntimeCodeMismatch.selector, SUITE, dependency, keccak256(STOP), expected)
         );
-        this.externalPerNetworkRuntimeCodeCheck(LibEncodableDeploySuite.encodable(dependingOn(dependency, STOP)), recorded);
+        this.externalPerNetworkRuntimeCodeCheck(
+            LibEncodableDeploySuite.encodable(dependingOn(dependency, STOP)), recorded
+        );
     }
 
     function testPerNetworkSiblingDependencyWithOtherRuntimeCodeMismatches() external {
@@ -687,17 +752,20 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         checkPerNetworkRuntimeCodeMismatch(LATER_NETWORK_ADDRESS, recording(PER_NETWORK_ADDRESS, LATER_NETWORK_ADDRESS));
     }
 
-    function externalRuntimeCodeCheckAmong(EncodableDeploySuite memory encodedSuite, EncodableExternalDeployment[] memory encodedExternals)
-        external
-        view
-    {
+    function externalRuntimeCodeCheckAmong(
+        EncodableDeploySuite memory encodedSuite,
+        EncodableExternalDeployment[] memory encodedExternals
+    ) external view {
         DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declarationWith(suite);
         d.externalDeployments = LibEncodableDeploySuite.lazy(encodedExternals);
         checkDependencyRuntimeCodeIsKnown(d);
     }
 
-    function externalRuntimeCodeCheckWithRelease(EncodableDeploySuite memory encodedSuite, EncodableDeploySuite memory encodedRelease) external view {
+    function externalRuntimeCodeCheckWithRelease(
+        EncodableDeploySuite memory encodedSuite,
+        EncodableDeploySuite memory encodedRelease
+    ) external view {
         DeploySuite memory suite = encodedSuite.lazy();
         DeploySuite memory release = encodedRelease.lazy();
         DeployDeclaration memory d = declarationWith(suite);
@@ -718,7 +786,10 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
                 DependencyRuntimeCodeMismatch.selector, SUITE, MOCK_DEPLOYABLE_ADDRESS, keccak256(code), keccak256(STOP)
             )
         );
-        this.externalRuntimeCodeCheckAmong(LibEncodableDeploySuite.encodable(dependingOn(MOCK_DEPLOYABLE_ADDRESS, code)), LibEncodableDeploySuite.encodable(externals));
+        this.externalRuntimeCodeCheckAmong(
+            LibEncodableDeploySuite.encodable(dependingOn(MOCK_DEPLOYABLE_ADDRESS, code)),
+            LibEncodableDeploySuite.encodable(externals)
+        );
     }
 
     function testDependencyAtTwoSuitesIsHeldToEachSuitesHash() external {
@@ -731,24 +802,35 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
                 DependencyRuntimeCodeMismatch.selector, SUITE, MOCK_DEPLOYABLE_ADDRESS, keccak256(code), keccak256(STOP)
             )
         );
-        this.externalRuntimeCodeCheckWithRelease(LibEncodableDeploySuite.encodable(dependingOn(MOCK_DEPLOYABLE_ADDRESS, code)), LibEncodableDeploySuite.encodable(release));
+        this.externalRuntimeCodeCheckWithRelease(
+            LibEncodableDeploySuite.encodable(dependingOn(MOCK_DEPLOYABLE_ADDRESS, code)),
+            LibEncodableDeploySuite.encodable(release)
+        );
 
         vm.expectRevert(
             abi.encodeWithSelector(
                 DependencyRuntimeCodeMismatch.selector, SUITE, MOCK_DEPLOYABLE_ADDRESS, keccak256(STOP), keccak256(code)
             )
         );
-        this.externalRuntimeCodeCheckWithRelease(LibEncodableDeploySuite.encodable(dependingOn(MOCK_DEPLOYABLE_ADDRESS, STOP)), LibEncodableDeploySuite.encodable(release));
+        this.externalRuntimeCodeCheckWithRelease(
+            LibEncodableDeploySuite.encodable(dependingOn(MOCK_DEPLOYABLE_ADDRESS, STOP)),
+            LibEncodableDeploySuite.encodable(release)
+        );
     }
 
     function testZeroDependencyRuntimeCodeIsUnknown() external {
         vm.expectRevert(abi.encodeWithSelector(UnknownDependency.selector, SUITE, address(0)));
-        this.externalRuntimeCodeCheckAmong(LibEncodableDeploySuite.encodable(dependingOn(address(0), "")), LibEncodableDeploySuite.encodable(reachingExternalDeployments()));
+        this.externalRuntimeCodeCheckAmong(
+            LibEncodableDeploySuite.encodable(dependingOn(address(0), "")),
+            LibEncodableDeploySuite.encodable(reachingExternalDeployments())
+        );
     }
 
     function testRuntimeCodeCheckRefusesAZeroRecordedAddress() external {
         vm.expectRevert(abi.encodeWithSelector(ZeroRecordedAddress.selector, PER_NETWORK, perNetworkChainId(0)));
-        this.externalPerNetworkRuntimeCodeCheck(LibEncodableDeploySuite.encodable(dependingOn(address(0), "")), recording(address(0)));
+        this.externalPerNetworkRuntimeCodeCheck(
+            LibEncodableDeploySuite.encodable(dependingOn(address(0), "")), recording(address(0))
+        );
     }
 
     string constant NETWORK_DATA_SUITE = "mock-network-data";
@@ -793,11 +875,13 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         }
         suite.storedDeployedAddress = address(0);
         suite.dependencies = LibLazyBytes.inlined(dependencies);
-        suite.mechanismData = LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
-            MockCreate2Mechanism({
-                factory: factory, salt: MOCK_CREATE2_SALT, perNetwork: true, networks: networks, root: ""
-            })
-        ));
+        suite.mechanismData = LibLazyBytes.inlined(
+            LibMockCreate2Mechanism.encode(
+                MockCreate2Mechanism({
+                    factory: factory, salt: MOCK_CREATE2_SALT, perNetwork: true, networks: networks, root: ""
+                })
+            )
+        );
         return suite;
     }
 
@@ -826,8 +910,12 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function testAddressInOneNetworksDataNeedsDeclaringThereAlone() external view {
-        this.externalMockCreate2Check(LibEncodableDeploySuite.encodable(externalInFirstNetworkData(STOP, onNetworkDataNetworks(true, false))));
-        this.externalMockCreate2Check(LibEncodableDeploySuite.encodable(externalInFirstNetworkData(STOP, onNetworkDataNetworks(true, true))));
+        this.externalMockCreate2Check(
+            LibEncodableDeploySuite.encodable(externalInFirstNetworkData(STOP, onNetworkDataNetworks(true, false)))
+        );
+        this.externalMockCreate2Check(
+            LibEncodableDeploySuite.encodable(externalInFirstNetworkData(STOP, onNetworkDataNetworks(true, true)))
+        );
     }
 
     function testAddressInOneNetworksDataDeclaredOnlyElsewhereIsUndeclared() external {
@@ -839,13 +927,19 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         bytes memory creationCode = bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP);
         checkNetworkDataUndeclared(externalInFirstNetworkData(creationCode, onNetworkDataNetworks(true, false)));
         checkNetworkDataUndeclared(externalInFirstNetworkData(creationCode, onNetworkDataNetworks(false, true)));
-        this.externalMockCreate2Check(LibEncodableDeploySuite.encodable(externalInFirstNetworkData(creationCode, onNetworkDataNetworks(true, true))));
+        this.externalMockCreate2Check(
+            LibEncodableDeploySuite.encodable(
+                externalInFirstNetworkData(creationCode, onNetworkDataNetworks(true, true))
+            )
+        );
     }
 
     function testFactoryMustBeDeclaredOnEveryRecordedNetwork() external {
         checkNetworkDataUndeclared(externalFactory(onNetworkDataNetworks(true, false)));
         checkNetworkDataUndeclared(externalFactory(onNetworkDataNetworks(false, true)));
-        this.externalMockCreate2Check(LibEncodableDeploySuite.encodable(externalFactory(onNetworkDataNetworks(true, true))));
+        this.externalMockCreate2Check(
+            LibEncodableDeploySuite.encodable(externalFactory(onNetworkDataNetworks(true, true)))
+        );
     }
 
     function externalCheckWithoutNetworks(EncodableDeploySuite memory encodedSuite) external view {

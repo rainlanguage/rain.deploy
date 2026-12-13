@@ -137,15 +137,17 @@ abstract contract PerChainCodeDeploySuites is MockCreate2DeploySuites {
             storedRuntimeCode: LibLazyBytes.inlined(storedRuntimeCode),
             artifactPath: artifactPath,
             dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
-            mechanismData: LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(
-                MockCreate2Mechanism({
-                    factory: MOCK_CREATE2_FACTORY,
-                    salt: MOCK_CREATE2_SALT,
-                    perNetwork: true,
-                    networks: networks,
-                    root: sMockRecordRoot
-                })
-            )),
+            mechanismData: LibLazyBytes.inlined(
+                LibMockCreate2Mechanism.encode(
+                    MockCreate2Mechanism({
+                        factory: MOCK_CREATE2_FACTORY,
+                        salt: MOCK_CREATE2_SALT,
+                        perNetwork: true,
+                        networks: networks,
+                        root: sMockRecordRoot
+                    })
+                )
+            ),
             describedByMeta: LibLazyBytes.empty()
         });
     }

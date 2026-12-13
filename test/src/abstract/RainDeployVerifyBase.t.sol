@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {DerivedDeploy, RainDeployVerifyBase} from "../../../src/abstract/RainDeployVerifyBase.sol";
 import {
     DependencyCycle,
@@ -125,7 +125,9 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
             storedBytecodeHash: bytes32(uint256(1)),
             storedRuntimeCode: LibLazyBytes.inlined(hex"00"),
             artifactPath: "test/concrete/MockDependentDeployable.sol:MockDependentDeployable",
-            dependencies: LibLazyBytes.inlined(LibRainDeploy.onNetworks(dependencies, LibRainDeploy.supportedNetworks())),
+            dependencies: LibLazyBytes.inlined(
+                LibRainDeploy.onNetworks(dependencies, LibRainDeploy.supportedNetworks())
+            ),
             mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
             describedByMeta: LibLazyBytes.empty()
         });
@@ -166,7 +168,10 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
     /// failed CALL rather than a reverted test.
     /// @param encodedSuite The suite to derive.
     /// @return The derivation.
-    function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite) external returns (DerivedDeploy memory) {
+    function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite)
+        external
+        returns (DerivedDeploy memory)
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         return deriveDeployment(d, LibRainDeployDeclaration.emptyIndex(), suite);
@@ -200,7 +205,11 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         addresses[0] = FIRST_DEPENDENCY;
 
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
-        this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(dependentSuite(dependentCreationCode(addresses), new DeployDependency[](0))));
+        this.externalDeriveDeployment(
+            LibEncodableDeploySuite.encodable(
+                dependentSuite(dependentCreationCode(addresses), new DeployDependency[](0))
+            )
+        );
     }
 
     /// EVERY declared dependency MUST be etched, not the first of them.
@@ -230,7 +239,9 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
 
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
         this.externalDeriveDeployment(
-            LibEncodableDeploySuite.encodable(dependentSuite(dependentCreationCode(twoDependencies()), mockDeployableDependencies(declared)))
+            LibEncodableDeploySuite.encodable(
+                dependentSuite(dependentCreationCode(twoDependencies()), mockDeployableDependencies(declared))
+            )
         );
     }
 
@@ -290,6 +301,8 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
             DeployDependency({deployedAddress: undeclared, codeHash: keccak256(type(MockDeployable).runtimeCode)});
 
         vm.expectRevert(abi.encodeWithSelector(UnknownDependency.selector, "a-dependent-key", undeclared));
-        this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(dependentSuite(dependentCreationCode(addresses), dependencies)));
+        this.externalDeriveDeployment(
+            LibEncodableDeploySuite.encodable(dependentSuite(dependentCreationCode(addresses), dependencies))
+        );
     }
 }

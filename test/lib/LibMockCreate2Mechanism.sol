@@ -106,7 +106,8 @@ library LibMockCreate2Mechanism {
     }
 
     function decode(DeploySuite memory suite) internal view returns (MockCreate2Mechanism memory) {
-        (, MockCreate2Mechanism memory mechanism) = abi.decode(suite.mechanismData.get(), (bytes32, MockCreate2Mechanism));
+        (, MockCreate2Mechanism memory mechanism) =
+            abi.decode(suite.mechanismData.get(), (bytes32, MockCreate2Mechanism));
         return mechanism;
     }
 
@@ -405,7 +406,9 @@ library LibMockCreate2Mechanism {
         vm.writeLine(
             path,
             string.concat(
-                "bytes constant MECHANISM_DATA = hex\"", vm.replace(vm.toString(suite.mechanismData.get()), "0x", ""), "\";"
+                "bytes constant MECHANISM_DATA = hex\"",
+                vm.replace(vm.toString(suite.mechanismData.get()), "0x", ""),
+                "\";"
             )
         );
         return path;

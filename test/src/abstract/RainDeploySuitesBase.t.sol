@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 
 import {
@@ -71,7 +71,8 @@ contract RainDeploySuitesBaseTest is Test {
     /// thing that distinguishes them.
     function testSuitesSharingCreationCodeSelectApart() external view {
         DeploySuite memory released = LibEncodableDeploySuite.lazy(sSuites.externalSuiteByName("config-registry@0_0_1"));
-        DeploySuite memory rereleased = LibEncodableDeploySuite.lazy(sSuites.externalSuiteByName("config-registry@0_0_2"));
+        DeploySuite memory rereleased =
+            LibEncodableDeploySuite.lazy(sSuites.externalSuiteByName("config-registry@0_0_2"));
 
         assertEq(keccak256(released.creationCode.get()), keccak256(rereleased.creationCode.get()));
         assertEq(released.storedDeployedAddress, rereleased.storedDeployedAddress);

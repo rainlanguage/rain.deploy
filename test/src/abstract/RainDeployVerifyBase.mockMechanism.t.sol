@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {
     DerivedDeploy,
     NoDerivedDeployment,
@@ -28,7 +28,10 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         return d;
     }
 
-    function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite) external returns (DerivedDeploy memory) {
+    function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite)
+        external
+        returns (DerivedDeploy memory)
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         return deriveDeployment(d, LibRainDeployDeclaration.emptyIndex(), suite);
@@ -49,7 +52,8 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         networks[1] = LibRainDeploy.ARBITRUM_ONE;
         networks[2] = LibRainDeploy.POLYGON;
 
-        DerivedDeploy memory derived = this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(releaseOn(networks)));
+        DerivedDeploy memory derived =
+            this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(releaseOn(networks)));
 
         assertEq(derived.deployedAddresses.length, 3);
         assertEq(derived.deployedAddresses[0], address(0));
@@ -67,7 +71,8 @@ contract RainDeployVerifyBaseMockMechanismTest is MockCreate2DeploySuites, RainD
         networks[1] = LibRainDeploy.BASE;
         networks[2] = LibRainDeploy.POLYGON;
 
-        DerivedDeploy memory derived = this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(releaseOn(networks)));
+        DerivedDeploy memory derived =
+            this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(releaseOn(networks)));
 
         assertEq(derived.deployedAddresses[0], mockNetwork(42161).deployedAddress);
         assertEq(derived.deployedAddresses[1], address(0));

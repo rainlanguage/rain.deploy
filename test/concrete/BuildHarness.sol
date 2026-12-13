@@ -2,9 +2,13 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {EncodableDeploySuite, EncodableRetiredContract, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
+import {
+    EncodableDeploySuite,
+    EncodableRetiredContract,
+    LibEncodableDeploySuite
+} from "../lib/LibEncodableDeploySuite.sol";
 import {Build} from "../../script/Build.sol";
-import {BuildScript, GeneratedContract, RetiredContract} from "../../src/abstract/BuildScript.sol";
+import {BuildScript, GeneratedContract} from "../../src/abstract/BuildScript.sol";
 import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {ParameterisedContract} from "../../src/abstract/RegistryDeploySuites.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";

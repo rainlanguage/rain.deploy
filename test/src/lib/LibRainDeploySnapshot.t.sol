@@ -3,8 +3,11 @@
 pragma solidity =0.8.25;
 
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
-import {EncodableRetiredContract} from "../../../test/lib/LibEncodableDeploySuite.sol";
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
+import {
+    EncodableDeploySuite,
+    EncodableRetiredContract,
+    LibEncodableDeploySuite
+} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 
@@ -40,7 +43,6 @@ import {MockDeployable} from "../../concrete/MockDeployable.sol";
 import {LibReleasedSuitesAggregate} from "../../lib/LibReleasedSuitesAggregate.sol";
 import {LibMemoryKV, MemoryKV, MemoryKVKey, MemoryKVVal} from "rain-lib-memkv-0.2.0/src/lib/LibMemoryKV.sol";
 import {BuildHarness} from "../../concrete/BuildHarness.sol";
-import {RetiredContract} from "../../../script/Build.sol";
 
 /// The version `foundry.toml` declares is not the newest frozen release.
 /// @param tag The tag the version converts to.
@@ -1587,10 +1589,14 @@ contract LibRainDeploySnapshotTest is Test {
         string memory outOfRange = "        revert LazyKeyOutOfRange(i);\n    }\n";
         return string.concat(
             string.concat(
-                "\n    function creationCode(uint256 i) internal pure returns (bytes memory) {\n", creationCode, outOfRange
+                "\n    function creationCode(uint256 i) internal pure returns (bytes memory) {\n",
+                creationCode,
+                outOfRange
             ),
             string.concat(
-                "\n    function runtimeCode(uint256 i) internal pure returns (bytes memory) {\n", runtimeCode, outOfRange
+                "\n    function runtimeCode(uint256 i) internal pure returns (bytes memory) {\n",
+                runtimeCode,
+                outOfRange
             ),
             string.concat(
                 "\n    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {\n",
@@ -1598,9 +1604,13 @@ contract LibRainDeploySnapshotTest is Test {
                 outOfRange
             ),
             string.concat(
-                "\n    function mechanismData(uint256 i) internal pure returns (bytes memory) {\n", mechanismData, outOfRange
+                "\n    function mechanismData(uint256 i) internal pure returns (bytes memory) {\n",
+                mechanismData,
+                outOfRange
             ),
-            string.concat("\n    function describedByMeta(uint256 i) internal pure returns (bytes memory) {\n", outOfRange)
+            string.concat(
+                "\n    function describedByMeta(uint256 i) internal pure returns (bytes memory) {\n", outOfRange
+            )
         );
     }
 

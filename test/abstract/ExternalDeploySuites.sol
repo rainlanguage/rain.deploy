@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../test/lib/LibEncodableDeploySuite.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     DeploySuite,
@@ -75,17 +75,29 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         return mechanismOf(declaration(), suite).id;
     }
 
-    function externalDeployedAddress(EncodableDeploySuite memory encodedSuite, uint256 chainId) external view returns (address) {
+    function externalDeployedAddress(EncodableDeploySuite memory encodedSuite, uint256 chainId)
+        external
+        view
+        returns (address)
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         return deployedAddress(declaration(), suite, chainId);
     }
 
-    function externalDeployedAddresses(EncodableDeploySuite memory encodedSuite) external view returns (address[] memory) {
+    function externalDeployedAddresses(EncodableDeploySuite memory encodedSuite)
+        external
+        view
+        returns (address[] memory)
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         return deployedAddresses(declaration(), suite);
     }
 
-    function externalRecordedAddress(EncodableDeploySuite memory encodedSuite, uint256 chainId) external view returns (address) {
+    function externalRecordedAddress(EncodableDeploySuite memory encodedSuite, uint256 chainId)
+        external
+        view
+        returns (address)
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         return recordedAddress(declaration(), suite, chainId);
     }
@@ -99,7 +111,11 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         return recordedAddresses(declaration(), suite);
     }
 
-    function externalDeployStepData(EncodableDeploySuite memory encodedSuite, uint256 chainId) external view returns (bytes memory) {
+    function externalDeployStepData(EncodableDeploySuite memory encodedSuite, uint256 chainId)
+        external
+        view
+        returns (bytes memory)
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         return deployStepData(declaration(), suite, chainId);
     }
@@ -128,7 +144,9 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         );
     }
 
-    function externalDeployLocallyOnChain(Vm localVm, EncodableDeploySuite memory encodedSuite, string memory network) external {
+    function externalDeployLocallyOnChain(Vm localVm, EncodableDeploySuite memory encodedSuite, string memory network)
+        external
+    {
         DeploySuite memory suite = encodedSuite.lazy();
         deployLocallyOnChain(
             LocalDeployContext({
@@ -169,9 +187,12 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         checkNetworksFrozen(declaration(), frozen, onNetworks, networks);
     }
 
-    function externalCheckOnChain(EncodableDeploySuite memory encodedSuite, string memory network, uint256 chainId, address deployed)
-        external
-    {
+    function externalCheckOnChain(
+        EncodableDeploySuite memory encodedSuite,
+        string memory network,
+        uint256 chainId,
+        address deployed
+    ) external {
         DeploySuite memory suite = encodedSuite.lazy();
         checkOnChain(declaration(), suite, network, chainId, deployed);
     }

@@ -218,7 +218,8 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
             "        if (i == 0) return LibRainDeployZoltuMechanism.mechanismData();\n"
             "        revert LazyKeyOutOfRange(i);\n    }\n"
             "\n    function describedByMeta(uint256 i) internal pure returns (bytes memory) {\n"
-            "        if (i == 0) return Record_0_1_0_DESCRIBED_BY_META;\n" "        revert LazyKeyOutOfRange(i);\n    }\n"
+            "        if (i == 0) return Record_0_1_0_DESCRIBED_BY_META;\n"
+            "        revert LazyKeyOutOfRange(i);\n    }\n"
         );
     }
 
@@ -232,7 +233,10 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
         assertFalse(recorded);
         assertFalse(vm.contains(imported, "DESCRIBED_BY_META"));
         assertTrue(
-            vm.contains(entry, "            networks: networks,\n            describedByMeta: LibLazyBytes.empty()\n        });\n")
+            vm.contains(
+                entry,
+                "            networks: networks,\n            describedByMeta: LibLazyBytes.empty()\n        });\n"
+            )
         );
         assertFalse(vm.contains(entry, "DESCRIBED_BY_META"));
         assertTrue(
