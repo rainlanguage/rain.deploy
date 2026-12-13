@@ -3,6 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtrospectBytecode.sol";
 import {
     DeployDeclaration,
     DeployMechanismHandler,
@@ -35,6 +36,7 @@ library LibMockSaltMechanism {
             deployedAddress: deployedAddress,
             recordedAddress: recordedAddress,
             deployStepData: deployStepData,
+            references: references,
             deployStep: deployStep,
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
@@ -92,6 +94,19 @@ library LibMockSaltMechanism {
         returns (bytes memory)
     {
         return abi.encode(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode);
+    }
+
+    /// @return The constants reachable in its creation code, then its factory.
+    function references(DeployDeclaration memory, DeploySuite memory suite, uint256)
+        internal
+        pure
+        returns (uint256[] memory)
+    {
+        uint256[] memory factory = new uint256[](1);
+        factory[0] = uint256(uint160(MOCK_CREATE2_FACTORY));
+        return LibRainDeployDeclaration.concatValues(
+            LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode), factory
+        );
     }
 
     function deployStep(DeployDeclaration memory, DeploySuite memory)

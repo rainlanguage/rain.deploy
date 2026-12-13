@@ -141,6 +141,7 @@ library LibRainDeployDeclaration {
             h.deployedAddress,
             h.recordedAddress,
             h.deployStepData,
+            h.references,
             h.deployStep,
             h.deployStepLocally,
             h.deployLocally,
@@ -336,6 +337,36 @@ library LibRainDeployDeclaration {
             revert UnrecordedOnNetwork(suite.suite, chainId);
         }
         return recordedAt;
+    }
+
+    /// @param data The data.
+    /// @return Each 32-byte word of `data`, a trailing partial word zero-padded on the right.
+    function words(bytes memory data) internal pure returns (uint256[] memory) {
+        uint256[] memory values = new uint256[]((data.length + 31) / 32);
+        for (uint256 i = 0; i < values.length; i++) {
+            uint256 value;
+            assembly ("memory-safe") {
+                value := mload(add(add(data, 0x20), mul(i, 0x20)))
+            }
+            values[i] = value;
+        }
+        uint256 tail = data.length % 32;
+        if (tail != 0) {
+            values[values.length - 1] &= type(uint256).max << (256 - tail * 8);
+        }
+        return values;
+    }
+
+    /// @return `a` followed by `b`, in a new array.
+    function concatValues(uint256[] memory a, uint256[] memory b) internal pure returns (uint256[] memory) {
+        uint256[] memory values = new uint256[](a.length + b.length);
+        for (uint256 i = 0; i < a.length; i++) {
+            values[i] = a[i];
+        }
+        for (uint256 i = 0; i < b.length; i++) {
+            values[a.length + i] = b[i];
+        }
+        return values;
     }
 
     /// @param addresses The addresses.

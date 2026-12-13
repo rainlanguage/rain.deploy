@@ -4,6 +4,7 @@ pragma solidity ^0.8.25;
 
 import {StdConstants} from "forge-std-1.17.0/src/StdConstants.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtrospectBytecode.sol";
 import {
     DeployDeclaration,
     DeployMechanismHandler,
@@ -59,6 +60,7 @@ library LibMockCreate2Mechanism {
             deployedAddress: deployedAddress,
             recordedAddress: recordedAddress,
             deployStepData: deployStepData,
+            references: references,
             deployStep: deployStep,
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
@@ -222,6 +224,29 @@ library LibMockCreate2Mechanism {
         returns (bytes memory)
     {
         return abi.encode(decode(suite).factory, salt(suite, chainId), suite.creationCode);
+    }
+
+    /// @return The constants reachable in its creation code, then its factory, then, per network, each word of its
+    /// data on `chainId`.
+    function references(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
+        internal
+        pure
+        returns (uint256[] memory)
+    {
+        MockCreate2Mechanism memory mechanism = decode(suite);
+        uint256[] memory factory = new uint256[](1);
+        factory[0] = uint256(uint160(mechanism.factory));
+        uint256[] memory values = LibRainDeployDeclaration.concatValues(
+            LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode), factory
+        );
+        if (!mechanism.perNetwork) {
+            return values;
+        }
+        (bool found, uint256 index) = networkIndex(mechanism, chainId);
+        if (!found) {
+            revert MockCreate2NetworkUndeclared(suite.suite, chainId);
+        }
+        return LibRainDeployDeclaration.concatValues(values, LibRainDeployDeclaration.words(mechanism.networks[index].data));
     }
 
     function deployStep(DeployDeclaration memory, DeploySuite memory)
