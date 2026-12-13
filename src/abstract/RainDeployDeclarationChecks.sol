@@ -195,12 +195,12 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
                 for (uint256 k = 0; k < siblings[j].length; k++) {
                     // A per-network mechanism's data holds the suite's own addresses, which are not its dependencies.
                     if (!holds(siblings[i], siblings[j][k])) {
-                        checkDeclaredIfEmbedded(suites[i], constants, siblings[j][k]);
+                        checkDeclaredIfEmbedded(d, suites[i], constants, siblings[j][k]);
                     }
                 }
             }
             for (uint256 j = 0; j < externals.length; j++) {
-                checkDeclaredIfEmbedded(suites[i], constants, externals[j].deployedAddress);
+                checkDeclaredIfEmbedded(d, suites[i], constants, externals[j].deployedAddress);
             }
         }
     }
@@ -236,21 +236,30 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         return LibRainDeployDeclaration.holds(addresses, needle);
     }
 
+    /// A suite whose creation code embeds `deployment` MUST declare it on every network; one whose deploy step data
+    /// embeds it on a network MUST declare it there.
     /// @param suite The suite.
     /// @param constants The constants reachable in its creation code.
-    /// @param deployment An address the suite MUST declare if it embeds it.
-    function checkDeclaredIfEmbedded(DeploySuite memory suite, uint256[] memory constants, address deployment)
-        internal
-        pure
-    {
-        if (!embeds(suite, constants, deployment)) {
+    /// @param deployment An address the suite MUST declare where it embeds it.
+    function checkDeclaredIfEmbedded(
+        DeployDeclaration memory d,
+        DeploySuite memory suite,
+        uint256[] memory constants,
+        address deployment
+    ) internal view {
+        bool inCode = holdsConstant(constants, deployment);
+        if (suite.networks.length == 0) {
+            if (inCode || containsAddress(suite.mechanismData, deployment)) {
+                revert UndeclaredDependency(suite.suite, deployment);
+            }
             return;
         }
-        if (suite.networks.length == 0) {
-            revert UndeclaredDependency(suite.suite, deployment);
-        }
+        uint256[] memory chainIds = suiteChainIds(suite);
         for (uint256 i = 0; i < suite.networks.length; i++) {
-            if (!declares(suite.dependencies, suite.networks[i], deployment)) {
+            if (
+                (inCode || containsAddress(deployStepData(d, suite, chainIds[i]), deployment))
+                    && !declares(suite.dependencies, suite.networks[i], deployment)
+            ) {
                 revert UndeclaredDependency(suite.suite, deployment);
             }
         }
@@ -270,7 +279,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
                 (uint256[] memory suiteIndexes, uint256[] memory externalIndexes) =
                     LibRainDeployDeclaration.resolveDependency(siblings, externals, suites[i].suite, dependency);
                 for (uint256 k = 0; k < suiteIndexes.length; k++) {
-                    checkSiblingCodeHash(d, suites[i].suite, dependency, declared, suites[suiteIndexes[k]]);
+                    checkSiblingCodeHash(d, suites[i].suite, deps[j], declared, suites[suiteIndexes[k]]);
                 }
                 for (uint256 k = 0; k < externalIndexes.length; k++) {
                     checkCodeHash(suites[i].suite, dependency, declared, externals[externalIndexes[k]].codeHash);
@@ -279,7 +288,8 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         }
     }
 
-    /// `declared` MUST be `sibling`'s expected code hash on every chain `sibling` is recorded at `dependency`.
+    /// `declared` MUST be `sibling`'s expected code hash on every network `dependency` is required on where `sibling`
+    /// is recorded at its address.
     /// @param d The declaration.
     /// @param suite The suite declaring the dependency.
     /// @param dependency The dependency.
@@ -288,15 +298,18 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     function checkSiblingCodeHash(
         DeployDeclaration memory d,
         string memory suite,
-        address dependency,
+        NetworkDependency memory dependency,
         bytes32 declared,
         DeploySuite memory sibling
     ) internal view {
+        address deployment = dependency.dependency.deployedAddress;
         uint256[] memory chainIds = suiteChainIds(sibling);
         (bool[] memory recorded, address[] memory addresses) = recordedAddresses(d, sibling);
         for (uint256 j = 0; j < chainIds.length; j++) {
-            if (recorded[j] && addresses[j] == dependency) {
-                checkCodeHash(suite, dependency, declared, checkedExpectedBytecodeHash(d, sibling, chainIds[j]));
+            if (
+                recorded[j] && addresses[j] == deployment && LibRainDeploy.requiredOn(dependency, sibling.networks[j])
+            ) {
+                checkCodeHash(suite, deployment, declared, checkedExpectedBytecodeHash(d, sibling, chainIds[j]));
             }
         }
     }
@@ -311,18 +324,17 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         }
     }
 
-    /// @param suite The suite.
-    /// @param constants The constants reachable in its creation code.
+    /// @param constants The constants reachable in a suite's creation code.
     /// @param needle The address.
-    /// @return Whether `needle` is one of `constants` or appears in the suite's mechanism data.
-    function embeds(DeploySuite memory suite, uint256[] memory constants, address needle) internal pure returns (bool) {
+    /// @return Whether `needle` is one of `constants`.
+    function holdsConstant(uint256[] memory constants, address needle) internal pure returns (bool) {
         uint256 value = uint256(uint160(needle));
         for (uint256 i = 0; i < constants.length; i++) {
             if (constants[i] == value) {
                 return true;
             }
         }
-        return containsAddress(suite.mechanismData, needle);
+        return false;
     }
 
     /// @param deps A dependency list.
