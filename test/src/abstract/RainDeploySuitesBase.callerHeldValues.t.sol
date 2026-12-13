@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
@@ -43,7 +44,7 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
     }
 
     function declarationHash(DeployDeclaration memory d) internal pure returns (bytes32) {
-        return keccak256(abi.encode(d.released, d.networks));
+        return keccak256(abi.encode(LibEncodableDeploySuite.encodable(d.released), d.networks));
     }
 
     function testAddRecordedNetworksWidensTheCallersMockSuiteAndNotTheDeclaration() external {
@@ -72,12 +73,12 @@ contract RainDeploySuitesBaseCallerHeldValuesTest is Test, MockCreate2DeploySuit
     function testAddRecordedNetworksLeavesEveryZoltuValueUnchanged() external view {
         DeployDeclaration memory d = declaration();
         DeploySuite memory suite = zoltuRelease();
-        bytes32 suiteBefore = keccak256(abi.encode(suite));
+        bytes32 suiteBefore = keccak256(abi.encode(LibEncodableDeploySuite.encodable(suite)));
         bytes32 declarationBefore = declarationHash(d);
 
         addRecordedNetworks(d, suite);
 
-        assertEq(keccak256(abi.encode(suite)), suiteBefore);
+        assertEq(keccak256(abi.encode(LibEncodableDeploySuite.encodable(suite))), suiteBefore);
         assertEq(declarationHash(d), declarationBefore);
     }
 

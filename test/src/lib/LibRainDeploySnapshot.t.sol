@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {EncodableRetiredContract} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../../test/lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
@@ -1551,20 +1552,55 @@ contract LibRainDeploySnapshotTest is Test {
             index,
             "] = DeploySuite({\n            suite: \"address-registry@",
             tag,
-            "\",\n            creationCode: AddressRegistry_",
-            tag,
-            "_CREATION_CODE,\n            storedDeployedAddress: AddressRegistry_",
+            "\",\n            creationCode: LazyBytes(creationCode, ",
+            index,
+            "),\n            storedDeployedAddress: AddressRegistry_",
             tag,
             "_DEPLOYED_ADDRESS,\n            storedBytecodeHash: AddressRegistry_",
             tag,
-            "_BYTECODE_HASH,\n            storedRuntimeCode: AddressRegistry_",
-            tag,
-            "_RUNTIME_CODE,\n            artifactPath: \"src/concrete/AddressRegistry.sol:AddressRegistry\",\n",
-            "            dependencies: LibRainDeploy.decodedDependencies(AddressRegistry_",
-            tag,
-            "_DEPENDENCIES),\n",
-            "            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),\n",
-            "            networks: networks,\n            describedByMeta: \"\"\n        });\n"
+            "_BYTECODE_HASH,\n            storedRuntimeCode: LazyBytes(runtimeCode, ",
+            index,
+            "),\n            artifactPath: \"src/concrete/AddressRegistry.sol:AddressRegistry\",\n",
+            "            dependencies: LazyDependencies(dependencies, ",
+            index,
+            "),\n            mechanismData: LazyBytes(mechanismData, ",
+            index,
+            "),\n            networks: networks,\n            describedByMeta: LibLazyBytes.empty()\n        });\n"
+        );
+    }
+
+    /// The loaders the entries of a record of `count` Zoltu releases, `0_0_1` upwards, reference by index.
+    function expectedLoaders(uint256 count) internal pure returns (string memory) {
+        string memory creationCode = "";
+        string memory runtimeCode = "";
+        string memory dependencies = "";
+        string memory mechanismData = "";
+        for (uint256 i = 0; i < count; i++) {
+            string memory branch = string.concat("        if (i == ", vm.toString(i), ") return ");
+            string memory prefix = string.concat("AddressRegistry_0_0_", vm.toString(i + 1));
+            creationCode = string.concat(creationCode, branch, prefix, "_CREATION_CODE;\n");
+            runtimeCode = string.concat(runtimeCode, branch, prefix, "_RUNTIME_CODE;\n");
+            dependencies =
+                string.concat(dependencies, branch, "LibRainDeploy.decodedDependencies(", prefix, "_DEPENDENCIES);\n");
+            mechanismData = string.concat(mechanismData, branch, "LibRainDeployZoltuMechanism.mechanismData();\n");
+        }
+        string memory outOfRange = "        revert LazyKeyOutOfRange(i);\n    }\n";
+        return string.concat(
+            string.concat(
+                "\n    function creationCode(uint256 i) internal pure returns (bytes memory) {\n", creationCode, outOfRange
+            ),
+            string.concat(
+                "\n    function runtimeCode(uint256 i) internal pure returns (bytes memory) {\n", runtimeCode, outOfRange
+            ),
+            string.concat(
+                "\n    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {\n",
+                dependencies,
+                outOfRange
+            ),
+            string.concat(
+                "\n    function mechanismData(uint256 i) internal pure returns (bytes memory) {\n", mechanismData, outOfRange
+            ),
+            string.concat("\n    function describedByMeta(uint256 i) internal pure returns (bytes memory) {\n", outOfRange)
         );
     }
 
@@ -1764,7 +1800,9 @@ contract LibRainDeploySnapshotTest is Test {
                 EXPECTED_LIBRARY_SIGNATURE,
                 "        DeploySuite[] memory suites = new DeploySuite[](1);\n",
                 expectedEntry("0", "0_0_1"),
-                "        return suites;\n    }\n}\n"
+                "        return suites;\n    }\n",
+                expectedLoaders(1),
+                "}\n"
             )
         );
 
@@ -1778,7 +1816,9 @@ contract LibRainDeploySnapshotTest is Test {
                 "        DeploySuite[] memory suites = new DeploySuite[](2);\n",
                 expectedEntry("0", "0_0_1"),
                 expectedEntry("1", "0_0_2"),
-                "        return suites;\n    }\n}\n"
+                "        return suites;\n    }\n",
+                expectedLoaders(2),
+                "}\n"
             )
         );
     }
@@ -1832,11 +1872,11 @@ contract LibRainDeploySnapshotTest is Test {
         );
 
         assertTrue(
-            vm.contains(emitted, "dependencies: LibRainDeploy.decodedDependencies(AddressRegistry_0_0_1_DEPENDENCIES)"),
+            vm.contains(emitted, "return LibRainDeploy.decodedDependencies(AddressRegistry_0_0_1_DEPENDENCIES);"),
             "the first release does not read its own frozen dependency list"
         );
         assertTrue(
-            vm.contains(emitted, "dependencies: LibRainDeploy.decodedDependencies(AddressRegistry_0_0_2_DEPENDENCIES)"),
+            vm.contains(emitted, "return LibRainDeploy.decodedDependencies(AddressRegistry_0_0_2_DEPENDENCIES);"),
             "the second release does not read its own frozen dependency list"
         );
 
