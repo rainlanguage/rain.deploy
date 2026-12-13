@@ -199,7 +199,6 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         address deployer
     ) internal {
         SupportedNetwork[] memory configs = LibRainDeploy.declaredNetworkConfigs(networks);
-        bytes memory describedByMeta = frozen.describedByMeta.get();
         for (uint256 i = 0; i < networks.length; i++) {
             forkVm.selectFork(forkIds[i]);
             (bool declared, uint256 blockNumber) = describedByMetaEmissionBlock(d, frozen.suite, configs[i].chainId);
@@ -212,7 +211,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
                 declared,
                 blockNumber,
                 deployed[i],
-                describedByMeta,
+                frozen.describedByMeta.get(),
                 deployer
             );
         }

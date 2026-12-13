@@ -449,11 +449,7 @@ library LibRainDeployDeclaration {
     /// An unbuilt index, built from `d` by the first closure over it that needs one.
     function emptyIndex() internal pure returns (DeploySuiteIndex memory) {
         return DeploySuiteIndex({
-            built: false,
-            suites: new DeploySuite[](0),
-            recorded: new address[][](0),
-            byAddress: new uint256[](0),
-            dependencies: 0
+            built: false, suites: new DeploySuite[](0), recorded: new address[][](0), byAddress: new uint256[](0)
         });
     }
 

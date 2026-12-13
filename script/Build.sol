@@ -7,6 +7,7 @@ import {DeployDeclaration, DeploySuite, NetworkDependency} from "../src/abstract
 import {ParameterisedContract, RegistryDeploySuites} from "../src/abstract/RegistryDeploySuites.sol";
 import {LibRainDeploySnapshot} from "../src/lib/LibRainDeploySnapshot.sol";
 import {LibRainDeployZoltuMechanism} from "../src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibLazyBytes} from "../src/lib/LibLazyBytes.sol";
 
 /// @title Build
 /// @notice Generates the deterministic-deploy pins for every contract this repo
@@ -65,15 +66,15 @@ contract Build is BuildScript, RegistryDeploySuites {
             contractName: "AddressRegistry",
             template: DeploySuite({
                 networks: new string[](0),
-                describedByMeta: "",
+                describedByMeta: LibLazyBytes.empty(),
                 suite: ADDRESS_REGISTRY_SUITE,
-                creationCode: "",
+                creationCode: LibLazyBytes.empty(),
                 storedDeployedAddress: address(0),
                 storedBytecodeHash: bytes32(0),
-                storedRuntimeCode: "",
+                storedRuntimeCode: LibLazyBytes.empty(),
                 artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-                dependencies: new NetworkDependency[](0),
-                mechanismData: ""
+                dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+                mechanismData: LibLazyBytes.empty()
             })
         });
         return retired;

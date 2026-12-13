@@ -2105,7 +2105,9 @@ library LibRainDeploySnapshot {
             "),\n            mechanismData: LazyBytes(mechanismData, ",
             key,
             "),\n            networks: networks,\n            describedByMeta: ",
-            facts.describedByMeta ? string.concat("LazyBytes(describedByMeta, ", key, ")") : string("LibLazyBytes.empty()"),
+            facts.describedByMeta
+                ? string.concat("LazyBytes(describedByMeta, ", key, ")")
+                : string("LibLazyBytes.empty()"),
             "\n        });\n"
         );
     }
@@ -2206,16 +2208,10 @@ library LibRainDeploySnapshot {
             string memory branch = string.concat("        if (i == ", vm.toString(i), ") return ");
             creationCode = string.concat(creationCode, branch, prefix, "_CREATION_CODE;\n");
             runtimeCode = string.concat(runtimeCode, branch, prefix, "_RUNTIME_CODE;\n");
-            dependencies = string.concat(
-                dependencies, branch, releasedDependencies(prefix, facts[i].dependencyHashes), ";\n"
-            );
-            mechanismData = string.concat(
-                mechanismData,
-                branch,
-                LibRainDeployDeclaration.mechanismById(d, facts[i].mechanismId, paths[i])
-                    .releasedMechanismData(d, vm, paths[i], facts[i].mechanismData, prefix),
-                ";\n"
-            );
+            dependencies =
+                string.concat(dependencies, branch, releasedDependencies(prefix, facts[i].dependencyHashes), ";\n");
+            mechanismData =
+                string.concat(mechanismData, branch, releasedMechanismExpression(vm, paths[i], facts[i], d), ";\n");
             if (facts[i].describedByMeta) {
                 describedByMeta = string.concat(describedByMeta, branch, prefix, "_DESCRIBED_BY_META;\n");
             }
@@ -2227,6 +2223,15 @@ library LibRainDeploySnapshot {
             releasedLoader("mechanismData", "bytes", mechanismData),
             releasedLoader("describedByMeta", "bytes", describedByMeta)
         );
+    }
+
+    function releasedMechanismExpression(Vm vm, string memory path, RecordFacts memory fact, DeployDeclaration memory d)
+        private
+        view
+        returns (string memory)
+    {
+        return LibRainDeployDeclaration.mechanismById(d, fact.mechanismId, path)
+            .releasedMechanismData(d, vm, path, fact.mechanismData, releasedConstantPrefix(vm, path));
     }
 
     function releasedLoader(string memory name, string memory returnType, string memory branches)
