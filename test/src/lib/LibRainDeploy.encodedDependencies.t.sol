@@ -103,8 +103,8 @@ contract LibRainDeployEncodedDependenciesTest is Test {
         assertEq(abi.encode(LibRainDeploy.decodedDependencies(encoded)), abi.encode(deps));
     }
 
-    function externalDecodedDependencies(bytes memory encoded) external pure returns (NetworkDependency[] memory) {
-        return LibRainDeploy.decodedDependencies(encoded);
+    function externalDecodedDependencies(bytes memory encoded) external pure {
+        LibRainDeploy.decodedDependencies(encoded);
     }
 
     function testDecodedDependenciesRevertsWithMoreNetworksThanDependencies() external {

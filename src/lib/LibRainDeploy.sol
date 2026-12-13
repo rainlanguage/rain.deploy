@@ -151,6 +151,9 @@ library LibRainDeploy {
     /// @param dependenciesLength How many dependencies were encoded.
     error DependenciesLengthMismatch(uint256 networksLength, uint256 dependenciesLength);
 
+    /// Thrown when a `DEPENDENCIES` encoding points outside itself or holds an address wider than 160 bits.
+    error DependenciesMalformed();
+
     /// Thrown when the per-network step data, expected addresses or derived addresses handed to
     /// `deployStepToNetworks` do not pair up with its networks.
     /// @param networksLength How many networks were given.
@@ -926,20 +929,100 @@ library LibRainDeploy {
         return out;
     }
 
-    /// A record's `DEPENDENCIES` constant.
+    /// A record's `DEPENDENCIES` constant, decoded in place: each network name and runtime code is a view into
+    /// `encoded` rather than a copy, since a declaration decodes every suite's record and the same runtime code recurs
+    /// across them.
     /// @param encoded The `abi.encode`d networks and dependencies, as `encodedDependencies` writes them.
     /// @return The dependencies.
     function decodedDependencies(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
-        (string[][] memory networks, DeployDependency[] memory dependencies) =
-            abi.decode(encoded, (string[][], DeployDependency[]));
-        if (networks.length != dependencies.length) {
-            revert DependenciesLengthMismatch(networks.length, dependencies.length);
+        uint256 base;
+        assembly ("memory-safe") {
+            base := add(encoded, 0x20)
         }
-        NetworkDependency[] memory out = new NetworkDependency[](dependencies.length);
-        for (uint256 i = 0; i < dependencies.length; i++) {
-            out[i] = NetworkDependency(networks[i], dependencies[i]);
+        uint256 end = base + encoded.length;
+        return decodedPairs(encodedOffset(base, base, end), encodedOffset(base, base + 0x20, end), end);
+    }
+
+    /// @return The network lists encoded at `networksAt` paired by index with the dependencies at `dependenciesAt`.
+    function decodedPairs(uint256 networksAt, uint256 dependenciesAt, uint256 end)
+        private
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        uint256 count = encodedWord(networksAt, end);
+        if (count != encodedWord(dependenciesAt, end)) {
+            revert DependenciesLengthMismatch(count, encodedWord(dependenciesAt, end));
+        }
+        if (count > (end - networksAt) / 0x20) {
+            revert DependenciesMalformed();
+        }
+        NetworkDependency[] memory out = new NetworkDependency[](count);
+        for (uint256 i = 0; i < count; i++) {
+            out[i] = NetworkDependency(
+                decodedNetworks(encodedOffset(networksAt + 0x20, networksAt + 0x20 * (i + 1), end), end),
+                decodedDependency(encodedOffset(dependenciesAt + 0x20, dependenciesAt + 0x20 * (i + 1), end), end)
+            );
         }
         return out;
+    }
+
+    /// @return The `string[]` encoded at `list`, each name in place.
+    function decodedNetworks(uint256 list, uint256 end) private pure returns (string[] memory) {
+        uint256 names = encodedWord(list, end);
+        if (names > (end - list) / 0x20) {
+            revert DependenciesMalformed();
+        }
+        string[] memory networks = new string[](names);
+        for (uint256 j = 0; j < names; j++) {
+            networks[j] = string(encodedBytes(encodedOffset(list + 0x20, list + 0x20 * (j + 1), end), end));
+        }
+        return networks;
+    }
+
+    /// @return The `DeployDependency` encoded at `tuple`, its runtime code in place.
+    function decodedDependency(uint256 tuple, uint256 end) private pure returns (DeployDependency memory) {
+        uint256 deployedAddress = encodedWord(tuple, end);
+        if (deployedAddress > type(uint160).max) {
+            revert DependenciesMalformed();
+        }
+        return
+            DeployDependency(
+                address(uint160(deployedAddress)), encodedBytes(encodedOffset(tuple, tuple + 0x20, end), end)
+            );
+    }
+
+    /// @return The word at `at`, refusing `DependenciesMalformed` unless it lies before `end`.
+    function encodedWord(uint256 at, uint256 end) private pure returns (uint256) {
+        if (at + 0x20 > end) {
+            revert DependenciesMalformed();
+        }
+        uint256 word;
+        assembly ("memory-safe") {
+            word := mload(at)
+        }
+        return word;
+    }
+
+    /// @return `origin` plus the offset held at `at`, refusing `DependenciesMalformed` unless it lies by `end`.
+    function encodedOffset(uint256 origin, uint256 at, uint256 end) private pure returns (uint256) {
+        uint256 offset = encodedWord(at, end);
+        if (offset > end - origin) {
+            revert DependenciesMalformed();
+        }
+        return origin + offset;
+    }
+
+    /// @return The length-prefixed bytes at `at`, in place, refusing `DependenciesMalformed` unless they end by `end`.
+    function encodedBytes(uint256 at, uint256 end) private pure returns (bytes memory) {
+        uint256 length = encodedWord(at, end);
+        if (length > end - at - 0x20) {
+            revert DependenciesMalformed();
+        }
+        bytes memory slice;
+        assembly ("memory-safe") {
+            slice := at
+        }
+        return slice;
     }
 
     /// The `DEPENDENCIES` encoding of `dependencies`: `abi.encode(string[][], DeployDependency[])`, same length.
