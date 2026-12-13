@@ -352,7 +352,7 @@ abstract contract RainDeploySuitesBase {
     /// shorter than a word.
     /// @param suite The suite.
     /// @return The id.
-    function mechanismIdOf(DeploySuite memory suite) internal pure returns (bytes32) {
+    function mechanismIdOf(DeploySuite memory suite) internal view returns (bytes32) {
         return LibRainDeployDeclaration.mechanismIdOf(suite);
     }
 

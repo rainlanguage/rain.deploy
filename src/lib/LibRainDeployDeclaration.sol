@@ -21,15 +21,15 @@ import {
 } from "../abstract/RainDeploySuitesBase.sol";
 import {DeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeploy.sol";
 import {LibDeploySuiteCopy} from "./LibDeploySuiteCopy.sol";
+import {LibRainDeployMemory} from "./LibRainDeployMemory.sol";
 
 /// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, those addresses
-/// as `recordedByAddress` sorts them, and how many dependencies the suites declare between them, once `built`.
+/// as `recordedByAddress` sorts them, once `built`.
 struct DeploySuiteIndex {
     bool built;
     DeploySuite[] suites;
     address[][] recorded;
     uint256[] byAddress;
-    uint256 dependencies;
 }
 
 /// What a local deploy simulating `network` threads through every suite and dependency it places.
@@ -112,7 +112,7 @@ library LibRainDeployDeclaration {
     /// @param d The declaration.
     /// @param id The mechanism id.
     /// @param subject The suite key or record file `MechanismUnclaimed` names.
-    /// @return A copy of its handler.
+    /// @return Its handler, by reference.
     function mechanismById(DeployDeclaration memory d, bytes32 id, string memory subject)
         internal
         pure
@@ -133,7 +133,7 @@ library LibRainDeployDeclaration {
         if (found == handlers.length) {
             revert MechanismUnclaimed(subject);
         }
-        return copyHandler(handlers[found]);
+        return handlers[found];
     }
 
     /// @param h The handler.
@@ -203,14 +203,10 @@ library LibRainDeployDeclaration {
     /// shorter than a word.
     /// @param suite The suite.
     /// @return The id.
-    function mechanismIdOf(DeploySuite memory suite) internal pure returns (bytes32) {
-        bytes memory data = suite.mechanismData;
-        if (data.length < 0x20) {
+    function mechanismIdOf(DeploySuite memory suite) internal view returns (bytes32) {
+        (bool full, bytes32 id) = suite.mechanismData.firstWord();
+        if (!full) {
             revert MechanismUnclaimed(suite.suite);
-        }
-        bytes32 id;
-        assembly ("memory-safe") {
-            id := mload(add(data, 0x20))
         }
         return id;
     }
@@ -220,7 +216,7 @@ library LibRainDeployDeclaration {
     /// @return The handler of the mechanism its data declares.
     function mechanismOf(DeployDeclaration memory d, DeploySuite memory suite)
         internal
-        pure
+        view
         returns (DeployMechanismHandler memory)
     {
         return mechanismById(d, mechanismIdOf(suite), suite.suite);
@@ -469,15 +465,12 @@ library LibRainDeployDeclaration {
         // Uncopied: per-suite checks close over every suite, so copying here allocates O(suites^2).
         DeploySuite[] memory suites = releasedSuites(d);
         address[][] memory recorded = new address[][](suites.length);
-        uint256 dependencies = 0;
         for (uint256 i = 0; i < suites.length; i++) {
             recorded[i] = recordedOnly(d, suites[i]);
-            dependencies += suites[i].dependencies.length;
         }
         index.suites = suites;
         index.recorded = recorded;
         index.byAddress = recordedByAddress(recorded);
-        index.dependencies = dependencies;
         index.built = true;
     }
 
@@ -490,19 +483,26 @@ library LibRainDeployDeclaration {
         view
         returns (DeployDependency[] memory)
     {
-        if (suite.dependencies.length == 0) {
-            return new DeployDependency[](0);
-        }
-        buildIndex(ctx.d, ctx.index);
         DeployDependency[] memory closure;
         string[] memory declarers;
-        {
-            uint256 bound = suite.dependencies.length + ctx.index.dependencies;
-            closure = new DeployDependency[](bound);
-            declarers = new string[](bound);
-        }
+        uint256 count;
         string memory network = ctx.network;
-        uint256 count = appendNew(closure, declarers, 0, suite.dependencies, network, suite.suite);
+        {
+            NetworkDependency[] memory deps = suite.dependencies.get();
+            if (deps.length == 0) {
+                return new DeployDependency[](0);
+            }
+            buildIndex(ctx.d, ctx.index);
+            // Past the first level every entry is a distinct recorded sibling or external address.
+            uint256 bound = deps.length + ctx.index.byAddress.length + ctx.d.externalDeployments.length;
+            closure = new DeployDependency[](bound);
+            // Allocated before any reclaim window so `appendNew` writes never dangle.
+            for (uint256 k = 0; k < bound; k++) {
+                closure[k] = DeployDependency(address(0), bytes32(0));
+            }
+            declarers = new string[](bound);
+            count = appendNew(closure, declarers, 0, deps, network, suite.suite);
+        }
         for (uint256 i = 0; i < count; i++) {
             if (holds(own, closure[i].deployedAddress)) {
                 revert DependencyCycle(suite.suite);
@@ -512,7 +512,9 @@ library LibRainDeployDeclaration {
             );
             for (uint256 j = 0; j < suiteIndexes.length; j++) {
                 DeploySuite memory reached = ctx.index.suites[suiteIndexes[j]];
-                count = appendNew(closure, declarers, count, reached.dependencies, network, reached.suite);
+                uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+                count = appendNew(closure, declarers, count, reached.dependencies.get(), network, reached.suite);
+                LibRainDeployMemory.reclaim(pointer);
             }
         }
         assembly ("memory-safe") {
@@ -539,7 +541,8 @@ library LibRainDeployDeclaration {
                 j++;
             }
             if (j == count) {
-                closure[count] = deps[i].dependency;
+                closure[count].deployedAddress = deps[i].dependency.deployedAddress;
+                closure[count].codeHash = deps[i].dependency.codeHash;
                 declarers[count] = declarer;
                 count++;
             }
@@ -566,7 +569,7 @@ library LibRainDeployDeclaration {
                 ctx.index.byAddress, ctx.d.externalDeployments, suite.suite, dependency.deployedAddress
             );
             if (suiteIndexes.length == 0) {
-                bytes memory runtimeCode = ctx.d.externalDeployments[externalIndexes[0]].runtimeCode;
+                bytes memory runtimeCode = ctx.d.externalDeployments[externalIndexes[0]].runtimeCode.get();
                 bytes32 runtimeCodeHash = keccak256(runtimeCode);
                 if (runtimeCodeHash != dependency.codeHash) {
                     revert DependencyRuntimeCodeMismatch(
