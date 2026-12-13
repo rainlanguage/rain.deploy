@@ -355,22 +355,38 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     /// the runtime code that declaration records.
     function checkDependencyRuntimeCodeIsKnown(DeployDeclaration memory d) internal view {
         DeploySuite[] memory suites = allSuites(d);
-        ExternalDeployment[] memory externals = d.externalDeployments;
         address[][] memory siblings = siblingDeployments(d, suites);
+        uint256[] memory byAddress = LibRainDeployDeclaration.recordedByAddress(siblings);
         for (uint256 i = 0; i < suites.length; i++) {
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             NetworkDependency[] memory deps = suites[i].dependencies;
             for (uint256 j = 0; j < deps.length; j++) {
-                address dependency = deps[j].dependency.deployedAddress;
-                bytes32 declared = keccak256(deps[j].dependency.runtimeCode);
-                (uint256[] memory suiteIndexes, uint256[] memory externalIndexes) =
-                    LibRainDeployDeclaration.resolveDependency(siblings, externals, suites[i].suite, dependency);
-                for (uint256 k = 0; k < suiteIndexes.length; k++) {
-                    checkSiblingCodeHash(d, suites[i].suite, deps[j], declared, suites[suiteIndexes[k]]);
-                }
-                for (uint256 k = 0; k < externalIndexes.length; k++) {
-                    checkCodeHash(suites[i].suite, dependency, declared, externals[externalIndexes[k]].codeHash);
-                }
+                checkDependencyCodeKnown(d, suites, suites[i].suite, deps[j], byAddress);
             }
+            LibRainDeployMemory.reclaim(pointer);
+        }
+    }
+
+    /// @param suites Every suite of `d`.
+    /// @param suite The suite declaring `dependency`.
+    /// @param byAddress `suites`' recorded deployments, as `recordedByAddress` sorts them.
+    function checkDependencyCodeKnown(
+        DeployDeclaration memory d,
+        DeploySuite[] memory suites,
+        string memory suite,
+        NetworkDependency memory dependency,
+        uint256[] memory byAddress
+    ) internal view {
+        address deployment = dependency.dependency.deployedAddress;
+        bytes32 declared = keccak256(dependency.dependency.runtimeCode);
+        ExternalDeployment[] memory externals = d.externalDeployments;
+        (uint256[] memory suiteIndexes, uint256[] memory externalIndexes) =
+            LibRainDeployDeclaration.resolveDependency(byAddress, externals, suite, deployment);
+        for (uint256 k = 0; k < suiteIndexes.length; k++) {
+            checkSiblingCodeHash(d, suite, dependency, declared, suites[suiteIndexes[k]]);
+        }
+        for (uint256 k = 0; k < externalIndexes.length; k++) {
+            checkCodeHash(suite, deployment, declared, externals[externalIndexes[k]].codeHash);
         }
     }
 
