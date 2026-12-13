@@ -236,8 +236,9 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         return LibRainDeployDeclaration.holds(addresses, needle);
     }
 
-    /// A suite whose creation code embeds `deployment` MUST declare it on every network; one whose deploy step data
-    /// embeds it on a network MUST declare it there.
+    /// A suite whose creation code embeds `deployment` MUST declare it on every network. One whose mechanism data
+    /// embeds it MUST declare it on each recorded network whose deploy step data embeds it, or on every network
+    /// when no step data does.
     /// @param suite The suite.
     /// @param constants The constants reachable in its creation code.
     /// @param deployment An address the suite MUST declare where it embeds it.
@@ -248,17 +249,23 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         address deployment
     ) internal view {
         bool inCode = holdsConstant(constants, deployment);
-        if (suite.networks.length == 0) {
-            if (inCode || containsAddress(suite.mechanismData, deployment)) {
-                revert UndeclaredDependency(suite.suite, deployment);
-            }
+        if (!inCode && !containsAddress(suite.mechanismData, deployment)) {
             return;
         }
         uint256[] memory chainIds = suiteChainIds(suite);
-        for (uint256 i = 0; i < suite.networks.length; i++) {
+        (bool[] memory recorded,) = recordedAddresses(d, suite);
+        bool[] memory required = new bool[](chainIds.length);
+        bool inStepData = false;
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            required[i] = recorded[i] && containsAddress(deployStepData(d, suite, chainIds[i]), deployment);
+            inStepData = inStepData || required[i];
+        }
+        if (chainIds.length == 0) {
+            revert UndeclaredDependency(suite.suite, deployment);
+        }
+        for (uint256 i = 0; i < chainIds.length; i++) {
             if (
-                (inCode || containsAddress(deployStepData(d, suite, chainIds[i]), deployment))
-                    && !declares(suite.dependencies, suite.networks[i], deployment)
+                (inCode || !inStepData || required[i]) && !declares(suite.dependencies, suite.networks[i], deployment)
             ) {
                 revert UndeclaredDependency(suite.suite, deployment);
             }
