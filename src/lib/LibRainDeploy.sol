@@ -339,10 +339,14 @@ library LibRainDeploy {
     /// @param creationCode The creation code to derive the address for.
     /// @return The address the creation code deploys to.
     function zoltuAddress(bytes memory creationCode) internal pure returns (address) {
+        return zoltuAddressOfCodeHash(keccak256(creationCode));
+    }
+
+    /// @param creationCodeHash `keccak256` of the creation code.
+    /// @return The address the Zoltu factory deploys that creation code to.
+    function zoltuAddressOfCodeHash(bytes32 creationCodeHash) internal pure returns (address) {
         return address(
-            uint160(
-                uint256(keccak256(abi.encodePacked(bytes1(0xff), ZOLTU_FACTORY, bytes32(0), keccak256(creationCode))))
-            )
+            uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), ZOLTU_FACTORY, bytes32(0), creationCodeHash))))
         );
     }
 

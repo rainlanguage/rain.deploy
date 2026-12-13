@@ -67,7 +67,7 @@ library LibRainDeployZoltuMechanism {
     }
 
     function checkMechanismData(DeploySuite memory suite) internal pure {
-        if (keccak256(suite.mechanismData) != keccak256(mechanismData())) {
+        if (suite.mechanismData.hash() != keccak256(mechanismData())) {
             revert UnexpectedMechanismData(suite.suite);
         }
     }
@@ -79,7 +79,7 @@ library LibRainDeployZoltuMechanism {
         returns (address)
     {
         checkMechanismData(suite);
-        return LibRainDeploy.zoltuAddress(suite.creationCode);
+        return LibRainDeploy.zoltuAddressOfCodeHash(suite.creationCode.hash());
     }
 
     /// @return Recorded, on every network.
@@ -101,7 +101,7 @@ library LibRainDeployZoltuMechanism {
         returns (bytes memory)
     {
         checkMechanismData(suite);
-        return suite.creationCode;
+        return suite.creationCode.get();
     }
 
     /// @return The constants reachable in its creation code, the same on each of `chainIds`. A data contract's payload
@@ -112,7 +112,7 @@ library LibRainDeployZoltuMechanism {
         returns (uint256[][] memory)
     {
         checkMechanismData(suite);
-        uint256[] memory values = LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode);
+        uint256[] memory values = LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode.get());
         uint256[][] memory perChain = new uint256[][](chainIds.length);
         for (uint256 i = 0; i < chainIds.length; i++) {
             perChain[i] = values;
@@ -153,7 +153,7 @@ library LibRainDeployZoltuMechanism {
         LibRainDeployDeclaration.etchDependencyClosure(ctx, suite, own);
         ctx.vm.etch(expected, hex"");
         ctx.vm.resetNonce(expected);
-        address zoltuAddress = LibRainDeploy.etchAndDeployZoltu(ctx.vm, suite.creationCode);
+        address zoltuAddress = LibRainDeploy.etchAndDeployZoltu(ctx.vm, suite.creationCode.get());
         if (zoltuAddress != expected) {
             revert ZoltuDerivationMismatch(suite.suite, expected, zoltuAddress);
         }
@@ -217,9 +217,9 @@ library LibRainDeployZoltuMechanism {
             file.contractName,
             file.spdxLicenseIdentifier,
             file.copyrightText,
-            suite.creationCode,
-            suite.dependencies,
-            suite.describedByMeta
+            suite.creationCode.get(),
+            suite.dependencies.get(),
+            suite.describedByMeta.get()
         );
     }
 

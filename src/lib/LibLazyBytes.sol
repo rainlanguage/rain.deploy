@@ -21,6 +21,9 @@ struct LazyDependencies {
 /// @param key The key.
 error LazyKeyOutOfRange(uint256 key);
 
+using LibLazyBytes for LazyBytes global;
+using LibLazyBytes for LazyDependencies global;
+
 /// @title LibLazyBytes
 /// @notice Loads and inspects `LazyBytes` and `LazyDependencies`. Nothing writes into loaded values in place: an
 /// inlined value's `get` returns the same memory every time.

@@ -101,7 +101,7 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
             }
         }
 
-        bytes32 runtimeCodeHash = keccak256(suite.storedRuntimeCode);
+        bytes32 runtimeCodeHash = suite.storedRuntimeCode.hash();
         if (suite.storedBytecodeHash != runtimeCodeHash) {
             revert StoredRuntimeCodeHashMismatch(suite.suite, suite.storedBytecodeHash, runtimeCodeHash);
         }
@@ -117,7 +117,7 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         internal
     {
         checkedMetaBoard(d, suite);
-        if (suite.describedByMeta.length == 0) {
+        if (suite.describedByMeta.length() == 0) {
             return;
         }
         LibRainDeployDeclaration.buildIndex(d, index);

@@ -195,7 +195,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         DeploySuite[] memory suites = allSuites(d);
         ExternalDeployment[] memory externals = d.externalDeployments;
         for (uint256 i = 0; i < externals.length; i++) {
-            bytes32 runtimeCodeHash = keccak256(externals[i].runtimeCode);
+            bytes32 runtimeCodeHash = externals[i].runtimeCode.hash();
             if (runtimeCodeHash != externals[i].codeHash) {
                 revert ExternalRuntimeCodeMismatch(externals[i].deployedAddress, externals[i].codeHash, runtimeCodeHash);
             }

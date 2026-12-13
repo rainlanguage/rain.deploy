@@ -318,7 +318,7 @@ abstract contract RainDeploySuitesBase {
     /// @param suite The suite.
     /// @return The metaboard.
     function checkedMetaBoard(DeployDeclaration memory d, DeploySuite memory suite) internal pure returns (address) {
-        if (suite.describedByMeta.length != 0 && d.metaBoard == address(0)) {
+        if (suite.describedByMeta.length() != 0 && d.metaBoard == address(0)) {
             revert MetaBoardUndeclared(suite.suite);
         }
         return d.metaBoard;

@@ -127,7 +127,7 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
         uint256[] memory forkIds = seatForkIds(d, forkVm, frozen, networks, deployer);
         address[] memory deployed;
         (deployed, forkIds) = deployAndBroadcastOnForks(d, forkVm, networks, forkIds, deployerPrivateKey, frozen);
-        if (frozen.describedByMeta.length != 0) {
+        if (frozen.describedByMeta.length() != 0) {
             emitDescribedByMeta(d, forkVm, networks, forkIds, deployed, frozen, deployer);
         }
         return (deployed, forkIds);
