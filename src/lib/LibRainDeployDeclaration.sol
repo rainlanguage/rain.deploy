@@ -548,8 +548,8 @@ library LibRainDeployDeclaration {
     }
 
     /// Places each dependency in `suite`'s dependency closure at its address: one of `ctx.d`'s suites by that suite's
-    /// own local deploy, so it carries its constructed state, refusing `DependencyRuntimeCodeMismatch` unless the
-    /// result is its declared runtime code; anything else by etching its runtime code.
+    /// own local deploy, so it carries its constructed state; anything else by etching its runtime code. Refuses
+    /// `DependencyRuntimeCodeMismatch` unless the code placed is its declared runtime code.
     /// @param ctx `ctx.index` MUST be `emptyIndex()` or built from `ctx.d` as it is now.
     /// @param own Every address `suite` occupies on `ctx.network`.
     function etchDependencyClosure(LocalDeployContext memory ctx, DeploySuite memory suite, address[] memory own)
@@ -566,7 +566,14 @@ library LibRainDeployDeclaration {
                 ctx.index.byAddress, ctx.d.externalDeployments, suite.suite, dependency.deployedAddress
             );
             if (suiteIndexes.length == 0) {
-                ctx.vm.etch(dependency.deployedAddress, ctx.d.externalDeployments[externalIndexes[0]].runtimeCode);
+                bytes memory runtimeCode = ctx.d.externalDeployments[externalIndexes[0]].runtimeCode;
+                bytes32 runtimeCodeHash = keccak256(runtimeCode);
+                if (runtimeCodeHash != dependency.codeHash) {
+                    revert DependencyRuntimeCodeMismatch(
+                        suite.suite, dependency.deployedAddress, dependency.codeHash, runtimeCodeHash
+                    );
+                }
+                ctx.vm.etch(dependency.deployedAddress, runtimeCode);
                 continue;
             }
             DeploySuite memory placing = ctx.index.suites[suiteIndexes[0]];

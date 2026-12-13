@@ -119,10 +119,10 @@ error UnknownDependency(string suite, address dependency);
 /// @param suite The suite whose dependency closure reaches its own address.
 error DependencyCycle(string suite);
 
-/// @param suite The suite whose local deploy placed `dependency`.
+/// @param suite The suite whose local deploy placed `dependency`, or whose dependency closure etches it.
 /// @param dependency The dependency address.
 /// @param expectedCodeHash The hash of the dependency's declared runtime code.
-/// @param actualCodeHash The hash of the code the suite's local deploy left there.
+/// @param actualCodeHash The hash of the code the suite's local deploy left there, or of the runtime code to etch.
 error DependencyRuntimeCodeMismatch(string suite, address dependency, bytes32 expectedCodeHash, bytes32 actualCodeHash);
 
 /// @param suite The suite.
