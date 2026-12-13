@@ -2075,7 +2075,7 @@ library LibRainDeploySnapshot {
         string memory path,
         RecordFacts memory facts,
         DeploySuite memory template
-    ) internal view returns (string memory) {
+    ) internal pure returns (string memory) {
         string memory prefix = releasedConstantPrefix(vm, path);
         string memory key = vm.toString(i);
         string memory storedDeployedAddress =
