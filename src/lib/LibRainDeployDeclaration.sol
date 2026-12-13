@@ -38,6 +38,13 @@ uint256 constant SUITE_TAG_ALPHABET = SUITE_NAME_ALPHABET
 
 /// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, those addresses
 /// as `recordedByAddress` sorts them, once `built`.
+/// A dependency closure under construction: `entries[0..count)` with who declared each.
+struct Closure {
+    DeployDependency[] entries;
+    string[] declarers;
+    uint256 count;
+}
+
 struct DeploySuiteIndex {
     bool built;
     DeploySuite[] suites;
@@ -514,71 +521,67 @@ library LibRainDeployDeclaration {
         view
         returns (DeployDependency[] memory)
     {
-        DeployDependency[] memory closure;
-        string[] memory declarers;
-        uint256 count;
-        string memory network = ctx.network;
-        {
-            NetworkDependency[] memory deps = suite.dependencies.get();
-            if (deps.length == 0) {
-                return new DeployDependency[](0);
-            }
-            buildIndex(ctx.d, ctx.index);
-            // Past the first level every entry is a distinct recorded sibling or external address.
-            uint256 bound = deps.length + ctx.index.byAddress.length + ctx.d.externalDeployments.length;
-            closure = new DeployDependency[](bound);
-            // Allocated before any reclaim window so `appendNew` writes never dangle.
-            for (uint256 k = 0; k < bound; k++) {
-                closure[k] = DeployDependency(address(0), bytes32(0));
-            }
-            declarers = new string[](bound);
-            count = appendNew(closure, declarers, 0, deps, network, suite.suite);
+        NetworkDependency[] memory deps = suite.dependencies.get();
+        if (deps.length == 0) {
+            return new DeployDependency[](0);
         }
-        for (uint256 i = 0; i < count; i++) {
-            if (holds(own, closure[i].deployedAddress)) {
+        buildIndex(ctx.d, ctx.index);
+        Closure memory c = Closure({entries: new DeployDependency[](0), declarers: new string[](0), count: 0});
+        appendNew(c, deps, ctx.network, suite.suite);
+        for (uint256 i = 0; i < c.count; i++) {
+            if (holds(own, c.entries[i].deployedAddress)) {
                 revert DependencyCycle(suite.suite);
             }
             (uint256[] memory suiteIndexes,) = resolveDependency(
-                ctx.index.byAddress, ctx.d.externalDeployments, declarers[i], closure[i].deployedAddress
+                ctx.index.byAddress, ctx.d.externalDeployments, c.declarers[i], c.entries[i].deployedAddress
             );
             for (uint256 j = 0; j < suiteIndexes.length; j++) {
                 DeploySuite memory reached = ctx.index.suites[suiteIndexes[j]];
-                uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
-                count = appendNew(closure, declarers, count, reached.dependencies.get(), network, reached.suite);
-                LibRainDeployMemory.reclaim(pointer);
+                appendNew(c, reached.dependencies.get(), ctx.network, reached.suite);
             }
         }
+        DeployDependency[] memory closure = c.entries;
+        uint256 count = c.count;
         assembly ("memory-safe") {
             mstore(closure, count)
-            mstore(declarers, count)
         }
         return closure;
     }
 
-    function appendNew(
-        DeployDependency[] memory closure,
-        string[] memory declarers,
-        uint256 count,
-        NetworkDependency[] memory deps,
-        string memory network,
-        string memory declarer
-    ) private pure returns (uint256) {
+    // Grown by doubling, so a closure costs memory in proportion to what it reaches, not to the declaration.
+    function appendNew(Closure memory c, NetworkDependency[] memory deps, string memory network, string memory declarer)
+        private
+        pure
+    {
         for (uint256 i = 0; i < deps.length; i++) {
             if (!LibRainDeploy.requiredOn(deps[i], network)) {
                 continue;
             }
             uint256 j = 0;
-            while (j < count && closure[j].deployedAddress != deps[i].dependency.deployedAddress) {
+            while (j < c.count && c.entries[j].deployedAddress != deps[i].dependency.deployedAddress) {
                 j++;
             }
-            if (j == count) {
-                closure[count].deployedAddress = deps[i].dependency.deployedAddress;
-                closure[count].codeHash = deps[i].dependency.codeHash;
-                declarers[count] = declarer;
-                count++;
+            if (j == c.count) {
+                if (c.count == c.entries.length) {
+                    grow(c);
+                }
+                c.entries[c.count] = deps[i].dependency;
+                c.declarers[c.count] = declarer;
+                c.count++;
             }
         }
-        return count;
+    }
+
+    function grow(Closure memory c) private pure {
+        uint256 capacity = c.entries.length == 0 ? 4 : c.entries.length * 2;
+        DeployDependency[] memory entries = new DeployDependency[](capacity);
+        string[] memory declarers = new string[](capacity);
+        for (uint256 i = 0; i < c.count; i++) {
+            entries[i] = c.entries[i];
+            declarers[i] = c.declarers[i];
+        }
+        c.entries = entries;
+        c.declarers = declarers;
     }
 
     /// Places each dependency in `suite`'s dependency closure at its address: one of `ctx.d`'s suites by that suite's
