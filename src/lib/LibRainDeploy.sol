@@ -46,7 +46,7 @@ struct DeployDependency {
     bytes32 codeHash;
 }
 
-/// A dependency as a record's `DEPENDENCIES` constant encodes it.
+/// A dependency as a record's `DEPENDENCIES` constant, the format before `DEPENDENCY_HASHES`, encodes it.
 struct EncodedDeployDependency {
     address deployedAddress;
     bytes runtimeCode;
@@ -152,12 +152,12 @@ library LibRainDeploy {
     /// @param forkIdsLength How many fork ids were given.
     error ForkIdsLengthMismatch(uint256 networksLength, uint256 forkIdsLength);
 
-    /// Thrown when a `DEPENDENCIES` encoding's networks and dependencies do not pair up.
+    /// Thrown when a `DEPENDENCIES` or `DEPENDENCY_HASHES` encoding's networks and dependencies do not pair up.
     /// @param networksLength How many network lists were encoded.
     /// @param dependenciesLength How many dependencies were encoded.
     error DependenciesLengthMismatch(uint256 networksLength, uint256 dependenciesLength);
 
-    /// Thrown when a `DEPENDENCIES` encoding points outside itself or holds an address wider than 160 bits.
+    /// Thrown when a `DEPENDENCIES` or `DEPENDENCY_HASHES` encoding points outside itself or holds an address wider than 160 bits.
     error DependenciesMalformed();
 
     /// Thrown when the per-network step data, expected addresses or derived addresses handed to
@@ -935,10 +935,46 @@ library LibRainDeploy {
         return out;
     }
 
-    /// A record's `DEPENDENCIES` constant, decoded in place: each network name and runtime code is a view into
-    /// `encoded` rather than a copy, since a declaration decodes every suite's record and the same runtime code recurs
-    /// across them.
-    /// @param encoded The `abi.encode`d networks and dependencies, as `encodedDependencies` writes them.
+    /// A record's `DEPENDENCY_HASHES` constant, decoded with each network name a view into `encoded`.
+    /// @param encoded The `abi.encode`d networks and dependencies, as `encodedDependencyHashes` writes them.
+    /// @return The dependencies.
+    function decodedDependencyHashes(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
+        uint256 base;
+        assembly ("memory-safe") {
+            base := add(encoded, 0x20)
+        }
+        uint256 end = base + encoded.length;
+        uint256 networksAt = encodedOffset(base, base, end);
+        uint256 dependenciesAt = encodedOffset(base, base + 0x20, end);
+        uint256 count = encodedWord(networksAt, end);
+        if (count != encodedWord(dependenciesAt, end)) {
+            revert DependenciesLengthMismatch(count, encodedWord(dependenciesAt, end));
+        }
+        if (count > (end - networksAt) / 0x20 || count > (end - dependenciesAt) / 0x40) {
+            revert DependenciesMalformed();
+        }
+        NetworkDependency[] memory out = new NetworkDependency[](count);
+        for (uint256 i = 0; i < count; i++) {
+            uint256 tuple = dependenciesAt + 0x20 + 0x40 * i;
+            uint256 word = encodedWord(tuple, end);
+            if (word > type(uint160).max) {
+                revert DependenciesMalformed();
+            }
+            address deployedAddress;
+            assembly ("memory-safe") {
+                deployedAddress := word
+            }
+            out[i] = NetworkDependency(
+                decodedNetworks(encodedOffset(networksAt + 0x20, networksAt + 0x20 * (i + 1), end), end),
+                DeployDependency(deployedAddress, bytes32(encodedWord(tuple + 0x20, end)))
+            );
+        }
+        return out;
+    }
+
+    /// A record's `DEPENDENCIES` constant, the format before `DEPENDENCY_HASHES`, decoded in place: each network name
+    /// and runtime code is a view into `encoded` rather than a copy, and each code is hashed there.
+    /// @param encoded The `abi.encode`d networks and `EncodedDeployDependency[]` dependencies.
     /// @return The dependencies.
     function decodedDependencies(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
         uint256 base;
@@ -1032,20 +1068,16 @@ library LibRainDeploy {
         return slice;
     }
 
-    /// The `DEPENDENCIES` encoding of `dependencies`, each with the code at its address, refusing `DependencyChanged`
-    /// where that code does not hash to the dependency's `codeHash`.
+    /// The `DEPENDENCY_HASHES` encoding of `dependencies`: `abi.encode`d parallel `string[][]` networks and
+    /// `DeployDependency[]`.
     /// @param dependencies The dependencies.
     /// @return The encoding.
-    function encodedDependencies(NetworkDependency[] memory dependencies) internal view returns (bytes memory) {
+    function encodedDependencyHashes(NetworkDependency[] memory dependencies) internal pure returns (bytes memory) {
         string[][] memory networks = new string[][](dependencies.length);
-        EncodedDeployDependency[] memory deps = new EncodedDeployDependency[](dependencies.length);
+        DeployDependency[] memory deps = new DeployDependency[](dependencies.length);
         for (uint256 i = 0; i < dependencies.length; i++) {
             networks[i] = dependencies[i].networks;
-            address dependency = dependencies[i].dependency.deployedAddress;
-            if (dependency.codehash != dependencies[i].dependency.codeHash) {
-                revert DependencyChanged("", dependency, dependencies[i].dependency.codeHash, dependency.codehash);
-            }
-            deps[i] = EncodedDeployDependency(dependency, dependency.code);
+            deps[i] = dependencies[i].dependency;
         }
         return abi.encode(networks, deps);
     }

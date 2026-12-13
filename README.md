@@ -52,11 +52,12 @@ Approach:
 A repo declares its suites ONCE. A suite is a named snapshot: a key, the
 creation code, the recorded address/code hash/runtime code, the artifact path
 and the dependencies that must already be on a network before it can be deployed
-there — each a network paired with an address and the runtime code that belongs
-at it. A frozen record's network-free `DEPENDENCIES` apply on every network
-passed to the generated `releasedSuites(networks)`; a new record stores
-`NETWORK_DEPENDENCIES`. `LibRainDeploy.onNetworks(deps, networks)` declares the
-same `deps` list on every network in `networks`.
+there — each an address and the hash of the runtime code that belongs at it,
+with the networks it is required on. A new record stores them as
+`DEPENDENCY_HASHES`: addresses and code hashes, no code. Older records store
+`DEPENDENCIES` with each dependency's runtime code, which the generated lib
+decodes by hashing that code in place. `LibRainDeploy.onNetworks(deps, networks)`
+declares the same `deps` list on every network in `networks`.
 
 ```solidity
 // src/abstract/MyDeploySuites.sol

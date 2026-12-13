@@ -114,18 +114,31 @@ struct RecordedNetworkDependency {
 /// @param mechanismData Whether it declares `MECHANISM_DATA`.
 /// @param perNetwork Whether it declares its addresses per network.
 /// @param describedByMeta Whether it declares `DESCRIBED_BY_META`.
+/// @param dependencyHashes Whether it declares `DEPENDENCY_HASHES` rather than `DEPENDENCIES`.
 struct RecordFacts {
     bytes32 mechanismId;
     bool mechanismData;
     bool perNetwork;
     bool describedByMeta;
+    bool dependencyHashes;
 }
 
+/// The NatSpec above a record's `DEPENDENCIES`, as `canonicaliseFrozenDependencies` writes it.
 string constant DEPENDENCIES_COMMENT = "/// @dev What MUST already be on each network before this release can be\n"
     "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
     "/// networks it is required on. `abi.encode`d as parallel `string[][]` networks\n"
     "/// and `DeployDependency[]` dependencies of the same length,\n"
     "/// because Solidity has no file-scope constant of dynamic array type.";
+
+/// The NatSpec `snapshotConstants` writes above a record's `DEPENDENCY_HASHES`.
+string constant DEPENDENCY_HASHES_COMMENT = "/// @dev What MUST already be on each network before this release can be\n"
+    "/// broadcast there: an address, the hash of the runtime code that belongs at\n"
+    "/// it, and the networks it is required on. `abi.encode`d as parallel\n"
+    "/// `string[][]` networks and `DeployDependency[]` dependencies of the same\n"
+    "/// length, because Solidity has no file-scope constant of dynamic array type.";
+
+/// The declaration line of a record's `DEPENDENCY_HASHES`, which a record declares in place of `DEPENDENCIES`.
+string constant DEPENDENCY_HASHES_DECLARATION = "bytes constant DEPENDENCY_HASHES =";
 
 /// @title LibRainDeploySnapshot
 /// @notice Which release is being built, where its record lives, and how it is
@@ -162,7 +175,6 @@ string constant DEPENDENCIES_COMMENT = "/// @dev What MUST already be on each ne
 /// `deployTag` can read it:
 /// `fs_permissions = [{ access = "read", path = "./foundry.toml" }, ...]`
 /// alongside read-write access to `./src`.
-/// The NatSpec `snapshotConstants` writes above a record's `DEPENDENCIES`.
 library LibRainDeploySnapshot {
     using LibBytes for bytes;
     using LibPointer for Pointer;
@@ -727,7 +739,7 @@ library LibRainDeploySnapshot {
     /// @param deployed The address the creation code deployed to.
     /// @param creationCode The contract's creation code.
     /// @param dependencies Each address that must already have code on a
-    /// network before this contract can be broadcast there, with that code.
+    /// network before this contract can be broadcast there, with the hash of that code.
     /// @return The constants, as Solidity source.
     function snapshotConstants(
         Vm vm,
@@ -749,7 +761,10 @@ library LibRainDeploySnapshot {
                 vm, "/// @dev The runtime bytecode of the contract.", "RUNTIME_CODE", deployed.code
             ),
             LibCodeGen.bytesConstantString(
-                vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", LibRainDeploy.encodedDependencies(dependencies)
+                vm,
+                DEPENDENCY_HASHES_COMMENT,
+                "DEPENDENCY_HASHES",
+                LibRainDeploy.encodedDependencyHashes(dependencies)
             )
         );
     }
@@ -821,7 +836,7 @@ library LibRainDeploySnapshot {
     /// @param copyrightText The copyright text the written snapshot declares.
     /// @param creationCode That contract's creation code.
     /// @param dependencies Each address that must already have code on a
-    /// network before this contract can be broadcast there, with that code.
+    /// network before this contract can be broadcast there, with the hash of that code.
     /// @return The path written.
     function writeSnapshot(
         Vm vm,
@@ -885,7 +900,7 @@ library LibRainDeploySnapshot {
     /// @param contractName The contract the snapshot describes.
     /// @param creationCode That contract's creation code.
     /// @param dependencies Each address that must already have code on a
-    /// network before this contract can be broadcast there, with that code.
+    /// network before this contract can be broadcast there, with the hash of that code.
     /// @return The path written.
     function writeSnapshot(
         Vm vm,
@@ -1690,6 +1705,18 @@ library LibRainDeploySnapshot {
         return declarations == 1;
     }
 
+    /// Whether a record declares `DEPENDENCY_HASHES` rather than `DEPENDENCIES`.
+    /// @param lines The record's `recordLines`.
+    /// @return True if it does.
+    function recordedDependencyHashes(string[] memory lines) internal pure returns (bool) {
+        for (uint256 i = 0; i < lines.length; i++) {
+            if (LibAffix.startsWith(lines[i], DEPENDENCY_HASHES_DECLARATION)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// The mechanism id a record declares: `ZOLTU_MECHANISM_ID` without `MECHANISM_DATA`, else its leading word when
     /// that is one of `d.mechanisms`' ids, else the one id of `d.mechanisms` whose `legacyRecordId` claims the record.
     /// Refuses `MechanismUnclaimed` for no claim, `LegacyRecordAmbiguous` for more than one, `FrozenSnapshotUnreadable`
@@ -1807,7 +1834,7 @@ library LibRainDeploySnapshot {
             "_BYTECODE_HASH,\n    CREATION_CODE as ",
             prefix,
             "_CREATION_CODE,\n    ",
-            releasedRuntimeCodeAndDependenciesImport(prefix),
+            releasedRuntimeCodeAndDependenciesImport(prefix, facts.dependencyHashes),
             !facts.mechanismData ? string("") : string.concat(",\n    MECHANISM_DATA as ", prefix, "_MECHANISM_DATA"),
             facts.describedByMeta
                 ? string.concat(",\n    DESCRIBED_BY_META as ", prefix, "_DESCRIBED_BY_META")
@@ -1820,9 +1847,27 @@ library LibRainDeploySnapshot {
         );
     }
 
-    function releasedRuntimeCodeAndDependenciesImport(string memory prefix) private pure returns (string memory) {
-        return
-            string.concat("RUNTIME_CODE as ", prefix, "_RUNTIME_CODE,\n    DEPENDENCIES as ", prefix, "_DEPENDENCIES");
+    function releasedRuntimeCodeAndDependenciesImport(string memory prefix, bool dependencyHashes)
+        private
+        pure
+        returns (string memory)
+    {
+        string memory name = releasedDependenciesName(dependencyHashes);
+        return string.concat("RUNTIME_CODE as ", prefix, "_RUNTIME_CODE,\n    ", name, " as ", prefix, "_", name);
+    }
+
+    function releasedDependenciesName(bool dependencyHashes) private pure returns (string memory) {
+        return dependencyHashes ? "DEPENDENCY_HASHES" : "DEPENDENCIES";
+    }
+
+    function releasedDependencies(string memory prefix, bool dependencyHashes) private pure returns (string memory) {
+        return string.concat(
+            dependencyHashes ? "LibRainDeploy.decodedDependencyHashes(" : "LibRainDeploy.decodedDependencies(",
+            prefix,
+            "_",
+            releasedDependenciesName(dependencyHashes),
+            ")"
+        );
     }
 
     /// The import block of a generated released-suites lib.
@@ -1859,7 +1904,8 @@ library LibRainDeploySnapshot {
             mechanismId: recordedMechanismId(d, vm, path, lines, mechanismData),
             mechanismData: mechanismData,
             perNetwork: perNetwork,
-            describedByMeta: recordedDescribedByMeta(vm, path, lines)
+            describedByMeta: recordedDescribedByMeta(vm, path, lines),
+            dependencyHashes: recordedDependencyHashes(lines)
         });
     }
 
@@ -2037,7 +2083,7 @@ library LibRainDeploySnapshot {
             "_RUNTIME_CODE,\n            artifactPath: \"",
             template.artifactPath,
             "\",\n            dependencies: ",
-            string.concat("LibRainDeploy.decodedDependencies(", prefix, "_DEPENDENCIES)"),
+            releasedDependencies(prefix, facts.dependencyHashes),
             ",\n            mechanismData: ",
             mechanismData,
             ",\n            networks: networks,\n            describedByMeta: ",
@@ -2668,8 +2714,9 @@ library LibRainDeploySnapshot {
         }
     }
 
-    /// Rewrite every frozen record's dependency declaration, NatSpec included, as the one `snapshotConstants` writes
-    /// now: `DEPENDENCIES`, as `LibRainDeploy.encodedDependencies` encodes it. Every other byte of the record is kept.
+    /// Rewrite every frozen record's `DEPENDENCIES` or `NETWORK_DEPENDENCIES` declaration, NatSpec included, in the
+    /// 0x40-headed `DEPENDENCIES` form `LibRainDeploy.decodedDependencies` reads. A `DEPENDENCY_HASHES` record is kept.
+    /// Every other byte of the record is kept.
     /// @param vm The Vm instance for file and string operations.
     /// @param root The record root.
     /// @param networks The networks the released suites are on, which a pre-0.1.57 record's dependencies apply on.
