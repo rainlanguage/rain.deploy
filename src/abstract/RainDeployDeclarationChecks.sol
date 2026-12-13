@@ -265,7 +265,15 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         address[] memory own,
         ExternalDeployment[] memory externals
     ) internal pure {
+        if (deployments.length == 0) {
+            return;
+        }
+        uint256 lowest = deployments[0];
+        uint256 highest = deployments[deployments.length - 1];
         for (uint256 r = 0; r < references.length; r++) {
+            if (references[r] < lowest || references[r] > highest) {
+                continue;
+            }
             uint256 at = Arrays.lowerBoundMemory(deployments, references[r]);
             if (at == deployments.length || deployments[at] != references[r]) {
                 continue;
