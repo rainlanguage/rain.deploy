@@ -36,8 +36,6 @@ uint256 constant SUITE_TAG_ALPHABET = SUITE_NAME_ALPHABET
     | ((uint256(1) << (uint256(uint8(bytes1("9"))) + 1)) - (uint256(1) << uint8(bytes1("0"))))
     | (uint256(1) << uint8(bytes1("_")));
 
-/// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, those addresses
-/// as `recordedByAddress` sorts them, once `built`.
 /// A dependency closure under construction: `entries[0..count)` with who declared each.
 struct Closure {
     DeployDependency[] entries;
@@ -45,6 +43,8 @@ struct Closure {
     uint256 count;
 }
 
+/// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, those addresses
+/// as `recordedByAddress` sorts them, once `built`.
 struct DeploySuiteIndex {
     bool built;
     DeploySuite[] suites;
