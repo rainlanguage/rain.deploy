@@ -22,4 +22,26 @@ contract LibRainDeployMemoryTest is Test {
         }
         assertEq(secondAt, firstAt);
     }
+
+    /// `reclaimKeeping` moves the kept bytes, unchanged, to the reclaimed pointer, and frees everything after them.
+    function testReclaimKeepingMovesTheKeptBytesDown(bytes memory content, uint8 garbage) external pure {
+        uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+        new bytes(garbage);
+        bytes memory kept = bytes.concat(content);
+        bytes memory moved = LibRainDeployMemory.reclaimKeeping(pointer, kept);
+        uint256 movedAt;
+        assembly ("memory-safe") {
+            movedAt := moved
+        }
+        assertEq(movedAt, pointer);
+        assertEq(moved, content);
+        assertEq(LibRainDeployMemory.freeMemoryPointer(), pointer + 0x20 + (content.length + 0x1f) / 0x20 * 0x20);
+    }
+
+    /// Nothing allocated before the kept bytes is needed for them to survive the move.
+    function testReclaimKeepingWithNothingBeforeTheKeptBytes(bytes memory content) external pure {
+        uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+        bytes memory moved = LibRainDeployMemory.reclaimKeeping(pointer, bytes.concat(content));
+        assertEq(moved, content);
+    }
 }

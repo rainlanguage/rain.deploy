@@ -24,4 +24,20 @@ library LibRainDeployMemory {
             mstore(0x40, pointer)
         }
     }
+
+    /// `reclaim`, keeping `kept`: moves it down to `pointer` and frees everything else allocated since. The caller
+    /// MUST NOT read anything else allocated since, nor `kept` other than through the returned copy.
+    /// @param pointer A free memory pointer `freeMemoryPointer` returned earlier in this call.
+    /// @param kept Bytes allocated since `pointer` was taken.
+    /// @return `kept`, at `pointer`.
+    function reclaimKeeping(uint256 pointer, bytes memory kept) internal pure returns (bytes memory) {
+        bytes memory moved;
+        assembly ("memory-safe") {
+            let size := add(0x20, mload(kept))
+            mcopy(pointer, kept, size)
+            moved := pointer
+            mstore(0x40, add(pointer, and(add(size, 0x1f), not(0x1f))))
+        }
+        return moved;
+    }
 }
