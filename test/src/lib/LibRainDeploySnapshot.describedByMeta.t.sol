@@ -123,8 +123,8 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
                 perNetwork: perNetwork,
                 describedByMeta: LibRainDeploySnapshot.recordedDescribedByMeta(vm, path),
                 dependencyHashes: LibRainDeploySnapshot.recordedDependencyHashes(
-                    LibRainDeploySnapshot.recordLines(vm, path, vm.readFile(path))
-                )
+                        LibRainDeploySnapshot.recordLines(vm, path, vm.readFile(path))
+                    )
             })
         );
     }
@@ -180,7 +180,8 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
             imported,
             "import {\n    DEPLOYED_ADDRESS as Record_0_1_0_DEPLOYED_ADDRESS,\n"
             "    BYTECODE_HASH as Record_0_1_0_BYTECODE_HASH,\n" "    CREATION_CODE as Record_0_1_0_CREATION_CODE,\n"
-            "    RUNTIME_CODE as Record_0_1_0_RUNTIME_CODE,\n" "    DEPENDENCY_HASHES as Record_0_1_0_DEPENDENCY_HASHES,\n"
+            "    RUNTIME_CODE as Record_0_1_0_RUNTIME_CODE,\n"
+            "    DEPENDENCY_HASHES as Record_0_1_0_DEPENDENCY_HASHES,\n"
             "    DESCRIBED_BY_META as Record_0_1_0_DESCRIBED_BY_META\n" "} from \"./0_1_0/Record.sol\";\n\n"
         );
         assertEq(

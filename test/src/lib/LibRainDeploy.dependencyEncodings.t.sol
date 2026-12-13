@@ -126,7 +126,7 @@ contract LibRainDeployDependencyEncodingsTest is Test {
     function testEmptyDependencyHashesRoundTrip() external pure {
         assertEq(
             LibRainDeploy.decodedDependencyHashes(LibRainDeploy.encodedDependencyHashes(new NetworkDependency[](0)))
-                .length,
+            .length,
             0
         );
     }
@@ -281,8 +281,7 @@ contract LibRainDeployDependencyEncodingsTest is Test {
 
     function testEmptyDependenciesDecode() external pure {
         assertEq(
-            LibRainDeploy.decodedDependencies(abi.encode(new string[][](0), new EncodedDeployDependency[](0))).length,
-            0
+            LibRainDeploy.decodedDependencies(abi.encode(new string[][](0), new EncodedDeployDependency[](0))).length, 0
         );
     }
 

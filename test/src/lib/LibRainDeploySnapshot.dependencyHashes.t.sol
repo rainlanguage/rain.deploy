@@ -84,9 +84,10 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
     }
 
     function recorded(string memory path) internal view returns (bool) {
-        return LibRainDeploySnapshot.recordedDependencyHashes(
-            LibRainDeploySnapshot.recordLines(vm, path, vm.readFile(path))
-        );
+        return
+            LibRainDeploySnapshot.recordedDependencyHashes(
+                LibRainDeploySnapshot.recordLines(vm, path, vm.readFile(path))
+            );
     }
 
     function facts(string memory path) internal view returns (RecordFacts memory) {
@@ -94,7 +95,8 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
     }
 
     function entry(string memory path) internal view returns (string memory) {
-        return LibRainDeploySnapshot.releasedSuiteEntry(vm, 0, path, suite(new NetworkDependency[](0)), zoltuDeclaration());
+        return
+            LibRainDeploySnapshot.releasedSuiteEntry(vm, 0, path, suite(new NetworkDependency[](0)), zoltuDeclaration());
     }
 
     function imported(string memory path) internal view returns (string memory) {
@@ -194,9 +196,13 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
     function testADependencyHashesDeclarationIsRecorded() external {
         checkRecorded("declared", string.concat(addressLine(), "bytes constant DEPENDENCY_HASHES = hex\"00\";\n"), true);
         checkRecorded(
-            "declared-wrapped", string.concat(addressLine(), "bytes constant DEPENDENCY_HASHES =\n    hex\"00\";\n"), true
+            "declared-wrapped",
+            string.concat(addressLine(), "bytes constant DEPENDENCY_HASHES =\n    hex\"00\";\n"),
+            true
         );
-        checkRecorded("declared-last", string.concat(addressLine(), "bytes constant DEPENDENCY_HASHES = hex\"00\";"), true);
+        checkRecorded(
+            "declared-last", string.concat(addressLine(), "bytes constant DEPENDENCY_HASHES = hex\"00\";"), true
+        );
     }
 
     function testDependencyHashesOutsideADeclarationIsNotRecorded() external {
