@@ -66,7 +66,7 @@ library LibRainDeployZoltuMechanism {
         return abi.encode(ZOLTU_MECHANISM_ID);
     }
 
-    function checkMechanismData(DeploySuite memory suite) internal pure {
+    function checkMechanismData(DeploySuite memory suite) internal view {
         if (suite.mechanismData.hash() != keccak256(mechanismData())) {
             revert UnexpectedMechanismData(suite.suite);
         }
@@ -75,7 +75,7 @@ library LibRainDeployZoltuMechanism {
     /// @return The Zoltu address of its creation code, on every network.
     function deployedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
-        pure
+        view
         returns (address)
     {
         checkMechanismData(suite);
@@ -86,7 +86,7 @@ library LibRainDeployZoltuMechanism {
     /// @return Its recorded address, on every network.
     function recordedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
-        pure
+        view
         returns (bool, address)
     {
         checkMechanismData(suite);
@@ -97,7 +97,7 @@ library LibRainDeployZoltuMechanism {
     /// @return Its creation code, on every network.
     function deployStepData(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
-        pure
+        view
         returns (bytes memory)
     {
         checkMechanismData(suite);
@@ -108,7 +108,7 @@ library LibRainDeployZoltuMechanism {
     /// is not reachable.
     function references(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
         internal
-        pure
+        view
         returns (uint256[][] memory)
     {
         checkMechanismData(suite);
@@ -122,7 +122,7 @@ library LibRainDeployZoltuMechanism {
 
     function deployStep(DeployDeclaration memory, DeploySuite memory suite)
         internal
-        pure
+        view
         returns (function(Vm, string memory, address, bytes memory) internal returns (address))
     {
         checkMechanismData(suite);
@@ -131,7 +131,7 @@ library LibRainDeployZoltuMechanism {
 
     function deployStepLocally(DeployDeclaration memory, DeploySuite memory suite)
         internal
-        pure
+        view
         returns (function(Vm, address, bytes memory) internal returns (address))
     {
         checkMechanismData(suite);
@@ -165,25 +165,25 @@ library LibRainDeployZoltuMechanism {
     }
 
     /// A Zoltu release records no networks beyond its declared ones.
-    function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal pure {
+    function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal view {
         checkMechanismData(suite);
     }
 
     function checkNetworkFrozen(DeployDeclaration memory, DeploySuite memory frozen, string memory, uint256, address)
         internal
-        pure
+        view
     {
         checkMechanismData(frozen);
     }
 
     function checkOnChain(DeployDeclaration memory, DeploySuite memory suite, string memory, uint256, address)
         internal
-        pure
+        view
     {
         checkMechanismData(suite);
     }
 
-    function checkBroadcastSeat(DeployDeclaration memory, DeploySuite memory suite, uint256, address) internal pure {
+    function checkBroadcastSeat(DeployDeclaration memory, DeploySuite memory suite, uint256, address) internal view {
         checkMechanismData(suite);
     }
 
@@ -197,7 +197,7 @@ library LibRainDeployZoltuMechanism {
         string[] memory networks,
         DeploySuite memory suite,
         address[] memory deployed
-    ) internal pure {
+    ) internal view {
         checkMechanismData(suite);
         LibRainDeploy.logVerifyCommands(vm, networks, deployed[0], suite.artifactPath);
     }
