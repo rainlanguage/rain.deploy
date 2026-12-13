@@ -246,7 +246,10 @@ library LibMockCreate2Mechanism {
         if (!found) {
             revert MockCreate2NetworkUndeclared(suite.suite, chainId);
         }
-        return LibRainDeployDeclaration.concatValues(values, LibRainDeployDeclaration.words(mechanism.networks[index].data));
+        return
+            LibRainDeployDeclaration.concatValues(
+                values, LibRainDeployDeclaration.words(mechanism.networks[index].data)
+            );
     }
 
     function deployStep(DeployDeclaration memory, DeploySuite memory)

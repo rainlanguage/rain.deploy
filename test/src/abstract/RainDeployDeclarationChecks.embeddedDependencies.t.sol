@@ -710,8 +710,9 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     ) internal pure returns (DeploySuite memory) {
         MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](2);
         for (uint256 i = 0; i < 2; i++) {
-            networks[i] =
-                LibMockCreate2Mechanism.network(factory, MOCK_CREATE2_SALT, creationCode, perNetworkChainId(i), data[i]);
+            networks[i] = LibMockCreate2Mechanism.network(
+                factory, MOCK_CREATE2_SALT, creationCode, perNetworkChainId(i), data[i]
+            );
         }
         NetworkDependency[] memory dependencies = new NetworkDependency[](1);
         dependencies[0] = NetworkDependency({networks: dependencyNetworks, dependency: externalDependency()});
@@ -785,7 +786,8 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
     }
 
     function testSuiteWithoutNetworksReferencesNothing() external view {
-        DeploySuite memory suite = suiteOf(bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), new DeployDependency[](0));
+        DeploySuite memory suite =
+            suiteOf(bytes.concat(pushAddress(MOCK_EXTERNAL_ADDRESS), STOP), new DeployDependency[](0));
         suite.mechanismData = mechanismNaming(MOCK_EXTERNAL_ADDRESS);
         this.externalCheckWithoutNetworks(suite);
     }
