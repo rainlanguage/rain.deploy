@@ -10,6 +10,7 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 // released lib names, and the struct lives beside `deployToNetworks`, which is
 // what holds a declared pair to a chain.
 import {LibDeploySuiteCopy} from "../lib/LibDeploySuiteCopy.sol";
+import {LazyBytes, LazyDependencies, LibLazyBytes} from "../lib/LibLazyBytes.sol";
 import {DeployDependency, LibRainDeploy, NetworkDependency, SupportedNetwork} from "../lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
 import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "../lib/LibRainDeployDeclaration.sol";
@@ -151,14 +152,14 @@ struct DeploySuite {
     /// A frozen generated `CREATION_CODE` constant. Frozen matters: a released
     /// suite broadcasts the exact bytes its audit covered, whatever the current
     /// source now compiles to.
-    bytes creationCode;
+    LazyBytes creationCode;
     /// The deploy address recorded for this suite, on every network.
     address storedDeployedAddress;
     /// The deployed code hash recorded for this suite.
     bytes32 storedBytecodeHash;
     /// The runtime code recorded for this suite. A generated `RUNTIME_CODE`
     /// constant.
-    bytes storedRuntimeCode;
+    LazyBytes storedRuntimeCode;
     /// `<path>:<Name>`: the contract this suite is a snapshot OF.
     ///
     /// Declared rather than derived from the contract name. `src/concrete/`
@@ -167,14 +168,14 @@ struct DeploySuite {
     string artifactPath;
     /// What this suite's own code or mechanism data reaches: each address once, the runtime code that MUST be at it,
     /// and the networks it is required on; local deploys and broadcast fork checks hold the transitive closure of these.
-    NetworkDependency[] dependencies;
+    LazyDependencies dependencies;
     /// What the suite's mechanism needs: `abi.encode(id, payload)` for the mechanism with that id, Zoltu's included.
-    bytes mechanismData;
+    LazyBytes mechanismData;
     /// The networks, as `[rpc_endpoints]` aliases, the suite has an address on and the broadcast deploys it to.
     string[] networks;
     /// The Rain meta the deployment's `describedByMetaV1()` hashes to, emitted on the declaration's `metaBoard`,
     /// frozen with each release. Empty for a suite that describes nothing.
-    bytes describedByMeta;
+    LazyBytes describedByMeta;
 }
 
 /// Where a suite's snapshot is written and the header it carries. Read-only input to `writeSuiteSnapshot`.
@@ -226,7 +227,7 @@ struct ExternalDeployment {
     address deployedAddress;
     bytes32 codeHash;
     /// The code a local deploy etches at `deployedAddress`; MUST hash to `codeHash`.
-    bytes runtimeCode;
+    LazyBytes runtimeCode;
 }
 
 /// A deploy mechanism, one function per mechanism step. It handles exactly the suites and records declaring its `id`
