@@ -122,13 +122,14 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         }
         LibRainDeployDeclaration.buildIndex(d, index);
         LocalDeployContext memory ctx = LocalDeployContext({d: d, index: index, vm: vm, network: ""});
+        bytes memory describedByMeta = suite.describedByMeta.get();
         for (uint256 i = 0; i < suite.networks.length; i++) {
             uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             uint256 snapshotId = vm.snapshotState();
             ctx.network = suite.networks[i];
             address deployed = deployLocally(ctx, suite);
             if (deployed != address(0)) {
-                LibRainDeployDescribedByMeta.checkDescribes(suite.suite, deployed, suite.describedByMeta);
+                LibRainDeployDescribedByMeta.checkDescribes(suite.suite, deployed, describedByMeta);
             }
             if (!vm.revertToState(snapshotId)) {
                 revert DerivationSnapshotRevertFailed(suite.suite, snapshotId);
