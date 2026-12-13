@@ -228,8 +228,9 @@ struct ExternalDeployment {
 }
 
 /// A deploy mechanism, one function per mechanism step. It handles exactly the suites and records declaring its `id`
-/// as the first word of their `mechanismData`. The `add*` steps mutate the suite they are given. `references` lists the
-/// values its deploy step on a network references: a deployment it embeds there is one of them.
+/// as the first word of their `mechanismData`. The `add*` steps mutate the suite they are given. `references` lists, for each
+/// chain id it is given, the values its deploy step on that network references: a deployment it embeds there is one
+/// of them.
 struct DeployMechanismHandler {
     bytes32 id;
     bytes config;
@@ -237,7 +238,8 @@ struct DeployMechanismHandler {
     function(DeployDeclaration memory, DeploySuite memory, uint256) internal view returns (bool, address)
         recordedAddress;
     function(DeployDeclaration memory, DeploySuite memory, uint256) internal view returns (bytes memory) deployStepData;
-    function(DeployDeclaration memory, DeploySuite memory, uint256) internal view returns (uint256[] memory) references;
+    function(DeployDeclaration memory, DeploySuite memory, uint256[] memory) internal view returns (uint256[][] memory)
+        references;
     function(DeployDeclaration memory, DeploySuite memory)
         internal
         view returns (function(Vm, string memory, address, bytes memory) internal returns (address)) deployStep;

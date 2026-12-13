@@ -31,9 +31,13 @@ contract LibRainDeployZoltuMechanismReferencesTest is Test {
         });
     }
 
-    function references(DeploySuite memory suite, uint256 chainId) external pure returns (uint256[] memory) {
+    function references(DeploySuite memory suite, uint256[] memory chainIds)
+        external
+        pure
+        returns (uint256[][] memory)
+    {
         DeployDeclaration memory d;
-        return LibRainDeployZoltuMechanism.references(d, suite, chainId);
+        return LibRainDeployZoltuMechanism.references(d, suite, chainIds);
     }
 
     function testReferencesAreTheReachableConstantsOnEveryChain(uint256 chainId) external view {
@@ -41,10 +45,16 @@ contract LibRainDeployZoltuMechanismReferencesTest is Test {
         uint256[] memory expected = new uint256[](1);
         expected[0] = uint256(PUSHED);
         assertEq(LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode), expected);
-        assertEq(this.references(suite, chainId), expected);
         SupportedNetwork[] memory configs = LibRainDeploy.supportedNetworkConfigs();
+        uint256[] memory chainIds = new uint256[](configs.length + 1);
         for (uint256 i = 0; i < configs.length; i++) {
-            assertEq(this.references(suite, configs[i].chainId), expected);
+            chainIds[i] = configs[i].chainId;
+        }
+        chainIds[configs.length] = chainId;
+        uint256[][] memory perChain = this.references(suite, chainIds);
+        assertEq(perChain.length, chainIds.length);
+        for (uint256 i = 0; i < perChain.length; i++) {
+            assertEq(perChain[i], expected);
         }
     }
 
@@ -52,6 +62,6 @@ contract LibRainDeployZoltuMechanismReferencesTest is Test {
         DeploySuite memory suite = suiteOf(creationCode());
         suite.mechanismData = abi.encode(bytes32(0));
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMechanismData.selector, suite.suite));
-        this.references(suite, 1);
+        this.references(suite, new uint256[](1));
     }
 }

@@ -231,6 +231,15 @@ contract RainDeployDeclarationChecksEmbeddedDependenciesTest is ReachingDeploySu
         checkEmbedsNothing(bytes.concat(push(constantValue, 32), STOP));
     }
 
+    function holdsValue(uint256[] memory values, address needle) internal pure returns (bool) {
+        for (uint256 i = 0; i < values.length; i++) {
+            if (values[i] == uint256(uint160(needle))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     function dataContractPushingBoth() internal pure returns (bytes memory) {
         bytes memory payload =
             bytes.concat(hex"5b", pushAddress(MOCK_DEPLOYABLE_ADDRESS), hex"5b", pushAddress(MOCK_EXTERNAL_ADDRESS));

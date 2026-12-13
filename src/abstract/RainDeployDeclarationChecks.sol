@@ -3,6 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Arrays} from "@openzeppelin-contracts-5.7.0/utils/Arrays.sol";
 import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 
 import {
@@ -188,31 +189,110 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         DeploySuite[] memory suites = allSuites(d);
         ExternalDeployment[] memory externals = d.externalDeployments;
         address[][] memory siblings = siblingDeployments(d, suites);
+        uint256[] memory deployments = sortedDeployments(siblings, externals);
         for (uint256 i = 0; i < suites.length; i++) {
             uint256[] memory chainIds = suiteChainIds(suites[i]);
             (bool[] memory recorded,) = recordedAddresses(d, suites[i]);
-            DeployMechanismHandler memory mechanism = mechanismOf(d, suites[i]);
-            for (uint256 n = 0; n < chainIds.length; n++) {
-                if (!recorded[n]) {
-                    continue;
-                }
-                uint256[] memory references = mechanism.references(d, suites[i], chainIds[n]);
-                for (uint256 j = 0; j < siblings.length; j++) {
-                    for (uint256 k = 0; k < siblings[j].length; k++) {
-                        // A per-network mechanism's references hold the suite's own addresses, which are not its
-                        // dependencies.
-                        if (!holds(siblings[i], siblings[j][k])) {
-                            checkDeclaredIfReferenced(suites[i], suites[i].networks[n], references, siblings[j][k]);
-                        }
-                    }
-                }
-                for (uint256 j = 0; j < externals.length; j++) {
-                    checkDeclaredIfReferenced(
-                        suites[i], suites[i].networks[n], references, externals[j].deployedAddress
-                    );
-                }
+            uint256[] memory networkIndexes = recordedIndexes(recorded);
+            uint256[] memory recordedChainIds = new uint256[](networkIndexes.length);
+            for (uint256 n = 0; n < networkIndexes.length; n++) {
+                recordedChainIds[n] = chainIds[networkIndexes[n]];
+            }
+            uint256[][] memory references = mechanismOf(d, suites[i]).references(d, suites[i], recordedChainIds);
+            for (uint256 n = 0; n < networkIndexes.length; n++) {
+                checkReferencesDeclared(
+                    suites[i], suites[i].networks[networkIndexes[n]], references[n], deployments, siblings[i], externals
+                );
             }
         }
+    }
+
+    /// @param recorded Whether each network is recorded.
+    /// @return The indexes of the recorded networks.
+    function recordedIndexes(bool[] memory recorded) internal pure returns (uint256[] memory) {
+        uint256 count = 0;
+        for (uint256 n = 0; n < recorded.length; n++) {
+            if (recorded[n]) {
+                count++;
+            }
+        }
+        uint256[] memory indexes = new uint256[](count);
+        count = 0;
+        for (uint256 n = 0; n < recorded.length; n++) {
+            if (recorded[n]) {
+                indexes[count++] = n;
+            }
+        }
+        return indexes;
+    }
+
+    /// @param siblings Each suite's recorded deployments.
+    /// @param externals The external deployments.
+    /// @return Every sibling and external deployment, ascending.
+    function sortedDeployments(address[][] memory siblings, ExternalDeployment[] memory externals)
+        internal
+        pure
+        returns (uint256[] memory)
+    {
+        uint256 count = externals.length;
+        for (uint256 i = 0; i < siblings.length; i++) {
+            count += siblings[i].length;
+        }
+        uint256[] memory deployments = new uint256[](count);
+        count = 0;
+        for (uint256 i = 0; i < siblings.length; i++) {
+            for (uint256 k = 0; k < siblings[i].length; k++) {
+                deployments[count++] = uint256(uint160(siblings[i][k]));
+            }
+        }
+        for (uint256 j = 0; j < externals.length; j++) {
+            deployments[count++] = uint256(uint160(externals[j].deployedAddress));
+        }
+        return Arrays.sort(deployments);
+    }
+
+    /// @param suite The suite.
+    /// @param network The network its mechanism references `references` on.
+    /// @param references The values its mechanism references there.
+    /// @param deployments Every sibling and external deployment, ascending.
+    /// @param own The suite's own recorded deployments.
+    /// @param externals The external deployments.
+    function checkReferencesDeclared(
+        DeploySuite memory suite,
+        string memory network,
+        uint256[] memory references,
+        uint256[] memory deployments,
+        address[] memory own,
+        ExternalDeployment[] memory externals
+    ) internal pure {
+        for (uint256 r = 0; r < references.length; r++) {
+            uint256 at = Arrays.lowerBoundMemory(deployments, references[r]);
+            if (at == deployments.length || deployments[at] != references[r]) {
+                continue;
+            }
+            // A reference below `deployments`' bound fits an address.
+            // forge-lint: disable-next-line(unsafe-typecast)
+            address deployment = address(uint160(references[r]));
+            // A per-network mechanism's references hold the suite's own addresses, which are not its dependencies.
+            if (holds(own, deployment) && !isExternal(externals, deployment)) {
+                continue;
+            }
+            if (!declares(suite.dependencies, network, deployment)) {
+                revert UndeclaredDependency(suite.suite, deployment);
+            }
+        }
+    }
+
+    /// @param externals The external deployments.
+    /// @param needle The address.
+    /// @return Whether `needle` is an external deployment.
+    function isExternal(ExternalDeployment[] memory externals, address needle) internal pure returns (bool) {
+        for (uint256 j = 0; j < externals.length; j++) {
+            if (externals[j].deployedAddress == needle) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// @param suites Every suite of `d`.
@@ -244,21 +324,6 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     /// @return Whether `addresses` holds `needle`.
     function holds(address[] memory addresses, address needle) internal pure returns (bool) {
         return LibRainDeployDeclaration.holds(addresses, needle);
-    }
-
-    /// @param suite The suite.
-    /// @param network The network its mechanism references `references` on.
-    /// @param references The values its mechanism references there.
-    /// @param deployment An address the suite MUST declare on `network` where it references it.
-    function checkDeclaredIfReferenced(
-        DeploySuite memory suite,
-        string memory network,
-        uint256[] memory references,
-        address deployment
-    ) internal pure {
-        if (holdsValue(references, deployment) && !declares(suite.dependencies, network, deployment)) {
-            revert UndeclaredDependency(suite.suite, deployment);
-        }
     }
 
     /// Every declared dependency MUST be a sibling or external deployment, with
@@ -317,19 +382,6 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         if (declared != expected) {
             revert DependencyRuntimeCodeMismatch(suite, dependency, declared, expected);
         }
-    }
-
-    /// @param values The values.
-    /// @param needle The address.
-    /// @return Whether `needle` is one of `values`.
-    function holdsValue(uint256[] memory values, address needle) internal pure returns (bool) {
-        uint256 value = uint256(uint160(needle));
-        for (uint256 i = 0; i < values.length; i++) {
-            if (values[i] == value) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /// @param deps A dependency list.
