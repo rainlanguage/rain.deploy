@@ -82,6 +82,8 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         DeploySuiteIndex memory index,
         DeploySuite memory suite
     ) internal {
+        LibRainDeployDeclaration.buildIndex(d, index);
+        uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
         DerivedDeploy memory derived = deriveDeployment(d, index, suite);
 
         (bool[] memory isRecorded, address[] memory recorded) = recordedAddresses(d, suite);
@@ -107,6 +109,7 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         }
 
         checkDescribedByMeta(d, index, suite);
+        LibRainDeployMemory.reclaim(pointer);
     }
 
     /// A suite carrying a described-by meta MUST name a `metaBoard()`, and every nonzero address its local deployment
