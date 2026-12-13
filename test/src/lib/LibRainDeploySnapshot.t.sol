@@ -1913,25 +1913,26 @@ contract LibRainDeploySnapshotTest is Test {
         return source;
     }
 
-    /// The `NetworkDependency[]` a snapshot's `DEPENDENCIES` constant holds,
+    /// The `NetworkDependency[]` a snapshot's `DEPENDENCY_HASHES` constant holds,
     /// decoded out of the source the generator wrote.
     ///
     /// Read back out of the FILE rather than returned by the writer, because
     /// the file is the whole point: what a release required has to survive as
     /// bytes on disk that a repo whose source has since changed can still read.
-    /// `decodedDependencies` here is the same call `releasedLibraryBlock` emits
+    /// `decodedDependencyHashes` here is the same call `releasedLibraryBlock` emits
     /// into the released lib, so what that expression evaluates to is what this
     /// asserts about.
     /// @param source The snapshot source.
     /// @return The frozen dependency list.
     function frozenDependencies(string memory source) internal pure returns (NetworkDependency[] memory) {
-        string[] memory afterName = vm.split(source, "bytes constant DEPENDENCIES =");
+        string[] memory afterName = vm.split(source, "bytes constant DEPENDENCY_HASHES =");
         string[] memory afterOpen = vm.split(afterName[1], "hex\"");
-        return LibRainDeploy.decodedDependencies(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])));
+        return
+            LibRainDeploy.decodedDependencyHashes(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])));
     }
 
     /// A snapshot MUST record the dependency list it is handed, exactly, and
-    /// `decodedDependencies` MUST give that list back. This is the half of the freeze
+    /// `decodedDependencyHashes` MUST give that list back. This is the half of the freeze
     /// that lives on disk: the released lib only ever names the constant, so a
     /// list the constant does not hold is a list no release can read.
     ///
@@ -1940,8 +1941,8 @@ contract LibRainDeploySnapshotTest is Test {
     /// quietly wrong about — an encoder that wrote nothing at all would look
     /// correct against this repo's own committed snapshots forever.
     ///
-    /// Compared as `abi.encode` of the whole list because an entry carries a
-    /// `bytes` and forge-std has no assertion for an array of those.
+    /// Compared as `abi.encode` of the whole list because forge-std has no
+    /// assertion for an array of structs.
     function testWriteSnapshotFreezesTheDependencyList() external {
         NetworkDependency[] memory none = new NetworkDependency[](0);
 
@@ -2128,7 +2129,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// A frozen snapshot is read by repos that do not have the contract's
     /// source -- that is what a release record is for -- so the file's own
     /// prose is the whole of what a reader is told about four values that all
-    /// look like opaque hex. `DEPENDENCIES` has to say that it is a
+    /// look like opaque hex. `DEPENDENCY_HASHES` has to say that it is a
     /// PRECONDITION of the broadcast rather than a note about one, and why it
     /// is `bytes` and not `DeployDependency[]`, or the next reader tidies the
     /// type and silently retypes an append-only record.
@@ -2156,13 +2157,13 @@ contract LibRainDeploySnapshotTest is Test {
             vm.contains(
                 constants,
                 "/// @dev What MUST already be on each network before this release can be\n"
-                "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
-                "/// networks it is required on. `abi.encode`d as parallel `string[][]` networks\n"
-                "/// and `DeployDependency[]` dependencies of the same length,\n"
-                "/// because Solidity has no file-scope constant of dynamic array type.\n"
-                "bytes constant DEPENDENCIES ="
+                "/// broadcast there: an address, the hash of the runtime code that belongs at\n"
+                "/// it, and the networks it is required on. `abi.encode`d as parallel\n"
+                "/// `string[][]` networks and `DeployDependency[]` dependencies of the same\n"
+                "/// length, because Solidity has no file-scope constant of dynamic array type.\n"
+                "bytes constant DEPENDENCY_HASHES ="
             ),
-            "DEPENDENCIES is not documented"
+            "DEPENDENCY_HASHES is not documented"
         );
     }
 

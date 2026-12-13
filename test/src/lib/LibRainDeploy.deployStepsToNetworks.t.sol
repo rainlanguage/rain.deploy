@@ -338,17 +338,17 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
         this.externalLocalTwoNetworkSteps(false, rows, new NetworkDependency[](0));
     }
 
-    /// `dependency` declared with `hex"00"` on each of `names`.
+    /// `dependency` declared with the hash of `hex"00"` on each of `names`.
     /// @param dependency The dependency's address.
     /// @param names The networks it is declared on.
     /// @return The declarations.
     function declaredOn(address dependency, string[] memory names) internal pure returns (NetworkDependency[] memory) {
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency(dependency, hex"00");
+        dependencies[0] = DeployDependency(dependency, keccak256(hex"00"));
         return LibRainDeploy.onNetworks(dependencies, names);
     }
 
-    /// `dependency` declared with `hex"00"` on Arbitrum One and Polygon.
+    /// `dependency` declared with the hash of `hex"00"` on Arbitrum One and Polygon.
     /// @param dependency The dependency's address.
     /// @return The declarations.
     function declaredOnBoth(address dependency) internal pure returns (NetworkDependency[] memory) {
@@ -358,7 +358,7 @@ contract LibRainDeployDeployStepsToNetworksTest is Test {
         return declaredOn(dependency, names);
     }
 
-    /// `dependency` declared with `hex"00"` on `network` only.
+    /// `dependency` declared with the hash of `hex"00"` on `network` only.
     /// @param dependency The dependency's address.
     /// @param network The one network it is declared on.
     /// @return The declaration.

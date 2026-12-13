@@ -9,7 +9,8 @@ import {
     DeployDependency,
     DeploySuite,
     ExternalDeployment,
-    NetworkDependency
+    NetworkDependency,
+    UnknownDependency
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
@@ -274,16 +275,18 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         assertEveryChainDerives(derived, keccak256(type(MockDependentDeployable).runtimeCode));
     }
 
-    /// A dependency declared with NO code is etched as no code, so a suite that
-    /// needs it fails rather than deriving against a presence marker.
-    function testDerivationEtchesTheDeclaredCodeAndNotAPresenceMarker() external {
+    /// A dependency at an address no suite or external deployment declares code for has no code to place, so the
+    /// derivation refuses it rather than deriving against a presence marker.
+    function testDerivationRefusesADependencyWithNoDeclaredCode() external {
+        address undeclared = address(0xdef3);
         address[] memory addresses = new address[](1);
-        addresses[0] = FIRST_DEPENDENCY;
+        addresses[0] = undeclared;
 
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency({deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(hex"")});
+        dependencies[0] =
+            DeployDependency({deployedAddress: undeclared, codeHash: keccak256(type(MockDeployable).runtimeCode)});
 
-        vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
+        vm.expectRevert(abi.encodeWithSelector(UnknownDependency.selector, "a-dependent-key", undeclared));
         this.externalDeriveDeployment(dependentSuite(dependentCreationCode(addresses), dependencies));
     }
 }

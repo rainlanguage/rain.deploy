@@ -91,7 +91,7 @@ contract LibRainDeployDeployStepToNetworksTest is Test {
         address target = address(0xabc);
         vm.etch(target, hex"00");
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency(address(0xdef), hex"00");
+        dependencies[0] = DeployDependency(address(0xdef), keccak256(hex"00"));
         vm.expectRevert(
             abi.encodeWithSelector(LibRainDeploy.MissingDependency.selector, LibRainDeploy.ARBITRUM_ONE, address(0xdef))
         );
