@@ -264,9 +264,8 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
             revert UndeclaredDependency(suite.suite, deployment);
         }
         for (uint256 i = 0; i < chainIds.length; i++) {
-            if (
-                (inCode || !inStepData || required[i]) && !declares(suite.dependencies, suite.networks[i], deployment)
-            ) {
+            if ((inCode || !inStepData || required[i]) && !declares(suite.dependencies, suite.networks[i], deployment))
+            {
                 revert UndeclaredDependency(suite.suite, deployment);
             }
         }
@@ -313,9 +312,8 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         uint256[] memory chainIds = suiteChainIds(sibling);
         (bool[] memory recorded, address[] memory addresses) = recordedAddresses(d, sibling);
         for (uint256 j = 0; j < chainIds.length; j++) {
-            if (
-                recorded[j] && addresses[j] == deployment && LibRainDeploy.requiredOn(dependency, sibling.networks[j])
-            ) {
+            if (recorded[j] && addresses[j] == deployment && LibRainDeploy.requiredOn(dependency, sibling.networks[j]))
+            {
                 checkCodeHash(suite, deployment, declared, checkedExpectedBytecodeHash(d, sibling, chainIds[j]));
             }
         }
