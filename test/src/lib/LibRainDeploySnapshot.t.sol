@@ -1189,12 +1189,12 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(rest.length, 2, "CREATION_CODE is not declared exactly once, after DEPLOYED_ADDRESS");
         rest = vm.split(rest[1], "\nbytes constant RUNTIME_CODE =");
         assertEq(rest.length, 2, "RUNTIME_CODE is not declared exactly once, after CREATION_CODE");
-        rest = vm.split(rest[1], "\nbytes constant DEPENDENCIES =");
-        assertEq(rest.length, 2, "DEPENDENCIES is not declared exactly once, after RUNTIME_CODE");
+        rest = vm.split(rest[1], "\nbytes constant DEPENDENCY_HASHES =");
+        assertEq(rest.length, 2, "DEPENDENCY_HASHES is not declared exactly once, after RUNTIME_CODE");
 
         // And nothing else is declared. Counted by type at the start of a line,
         // because the word `constant` also occurs in the prose above
-        // `DEPENDENCIES`.
+        // `DEPENDENCY_HASHES`.
         assertEq(vm.split(source, "\nbytes32 constant ").length, 2, "an unexpected bytes32 constant");
         assertEq(vm.split(source, "\naddress constant ").length, 2, "an unexpected address constant");
         assertEq(vm.split(source, "\nbytes constant ").length, 4, "an unexpected bytes constant");
