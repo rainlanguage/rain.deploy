@@ -20,7 +20,7 @@ import {
     LegacyRecordAmbiguous,
     MechanismUnclaimed
 } from "../abstract/RainDeploySuitesBase.sol";
-import {DeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeploy.sol";
+import {EncodedDeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "./LibRainDeployDeclaration.sol";
 import {ZOLTU_MECHANISM_ID} from "./LibRainDeployZoltuMechanism.sol";
 
@@ -106,7 +106,7 @@ error FrozenSnapshotMechanismDataMissing(string path);
 /// @param dependency The dependency.
 struct RecordedNetworkDependency {
     string network;
-    DeployDependency dependency;
+    EncodedDeployDependency dependency;
 }
 
 /// What a released-suites lib needs from one frozen record, read once per lib write.
@@ -2707,15 +2707,11 @@ library LibRainDeploySnapshot {
         bytes memory data = bytes(record);
         uint256 end = declarationEnd(path, data, declaration);
         bytes memory encoded = declaredHex(vm, path, data, declaration, end);
-        // Canonical `abi.encode(string[][], DeployDependency[])` heads with 0x40; pre-0.1.57 `DeployDependency[]` with 0x20.
+        // Canonical `abi.encode(string[][], EncodedDeployDependency[])` heads with 0x40; pre-0.1.57 `EncodedDeployDependency[]` with 0x20.
         if (perNetwork) {
-            encoded = LibRainDeploy.encodedDependencies(
-                mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])))
-            );
+            encoded = mergedPerNetworkDependencies(abi.decode(encoded, (RecordedNetworkDependency[])));
         } else if (abi.decode(encoded, (uint256)) != 0x40) {
-            encoded = LibRainDeploy.encodedDependencies(
-                LibRainDeploy.onNetworks(abi.decode(encoded, (DeployDependency[])), networks)
-            );
+            encoded = onNetworksEncoded(abi.decode(encoded, (EncodedDeployDependency[])), networks);
         }
         bytes memory block_ = bytes(LibCodeGen.bytesConstantString(vm, DEPENDENCIES_COMMENT, "DEPENDENCIES", encoded));
         return spliced(data, natSpecStart(data, declaration), end, block_);
@@ -2825,41 +2821,59 @@ library LibRainDeploySnapshot {
         return string(out);
     }
 
-    /// One `NetworkDependency` per distinct address and runtime code, on every network the record lists it on.
+    /// One entry per distinct address and runtime code, on every network the record lists it on.
     /// @param recorded The record's entries, one per network per dependency.
-    /// @return The merged dependencies.
+    /// @return The merged dependencies' `DEPENDENCIES` encoding.
     function mergedPerNetworkDependencies(RecordedNetworkDependency[] memory recorded)
         internal
         pure
-        returns (NetworkDependency[] memory)
+        returns (bytes memory)
     {
-        NetworkDependency[] memory merged = new NetworkDependency[](recorded.length);
+        string[][] memory networks = new string[][](recorded.length);
+        EncodedDeployDependency[] memory merged = new EncodedDeployDependency[](recorded.length);
         uint256 count = 0;
         for (uint256 i = 0; i < recorded.length; i++) {
-            DeployDependency memory dependency = recorded[i].dependency;
+            EncodedDeployDependency memory dependency = recorded[i].dependency;
             uint256 j = 0;
             while (
                 j < count
-                    && (merged[j].dependency.deployedAddress != dependency.deployedAddress
-                        || keccak256(merged[j].dependency.runtimeCode) != keccak256(dependency.runtimeCode))
+                    && (merged[j].deployedAddress != dependency.deployedAddress
+                        || keccak256(merged[j].runtimeCode) != keccak256(dependency.runtimeCode))
             ) {
                 j++;
             }
             if (j == count) {
-                merged[count] = NetworkDependency({networks: new string[](0), dependency: dependency});
+                merged[count] = dependency;
+                networks[count] = new string[](0);
                 count++;
             }
-            string[] memory networks = new string[](merged[j].networks.length + 1);
-            for (uint256 k = 0; k < merged[j].networks.length; k++) {
-                networks[k] = merged[j].networks[k];
+            string[] memory extended = new string[](networks[j].length + 1);
+            for (uint256 k = 0; k < networks[j].length; k++) {
+                extended[k] = networks[j][k];
             }
-            networks[networks.length - 1] = recorded[i].network;
-            merged[j].networks = networks;
+            extended[extended.length - 1] = recorded[i].network;
+            networks[j] = extended;
         }
-        NetworkDependency[] memory dependencies = new NetworkDependency[](count);
-        for (uint256 i = 0; i < count; i++) {
-            dependencies[i] = merged[i];
+        assembly ("memory-safe") {
+            mstore(networks, count)
+            mstore(merged, count)
         }
-        return dependencies;
+        return abi.encode(networks, merged);
+    }
+
+    /// Each of `dependencies` on all of `networks`, as `DEPENDENCIES` encodes them.
+    /// @param dependencies A pre-0.1.57 record's dependencies.
+    /// @param networks The networks the record was released on.
+    /// @return The encoding.
+    function onNetworksEncoded(EncodedDeployDependency[] memory dependencies, string[] memory networks)
+        internal
+        pure
+        returns (bytes memory)
+    {
+        string[][] memory perDependency = new string[][](dependencies.length);
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            perDependency[i] = networks;
+        }
+        return abi.encode(perDependency, dependencies);
     }
 }

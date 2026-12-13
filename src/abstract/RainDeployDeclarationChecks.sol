@@ -45,6 +45,11 @@ error ZeroRecordedAddress(string suite, uint256 chainId);
 /// @param reached A sibling or external deployment its code embeds but it does not declare.
 error UndeclaredDependency(string suite, address reached);
 
+/// @param deployment The external deployment.
+/// @param codeHash The hash it declares.
+/// @param runtimeCodeHash The hash of the runtime code it carries.
+error ExternalRuntimeCodeMismatch(address deployment, bytes32 codeHash, bytes32 runtimeCodeHash);
+
 /// @param suite The suite.
 /// @param dependency The dependency.
 /// @param declaredCodeHash The hash of the runtime code the suite declares at it.
@@ -189,6 +194,12 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     function checkEmbeddedDeploymentsAreDependencies(DeployDeclaration memory d) internal view {
         DeploySuite[] memory suites = allSuites(d);
         ExternalDeployment[] memory externals = d.externalDeployments;
+        for (uint256 i = 0; i < externals.length; i++) {
+            bytes32 runtimeCodeHash = keccak256(externals[i].runtimeCode);
+            if (runtimeCodeHash != externals[i].codeHash) {
+                revert ExternalRuntimeCodeMismatch(externals[i].deployedAddress, externals[i].codeHash, runtimeCodeHash);
+            }
+        }
         address[][] memory siblings = siblingDeployments(d, suites);
         uint256[] memory deployments = sortedDeployments(siblings, externals);
         for (uint256 i = 0; i < suites.length; i++) {
@@ -378,7 +389,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         uint256[] memory byAddress
     ) internal view {
         address deployment = dependency.dependency.deployedAddress;
-        bytes32 declared = keccak256(dependency.dependency.runtimeCode);
+        bytes32 declared = dependency.dependency.codeHash;
         ExternalDeployment[] memory externals = d.externalDeployments;
         (uint256[] memory suiteIndexes, uint256[] memory externalIndexes) =
             LibRainDeployDeclaration.resolveDependency(byAddress, externals, suite, deployment);

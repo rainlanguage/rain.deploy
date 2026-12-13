@@ -41,8 +41,14 @@ struct DeployDependency {
     /// The address that MUST already have code on a network before the suite
     /// declaring it is broadcast there.
     address deployedAddress;
-    /// The runtime code that MUST be at `deployedAddress`, etched by local deploys and held against each forked
-    /// chain before a broadcast.
+    /// The hash of the runtime code that MUST be at `deployedAddress` on each forked chain before a broadcast. A local
+    /// deploy places the code declared at `deployedAddress`: the suite recorded there or the external deployment.
+    bytes32 codeHash;
+}
+
+/// A dependency as a record's `DEPENDENCIES` constant encodes it.
+struct EncodedDeployDependency {
+    address deployedAddress;
     bytes runtimeCode;
 }
 
@@ -880,7 +886,7 @@ library LibRainDeploy {
             if (dependency.code.length == 0) {
                 revert MissingDependency(network, dependency);
             }
-            bytes32 expectedDependencyCodeHash = keccak256(dependencies[j].runtimeCode);
+            bytes32 expectedDependencyCodeHash = dependencies[j].codeHash;
             if (dependency.codehash != expectedDependencyCodeHash) {
                 revert DependencyChanged(network, dependency, expectedDependencyCodeHash, dependency.codehash);
             }
@@ -989,7 +995,7 @@ library LibRainDeploy {
         assembly ("memory-safe") {
             deployedAddress := word
         }
-        return DeployDependency(deployedAddress, encodedBytes(encodedOffset(tuple, tuple + 0x20, end), end));
+        return DeployDependency(deployedAddress, keccak256(encodedBytes(encodedOffset(tuple, tuple + 0x20, end), end)));
     }
 
     /// @return The word at `at`, refusing `DependenciesMalformed` unless it lies before `end`.
@@ -1026,15 +1032,20 @@ library LibRainDeploy {
         return slice;
     }
 
-    /// The `DEPENDENCIES` encoding of `dependencies`: `abi.encode(string[][], DeployDependency[])`, same length.
+    /// The `DEPENDENCIES` encoding of `dependencies`, each with the code at its address, refusing `DependencyChanged`
+    /// where that code does not hash to the dependency's `codeHash`.
     /// @param dependencies The dependencies.
     /// @return The encoding.
-    function encodedDependencies(NetworkDependency[] memory dependencies) internal pure returns (bytes memory) {
+    function encodedDependencies(NetworkDependency[] memory dependencies) internal view returns (bytes memory) {
         string[][] memory networks = new string[][](dependencies.length);
-        DeployDependency[] memory deps = new DeployDependency[](dependencies.length);
+        EncodedDeployDependency[] memory deps = new EncodedDeployDependency[](dependencies.length);
         for (uint256 i = 0; i < dependencies.length; i++) {
             networks[i] = dependencies[i].networks;
-            deps[i] = dependencies[i].dependency;
+            address dependency = dependencies[i].dependency.deployedAddress;
+            if (dependency.codehash != dependencies[i].dependency.codeHash) {
+                revert DependencyChanged("", dependency, dependencies[i].dependency.codeHash, dependency.codehash);
+            }
+            deps[i] = EncodedDeployDependency(dependency, dependency.code);
         }
         return abi.encode(networks, deps);
     }

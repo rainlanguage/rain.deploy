@@ -225,6 +225,8 @@ struct DescribedByMetaEmission {
 struct ExternalDeployment {
     address deployedAddress;
     bytes32 codeHash;
+    /// The code a local deploy etches at `deployedAddress`; MUST hash to `codeHash`.
+    bytes runtimeCode;
 }
 
 /// A deploy mechanism, one function per mechanism step. It handles exactly the suites and records declaring its `id`
