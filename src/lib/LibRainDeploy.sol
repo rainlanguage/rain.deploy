@@ -157,7 +157,8 @@ library LibRainDeploy {
     /// @param dependenciesLength How many dependencies were encoded.
     error DependenciesLengthMismatch(uint256 networksLength, uint256 dependenciesLength);
 
-    /// Thrown when a `DEPENDENCIES` or `DEPENDENCY_HASHES` encoding points outside itself or holds an address wider than 160 bits.
+    /// Thrown when a `DEPENDENCIES` or `DEPENDENCY_HASHES` encoding points outside itself or holds an address wider
+    /// than 160 bits.
     error DependenciesMalformed();
 
     /// Thrown when the per-network step data, expected addresses or derived addresses handed to
