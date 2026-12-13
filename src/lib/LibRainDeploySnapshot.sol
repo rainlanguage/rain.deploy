@@ -96,6 +96,11 @@ error FrozenSnapshotMechanismDataAmbiguous(string path);
 /// @param path The record file declaring `DESCRIBED_BY_META` more than once.
 error FrozenSnapshotDescribedByMetaAmbiguous(string path);
 
+/// Thrown when a file in the frozen record declares `DEPENDENCY_HASHES` more than once, or alongside `DEPENDENCIES`
+/// or `NETWORK_DEPENDENCIES`.
+/// @param path The record file.
+error FrozenSnapshotDependencyHashesAmbiguous(string path);
+
 /// Thrown when a file in the frozen record declares its deployed addresses per network, as
 /// `DEPLOYED_ADDRESS_<chainId>`, and declares no `MECHANISM_DATA`.
 /// @param path The record file.
@@ -139,6 +144,12 @@ string constant DEPENDENCY_HASHES_COMMENT = "/// @dev What MUST already be on ea
 
 /// @dev The declaration line of a record's `DEPENDENCY_HASHES`, which a record declares in place of `DEPENDENCIES`.
 string constant DEPENDENCY_HASHES_DECLARATION = "bytes constant DEPENDENCY_HASHES =";
+
+/// @dev The declaration line of a record's `DEPENDENCIES`.
+string constant DEPENDENCIES_DECLARATION = "bytes constant DEPENDENCIES =";
+
+/// @dev The declaration line of a legacy record's `NETWORK_DEPENDENCIES`.
+string constant NETWORK_DEPENDENCIES_DECLARATION = "bytes constant NETWORK_DEPENDENCIES =";
 
 /// @title LibRainDeploySnapshot
 /// @notice Which release is being built, where its record lives, and how it is
@@ -1703,15 +1714,28 @@ library LibRainDeploySnapshot {
     }
 
     /// Whether a record declares `DEPENDENCY_HASHES` rather than `DEPENDENCIES`.
+    /// Refuses `FrozenSnapshotDependencyHashesAmbiguous` for more than one `DEPENDENCY_HASHES`, or one alongside
+    /// `DEPENDENCIES` or `NETWORK_DEPENDENCIES`.
+    /// @param path The record file the lines were read from.
     /// @param lines The record's `recordLines`.
     /// @return True if it does.
-    function recordedDependencyHashes(string[] memory lines) internal pure returns (bool) {
+    function recordedDependencyHashes(string memory path, string[] memory lines) internal pure returns (bool) {
+        uint256 hashes = 0;
+        uint256 dependencies = 0;
         for (uint256 i = 0; i < lines.length; i++) {
             if (LibAffix.startsWith(lines[i], DEPENDENCY_HASHES_DECLARATION)) {
-                return true;
+                hashes++;
+            } else if (
+                LibAffix.startsWith(lines[i], DEPENDENCIES_DECLARATION)
+                    || LibAffix.startsWith(lines[i], NETWORK_DEPENDENCIES_DECLARATION)
+            ) {
+                dependencies++;
             }
         }
-        return false;
+        if (hashes > 1 || (hashes == 1 && dependencies != 0)) {
+            revert FrozenSnapshotDependencyHashesAmbiguous(path);
+        }
+        return hashes == 1;
     }
 
     /// The mechanism id a record declares: `ZOLTU_MECHANISM_ID` without `MECHANISM_DATA`, else its leading word when
@@ -1902,7 +1926,7 @@ library LibRainDeploySnapshot {
             mechanismData: mechanismData,
             perNetwork: perNetwork,
             describedByMeta: recordedDescribedByMeta(vm, path, lines),
-            dependencyHashes: recordedDependencyHashes(lines)
+            dependencyHashes: recordedDependencyHashes(path, lines)
         });
     }
 

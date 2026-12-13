@@ -86,7 +86,7 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
     function recorded(string memory path) internal view returns (bool) {
         return
             LibRainDeploySnapshot.recordedDependencyHashes(
-                LibRainDeploySnapshot.recordLines(vm, path, vm.readFile(path))
+                path, LibRainDeploySnapshot.recordLines(vm, path, vm.readFile(path))
             );
     }
 
