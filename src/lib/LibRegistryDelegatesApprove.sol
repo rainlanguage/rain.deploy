@@ -272,8 +272,7 @@ library LibRegistryDelegatesApprove {
         if (count > 0) {
             record = LibStringList.append(record, string.concat("\n  Calldata: ", vm.toString(data)));
         }
-        string memory joined = LibStringList.join(record);
-        console2.log(joined);
+        console2.log(LibStringList.join(record));
         if (count > 0) {
             vm.startBroadcast(authority);
             // The registry's calls return nothing that is read.
@@ -281,7 +280,7 @@ library LibRegistryDelegatesApprove {
             Address.functionCall(r.registry, data);
             vm.stopBroadcast();
         }
-        return (count > 0, joined);
+        return (count > 0, LibStringList.join(record));
     }
 
     /// The calldata of one network's transaction over the first `count` of
