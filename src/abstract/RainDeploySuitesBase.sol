@@ -442,8 +442,28 @@ abstract contract RainDeploySuitesBase {
         uint256 chainId,
         address deployer
     ) internal returns (address) {
+        return deployStepDataLocallyAt(ctx, suite, chainId, deployer, prepareDeployStepLocally(ctx, suite, chainId));
+    }
+
+    /// Etches `suite`'s dependency closure on `ctx.network` and clears its address for the deploy step.
+    /// @return `deployedAddress(ctx.d, suite, chainId)`.
+    function prepareDeployStepLocally(LocalDeployContext memory ctx, DeploySuite memory suite, uint256 chainId)
+        internal
+        returns (address)
+    {
         address expected = deployedAddress(ctx.d, suite, chainId);
         clearForDeployStep(ctx, suite, expected);
+        return expected;
+    }
+
+    /// `deployStepDataLocally` after `prepareDeployStepLocally` returned `expected`.
+    function deployStepDataLocallyAt(
+        LocalDeployContext memory ctx,
+        DeploySuite memory suite,
+        uint256 chainId,
+        address deployer,
+        address expected
+    ) internal returns (address) {
         address actual = runDeployStepLocally(ctx.d, ctx.vm, suite, chainId, deployer);
         if (actual != expected) {
             revert DeployStepAddressMismatch(suite.suite, chainId, expected, actual);
