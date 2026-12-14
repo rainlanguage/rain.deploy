@@ -304,6 +304,14 @@ import {
     DEPENDENCIES as ConfigRegistry_0_1_59_DEPENDENCIES
 } from "./0_1_59/ConfigRegistry.sol";
 
+import {
+    DEPLOYED_ADDRESS as ConfigRegistry_0_1_60_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as ConfigRegistry_0_1_60_BYTECODE_HASH,
+    CREATION_CODE as ConfigRegistry_0_1_60_CREATION_CODE,
+    RUNTIME_CODE as ConfigRegistry_0_1_60_RUNTIME_CODE,
+    DEPENDENCY_HASHES as ConfigRegistry_0_1_60_DEPENDENCY_HASHES
+} from "./0_1_60/ConfigRegistry.sol";
+
 /// @title LibConfigRegistryReleased
 /// @notice Every frozen release of `ConfigRegistry`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -325,7 +333,7 @@ library LibConfigRegistryReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](36);
+        DeploySuite[] memory suites = new DeploySuite[](37);
         suites[0] = DeploySuite({
             suite: "config-registry@0_1_19",
             creationCode: LazyBytes(creationCode, 0),
@@ -758,6 +766,18 @@ library LibConfigRegistryReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[36] = DeploySuite({
+            suite: "config-registry@0_1_60",
+            creationCode: LazyBytes(creationCode, 36),
+            storedDeployedAddress: ConfigRegistry_0_1_60_DEPLOYED_ADDRESS,
+            storedBytecodeHash: ConfigRegistry_0_1_60_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 36),
+            artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
+            dependencies: LazyDependencies(dependencies, 36),
+            mechanismData: LazyBytes(mechanismData, 36),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -798,6 +818,7 @@ library LibConfigRegistryReleased {
         if (i == 33) return ConfigRegistry_0_1_57_CREATION_CODE;
         if (i == 34) return ConfigRegistry_0_1_58_CREATION_CODE;
         if (i == 35) return ConfigRegistry_0_1_59_CREATION_CODE;
+        if (i == 36) return ConfigRegistry_0_1_60_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -838,6 +859,7 @@ library LibConfigRegistryReleased {
         if (i == 33) return ConfigRegistry_0_1_57_RUNTIME_CODE;
         if (i == 34) return ConfigRegistry_0_1_58_RUNTIME_CODE;
         if (i == 35) return ConfigRegistry_0_1_59_RUNTIME_CODE;
+        if (i == 36) return ConfigRegistry_0_1_60_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -878,6 +900,7 @@ library LibConfigRegistryReleased {
         if (i == 33) return LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_57_DEPENDENCIES);
         if (i == 34) return LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_58_DEPENDENCIES);
         if (i == 35) return LibRainDeploy.decodedDependencies(ConfigRegistry_0_1_59_DEPENDENCIES);
+        if (i == 36) return LibRainDeploy.decodedDependencyHashes(ConfigRegistry_0_1_60_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -918,6 +941,7 @@ library LibConfigRegistryReleased {
         if (i == 33) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 34) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 35) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 36) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 
