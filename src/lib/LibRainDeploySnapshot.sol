@@ -2361,6 +2361,21 @@ library LibRainDeploySnapshot {
             return "";
         }
         uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+        string memory path =
+            writeReleasedLibFile(vm, libDir, paths, contractName, header, template, d, suitesImportPath);
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
+    }
+
+    function writeReleasedLibFile(
+        Vm vm,
+        string memory libDir,
+        string[] memory paths,
+        string memory contractName,
+        ReleasedLibHeader memory header,
+        DeploySuite memory template,
+        DeployDeclaration memory d,
+        string memory suitesImportPath
+    ) private returns (string memory) {
         string memory libraryName = releasedLibraryName(contractName);
         string memory path = pathForLib(libDir, libraryName);
         //forge-lint: disable-next-line(unsafe-cheatcode)
@@ -2372,7 +2387,7 @@ library LibRainDeploySnapshot {
                 releasedLibBody(vm, paths, libraryName, contractName, template, d, suitesImportPath)
             )
         );
-        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
+        return path;
     }
 
     /// `writeReleasedSuitesLib` of each of `contractNames`, reading the record once.

@@ -5,7 +5,8 @@ pragma solidity =0.8.25;
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDeclaration, NetworkDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
+import {LibRainDeploySnapshot, ReleasedLibHeader} from "../../../src/lib/LibRainDeploySnapshot.sol";
+import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 
 contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
@@ -76,17 +77,9 @@ contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
         return pointer;
     }
 
-    function readEachRecordOnceMemory(string[] memory paths) external view returns (uint256) {
+    function writeReleasedSuitesLibMemory() external returns (uint256, uint256) {
         uint256 start = freeMemoryPointer();
-        for (uint256 i = 0; i < paths.length; i++) {
-            LibRainDeploySnapshot.recordLines(vm, paths[i], vm.readFile(paths[i]));
-        }
-        return freeMemoryPointer() - start;
-    }
-
-    function writeReleasedSuitesLibMemory() external returns (uint256) {
-        uint256 start = freeMemoryPointer();
-        LibRainDeploySnapshot.writeReleasedSuitesLib(
+        string memory path = LibRainDeploySnapshot.writeReleasedSuitesLib(
             vm,
             LIB_DIR,
             RECORD_ROOT,
@@ -95,19 +88,52 @@ contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
             declaration(),
             LibRainDeploySnapshot.suitesImportPathInThisRepo()
         );
-        return freeMemoryPointer() - start;
+        return (freeMemoryPointer() - start, bytes(path).length);
     }
 
-    /// Memory gas is quadratic in one frame's allocations, so a second copy of every record compounds across releases.
-    function testWriteReleasedSuitesLibAllocatesOneReadOfEachRecord() external {
-        string[] memory paths = writeRecords();
-        uint256 readOnce = this.readEachRecordOnceMemory(paths);
-        uint256 written = this.writeReleasedSuitesLibMemory();
-        uint256 recordBytes = bytes(vm.readFile(paths[0])).length;
+    function writeReleasedSuitesLibsGas(uint256 libs) external returns (uint256, uint256) {
+        string[] memory names = new string[](libs);
+        DeploySuite[] memory templates = new DeploySuite[](libs);
+        for (uint256 i = 0; i < libs; i++) {
+            names[i] = CONTRACT;
+            templates[i] = template();
+        }
+        DeployDeclaration memory d = declaration();
+        ReleasedLibHeader memory header = ReleasedLibHeader(RAIN_SPDX_LICENSE_IDENTIFIER, RAIN_COPYRIGHT_TEXT);
+        string[][] memory paths = LibRainDeploySnapshot.recordPathsForContracts(vm, RECORD_ROOT, names);
+        string memory importPath = LibRainDeploySnapshot.suitesImportPathInThisRepo();
+        uint256 first = 0;
+        uint256 last = 0;
+        for (uint256 i = 0; i < libs; i++) {
+            uint256 gas = gasleft();
+            LibRainDeploySnapshot.writeReleasedSuitesLib(
+                vm, LIB_DIR, paths[i], names[i], header, templates[i], d, importPath
+            );
+            gas -= gasleft();
+            if (i == 0) {
+                first = gas;
+            }
+            last = gas;
+        }
+        return (first, last);
+    }
+
+    /// Memory gas is quadratic in one frame's allocations, so a lib that kept its scratch would charge every later lib for it.
+    function testWriteReleasedSuitesLibAllocatesOnlyItsPath() external {
+        writeRecords();
+        (uint256 written, uint256 pathLength) = this.writeReleasedSuitesLibMemory();
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(ROOT, true);
 
-        assertGt(readOnce, RECORDS * recordBytes);
-        assertLt(written, readOnce + RECORDS * recordBytes);
+        assertEq(written, 0x20 + ((pathLength + 0x1f) & ~uint256(0x1f)));
+    }
+
+    function testLaterReleasedSuitesLibCostsNoMoreThanTheFirst() external {
+        writeRecords();
+        (uint256 first, uint256 last) = this.writeReleasedSuitesLibsGas(16);
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(ROOT, true);
+
+        assertLe(last, first);
     }
 }

@@ -15,6 +15,7 @@ import {
     SnapshotFile
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
 import {
     DeploySuiteIndex,
     LibRainDeployDeclaration,
@@ -140,7 +141,11 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         vm.removeDir(root, true);
 
         assertTrue(index.built);
-        assertEq(writtenOverTheBuiltIndex, 1);
+        assertEq(writtenOverTheBuiltIndex, suites.length - 1);
+        assertEq(index.suites.length, suites.length);
+        for (uint256 i = 0; i < suites.length; i++) {
+            assertEq(index.suites[i].suite, suites[i].suite);
+        }
         assertEq(placedAt(A).code, type(MockDeployable).runtimeCode);
         assertEq(placedAt(B).code, type(MockDeployable).runtimeCode);
     }
@@ -158,5 +163,30 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         assertEq(placedAt(A).code, type(MockDeployable).runtimeCode);
         assertTrue(index.built);
         assertEq(index.suites.length, 3);
+    }
+
+    function freeMemoryPointer() internal pure returns (uint256) {
+        uint256 at;
+        assembly ("memory-safe") {
+            at := mload(0x40)
+        }
+        return at;
+    }
+
+    function testSnapshotWriteAllocatesOnlyItsPath() external {
+        string memory root = string.concat(ROOT, "/memory");
+        DeployDeclaration memory d = declaration();
+        DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
+        LibRainDeployDeclaration.buildIndex(d, index);
+        SnapshotFile memory file = snapshotFile(root, 0);
+
+        uint256 start = freeMemoryPointer();
+        string memory path = writeSuiteSnapshot(d, index, vm, file, d.released[2]);
+        uint256 allocated = freeMemoryPointer() - start;
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(root, true);
+
+        assertEq(allocated, 0x20 + ((bytes(path).length + 0x1f) & ~uint256(0x1f)));
+        assertEq(path, LibRainDeploySnapshot.pathForSnapshot(root, file.dir, file.contractName));
     }
 }
