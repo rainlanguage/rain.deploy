@@ -2331,7 +2331,8 @@ library LibRainDeploySnapshot {
         DeployDeclaration memory d,
         string memory suitesImportPath
     ) internal returns (string memory) {
-        return writeReleasedSuitesLib(
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+        string memory path = writeReleasedSuitesLib(
             vm,
             libDir,
             recordPathsForContract(vm, recordRoot, contractName),
@@ -2341,6 +2342,7 @@ library LibRainDeploySnapshot {
             d,
             suitesImportPath
         );
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
     }
 
     /// `writeReleasedSuitesLib` from `contractName`'s already-read record paths. Frees everything it allocates but
