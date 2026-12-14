@@ -2231,33 +2231,29 @@ library LibRainDeploySnapshot {
         view
         returns (string memory)
     {
-        StringList creationCode = StringList.wrap(0);
-        StringList runtimeCode = StringList.wrap(0);
-        StringList dependencies = StringList.wrap(0);
-        StringList mechanismData = StringList.wrap(0);
-        StringList describedByMeta = StringList.wrap(0);
+        // creationCode, runtimeCode, dependencies, mechanismData, describedByMeta; five locals are stack too deep.
+        StringList[5] memory loaders;
         for (uint256 i = 0; i < paths.length; i++) {
             string memory prefix = releasedConstantPrefix(vm, paths[i]);
             string memory branch = string.concat("        if (i == ", vm.toString(i), ") return ");
-            creationCode = LibStringList.append(creationCode, string.concat(branch, prefix, "_CREATION_CODE;\n"));
-            runtimeCode = LibStringList.append(runtimeCode, string.concat(branch, prefix, "_RUNTIME_CODE;\n"));
-            dependencies = LibStringList.append(
-                dependencies, string.concat(branch, releasedDependencies(prefix, facts[i].dependencyHashes), ";\n")
+            loaders[0] = LibStringList.append(loaders[0], string.concat(branch, prefix, "_CREATION_CODE;\n"));
+            loaders[1] = LibStringList.append(loaders[1], string.concat(branch, prefix, "_RUNTIME_CODE;\n"));
+            loaders[2] = LibStringList.append(
+                loaders[2], string.concat(branch, releasedDependencies(prefix, facts[i].dependencyHashes), ";\n")
             );
-            mechanismData = LibStringList.append(
-                mechanismData, string.concat(branch, releasedMechanismExpression(vm, paths[i], facts[i], d), ";\n")
+            loaders[3] = LibStringList.append(
+                loaders[3], string.concat(branch, releasedMechanismExpression(vm, paths[i], facts[i], d), ";\n")
             );
             if (facts[i].describedByMeta) {
-                describedByMeta =
-                    LibStringList.append(describedByMeta, string.concat(branch, prefix, "_DESCRIBED_BY_META;\n"));
+                loaders[4] = LibStringList.append(loaders[4], string.concat(branch, prefix, "_DESCRIBED_BY_META;\n"));
             }
         }
         return string.concat(
-            releasedLoader("creationCode", "bytes", LibStringList.join(creationCode)),
-            releasedLoader("runtimeCode", "bytes", LibStringList.join(runtimeCode)),
-            releasedLoader("dependencies", "NetworkDependency[]", LibStringList.join(dependencies)),
-            releasedLoader("mechanismData", "bytes", LibStringList.join(mechanismData)),
-            releasedLoader("describedByMeta", "bytes", LibStringList.join(describedByMeta))
+            releasedLoader("creationCode", "bytes", LibStringList.join(loaders[0])),
+            releasedLoader("runtimeCode", "bytes", LibStringList.join(loaders[1])),
+            releasedLoader("dependencies", "NetworkDependency[]", LibStringList.join(loaders[2])),
+            releasedLoader("mechanismData", "bytes", LibStringList.join(loaders[3])),
+            releasedLoader("describedByMeta", "bytes", LibStringList.join(loaders[4]))
         );
     }
 
