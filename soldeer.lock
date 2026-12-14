@@ -49,10 +49,10 @@ integrity = "e7508cd81a998a67118a0fca314d504dc62850d6b535d29c824f696f214e4b23"
 
 [[dependencies]]
 name = "rain-string"
-version = "0.3.11"
-url = "https://soldeer-revisions.s3.amazonaws.com/rain-string/0_3_11_17-11-2026_14:17:32_rain.zip"
-checksum = "dc406b191e47c8c0fdf971c8924e4d26d24cfaaa0bcd6cc8f225941f6ffba09a"
-integrity = "2143e5e700610b6e8d9eb944589b9b56e4e7ce744304dba3e63b44aa39ea922a"
+version = "0.3.12"
+url = "https://soldeer-revisions.s3.amazonaws.com/rain-string/0_3_12_14-12-2026_19:14:10_rain.zip"
+checksum = "3577eb0cab2034fa696484f72b0a3e040b6e32590e25e9977389d9fff8b05aee"
+integrity = "046da27331bf5b6093410bd183ef59ba463dfbd3c2f3ca90e22b8b7b41bbd0cb"
 
 [[dependencies]]
 name = "safe-global-safe-smart-account"

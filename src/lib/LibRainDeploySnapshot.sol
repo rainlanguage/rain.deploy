@@ -3,7 +3,8 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {LibAffix} from "rain-string-0.3.11/src/lib/affix/LibAffix.sol";
+import {LibAffix} from "rain-string-0.3.12/src/lib/affix/LibAffix.sol";
+import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStringList.sol";
 import {LibBytes} from "rain-solmem-0.1.28/src/lib/LibBytes.sol";
 import {LibMemCpy, LibPointer, Pointer} from "rain-solmem-0.1.28/src/lib/LibMemCpy.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
@@ -1997,13 +1998,14 @@ library LibRainDeploySnapshot {
             suitesImportPath,
             "\";\n"
         );
-        imports = string.concat(
-            imports, distinctConcat(mechanismImports(paths, facts, importRoot(suitesImportPath), d)), "\n"
-        );
+        StringList list = LibStringList.append(StringList.wrap(0), imports);
+        list =
+            LibStringList.append(list, distinctConcat(mechanismImports(paths, facts, importRoot(suitesImportPath), d)));
+        list = LibStringList.append(list, "\n");
         for (uint256 i = 0; i < paths.length; i++) {
-            imports = string.concat(imports, releasedImport(vm, paths[i], facts[i]));
+            list = LibStringList.append(list, releasedImport(vm, paths[i], facts[i]));
         }
-        return imports;
+        return LibStringList.join(list);
     }
 
     /// The import each record's mechanism in `d` gives its `releasedMechanismData`.
@@ -2030,7 +2032,7 @@ library LibRainDeploySnapshot {
     /// @param parts The parts.
     /// @return The concatenation.
     function distinctConcat(string[] memory parts) internal pure returns (string memory) {
-        string memory out = "";
+        StringList out = StringList.wrap(0);
         bytes32[] memory seen = new bytes32[](parts.length);
         uint256 seenLength = 0;
         for (uint256 i = 0; i < parts.length; i++) {
@@ -2045,10 +2047,10 @@ library LibRainDeploySnapshot {
             if (!duplicate) {
                 seen[seenLength] = hash;
                 seenLength++;
-                out = string.concat(out, parts[i]);
+                out = LibStringList.append(out, parts[i]);
             }
         }
-        return out;
+        return LibStringList.join(out);
     }
 
     /// `releasedImportBlock` applied to this repo's own `suitesImportPathInThisRepo`.
@@ -2180,9 +2182,9 @@ library LibRainDeploySnapshot {
         DeploySuite memory template,
         DeployDeclaration memory d
     ) internal view returns (string memory) {
-        string memory entries = "";
+        StringList entries = StringList.wrap(0);
         for (uint256 i = 0; i < paths.length; i++) {
-            entries = string.concat(entries, releasedSuiteEntry(vm, i, paths[i], facts[i], template));
+            entries = LibStringList.append(entries, releasedSuiteEntry(vm, i, paths[i], facts[i], template));
         }
 
         return string.concat(
@@ -2229,30 +2231,33 @@ library LibRainDeploySnapshot {
         view
         returns (string memory)
     {
-        string memory creationCode = "";
-        string memory runtimeCode = "";
-        string memory dependencies = "";
-        string memory mechanismData = "";
-        string memory describedByMeta = "";
+        StringList creationCode = StringList.wrap(0);
+        StringList runtimeCode = StringList.wrap(0);
+        StringList dependencies = StringList.wrap(0);
+        StringList mechanismData = StringList.wrap(0);
+        StringList describedByMeta = StringList.wrap(0);
         for (uint256 i = 0; i < paths.length; i++) {
             string memory prefix = releasedConstantPrefix(vm, paths[i]);
             string memory branch = string.concat("        if (i == ", vm.toString(i), ") return ");
-            creationCode = string.concat(creationCode, branch, prefix, "_CREATION_CODE;\n");
-            runtimeCode = string.concat(runtimeCode, branch, prefix, "_RUNTIME_CODE;\n");
-            dependencies =
-                string.concat(dependencies, branch, releasedDependencies(prefix, facts[i].dependencyHashes), ";\n");
-            mechanismData =
-                string.concat(mechanismData, branch, releasedMechanismExpression(vm, paths[i], facts[i], d), ";\n");
+            creationCode = LibStringList.append(creationCode, string.concat(branch, prefix, "_CREATION_CODE;\n"));
+            runtimeCode = LibStringList.append(runtimeCode, string.concat(branch, prefix, "_RUNTIME_CODE;\n"));
+            dependencies = LibStringList.append(
+                dependencies, string.concat(branch, releasedDependencies(prefix, facts[i].dependencyHashes), ";\n")
+            );
+            mechanismData = LibStringList.append(
+                mechanismData, string.concat(branch, releasedMechanismExpression(vm, paths[i], facts[i], d), ";\n")
+            );
             if (facts[i].describedByMeta) {
-                describedByMeta = string.concat(describedByMeta, branch, prefix, "_DESCRIBED_BY_META;\n");
+                describedByMeta =
+                    LibStringList.append(describedByMeta, string.concat(branch, prefix, "_DESCRIBED_BY_META;\n"));
             }
         }
         return string.concat(
-            releasedLoader("creationCode", "bytes", creationCode),
-            releasedLoader("runtimeCode", "bytes", runtimeCode),
-            releasedLoader("dependencies", "NetworkDependency[]", dependencies),
-            releasedLoader("mechanismData", "bytes", mechanismData),
-            releasedLoader("describedByMeta", "bytes", describedByMeta)
+            releasedLoader("creationCode", "bytes", LibStringList.join(creationCode)),
+            releasedLoader("runtimeCode", "bytes", LibStringList.join(runtimeCode)),
+            releasedLoader("dependencies", "NetworkDependency[]", LibStringList.join(dependencies)),
+            releasedLoader("mechanismData", "bytes", LibStringList.join(mechanismData)),
+            releasedLoader("describedByMeta", "bytes", LibStringList.join(describedByMeta))
         );
     }
 
@@ -2513,8 +2518,7 @@ library LibRainDeploySnapshot {
         string memory suitesImportPath = derivedSuitesImportPath(vm);
         return string(
             LibRainDeployMemory.reclaimKeeping(
-                mark,
-                bytes(writeReleasedSuitesLib(vm, libDir, recordRoot, contractName, template, d, suitesImportPath))
+                mark, bytes(writeReleasedSuitesLib(vm, libDir, recordRoot, contractName, template, d, suitesImportPath))
             )
         );
     }
@@ -2539,18 +2543,23 @@ library LibRainDeploySnapshot {
         string memory suitesImportPath,
         string memory concatImportPath
     ) internal pure returns (string memory) {
-        string memory imports = string.concat(
-            "import {DeploySuite} from \"",
-            suitesImportPath,
-            "\";\n\nimport {LibDeploySuiteConcat} from \"",
-            concatImportPath,
-            "\";\n\n"
+        StringList imports = LibStringList.append(
+            StringList.wrap(0),
+            string.concat(
+                "import {DeploySuite} from \"",
+                suitesImportPath,
+                "\";\n\nimport {LibDeploySuiteConcat} from \"",
+                concatImportPath,
+                "\";\n\n"
+            )
         );
         for (uint256 i = 0; i < contractNames.length; i++) {
             string memory libraryName = releasedLibraryName(contractNames[i]);
-            imports = string.concat(imports, "import {", libraryName, "} from \"./", libraryName, ".sol\";\n\n");
+            imports = LibStringList.append(
+                imports, string.concat("import {", libraryName, "} from \"./", libraryName, ".sol\";\n\n")
+            );
         }
-        return imports;
+        return LibStringList.join(imports);
     }
 
     /// `aggregateImportBlock` applied to this repo's own
@@ -2582,16 +2591,18 @@ library LibRainDeploySnapshot {
     function aggregateLibraryBlock(Vm vm, string[] memory contractNames) internal pure returns (string memory) {
         // One line per contract, reading its released lib into its own slot of
         // the array of arrays the sum and the copy walk.
-        string memory reads = "";
+        StringList reads = StringList.wrap(0);
 
         for (uint256 i = 0; i < contractNames.length; i++) {
-            reads = string.concat(
+            reads = LibStringList.append(
                 reads,
-                "        released[",
-                vm.toString(i),
-                "] = ",
-                releasedLibraryName(contractNames[i]),
-                ".releasedSuites(networks);\n"
+                string.concat(
+                    "        released[",
+                    vm.toString(i),
+                    "] = ",
+                    releasedLibraryName(contractNames[i]),
+                    ".releasedSuites(networks);\n"
+                )
             );
         }
 
@@ -2618,7 +2629,7 @@ library LibRainDeploySnapshot {
                 "        DeploySuite[][] memory released = new DeploySuite[][](",
                 vm.toString(contractNames.length),
                 ");\n",
-                reads,
+                LibStringList.join(reads),
                 "        return LibDeploySuiteConcat.concat(released);\n"
             ),
             "    }\n}\n"

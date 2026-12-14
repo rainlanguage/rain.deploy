@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStringList.sol";
+
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {Multicall} from "@openzeppelin-contracts-5.7.0/utils/Multicall.sol";
@@ -152,17 +154,20 @@ library LibRegistryDelegatesApprove {
         bool approve
     ) internal pure returns (string memory) {
         bytes32[] memory hashed = hashScopes(scopes, unscoped);
-        string memory record = "";
+        StringList record = StringList.wrap(0);
         for (uint256 i = 0; i < scopes.length; i++) {
-            record = string.concat(
-                record, "Scope: ", scopes[i], "\nScope hash (keccak256 of the scope): ", vm.toString(hashed[i]), "\n"
+            record = LibStringList.append(
+                record,
+                string.concat(
+                    "Scope: ", scopes[i], "\nScope hash (keccak256 of the scope): ", vm.toString(hashed[i]), "\n"
+                )
             );
         }
         if (unscoped) {
-            record = string.concat(record, "Unscoped: yes\n");
+            record = LibStringList.append(record, "Unscoped: yes\n");
         }
         return string.concat(
-            record,
+            LibStringList.join(record),
             "Authority (signer): ",
             vm.toString(authority),
             "\nDelegate: ",
@@ -242,12 +247,14 @@ library LibRegistryDelegatesApprove {
         bool approve
     ) internal returns (bool, string memory) {
         checkChain(r, vm, network);
-        string memory record = describeNetwork(vm, network.name, network.chainId, delegate.code.length);
+        StringList record = LibStringList.append(
+            StringList.wrap(0), describeNetwork(vm, network.name, network.chainId, delegate.code.length)
+        );
         bytes[] memory calls = new bytes[](hashed.length + 1);
         uint256 count = 0;
         for (uint256 i = 0; i < hashed.length; i++) {
             bool approved = IRegistryDelegatesV3(r.registry).approvedV5(authority, hashed[i], delegate);
-            record = string.concat(record, describeScope(scopes[i], approved, approve));
+            record = LibStringList.append(record, describeScope(scopes[i], approved, approve));
             if (approved != approve) {
                 calls[count] = LibRegistryDelegates.approveCalldata(hashed[i], delegate, approve);
                 count++;
@@ -255,7 +262,7 @@ library LibRegistryDelegatesApprove {
         }
         if (unscoped) {
             bool approved = IRegistryDelegatesV3(r.registry).approvedUnscopedV5(authority, delegate);
-            record = string.concat(record, describeScope("(unscoped)", approved, approve));
+            record = LibStringList.append(record, describeScope("(unscoped)", approved, approve));
             if (approved != approve) {
                 calls[count] = LibRegistryDelegates.approveUnscopedCalldata(delegate, approve);
                 count++;
@@ -263,9 +270,10 @@ library LibRegistryDelegatesApprove {
         }
         bytes memory data = transactionCalldata(calls, count);
         if (count > 0) {
-            record = string.concat(record, "\n  Calldata: ", vm.toString(data));
+            record = LibStringList.append(record, string.concat("\n  Calldata: ", vm.toString(data)));
         }
-        console2.log(record);
+        string memory joined = LibStringList.join(record);
+        console2.log(joined);
         if (count > 0) {
             vm.startBroadcast(authority);
             // The registry's calls return nothing that is read.
@@ -273,7 +281,7 @@ library LibRegistryDelegatesApprove {
             Address.functionCall(r.registry, data);
             vm.stopBroadcast();
         }
-        return (count > 0, record);
+        return (count > 0, joined);
     }
 
     /// The calldata of one network's transaction over the first `count` of
