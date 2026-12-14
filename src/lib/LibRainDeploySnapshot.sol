@@ -2438,7 +2438,8 @@ library LibRainDeploySnapshot {
         DeployDeclaration memory d,
         string memory suitesImportPath
     ) internal returns (string memory) {
-        return writeReleasedSuitesLib(
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+        string memory path = writeReleasedSuitesLib(
             vm,
             libDir,
             recordRoot,
@@ -2449,6 +2450,7 @@ library LibRainDeploySnapshot {
             d,
             suitesImportPath
         );
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
     }
 
     /// `writeReleasedSuitesLib` applied to `derivedSuitesImportPath`, keeping the
@@ -2478,10 +2480,12 @@ library LibRainDeploySnapshot {
         // at once is stack too deep on solc 0.8.25 without `--via-ir`, the same
         // limit the full arity's body is already shaped around. Not a style
         // choice — the inlined form does not compile.
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
         string memory suitesImportPath = derivedSuitesImportPath(vm);
-        return writeReleasedSuitesLib(
+        string memory path = writeReleasedSuitesLib(
             vm, libDir, recordRoot, contractName, spdxLicenseIdentifier, copyrightText, template, d, suitesImportPath
         );
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
     }
 
     /// `writeReleasedSuitesLib` applied to `derivedSuitesImportPath` as well, so
@@ -2505,7 +2509,10 @@ library LibRainDeploySnapshot {
         DeploySuite memory template,
         DeployDeclaration memory d
     ) internal returns (string memory) {
-        return writeReleasedSuitesLib(vm, libDir, recordRoot, contractName, template, d, derivedSuitesImportPath(vm));
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+        string memory path =
+            writeReleasedSuitesLib(vm, libDir, recordRoot, contractName, template, d, derivedSuitesImportPath(vm));
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
     }
 
     /// The import block of the generated aggregate lib.
