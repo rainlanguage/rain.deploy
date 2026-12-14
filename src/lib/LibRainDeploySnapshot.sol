@@ -122,18 +122,26 @@ struct RecordedNetworkDependency {
 /// @param perNetwork Whether it declares its addresses per network.
 /// @param describedByMeta Whether it declares `DESCRIBED_BY_META`.
 /// @param dependencyHashes Whether it declares `DEPENDENCY_HASHES` rather than `DEPENDENCIES`.
-/// The licence header a generated lib declares.
-struct ReleasedLibHeader {
-    string spdxLicenseIdentifier;
-    string copyrightText;
-}
-
 struct RecordFacts {
     bytes32 mechanismId;
     bool mechanismData;
     bool perNetwork;
     bool describedByMeta;
     bool dependencyHashes;
+}
+
+/// What every released-suites lib one build writes shares.
+/// @param libDir The directory the libs are written into.
+/// @param spdxLicenseIdentifier The SPDX licence identifier each lib declares.
+/// @param copyrightText The copyright text each lib declares.
+/// @param d The declaration whose mechanism for each record gives its entry `mechanismData`.
+/// @param suitesImportPath The path the libs reach the suite types by.
+struct ReleasedLibConfig {
+    string libDir;
+    string spdxLicenseIdentifier;
+    string copyrightText;
+    DeployDeclaration d;
+    string suitesImportPath;
 }
 
 /// @dev The NatSpec above a record's `DEPENDENCIES`, as `canonicaliseFrozenDependencies` writes it.
@@ -2335,84 +2343,71 @@ library LibRainDeploySnapshot {
         uint256 mark = LibRainDeployMemory.freeMemoryPointer();
         string memory path = writeReleasedSuitesLib(
             vm,
-            libDir,
+            ReleasedLibConfig({
+                libDir: libDir,
+                spdxLicenseIdentifier: spdxLicenseIdentifier,
+                copyrightText: copyrightText,
+                d: d,
+                suitesImportPath: suitesImportPath
+            }),
             recordPathsForContract(vm, recordRoot, contractName),
             contractName,
-            ReleasedLibHeader({spdxLicenseIdentifier: spdxLicenseIdentifier, copyrightText: copyrightText}),
-            template,
-            d,
-            suitesImportPath
+            template
         );
         return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
     }
 
     /// `writeReleasedSuitesLib` from `contractName`'s already-read record paths. Frees everything it allocates but
     /// the returned path, so a caller writing one lib per contract pays for no earlier lib's memory.
+    /// @param vm The Vm instance for file operations.
+    /// @param config What every lib of the build shares.
     /// @param paths `recordPathsForContract` of `contractName`.
+    /// @param contractName The contract the released record describes.
+    /// @param template The generated contract's template the metadata comes from.
     /// @return The path written, or empty when `paths` is empty and nothing is written.
     function writeReleasedSuitesLib(
         Vm vm,
-        string memory libDir,
+        ReleasedLibConfig memory config,
         string[] memory paths,
         string memory contractName,
-        ReleasedLibHeader memory header,
-        DeploySuite memory template,
-        DeployDeclaration memory d,
-        string memory suitesImportPath
+        DeploySuite memory template
     ) internal returns (string memory) {
         if (paths.length == 0) {
             return "";
         }
         uint256 mark = LibRainDeployMemory.freeMemoryPointer();
-        string memory path =
-            writeReleasedLibFile(vm, libDir, paths, contractName, header, template, d, suitesImportPath);
-        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
-    }
-
-    function writeReleasedLibFile(
-        Vm vm,
-        string memory libDir,
-        string[] memory paths,
-        string memory contractName,
-        ReleasedLibHeader memory header,
-        DeploySuite memory template,
-        DeployDeclaration memory d,
-        string memory suitesImportPath
-    ) private returns (string memory) {
         string memory libraryName = releasedLibraryName(contractName);
-        string memory path = pathForLib(libDir, libraryName);
+        string memory path = pathForLib(config.libDir, libraryName);
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.writeFile(
             path,
             string.concat(
-                LibCodeGen.filePrefix(header.spdxLicenseIdentifier, header.copyrightText),
+                LibCodeGen.filePrefix(config.spdxLicenseIdentifier, config.copyrightText),
                 "\n",
-                releasedLibBody(vm, paths, libraryName, contractName, template, d, suitesImportPath)
+                releasedLibBody(vm, paths, libraryName, contractName, template, config.d, config.suitesImportPath)
             )
         );
-        return path;
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
     }
 
     /// `writeReleasedSuitesLib` of each of `contractNames`, reading the record once.
+    /// @param vm The Vm instance for file operations.
+    /// @param config What every lib of the build shares.
+    /// @param recordRoot The record root to read releases from.
     /// @param contractNames The contracts to write a lib for.
     /// @param templates Each contract's template, index-aligned with `contractNames`.
     /// @return Each path written, empty where a contract has no record, index-aligned with `contractNames`.
     function writeReleasedSuitesLibs(
         Vm vm,
-        string memory libDir,
+        ReleasedLibConfig memory config,
         string memory recordRoot,
         string[] memory contractNames,
-        ReleasedLibHeader memory header,
-        DeploySuite[] memory templates,
-        DeployDeclaration memory d
+        DeploySuite[] memory templates
     ) internal returns (string[] memory) {
         string[][] memory paths = recordPathsForContracts(vm, recordRoot, contractNames);
         string[] memory written = new string[](contractNames.length);
-        string memory suitesImportPath = derivedSuitesImportPath(vm);
         for (uint256 i = 0; i < contractNames.length; i++) {
-            written[i] = writeReleasedSuitesLib(
-                vm, libDir, paths[i], contractNames[i], header, templates[i], d, suitesImportPath
-            );
+            written[i] = writeReleasedSuitesLib(vm, config, paths[i], contractNames[i], templates[i]);
         }
         return written;
     }

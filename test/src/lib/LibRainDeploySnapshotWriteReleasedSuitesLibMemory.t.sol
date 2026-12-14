@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDeclaration, NetworkDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploySnapshot, ReleasedLibHeader} from "../../../src/lib/LibRainDeploySnapshot.sol";
+import {LibRainDeploySnapshot, ReleasedLibConfig} from "../../../src/lib/LibRainDeploySnapshot.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 
@@ -94,12 +94,16 @@ contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
 
     function writeReleasedSuitesLibGas(string memory root, string[] memory paths) internal returns (uint256) {
         DeploySuite memory suite = template();
-        DeployDeclaration memory d = declaration();
-        ReleasedLibHeader memory header = ReleasedLibHeader(RAIN_SPDX_LICENSE_IDENTIFIER, RAIN_COPYRIGHT_TEXT);
-        string memory importPath = LibRainDeploySnapshot.suitesImportPathInThisRepo();
-        string memory dir = libDir(root);
+        string memory name = CONTRACT;
+        ReleasedLibConfig memory config = ReleasedLibConfig({
+            libDir: libDir(root),
+            spdxLicenseIdentifier: RAIN_SPDX_LICENSE_IDENTIFIER,
+            copyrightText: RAIN_COPYRIGHT_TEXT,
+            d: declaration(),
+            suitesImportPath: LibRainDeploySnapshot.suitesImportPathInThisRepo()
+        });
         uint256 gas = gasleft();
-        LibRainDeploySnapshot.writeReleasedSuitesLib(vm, dir, paths, CONTRACT, header, suite, d, importPath);
+        LibRainDeploySnapshot.writeReleasedSuitesLib(vm, config, paths, name, suite);
         return gas - gasleft();
     }
 

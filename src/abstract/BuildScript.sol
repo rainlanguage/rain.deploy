@@ -15,7 +15,7 @@ import {
 import {LibLazyBytes} from "../lib/LibLazyBytes.sol";
 import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 import {LibRainDeployConfig} from "../lib/LibRainDeployConfig.sol";
-import {LibRainDeploySnapshot, ReleasedLibHeader} from "../lib/LibRainDeploySnapshot.sol";
+import {LibRainDeploySnapshot, ReleasedLibConfig} from "../lib/LibRainDeploySnapshot.sol";
 
 /// One contract a deploy repo builds into `candidate/`: build-only input, carrying no code.
 struct GeneratedContract {
@@ -302,12 +302,16 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         }
         LibRainDeploySnapshot.writeReleasedSuitesLibs(
             vm,
-            dir,
+            ReleasedLibConfig({
+                libDir: dir,
+                spdxLicenseIdentifier: spdxLicenseIdentifier,
+                copyrightText: copyrightText,
+                d: d,
+                suitesImportPath: LibRainDeploySnapshot.derivedSuitesImportPath(vm)
+            }),
             recordRoot(),
             contractNames,
-            ReleasedLibHeader({spdxLicenseIdentifier: spdxLicenseIdentifier, copyrightText: copyrightText}),
-            templates,
-            d
+            templates
         );
         LibRainDeploySnapshot.writeReleasedSuitesAggregate(
             vm, dir, spdxLicenseIdentifier, copyrightText, releasedContractNames(generated)
