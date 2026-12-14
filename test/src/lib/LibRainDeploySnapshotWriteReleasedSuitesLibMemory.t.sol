@@ -92,29 +92,25 @@ contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
         return (freeMemoryPointer() - start, bytes(path).length);
     }
 
-    function writeReleasedSuitesLibsGas(string memory root, uint256 libs) external returns (uint256, uint256) {
-        string[] memory names = new string[](libs);
-        DeploySuite[] memory templates = new DeploySuite[](libs);
-        for (uint256 i = 0; i < libs; i++) {
-            names[i] = CONTRACT;
-            templates[i] = template();
-        }
+    function writeReleasedSuitesLibGas(string memory root, string[] memory paths) internal returns (uint256) {
+        DeploySuite memory suite = template();
         DeployDeclaration memory d = declaration();
         ReleasedLibHeader memory header = ReleasedLibHeader(RAIN_SPDX_LICENSE_IDENTIFIER, RAIN_COPYRIGHT_TEXT);
-        string[][] memory paths = LibRainDeploySnapshot.recordPathsForContracts(vm, recordRoot(root), names);
         string memory importPath = LibRainDeploySnapshot.suitesImportPathInThisRepo();
-        uint256 first = 0;
-        uint256 last = 0;
-        for (uint256 i = 0; i < libs; i++) {
-            uint256 gas = gasleft();
-            LibRainDeploySnapshot.writeReleasedSuitesLib(
-                vm, libDir(root), paths[i], names[i], header, templates[i], d, importPath
-            );
-            gas -= gasleft();
-            if (i == 0) {
-                first = gas;
-            }
-            last = gas;
+        string memory dir = libDir(root);
+        uint256 gas = gasleft();
+        LibRainDeploySnapshot.writeReleasedSuitesLib(vm, dir, paths, CONTRACT, header, suite, d, importPath);
+        return gas - gasleft();
+    }
+
+    function writeReleasedSuitesLibsGas(string memory root, uint256 libs) external returns (uint256, uint256) {
+        string[] memory names = new string[](1);
+        names[0] = CONTRACT;
+        string[] memory paths = LibRainDeploySnapshot.recordPathsForContracts(vm, recordRoot(root), names)[0];
+        uint256 first = writeReleasedSuitesLibGas(root, paths);
+        uint256 last = first;
+        for (uint256 i = 1; i < libs; i++) {
+            last = writeReleasedSuitesLibGas(root, paths);
         }
         return (first, last);
     }
