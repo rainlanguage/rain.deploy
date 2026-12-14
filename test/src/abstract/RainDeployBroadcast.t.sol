@@ -2,7 +2,12 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {DeployDependency, DeploySuite, UnknownDeploymentSuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {
+    DeployDependency,
+    DeploySuite,
+    UnknownDeploymentSuite,
+    DependencyRuntimeCodeMismatch
+} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {ExampleDeploy} from "../../concrete/ExampleDeploy.sol";
 import {ExampleDeployNarrowNetworks} from "../../concrete/ExampleDeployNarrowNetworks.sol";
@@ -343,8 +348,8 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
         ChangedDependencyDeploy misdeclared = new ChangedDependencyDeploy();
         vm.expectRevert(
             abi.encodeWithSelector(
-                LibRainDeploy.DependencyChanged.selector,
-                LibRainDeploy.ARBITRUM_ONE,
+                DependencyRuntimeCodeMismatch.selector,
+                "second-address@0_0_2",
                 LibRainDeploy.ZOLTU_FACTORY,
                 keccak256(MISDECLARED_DEPENDENCY_RUNTIME_CODE),
                 LibRainDeploy.ZOLTU_FACTORY_CODEHASH
