@@ -2933,9 +2933,14 @@ library LibRainDeploySnapshot {
     function canonicaliseFrozenDependencies(Vm vm, string memory root, string[] memory networks) internal {
         string[] memory paths = frozenSnapshotPaths(vm, root);
         for (uint256 i = 0; i < paths.length; i++) {
-            string memory canonical = canonicalDependencies(vm, paths[i], vm.readFile(paths[i]), networks);
-            //forge-lint: disable-next-line(unsafe-cheatcode)
-            vm.writeFile(paths[i], canonical);
+            uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+            string memory record = vm.readFile(paths[i]);
+            string memory canonical = canonicalDependencies(vm, paths[i], record, networks);
+            if (keccak256(bytes(canonical)) != keccak256(bytes(record))) {
+                //forge-lint: disable-next-line(unsafe-cheatcode)
+                vm.writeFile(paths[i], canonical);
+            }
+            LibRainDeployMemory.reclaim(mark);
         }
     }
 

@@ -21,6 +21,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
     string constant REWRITE_ROOT = "fixture-lib/canonical-dependencies/rewrite";
     string constant CANONICAL_ROOT = "fixture-lib/canonical-dependencies/canonical";
     string constant IDEMPOTENT_ROOT = "fixture-lib/canonical-dependencies/idempotent";
+    string constant MEMORY_ROOT = "fixture-lib/canonical-dependencies/memory";
 
     string constant HEAD = "// SPDX-" "License-Identifier: LicenseRef-DCL-1.0\npragma solidity ^0.8.25;\n\n"
         "/// @dev The runtime bytecode of the contract.\nbytes constant RUNTIME_CODE = hex\"aabb\";\n\n";
@@ -419,5 +420,33 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         vm.removeDir(IDEMPOTENT_ROOT, true);
         assertEq(perNetworkTwice, perNetworkOnce);
         assertEq(oldTwice, oldOnce);
+    }
+
+    function testCanonicaliseFrozenDependenciesFreesEveryRecord() external {
+        writeRecord(MEMORY_ROOT, "0_1_57", perNetworkRecord());
+        writeRecord(MEMORY_ROOT, "0_1_8", oldRecord(twoOld()));
+        writeRecord(MEMORY_ROOT, "0_1_58", canonicalRecord(mergedPerNetwork()));
+        string[] memory networks = names("arbitrum");
+        string[] memory paths = LibRainDeploySnapshot.frozenSnapshotPaths(vm, MEMORY_ROOT);
+        uint256 listing;
+        assembly ("memory-safe") {
+            listing := mload(0x40)
+        }
+        LibRainDeploySnapshot.frozenSnapshotPaths(vm, MEMORY_ROOT);
+        uint256 start;
+        assembly ("memory-safe") {
+            listing := sub(mload(0x40), listing)
+            start := mload(0x40)
+        }
+        LibRainDeploySnapshot.canonicaliseFrozenDependencies(vm, MEMORY_ROOT, networks);
+        uint256 end;
+        assembly ("memory-safe") {
+            end := mload(0x40)
+        }
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(MEMORY_ROOT, true);
+
+        assertEq(paths.length, 3);
+        assertEq(end - start, listing);
     }
 }
