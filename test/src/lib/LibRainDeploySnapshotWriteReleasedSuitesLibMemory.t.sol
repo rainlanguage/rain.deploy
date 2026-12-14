@@ -88,8 +88,7 @@ contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
         string memory name = CONTRACT;
         string memory importPath = LibRainDeploySnapshot.suitesImportPathInThisRepo();
         uint256 start = freeMemoryPointer();
-        string memory path =
-            LibRainDeploySnapshot.writeReleasedSuitesLib(vm, dir, records, name, suite, d, importPath);
+        string memory path = LibRainDeploySnapshot.writeReleasedSuitesLib(vm, dir, records, name, suite, d, importPath);
         return (freeMemoryPointer() - start, bytes(path).length);
     }
 

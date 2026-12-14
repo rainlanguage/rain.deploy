@@ -2212,7 +2212,7 @@ library LibRainDeploySnapshot {
             "        DeploySuite[] memory suites = new DeploySuite[](",
             vm.toString(paths.length),
             ");\n",
-            entries,
+            LibStringList.join(entries),
             "        return suites;\n    }\n",
             releasedLoaders(vm, paths, facts, d),
             "}\n"
