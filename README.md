@@ -56,8 +56,9 @@ there — each an address and the hash of the runtime code that belongs at it,
 with the networks it is required on. A new record stores them as
 `DEPENDENCY_HASHES`: addresses and code hashes, no code. Older records store
 `DEPENDENCIES` with each dependency's runtime code, which the generated lib
-decodes by hashing that code in place. `LibRainDeploy.onNetworks(deps, networks)`
-declares the same `deps` list on every network in `networks`.
+decodes by hashing that code in place.
+`LibRainDeploy.onNetworks(deps, networks)` declares the same `deps` list on
+every network in `networks`.
 
 ```solidity
 // src/abstract/MyDeploySuites.sol
