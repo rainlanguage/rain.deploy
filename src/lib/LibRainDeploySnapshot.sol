@@ -2240,7 +2240,8 @@ library LibRainDeploySnapshot {
         returns (string memory)
     {
         // creationCode, runtimeCode, dependencies, mechanismData, describedByMeta; five locals are stack too deep.
-        StringList[5] memory loaders;
+        StringList[5] memory loaders =
+            [StringList.wrap(0), StringList.wrap(0), StringList.wrap(0), StringList.wrap(0), StringList.wrap(0)];
         for (uint256 i = 0; i < paths.length; i++) {
             string memory prefix = releasedConstantPrefix(vm, paths[i]);
             string memory branch = string.concat("        if (i == ", vm.toString(i), ") return ");
