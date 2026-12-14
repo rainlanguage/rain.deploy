@@ -193,12 +193,13 @@ contract LibRainDeployDeclarationTest is Test {
     }
 
     function externalMechanismByIdInThreeMechanisms(bytes32 id) external pure returns (bytes32) {
-        return LibRainDeployDeclaration.mechanismById(threeMechanisms(), id, "subject").id;
+        DeployDeclaration memory d = threeMechanisms();
+        return d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, id, "subject")].id;
     }
 
     function externalMechanismByIdInEmptyDeclaration(bytes32 id) external pure returns (bytes32) {
         DeployDeclaration memory d;
-        return LibRainDeployDeclaration.mechanismById(d, id, "subject").id;
+        return d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, id, "subject")].id;
     }
 
     function externalMechanismByIdWithRepeatedSalt(bytes32 id) external pure returns (bytes32) {
@@ -207,7 +208,7 @@ contract LibRainDeployDeclarationTest is Test {
         d.mechanisms[0] = LibRainDeployZoltuMechanism.handler();
         d.mechanisms[1] = LibMockSaltMechanism.handler();
         d.mechanisms[2] = LibMockSaltMechanism.handler();
-        return LibRainDeployDeclaration.mechanismById(d, id, "subject").id;
+        return d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, id, "subject")].id;
     }
 
     function testAddMechanismRefusesARepeatedId() external {
@@ -219,7 +220,7 @@ contract LibRainDeployDeclarationTest is Test {
         DeployDeclaration memory d = threeMechanisms();
         bytes32[3] memory ids = [ZOLTU_MECHANISM_ID, MOCK_CREATE2_MECHANISM_ID, MOCK_SALT_MECHANISM_ID];
         for (uint256 i = 0; i < ids.length; i++) {
-            assertEq(LibRainDeployDeclaration.mechanismById(d, ids[i], "subject").id, ids[i]);
+            assertEq(d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, ids[i], "subject")].id, ids[i]);
         }
 
         DeployMechanismHandler[] memory reversed = new DeployMechanismHandler[](3);
@@ -228,7 +229,7 @@ contract LibRainDeployDeclarationTest is Test {
         reversed[2] = d.mechanisms[0];
         d.mechanisms = reversed;
         for (uint256 i = 0; i < ids.length; i++) {
-            assertEq(LibRainDeployDeclaration.mechanismById(d, ids[i], "subject").id, ids[i]);
+            assertEq(d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, ids[i], "subject")].id, ids[i]);
         }
     }
 

@@ -356,16 +356,7 @@ abstract contract RainDeploySuitesBase {
         return LibRainDeployDeclaration.mechanismIdOf(suite);
     }
 
-    /// @param suite The suite.
-    /// @return The handler of the mechanism its data declares.
-    function mechanismOf(DeployDeclaration memory d, DeploySuite memory suite)
-        internal
-        view
-        returns (DeployMechanismHandler memory)
-    {
-        return LibRainDeployDeclaration.mechanismOf(d, suite);
-    }
-
+    /// @param d The declaration.
     /// @param suite The suite.
     /// @return The index in `d.mechanisms` of the mechanism its data declares.
     function mechanismIndexOf(DeployDeclaration memory d, DeploySuite memory suite) internal view returns (uint256) {

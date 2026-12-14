@@ -171,7 +171,8 @@ library LibMockSaltMechanism {
     function checkNetwork(DeployDeclaration memory d, string memory onNetwork, uint256 chainId) internal view {
         LibMockMechanismProbe.checkNetwork(MOCK_SALT_MECHANISM_ID, onNetwork, chainId);
         LibMockMechanismProbe.declaredConfig(
-            MOCK_SALT_MECHANISM_ID, LibRainDeployDeclaration.mechanismById(d, MOCK_SALT_MECHANISM_ID, onNetwork).config
+            MOCK_SALT_MECHANISM_ID,
+            d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, MOCK_SALT_MECHANISM_ID, onNetwork)].config
         );
     }
 

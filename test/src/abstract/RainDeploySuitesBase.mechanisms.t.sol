@@ -82,7 +82,7 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
         handlers[2] = duplicate ? LibMockSaltMechanism.handler() : LibMockCreate2Mechanism.handler();
         DeployDeclaration memory d;
         d.mechanisms = handlers;
-        return LibRainDeployDeclaration.mechanismById(d, id, "subject").id;
+        return d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, id, "subject")].id;
     }
 
     function extendSaltTwice() external pure {

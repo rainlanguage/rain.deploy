@@ -83,9 +83,9 @@ contract RainDeploySuitesBaseExtendChainTest is Test, TwoMechanismDeploySuites {
 
     function testEachSuiteDispatchesToItsOwnLayersMechanism() external view {
         DeployDeclaration memory d = declaration();
-        assertEq(mechanismOf(d, d.released[0]).id, ZOLTU_MECHANISM_ID);
-        assertEq(mechanismOf(d, d.released[1]).id, MOCK_CREATE2_MECHANISM_ID);
-        assertEq(mechanismOf(d, d.released[2]).id, MOCK_SALT_MECHANISM_ID);
+        assertEq(d.mechanisms[mechanismIndexOf(d, d.released[0])].id, ZOLTU_MECHANISM_ID);
+        assertEq(d.mechanisms[mechanismIndexOf(d, d.released[1])].id, MOCK_CREATE2_MECHANISM_ID);
+        assertEq(d.mechanisms[mechanismIndexOf(d, d.released[2])].id, MOCK_SALT_MECHANISM_ID);
         assertEq(deployedAddress(d, d.released[0], 8453), LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode));
         assertEq(
             deployedAddress(d, d.released[1], 137),

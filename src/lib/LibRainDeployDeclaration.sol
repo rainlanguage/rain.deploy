@@ -154,18 +154,6 @@ library LibRainDeployDeclaration {
         return found;
     }
 
-    /// @param d The declaration.
-    /// @param id The mechanism id.
-    /// @param subject The suite key or record file `MechanismUnclaimed` names.
-    /// @return Its handler, by reference.
-    function mechanismById(DeployDeclaration memory d, bytes32 id, string memory subject)
-        internal
-        pure
-        returns (DeployMechanismHandler memory)
-    {
-        return d.mechanisms[mechanismIndexById(d, id, subject)];
-    }
-
     /// @param h The handler.
     /// @return A copy of `h`, `config` included.
     function copyHandler(DeployMechanismHandler memory h) internal pure returns (DeployMechanismHandler memory) {
@@ -246,17 +234,6 @@ library LibRainDeployDeclaration {
     /// @return The index in `d.mechanisms` of the mechanism its data declares.
     function mechanismIndexOf(DeployDeclaration memory d, DeploySuite memory suite) internal view returns (uint256) {
         return mechanismIndexById(d, mechanismIdOf(suite), suite.suite);
-    }
-
-    /// @param d The declaration.
-    /// @param suite The suite.
-    /// @return The handler of the mechanism its data declares.
-    function mechanismOf(DeployDeclaration memory d, DeploySuite memory suite)
-        internal
-        view
-        returns (DeployMechanismHandler memory)
-    {
-        return d.mechanisms[mechanismIndexOf(d, suite)];
     }
 
     /// Refuses `InvalidDeploySuiteKey` for a key outside the registry's alphabet.

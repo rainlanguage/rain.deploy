@@ -69,10 +69,11 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         checkSuiteKey(index, suite);
     }
 
-    /// @return The id of the mechanism `mechanismOf` resolves for `suite`.
+    /// @return The id of the mechanism `mechanismIndexOf` resolves for `suite`.
     function externalMechanismOf(EncodableDeploySuite memory encodedSuite) external view returns (bytes32) {
         DeploySuite memory suite = encodedSuite.lazy();
-        return mechanismOf(declaration(), suite).id;
+        DeployDeclaration memory d = declaration();
+        return d.mechanisms[mechanismIndexOf(d, suite)].id;
     }
 
     function externalDeployedAddress(EncodableDeploySuite memory encodedSuite, uint256 chainId)
@@ -234,8 +235,9 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
     {
         DeployDeclaration memory d = declaration();
         (bool mechanismData,) = LibRainDeploySnapshot.recordedMechanismShape(fileVm, path);
-        return LibRainDeployDeclaration.mechanismById(
-                d, LibRainDeploySnapshot.recordedMechanismId(d, fileVm, path), path
-            ).releasedMechanismData(d, fileVm, path, mechanismData, prefix);
+        uint256 mechanism = LibRainDeployDeclaration.mechanismIndexById(
+            d, LibRainDeploySnapshot.recordedMechanismId(d, fileVm, path), path
+        );
+        return d.mechanisms[mechanism].releasedMechanismData(d, fileVm, path, mechanismData, prefix);
     }
 }
