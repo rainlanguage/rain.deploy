@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DeployDeclaration,
@@ -103,18 +104,38 @@ contract LibRainDeploySnapshotRecordedMechanismIdTest is Test {
     function externalReleasedSuiteEntry(string memory path) external view returns (string memory) {
         DeploySuite memory template = DeploySuite({
             suite: "Record",
-            creationCode: "",
+            creationCode: LibLazyBytes.empty(),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
             networks: new string[](0),
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
         return LibRainDeploySnapshot.releasedSuiteEntry(vm, 0, path, template, declaration());
     }
+
+    function externalReleasedLoaders(string memory path) external view returns (string memory) {
+        string[] memory paths = new string[](1);
+        paths[0] = path;
+        DeployDeclaration memory d = declaration();
+        return LibRainDeploySnapshot.releasedLoaders(vm, paths, LibRainDeploySnapshot.recordedFacts(d, vm, paths), d);
+    }
+
+    /// The loaders of a one-release legacy record claimed by the mock CREATE2 mechanism.
+    string constant EXPECTED_LEGACY_LOADERS = "\n    function creationCode(uint256 i) internal pure returns (bytes memory) {\n"
+        "        if (i == 0) return Record_0_1_0_CREATION_CODE;\n" "        revert LazyKeyOutOfRange(i);\n    }\n"
+        "\n    function runtimeCode(uint256 i) internal pure returns (bytes memory) {\n"
+        "        if (i == 0) return Record_0_1_0_RUNTIME_CODE;\n" "        revert LazyKeyOutOfRange(i);\n    }\n"
+        "\n    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {\n"
+        "        if (i == 0) return LibRainDeploy.decodedDependencies(Record_0_1_0_DEPENDENCIES);\n"
+        "        revert LazyKeyOutOfRange(i);\n    }\n"
+        "\n    function mechanismData(uint256 i) internal pure returns (bytes memory) {\n"
+        "        if (i == 0) return Record_0_1_0_MECHANISM_DATA;\n" "        revert LazyKeyOutOfRange(i);\n    }\n"
+        "\n    function describedByMeta(uint256 i) internal pure returns (bytes memory) {\n"
+        "        revert LazyKeyOutOfRange(i);\n    }\n";
 
     function externalReleasedImportBlock(string memory path) external view returns (string memory) {
         string[] memory paths = new string[](1);
@@ -293,18 +314,20 @@ contract LibRainDeploySnapshotRecordedMechanismIdTest is Test {
         (string memory dir, string memory path) = writeRecord("released-legacy", untaggedRecord());
         claim(MOCK_CREATE2_MECHANISM_ID, path);
         string memory entry = this.externalReleasedSuiteEntry(path);
+        string memory loaders = this.externalReleasedLoaders(path);
         removeRecord(dir);
         assertEq(
             entry,
             "        suites[0] = DeploySuite({\n" "            suite: \"Record@0_1_0\",\n"
-            "            creationCode: Record_0_1_0_CREATION_CODE,\n"
+            "            creationCode: LazyBytes(creationCode, 0),\n"
             "            storedDeployedAddress: Record_0_1_0_DEPLOYED_ADDRESS,\n"
             "            storedBytecodeHash: Record_0_1_0_BYTECODE_HASH,\n"
-            "            storedRuntimeCode: Record_0_1_0_RUNTIME_CODE,\n" "            artifactPath: \"\",\n"
-            "            dependencies: LibRainDeploy.decodedDependencies(Record_0_1_0_DEPENDENCIES),\n"
-            "            mechanismData: Record_0_1_0_MECHANISM_DATA,\n" "            networks: networks,\n"
-            "            describedByMeta: \"\"\n" "        });\n"
+            "            storedRuntimeCode: LazyBytes(runtimeCode, 0),\n" "            artifactPath: \"\",\n"
+            "            dependencies: LazyDependencies(dependencies, 0),\n"
+            "            mechanismData: LazyBytes(mechanismData, 0),\n" "            networks: networks,\n"
+            "            describedByMeta: LibLazyBytes.empty()\n" "        });\n"
         );
+        assertEq(loaders, EXPECTED_LEGACY_LOADERS);
     }
 
     function testAPerNetworkRecordIsReleasedWithoutAnEveryNetworkAddress() external {
@@ -315,18 +338,20 @@ contract LibRainDeploySnapshotRecordedMechanismIdTest is Test {
             )
         );
         string memory entry = this.externalReleasedSuiteEntry(path);
+        string memory loaders = this.externalReleasedLoaders(path);
         string memory imports = this.externalReleasedImportBlock(path);
         removeRecord(dir);
         assertEq(
             entry,
             "        suites[0] = DeploySuite({\n" "            suite: \"Record@0_1_0\",\n"
-            "            creationCode: Record_0_1_0_CREATION_CODE,\n" "            storedDeployedAddress: address(0),\n"
+            "            creationCode: LazyBytes(creationCode, 0),\n" "            storedDeployedAddress: address(0),\n"
             "            storedBytecodeHash: Record_0_1_0_BYTECODE_HASH,\n"
-            "            storedRuntimeCode: Record_0_1_0_RUNTIME_CODE,\n" "            artifactPath: \"\",\n"
-            "            dependencies: LibRainDeploy.decodedDependencies(Record_0_1_0_DEPENDENCIES),\n"
-            "            mechanismData: Record_0_1_0_MECHANISM_DATA,\n" "            networks: networks,\n"
-            "            describedByMeta: \"\"\n" "        });\n"
+            "            storedRuntimeCode: LazyBytes(runtimeCode, 0),\n" "            artifactPath: \"\",\n"
+            "            dependencies: LazyDependencies(dependencies, 0),\n"
+            "            mechanismData: LazyBytes(mechanismData, 0),\n" "            networks: networks,\n"
+            "            describedByMeta: LibLazyBytes.empty()\n" "        });\n"
         );
+        assertEq(loaders, EXPECTED_LEGACY_LOADERS);
         assertTrue(vm.contains(imports, "import {\n    BYTECODE_HASH as Record_0_1_0_BYTECODE_HASH,\n"));
         assertFalse(vm.contains(imports, "DEPLOYED_ADDRESS"));
     }

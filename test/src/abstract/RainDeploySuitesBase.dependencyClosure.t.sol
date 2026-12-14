@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
@@ -74,7 +75,7 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         );
         suite.networks = new string[](1);
         suite.networks[0] = LibRainDeploy.ARBITRUM_ONE;
-        suite.dependencies = LibRainDeploy.onNetworks(dependencies, suite.networks);
+        suite.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(dependencies, suite.networks));
         return suite;
     }
 

@@ -2,8 +2,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableRetiredContract, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {GeneratedContract, RetiredContract} from "../../src/abstract/BuildScript.sol";
+import {GeneratedContract} from "../../src/abstract/BuildScript.sol";
 import {DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
@@ -31,15 +33,15 @@ contract BuildTest is Test {
     function template(GeneratedContract memory generated) internal pure returns (DeploySuite memory) {
         return DeploySuite({
             suite: generated.suite,
-            creationCode: "",
+            creationCode: LibLazyBytes.empty(),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: generated.artifactPath,
-            dependencies: generated.dependencies,
-            mechanismData: generated.mechanismData,
+            dependencies: LibLazyBytes.inlined(generated.dependencies),
+            mechanismData: LibLazyBytes.inlined(generated.mechanismData),
             networks: new string[](0),
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -66,7 +68,7 @@ contract BuildTest is Test {
     function expectedGeneratedPaths(string memory libDir) internal view returns (string[] memory) {
         GeneratedContract[] memory generated = sBuild.externalGeneratedContracts();
         string[] memory parameterised = sBuild.externalParameterisedContractNames();
-        RetiredContract[] memory retired = sBuild.externalRetiredContracts();
+        EncodableRetiredContract[] memory retired = sBuild.externalRetiredContracts();
 
         uint256 aliasCount = 0;
         uint256 recordedCount = 0;
@@ -198,7 +200,10 @@ contract BuildTest is Test {
                     "\n",
                     sBuild.externalReleasedImportBlock(paths),
                     sBuild.externalReleasedLibraryBlock(
-                        libraryName, generated[i].contractName, paths, template(generated[i])
+                        libraryName,
+                        generated[i].contractName,
+                        paths,
+                        LibEncodableDeploySuite.encodable(template(generated[i]))
                     )
                 ),
                 string.concat("committed released lib is not what the generator emits: ", generated[i].contractName)
@@ -210,7 +215,7 @@ contract BuildTest is Test {
     /// byte-exactly what the generator emits for it today, so the build that
     /// regenerates it is a no-op.
     function testEveryCommittedRetiredLibIsWhatTheGeneratorEmits() external view {
-        RetiredContract[] memory retired = sBuild.externalRetiredContracts();
+        EncodableRetiredContract[] memory retired = sBuild.externalRetiredContracts();
         assertGt(retired.length, 0, "no retired contracts");
 
         for (uint256 i = 0; i < retired.length; i++) {
@@ -302,7 +307,7 @@ contract BuildTest is Test {
         vm.createDir(LIBS_FIXTURE_DIR, true);
         harness.externalRegenerateLibs();
 
-        RetiredContract[] memory retired = sBuild.externalRetiredContracts();
+        EncodableRetiredContract[] memory retired = sBuild.externalRetiredContracts();
         uint256 count = 0;
         for (uint256 i = 0; i < retired.length; i++) {
             if (isRecorded(retired[i].contractName)) {

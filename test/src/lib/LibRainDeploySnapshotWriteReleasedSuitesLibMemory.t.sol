@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDeclaration, NetworkDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
@@ -32,14 +33,14 @@ contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
         return DeploySuite({
             networks: new string[](0),
             suite: "record",
-            creationCode: "",
+            creationCode: LibLazyBytes.empty(),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "src/concrete/Record.sol:Record",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: "",
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.empty(),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 

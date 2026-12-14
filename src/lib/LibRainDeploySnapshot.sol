@@ -1962,7 +1962,7 @@ library LibRainDeploySnapshot {
         DeployDeclaration memory d
     ) internal pure returns (string memory) {
         string memory imports = string.concat(
-            "import {DeployDependency, DeploySuite, LibRainDeploy, NetworkDependency} from \"",
+            "import {\n    DeployDependency,\n    DeploySuite,\n    LazyBytes,\n    LazyDependencies,\n    LazyKeyOutOfRange,\n    LibLazyBytes,\n    LibRainDeploy,\n    NetworkDependency\n} from \"",
             suitesImportPath,
             "\";\n"
         );
@@ -1989,8 +1989,8 @@ library LibRainDeploySnapshot {
     ) internal pure returns (string[] memory) {
         string[] memory imports = new string[](paths.length);
         for (uint256 i = 0; i < paths.length; i++) {
-            imports[i] =
-                LibRainDeployDeclaration.mechanismById(d, facts[i].mechanismId, paths[i]).releasedImport(d, root);
+            uint256 mechanism = LibRainDeployDeclaration.mechanismIndexById(d, facts[i].mechanismId, paths[i]);
+            imports[i] = d.mechanisms[mechanism].releasedImport(d, root);
         }
         return imports;
     }
@@ -2059,7 +2059,7 @@ library LibRainDeploySnapshot {
         DeploySuite memory template,
         DeployDeclaration memory d
     ) internal view returns (string memory) {
-        return releasedSuiteEntry(vm, i, path, recordedFacts(d, vm, path), template, d);
+        return releasedSuiteEntry(vm, i, path, recordedFacts(d, vm, path), template);
     }
 
     /// `releasedSuiteEntry` for a record whose `recordedFacts` are already read.
@@ -2068,19 +2068,16 @@ library LibRainDeploySnapshot {
     /// @param path The record file the entry aliases.
     /// @param facts `recordedFacts` of `path`.
     /// @param template The generated contract's template the key and the artifact path come from.
-    /// @param d The declaration whose mechanism for the record gives the entry its `mechanismData`.
     /// @return The entry.
     function releasedSuiteEntry(
         Vm vm,
         uint256 i,
         string memory path,
         RecordFacts memory facts,
-        DeploySuite memory template,
-        DeployDeclaration memory d
-    ) internal view returns (string memory) {
+        DeploySuite memory template
+    ) internal pure returns (string memory) {
         string memory prefix = releasedConstantPrefix(vm, path);
-        string memory mechanismData = LibRainDeployDeclaration.mechanismById(d, facts.mechanismId, path)
-            .releasedMechanismData(d, vm, path, facts.mechanismData, prefix);
+        string memory key = vm.toString(i);
         string memory storedDeployedAddress =
             facts.perNetwork ? string("address(0)") : string.concat(prefix, "_DEPLOYED_ADDRESS");
         string memory head = string.concat(
@@ -2090,25 +2087,27 @@ library LibRainDeploySnapshot {
             template.suite,
             "@",
             tagForRecordPath(vm, path),
-            "\",\n            creationCode: ",
-            prefix,
-            "_CREATION_CODE,\n            storedDeployedAddress: ",
+            "\",\n            creationCode: LazyBytes(creationCode, ",
+            key,
+            "),\n            storedDeployedAddress: ",
             storedDeployedAddress,
             ",\n            storedBytecodeHash: ",
             prefix,
-            "_BYTECODE_HASH,\n            storedRuntimeCode: ",
-            prefix
+            "_BYTECODE_HASH,\n            storedRuntimeCode: LazyBytes(runtimeCode, ",
+            key
         );
         return string.concat(
             head,
-            "_RUNTIME_CODE,\n            artifactPath: \"",
+            "),\n            artifactPath: \"",
             template.artifactPath,
-            "\",\n            dependencies: ",
-            releasedDependencies(prefix, facts.dependencyHashes),
-            ",\n            mechanismData: ",
-            mechanismData,
-            ",\n            networks: networks,\n            describedByMeta: ",
-            facts.describedByMeta ? string.concat(prefix, "_DESCRIBED_BY_META") : string("\"\""),
+            "\",\n            dependencies: LazyDependencies(dependencies, ",
+            key,
+            "),\n            mechanismData: LazyBytes(mechanismData, ",
+            key,
+            "),\n            networks: networks,\n            describedByMeta: ",
+            facts.describedByMeta
+                ? string.concat("LazyBytes(describedByMeta, ", key, ")")
+                : string("LibLazyBytes.empty()"),
             "\n        });\n"
         );
     }
@@ -2152,7 +2151,7 @@ library LibRainDeploySnapshot {
     ) internal view returns (string memory) {
         string memory entries = "";
         for (uint256 i = 0; i < paths.length; i++) {
-            entries = string.concat(entries, releasedSuiteEntry(vm, i, paths[i], facts[i], template, d));
+            entries = string.concat(entries, releasedSuiteEntry(vm, i, paths[i], facts[i], template));
         }
 
         return string.concat(
@@ -2181,7 +2180,74 @@ library LibRainDeploySnapshot {
             vm.toString(paths.length),
             ");\n",
             entries,
-            "        return suites;\n    }\n}\n"
+            "        return suites;\n    }\n",
+            releasedLoaders(vm, paths, facts, d),
+            "}\n"
+        );
+    }
+
+    /// The loaders a generated released-suites lib's entries reference by index: one per lazy field, each an
+    /// if-chain over the entries returning that entry's frozen constant.
+    /// @param vm The Vm instance for file and string operations.
+    /// @param paths The record's files, in the order they are emitted.
+    /// @param facts `recordedFacts` of `paths`.
+    /// @param d The declaration whose mechanism for each record gives its `mechanismData` expression.
+    /// @return The loader functions.
+    function releasedLoaders(Vm vm, string[] memory paths, RecordFacts[] memory facts, DeployDeclaration memory d)
+        internal
+        view
+        returns (string memory)
+    {
+        string memory creationCode = "";
+        string memory runtimeCode = "";
+        string memory dependencies = "";
+        string memory mechanismData = "";
+        string memory describedByMeta = "";
+        for (uint256 i = 0; i < paths.length; i++) {
+            string memory prefix = releasedConstantPrefix(vm, paths[i]);
+            string memory branch = string.concat("        if (i == ", vm.toString(i), ") return ");
+            creationCode = string.concat(creationCode, branch, prefix, "_CREATION_CODE;\n");
+            runtimeCode = string.concat(runtimeCode, branch, prefix, "_RUNTIME_CODE;\n");
+            dependencies =
+                string.concat(dependencies, branch, releasedDependencies(prefix, facts[i].dependencyHashes), ";\n");
+            mechanismData =
+                string.concat(mechanismData, branch, releasedMechanismExpression(vm, paths[i], facts[i], d), ";\n");
+            if (facts[i].describedByMeta) {
+                describedByMeta = string.concat(describedByMeta, branch, prefix, "_DESCRIBED_BY_META;\n");
+            }
+        }
+        return string.concat(
+            releasedLoader("creationCode", "bytes", creationCode),
+            releasedLoader("runtimeCode", "bytes", runtimeCode),
+            releasedLoader("dependencies", "NetworkDependency[]", dependencies),
+            releasedLoader("mechanismData", "bytes", mechanismData),
+            releasedLoader("describedByMeta", "bytes", describedByMeta)
+        );
+    }
+
+    function releasedMechanismExpression(Vm vm, string memory path, RecordFacts memory fact, DeployDeclaration memory d)
+        private
+        view
+        returns (string memory)
+    {
+        return d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(
+                d, fact.mechanismId, path
+            )].releasedMechanismData(d, vm, path, fact.mechanismData, releasedConstantPrefix(vm, path));
+    }
+
+    function releasedLoader(string memory name, string memory returnType, string memory branches)
+        private
+        pure
+        returns (string memory)
+    {
+        return string.concat(
+            "\n    function ",
+            name,
+            "(uint256 i) internal pure returns (",
+            returnType,
+            " memory) {\n",
+            branches,
+            "        revert LazyKeyOutOfRange(i);\n    }\n"
         );
     }
 

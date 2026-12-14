@@ -12,6 +12,7 @@ import {
     NetworkDependency,
     RainDeploySuitesBase
 } from "./RainDeploySuitesBase.sol";
+import {LibLazyBytes} from "../lib/LibLazyBytes.sol";
 import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 import {LibRainDeployConfig} from "../lib/LibRainDeployConfig.sol";
 import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
@@ -218,15 +219,15 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
     function releaseTemplate(GeneratedContract memory generated) internal pure returns (DeploySuite memory) {
         return DeploySuite({
             suite: generated.suite,
-            creationCode: "",
+            creationCode: LibLazyBytes.empty(),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: generated.artifactPath,
-            dependencies: generated.dependencies,
-            mechanismData: generated.mechanismData,
+            dependencies: LibLazyBytes.inlined(generated.dependencies),
+            mechanismData: LibLazyBytes.inlined(generated.mechanismData),
             networks: new string[](0),
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 

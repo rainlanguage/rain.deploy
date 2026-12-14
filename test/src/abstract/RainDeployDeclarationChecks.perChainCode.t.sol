@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {
     DeployDeclaration,
     DeployDependency,
@@ -49,7 +50,7 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
         LibRainDeployDeclaration.setNetworks(d, perChainCodeNetworks());
         LibMockCreate2Mechanism.extend(d);
         DeploySuite memory dependent = mockSingleSuite(DEPENDENT_SUITE);
-        dependent.dependencies = dependencies;
+        dependent.dependencies = LibLazyBytes.inlined(dependencies);
         DeploySuite[] memory released = new DeploySuite[](2);
         released[0] = sibling;
         released[1] = dependent;
@@ -124,7 +125,7 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
         uint256[] memory chainIds = perChainCodeChainIds();
         a = bound(a, 0, chainIds.length - 1);
         address dependency = landing(chainIds[a]);
-        bytes memory stored = perChainCodeSuite(chainIds).storedRuntimeCode;
+        bytes memory stored = perChainCodeSuite(chainIds).storedRuntimeCode.get();
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -172,7 +173,7 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
         DeploySuite memory suite = perChainCodeSuite(perChainCodeChainIds());
         MockCreate2Mechanism memory mechanism = LibMockCreate2Mechanism.decode(suite);
         mechanism.networks[1].deployedAddress = mechanism.networks[0].deployedAddress;
-        suite.mechanismData = LibMockCreate2Mechanism.encode(mechanism);
+        suite.mechanismData = LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(mechanism));
         return suite;
     }
 

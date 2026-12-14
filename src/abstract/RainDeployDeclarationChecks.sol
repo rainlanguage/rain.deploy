@@ -157,10 +157,11 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     }
 
     /// No suite MAY declare the zero address as a dependency, or one address twice on any one network.
-    function checkDependenciesAreNonZeroAndUnique(DeployDeclaration memory d) internal pure {
+    function checkDependenciesAreNonZeroAndUnique(DeployDeclaration memory d) internal view {
         DeploySuite[] memory suites = allSuites(d);
         for (uint256 i = 0; i < suites.length; i++) {
-            NetworkDependency[] memory deps = suites[i].dependencies;
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+            NetworkDependency[] memory deps = suites[i].dependencies.get();
             for (uint256 j = 0; j < deps.length; j++) {
                 if (deps[j].dependency.deployedAddress == address(0)) {
                     revert ZeroDependency(suites[i].suite);
@@ -174,6 +175,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
                     }
                 }
             }
+            LibRainDeployMemory.reclaim(pointer);
         }
     }
 
@@ -195,7 +197,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         DeploySuite[] memory suites = allSuites(d);
         ExternalDeployment[] memory externals = d.externalDeployments;
         for (uint256 i = 0; i < externals.length; i++) {
-            bytes32 runtimeCodeHash = keccak256(externals[i].runtimeCode);
+            bytes32 runtimeCodeHash = externals[i].runtimeCode.hash();
             if (runtimeCodeHash != externals[i].codeHash) {
                 revert ExternalRuntimeCodeMismatch(externals[i].deployedAddress, externals[i].codeHash, runtimeCodeHash);
             }
@@ -227,10 +229,11 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         for (uint256 n = 0; n < networkIndexes.length; n++) {
             recordedChainIds[n] = chainIds[networkIndexes[n]];
         }
-        uint256[][] memory references = mechanismOf(d, suite).references(d, suite, recordedChainIds);
+        uint256[][] memory references = d.mechanisms[mechanismIndexOf(d, suite)].references(d, suite, recordedChainIds);
+        NetworkDependency[] memory deps = suite.dependencies.get();
         for (uint256 n = 0; n < networkIndexes.length; n++) {
             checkReferencesDeclared(
-                suite, suite.networks[networkIndexes[n]], references[n], deployments, own, externals
+                suite, deps, suite.networks[networkIndexes[n]], references[n], deployments, own, externals
             );
         }
     }
@@ -280,6 +283,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     }
 
     /// @param suite The suite.
+    /// @param deps The suite's dependencies.
     /// @param network The network its mechanism references `references` on.
     /// @param references The values its mechanism references there.
     /// @param deployments Every sibling and external deployment, ascending.
@@ -287,6 +291,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
     /// @param externals The external deployments.
     function checkReferencesDeclared(
         DeploySuite memory suite,
+        NetworkDependency[] memory deps,
         string memory network,
         uint256[] memory references,
         uint256[] memory deployments,
@@ -313,7 +318,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
             if (holds(own, deployment) && !isExternal(externals, deployment)) {
                 continue;
             }
-            if (!declares(suite.dependencies, network, deployment)) {
+            if (!declares(deps, network, deployment)) {
                 revert UndeclaredDependency(suite.suite, deployment);
             }
         }
@@ -370,7 +375,7 @@ abstract contract RainDeployDeclarationChecks is RainDeploySuitesBase, Test {
         uint256[] memory byAddress = LibRainDeployDeclaration.recordedByAddress(siblings);
         for (uint256 i = 0; i < suites.length; i++) {
             uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
-            NetworkDependency[] memory deps = suites[i].dependencies;
+            NetworkDependency[] memory deps = suites[i].dependencies.get();
             for (uint256 j = 0; j < deps.length; j++) {
                 checkDependencyCodeKnown(d, suites, suites[i].suite, deps[j], byAddress);
             }

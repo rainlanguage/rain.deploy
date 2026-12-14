@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {
@@ -40,14 +41,14 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
         return DeploySuite({
             networks: new string[](0),
             suite: "Record",
-            creationCode: type(MockDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployable).creationCode),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: meta
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.inlined(meta)
         });
     }
 
@@ -129,6 +130,13 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
         );
     }
 
+    function externalReleasedLoaders(string memory path) external view returns (string memory) {
+        string[] memory paths = new string[](1);
+        paths[0] = path;
+        DeployDeclaration memory d = zoltuDeclaration();
+        return LibRainDeploySnapshot.releasedLoaders(vm, paths, LibRainDeploySnapshot.recordedFacts(d, vm, paths), d);
+    }
+
     function externalReleasedSuiteEntry(string memory path) external view returns (string memory) {
         return LibRainDeploySnapshot.releasedSuiteEntry(vm, 0, path, suite(""), zoltuDeclaration());
     }
@@ -174,6 +182,7 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
         bool recorded = this.externalRecordedDescribedByMeta(path);
         string memory imported = this.externalReleasedImport(path);
         string memory entry = this.externalReleasedSuiteEntry(path);
+        string memory loaders = this.externalReleasedLoaders(path);
         removeRoot(root);
         assertTrue(recorded);
         assertEq(
@@ -187,15 +196,30 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
         assertEq(
             entry,
             "        suites[0] = DeploySuite({\n" "            suite: \"Record@0_1_0\",\n"
-            "            creationCode: Record_0_1_0_CREATION_CODE,\n"
+            "            creationCode: LazyBytes(creationCode, 0),\n"
             "            storedDeployedAddress: Record_0_1_0_DEPLOYED_ADDRESS,\n"
             "            storedBytecodeHash: Record_0_1_0_BYTECODE_HASH,\n"
-            "            storedRuntimeCode: Record_0_1_0_RUNTIME_CODE,\n"
+            "            storedRuntimeCode: LazyBytes(runtimeCode, 0),\n"
             "            artifactPath: \"test/concrete/MockDeployable.sol:MockDeployable\",\n"
-            "            dependencies: LibRainDeploy.decodedDependencyHashes(Record_0_1_0_DEPENDENCY_HASHES),\n"
-            "            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),\n"
-            "            networks: networks,\n" "            describedByMeta: Record_0_1_0_DESCRIBED_BY_META\n"
-            "        });\n"
+            "            dependencies: LazyDependencies(dependencies, 0),\n"
+            "            mechanismData: LazyBytes(mechanismData, 0),\n" "            networks: networks,\n"
+            "            describedByMeta: LazyBytes(describedByMeta, 0)\n" "        });\n"
+        );
+        assertEq(
+            loaders,
+            "\n    function creationCode(uint256 i) internal pure returns (bytes memory) {\n"
+            "        if (i == 0) return Record_0_1_0_CREATION_CODE;\n" "        revert LazyKeyOutOfRange(i);\n    }\n"
+            "\n    function runtimeCode(uint256 i) internal pure returns (bytes memory) {\n"
+            "        if (i == 0) return Record_0_1_0_RUNTIME_CODE;\n" "        revert LazyKeyOutOfRange(i);\n    }\n"
+            "\n    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {\n"
+            "        if (i == 0) return LibRainDeploy.decodedDependencyHashes(Record_0_1_0_DEPENDENCY_HASHES);\n"
+            "        revert LazyKeyOutOfRange(i);\n    }\n"
+            "\n    function mechanismData(uint256 i) internal pure returns (bytes memory) {\n"
+            "        if (i == 0) return LibRainDeployZoltuMechanism.mechanismData();\n"
+            "        revert LazyKeyOutOfRange(i);\n    }\n"
+            "\n    function describedByMeta(uint256 i) internal pure returns (bytes memory) {\n"
+            "        if (i == 0) return Record_0_1_0_DESCRIBED_BY_META;\n"
+            "        revert LazyKeyOutOfRange(i);\n    }\n"
         );
     }
 
@@ -204,13 +228,24 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
         bool recorded = this.externalRecordedDescribedByMeta(path);
         string memory imported = this.externalReleasedImport(path);
         string memory entry = this.externalReleasedSuiteEntry(path);
+        string memory loaders = this.externalReleasedLoaders(path);
         removeRoot(root);
         assertFalse(recorded);
         assertFalse(vm.contains(imported, "DESCRIBED_BY_META"));
         assertTrue(
-            vm.contains(entry, "            networks: networks,\n            describedByMeta: \"\"\n        });\n")
+            vm.contains(
+                entry,
+                "            networks: networks,\n            describedByMeta: LibLazyBytes.empty()\n        });\n"
+            )
         );
         assertFalse(vm.contains(entry, "DESCRIBED_BY_META"));
+        assertTrue(
+            vm.contains(
+                loaders,
+                "function describedByMeta(uint256 i) internal pure returns (bytes memory) {\n        revert LazyKeyOutOfRange(i);"
+            )
+        );
+        assertFalse(vm.contains(loaders, "DESCRIBED_BY_META"));
     }
 
     function testTheMetaAliasFollowsTheMechanismDataAlias() external {

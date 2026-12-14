@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {
     DeployDeclaration,
     DeployDependency,
@@ -51,14 +52,14 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
         return DeploySuite({
             networks: new string[](0),
             suite: key,
-            creationCode: type(MockDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployable).creationCode),
             storedDeployedAddress: MOCK_DEPLOYABLE_ADDRESS,
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
-            storedRuntimeCode: type(MockDeployable).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -76,14 +77,14 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
         return DeploySuite({
             networks: new string[](0),
             suite: key,
-            creationCode: type(MockReachingDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockReachingDeployable).creationCode),
             storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockReachingDeployable).creationCode),
             storedBytecodeHash: keccak256(type(MockReachingDeployable).runtimeCode),
-            storedRuntimeCode: type(MockReachingDeployable).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockReachingDeployable).runtimeCode),
             artifactPath: "test/concrete/MockReachingDeployable.sol:MockReachingDeployable",
-            dependencies: onEveryNetwork(reachingDependencies()),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(onEveryNetwork(reachingDependencies())),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -103,47 +104,49 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
         DeployDependency[] memory reached = reachingDependencies();
         DeclarationDefect defect = sDefect;
         if (defect == DeclarationDefect.ZeroDependency) {
-            leaf.dependencies = onEveryNetwork(new DeployDependency[](1));
+            leaf.dependencies = LibLazyBytes.inlined(onEveryNetwork(new DeployDependency[](1)));
         } else if (defect == DeclarationDefect.RepeatedDependency) {
             DeployDependency[] memory deps = new DeployDependency[](3);
             deps[0] = reached[0];
             deps[1] = reached[1];
             deps[2] = reached[0];
-            reaching.dependencies = onEveryNetwork(deps);
+            reaching.dependencies = LibLazyBytes.inlined(onEveryNetwork(deps));
         } else if (defect == DeclarationDefect.AdjacentRepeatedDependency) {
             DeployDependency[] memory deps = new DeployDependency[](3);
             deps[0] = reached[0];
             deps[1] = reached[1];
             deps[2] = reached[1];
-            reaching.dependencies = onEveryNetwork(deps);
+            reaching.dependencies = LibLazyBytes.inlined(onEveryNetwork(deps));
         } else if (defect == DeclarationDefect.UndeclaredSibling) {
             DeployDependency[] memory deps = new DeployDependency[](1);
             deps[0] = reached[1];
-            reaching.dependencies = onEveryNetwork(deps);
+            reaching.dependencies = LibLazyBytes.inlined(onEveryNetwork(deps));
         } else if (defect == DeclarationDefect.UndeclaredExternal) {
             DeployDependency[] memory deps = new DeployDependency[](1);
             deps[0] = reached[0];
-            reaching.dependencies = onEveryNetwork(deps);
+            reaching.dependencies = LibLazyBytes.inlined(onEveryNetwork(deps));
         } else if (defect == DeclarationDefect.OverDeclaredDependency) {
             DeployDependency[] memory deps = new DeployDependency[](1);
             deps[0] = DeployDependency({
-                deployedAddress: reaching.storedDeployedAddress, codeHash: keccak256(reaching.storedRuntimeCode)
+                deployedAddress: reaching.storedDeployedAddress, codeHash: keccak256(reaching.storedRuntimeCode.get())
             });
-            leaf.dependencies = onEveryNetwork(deps);
+            leaf.dependencies = LibLazyBytes.inlined(onEveryNetwork(deps));
         } else if (defect == DeclarationDefect.UnknownDependency) {
             DeployDependency[] memory deps = new DeployDependency[](1);
             deps[0] = DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256("")});
-            leaf.dependencies = onEveryNetwork(deps);
+            leaf.dependencies = LibLazyBytes.inlined(onEveryNetwork(deps));
         } else if (defect == DeclarationDefect.SiblingRuntimeCode) {
             reached[0].codeHash = keccak256(type(MockReachingDeployable).runtimeCode);
-            reaching.dependencies = onEveryNetwork(reached);
+            reaching.dependencies = LibLazyBytes.inlined(onEveryNetwork(reached));
         } else if (defect == DeclarationDefect.ExternalRuntimeCode) {
             reached[1].codeHash = keccak256(hex"00");
-            reaching.dependencies = onEveryNetwork(reached);
+            reaching.dependencies = LibLazyBytes.inlined(onEveryNetwork(reached));
         } else if (defect == DeclarationDefect.DisjointNetworksRepeatedDependency) {
-            reaching.dependencies = splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.FLARE));
+            reaching.dependencies =
+                LibLazyBytes.inlined(splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.FLARE)));
         } else if (defect == DeclarationDefect.OverlappingNetworksRepeatedDependency) {
-            reaching.dependencies = splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.BASE));
+            reaching.dependencies =
+                LibLazyBytes.inlined(splitAcross(reached, pair(LibRainDeploy.POLYGON, LibRainDeploy.BASE)));
         }
         return suites;
     }
@@ -175,7 +178,7 @@ abstract contract ReachingDeploySuites is RainDeployDeclarationChecks {
         externals[0] = ExternalDeployment({
             deployedAddress: MOCK_EXTERNAL_ADDRESS,
             codeHash: keccak256(MOCK_EXTERNAL_RUNTIME_CODE),
-            runtimeCode: MOCK_EXTERNAL_RUNTIME_CODE
+            runtimeCode: LibLazyBytes.inlined(MOCK_EXTERNAL_RUNTIME_CODE)
         });
         return externals;
     }

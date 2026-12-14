@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
@@ -9,16 +10,16 @@ import {ExternalDeployBroadcast} from "../abstract/ExternalDeployBroadcast.sol";
 import {TransitiveDependencyDeploySuites} from "../abstract/TransitiveDependencyDeploySuites.sol";
 
 contract TransitiveDependencyDeploy is TransitiveDependencyDeploySuites, ExternalDeployBroadcast {
-    function externalDependentSuite() external view returns (DeploySuite memory) {
-        return declaredDependentSuite();
+    function externalDependentSuite() external view returns (EncodableDeploySuite memory) {
+        return LibEncodableDeploySuite.encodable(declaredDependentSuite());
     }
 
-    function externalSiblingSuite() external pure returns (DeploySuite memory) {
-        return siblingSuite();
+    function externalSiblingSuite() external view returns (EncodableDeploySuite memory) {
+        return LibEncodableDeploySuite.encodable(siblingSuite());
     }
 
-    function declaredSuites(DeployDeclaration memory d) internal pure returns (bytes memory) {
-        return abi.encode(d.released);
+    function declaredSuites(DeployDeclaration memory d) internal view returns (bytes memory) {
+        return abi.encode(LibEncodableDeploySuite.encodable(d.released));
     }
 
     /// @return The declaration's released suites, encoded before and after `deployAndBroadcast`.
@@ -26,8 +27,9 @@ contract TransitiveDependencyDeploy is TransitiveDependencyDeploySuites, Externa
         Vm forkVm,
         string[] memory networks,
         uint256 deployerPrivateKey,
-        DeploySuite memory frozen
+        EncodableDeploySuite memory encodedFrozen
     ) external returns (bytes memory, bytes memory) {
+        DeploySuite memory frozen = encodedFrozen.lazy();
         DeployDeclaration memory d = declaration();
         bytes memory declared = declaredSuites(d);
         deployAndBroadcast(d, forkVm, networks, deployerPrivateKey, frozen);
@@ -37,10 +39,11 @@ contract TransitiveDependencyDeploy is TransitiveDependencyDeploySuites, Externa
     /// @return The declaration's released suites, encoded before and after `checkSeatsNoDeployKey`.
     function externalDeclaredSuitesAroundCheckSeatsNoDeployKey(
         Vm forkVm,
-        DeploySuite memory suite,
+        EncodableDeploySuite memory encodedSuite,
         string[] memory networks,
         address deployer
     ) external returns (bytes memory, bytes memory) {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         bytes memory declared = declaredSuites(d);
         checkSeatsNoDeployKey(

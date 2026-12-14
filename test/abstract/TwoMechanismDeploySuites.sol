@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {
     DeployDeclaration,
     NetworkDependency,
@@ -37,22 +38,24 @@ abstract contract TwoMechanismDeploySuites is RainDeploySuitesBase {
         return DeploySuite({
             networks: LibMockCreate2Mechanism.networkNames(networks),
             suite: "mock-create-two",
-            creationCode: type(MockDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployable).creationCode),
             storedDeployedAddress: address(0),
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
-            storedRuntimeCode: type(MockDeployable).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibMockCreate2Mechanism.encode(
-                MockCreate2Mechanism({
-                    factory: MOCK_CREATE2_FACTORY,
-                    salt: MOCK_CREATE2_SALT,
-                    perNetwork: true,
-                    networks: networks,
-                    root: ""
-                })
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(
+                LibMockCreate2Mechanism.encode(
+                    MockCreate2Mechanism({
+                        factory: MOCK_CREATE2_FACTORY,
+                        salt: MOCK_CREATE2_SALT,
+                        perNetwork: true,
+                        networks: networks,
+                        root: ""
+                    })
+                )
             ),
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -60,16 +63,16 @@ abstract contract TwoMechanismDeploySuites is RainDeploySuitesBase {
         return DeploySuite({
             networks: new string[](0),
             suite: "mock-salt",
-            creationCode: type(MockDeployableV2).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployableV2).creationCode),
             storedDeployedAddress: LibMockCreate2Mechanism.create2Address(
-                MOCK_CREATE2_FACTORY, TWO_MECHANISM_SALT, type(MockDeployableV2).creationCode
-            ),
+                    MOCK_CREATE2_FACTORY, TWO_MECHANISM_SALT, type(MockDeployableV2).creationCode
+                ),
             storedBytecodeHash: keccak256(type(MockDeployableV2).runtimeCode),
-            storedRuntimeCode: type(MockDeployableV2).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployableV2).runtimeCode),
             artifactPath: "test/concrete/MockDeployableV2.sol:MockDeployableV2",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibMockSaltMechanism.encode(TWO_MECHANISM_SALT),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibMockSaltMechanism.encode(TWO_MECHANISM_SALT)),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 

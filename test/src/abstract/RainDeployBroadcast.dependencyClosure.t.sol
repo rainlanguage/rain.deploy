@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {DeployDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -28,10 +30,12 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
 
     /// The seat check runs a constructor calling a sibling that reads a dependency only it declares, leaving no etch.
     function testSeatCheckEtchesADependencyOfADeclaredDependency() external {
-        DeploySuite memory suite = sDeploy.externalDependentSuite();
+        DeploySuite memory suite = LibEncodableDeploySuite.lazy(sDeploy.externalDependentSuite());
         address sibling = sDeploy.externalSiblingSuite().storedDeployedAddress;
 
-        sDeploy.externalCheckSeatsNoDeployKey(Vm(address(new LocalForkVm())), suite, suite.networks, vm.addr(1));
+        sDeploy.externalCheckSeatsNoDeployKey(
+            Vm(address(new LocalForkVm())), LibEncodableDeploySuite.encodable(suite), suite.networks, vm.addr(1)
+        );
 
         assertEq(sibling.code.length, 0);
         assertEq(READ_DEPENDENCY.code.length, 0);
@@ -40,7 +44,7 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
 
     /// A fork holding the declared sibling but not the dependency it declares is refused naming that dependency.
     function testBroadcastRefusesAForkMissingADependencyOfADeclaredDependency() external {
-        DeploySuite memory suite = sDeploy.externalDependentSuite();
+        DeploySuite memory suite = LibEncodableDeploySuite.lazy(sDeploy.externalDependentSuite());
         vm.etch(sDeploy.externalSiblingSuite().storedDeployedAddress, type(MockDependencyReader).runtimeCode);
         LocalForkVm forkVm = new LocalForkVm();
 
@@ -49,7 +53,7 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
                 LibRainDeploy.MissingDependency.selector, LibRainDeploy.ARBITRUM_ONE, READ_DEPENDENCY
             )
         );
-        sDeploy.externalDeployAndBroadcast(Vm(address(forkVm)), arbitrum(), 1, suite);
+        sDeploy.externalDeployAndBroadcast(Vm(address(forkVm)), arbitrum(), 1, LibEncodableDeploySuite.encodable(suite));
     }
 
     /// A suite depending on the declared dependent, so its closure reaches the dependent's dependency and the
@@ -67,19 +71,20 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
             deployedAddress: sDeploy.externalDependentSuite().storedDeployedAddress,
             codeHash: keccak256(type(MockDependencyReaderCaller).runtimeCode)
         });
-        suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
+        suite.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(declaredDependencies, suite.networks));
         return suite;
     }
 
     function testBroadcastLeavesTheDeclaredSuitesUnchanged() external {
         DeploySuite memory suite = reachingSuite();
         LibRainDeploy.etchZoltuFactory(vm);
-        vm.etch(suite.dependencies[0].dependency.deployedAddress, type(MockDependencyReaderCaller).runtimeCode);
+        vm.etch(suite.dependencies.get()[0].dependency.deployedAddress, type(MockDependencyReaderCaller).runtimeCode);
         vm.etch(sDeploy.externalSiblingSuite().storedDeployedAddress, type(MockDependencyReader).runtimeCode);
         vm.etch(READ_DEPENDENCY, type(MockDeployable).runtimeCode);
 
-        (bytes memory declared, bytes memory broadcast) =
-            sDeploy.externalDeclaredSuitesAroundDeployAndBroadcast(Vm(address(new LocalForkVm())), arbitrum(), 1, suite);
+        (bytes memory declared, bytes memory broadcast) = sDeploy.externalDeclaredSuitesAroundDeployAndBroadcast(
+            Vm(address(new LocalForkVm())), arbitrum(), 1, LibEncodableDeploySuite.encodable(suite)
+        );
 
         assertEq(suite.storedDeployedAddress.code, type(MockDeployable).runtimeCode);
         assertEq(broadcast, declared);
@@ -89,7 +94,7 @@ contract RainDeployBroadcastDependencyClosureTest is Test {
         DeploySuite memory suite = reachingSuite();
 
         (bytes memory declared, bytes memory checked) = sDeploy.externalDeclaredSuitesAroundCheckSeatsNoDeployKey(
-            Vm(address(new LocalForkVm())), suite, suite.networks, vm.addr(1)
+            Vm(address(new LocalForkVm())), LibEncodableDeploySuite.encodable(suite), suite.networks, vm.addr(1)
         );
 
         assertEq(checked, declared);

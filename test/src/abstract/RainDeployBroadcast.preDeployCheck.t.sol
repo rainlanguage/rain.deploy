@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {DeployDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
@@ -59,22 +61,25 @@ contract RainDeployBroadcastPreDeployCheckTest is Test {
         string[] memory networks = new string[](2);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         networks[1] = LibRainDeploy.POLYGON;
-        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(Vm(address(sForkVm)), networks, 1, release);
+        (address[] memory deployed,) = sDeploy.externalDeployAndBroadcast(
+            Vm(address(sForkVm)), networks, 1, LibEncodableDeploySuite.encodable(release)
+        );
         return deployed;
     }
 
     function dependentRelease(bytes memory runtimeCode) internal view returns (DeploySuite memory) {
-        DeploySuite memory release = sDeploy.externalMockRelease();
+        DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
         DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
         declaredDependencies[0] = DeployDependency({deployedAddress: DEPENDENCY, codeHash: keccak256(runtimeCode)});
-        release.dependencies = LibRainDeploy.onNetworks(declaredDependencies, LibRainDeploy.supportedNetworks());
+        release.dependencies =
+            LibLazyBytes.inlined(LibRainDeploy.onNetworks(declaredDependencies, LibRainDeploy.supportedNetworks()));
         return release;
     }
 
     /// The hook runs once per network, in order, on that network's selected fork, with the suite and before the
     /// step puts the suite there.
     function testRunsOncePerNetworkOnItsForkBeforeItsStep() external {
-        DeploySuite memory release = sDeploy.externalMockRelease();
+        DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
         address[] memory deployed = broadcast(release);
 
         PreDeployCheckCall[] memory calls = sDeploy.preDeployChecks();
@@ -94,7 +99,7 @@ contract RainDeployBroadcastPreDeployCheckTest is Test {
 
     /// The hook runs on a network the suite is already on, where the step is skipped.
     function testRunsOnANetworkAlreadyDeployed() external {
-        DeploySuite memory release = sDeploy.externalMockRelease();
+        DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
         vm.etch(networkAddress(42161), type(MockDeployable).runtimeCode);
         vm.expectCall(MOCK_CREATE2_FACTORY, stepCall(42161), 0);
         broadcast(release);
@@ -109,7 +114,7 @@ contract RainDeployBroadcastPreDeployCheckTest is Test {
 
     /// A fork reporting another chain is refused before the hook runs on it.
     function testChainIdIsCheckedBeforeTheHook() external {
-        DeploySuite memory release = sDeploy.externalMockRelease();
+        DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
         sForkVm.setReportedChainId(1);
         sDeploy.refuseOn(42161);
         vm.expectRevert(
@@ -154,7 +159,7 @@ contract RainDeployBroadcastPreDeployCheckTest is Test {
 
     /// A hook refusing the first network aborts the broadcast before any step on any network.
     function testRefusalOnTheFirstNetworkDeploysNothing() external {
-        DeploySuite memory release = sDeploy.externalMockRelease();
+        DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
         sDeploy.refuseOn(42161);
         vm.expectCall(MOCK_CREATE2_FACTORY, abi.encodeWithSelector(MockCreate2Factory.deploy.selector), 0);
         vm.expectRevert(abi.encodeWithSelector(PreDeployCheckRefused.selector, LibRainDeploy.ARBITRUM_ONE, 42161));
@@ -163,7 +168,7 @@ contract RainDeployBroadcastPreDeployCheckTest is Test {
 
     /// A hook refusing a later network reverts the whole run before that network's step.
     function testRefusalOnALaterNetworkRevertsTheRunBeforeItsStep() external {
-        DeploySuite memory release = sDeploy.externalMockRelease();
+        DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
         sDeploy.refuseOn(137);
         vm.expectCall(MOCK_CREATE2_FACTORY, stepCall(42161), 1);
         vm.expectCall(MOCK_CREATE2_FACTORY, stepCall(137), 0);
@@ -176,14 +181,14 @@ contract RainDeployBroadcastPreDeployCheckTest is Test {
     /// @param chainId The network's chain id.
     function testDefaultHookDoesNothing(uint256 chainId) external {
         MockCreate2Deploy deploy = new MockCreate2Deploy();
-        DeploySuite memory release = deploy.externalMockRelease();
+        DeploySuite memory release = LibEncodableDeploySuite.lazy(deploy.externalMockRelease());
         string[] memory names = new string[](1);
         names[0] = LibRainDeploy.POLYGON;
         SupportedNetwork memory network = LibRainDeploy.declaredNetworkConfigs(names)[0];
         network.chainId = chainId;
         vm.record();
         vm.recordLogs();
-        deploy.externalPreDeployCheck(release, network);
+        deploy.externalPreDeployCheck(LibEncodableDeploySuite.encodable(release), network);
         (bytes32[] memory reads, bytes32[] memory writes) = vm.accesses(address(deploy));
         assertEq(reads.length, 0);
         assertEq(writes.length, 0);

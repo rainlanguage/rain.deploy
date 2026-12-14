@@ -82,6 +82,8 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         DeploySuiteIndex memory index,
         DeploySuite memory suite
     ) internal {
+        LibRainDeployDeclaration.buildIndex(d, index);
+        uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
         DerivedDeploy memory derived = deriveDeployment(d, index, suite);
 
         (bool[] memory isRecorded, address[] memory recorded) = recordedAddresses(d, suite);
@@ -101,12 +103,13 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
             }
         }
 
-        bytes32 runtimeCodeHash = keccak256(suite.storedRuntimeCode);
+        bytes32 runtimeCodeHash = suite.storedRuntimeCode.hash();
         if (suite.storedBytecodeHash != runtimeCodeHash) {
             revert StoredRuntimeCodeHashMismatch(suite.suite, suite.storedBytecodeHash, runtimeCodeHash);
         }
 
         checkDescribedByMeta(d, index, suite);
+        LibRainDeployMemory.reclaim(pointer);
     }
 
     /// A suite carrying a described-by meta MUST name a `metaBoard()`, and every nonzero address its local deployment
@@ -117,18 +120,19 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         internal
     {
         checkedMetaBoard(d, suite);
-        if (suite.describedByMeta.length == 0) {
+        if (suite.describedByMeta.length() == 0) {
             return;
         }
         LibRainDeployDeclaration.buildIndex(d, index);
         LocalDeployContext memory ctx = LocalDeployContext({d: d, index: index, vm: vm, network: ""});
+        bytes memory describedByMeta = suite.describedByMeta.get();
         for (uint256 i = 0; i < suite.networks.length; i++) {
             uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             uint256 snapshotId = vm.snapshotState();
             ctx.network = suite.networks[i];
             address deployed = deployLocally(ctx, suite);
             if (deployed != address(0)) {
-                LibRainDeployDescribedByMeta.checkDescribes(suite.suite, deployed, suite.describedByMeta);
+                LibRainDeployDescribedByMeta.checkDescribes(suite.suite, deployed, describedByMeta);
             }
             if (!vm.revertToState(snapshotId)) {
                 revert DerivationSnapshotRevertFailed(suite.suite, snapshotId);

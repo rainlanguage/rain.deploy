@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {
@@ -35,23 +37,25 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
         return DeploySuite({
             networks: networks,
             suite: suite,
-            creationCode: type(MockDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployable).creationCode),
             storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode),
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
-            storedRuntimeCode: type(MockDeployable).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
-    function zoltuDeployedAddress(DeploySuite memory suite) external pure returns (address) {
+    function zoltuDeployedAddress(EncodableDeploySuite memory encodedSuite) external view returns (address) {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d;
         return LibRainDeployZoltuMechanism.deployedAddress(d, suite, 0);
     }
 
-    function zoltuDeployStepData(DeploySuite memory suite) external pure returns (bytes memory) {
+    function zoltuDeployStepData(EncodableDeploySuite memory encodedSuite) external view returns (bytes memory) {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d;
         return LibRainDeployZoltuMechanism.deployStepData(d, suite, 0);
     }
@@ -59,18 +63,20 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
     /// Mechanism data shorter than an id is claimed by no mechanism.
     function testMechanismDataShorterThanAnIdIsUnclaimed() external {
         DeploySuite memory suite = zoltuMockDeployableSuite("zoltu-with-data");
-        assertEq(sDeploy.externalDeployedAddresses(suite)[0], suite.storedDeployedAddress);
+        assertEq(
+            sDeploy.externalDeployedAddresses(LibEncodableDeploySuite.encodable(suite))[0], suite.storedDeployedAddress
+        );
 
-        suite.mechanismData = hex"00";
+        suite.mechanismData = LibLazyBytes.inlined(hex"00");
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
 
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, suite.suite));
-        sDeploy.externalDeployedAddresses(suite);
+        sDeploy.externalDeployedAddresses(LibEncodableDeploySuite.encodable(suite));
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, suite.suite));
-        sDeploy.externalDeployLocally(vm, suite, LibRainDeploy.ARBITRUM_ONE);
+        sDeploy.externalDeployLocally(vm, LibEncodableDeploySuite.encodable(suite), LibRainDeploy.ARBITRUM_ONE);
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, suite.suite));
-        sDeploy.externalDeployAndBroadcast(vm, networks, 1, suite);
+        sDeploy.externalDeployAndBroadcast(vm, networks, 1, LibEncodableDeploySuite.encodable(suite));
     }
 
     /// The Zoltu id followed by any payload dispatches to Zoltu, which refuses it.
@@ -78,16 +84,16 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
     function testZoltuIdCarryingAPayloadIsRefused(bytes memory payload) external {
         vm.assume(payload.length > 0);
         DeploySuite memory suite = zoltuMockDeployableSuite("zoltu-with-data");
-        suite.mechanismData = bytes.concat(abi.encode(ZOLTU_MECHANISM_ID), payload);
-        assertEq(sDeploy.externalMechanismOf(suite), ZOLTU_MECHANISM_ID);
+        suite.mechanismData = LibLazyBytes.inlined(bytes.concat(abi.encode(ZOLTU_MECHANISM_ID), payload));
+        assertEq(sDeploy.externalMechanismOf(LibEncodableDeploySuite.encodable(suite)), ZOLTU_MECHANISM_ID);
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMechanismData.selector, suite.suite));
-        sDeploy.externalDeployedAddresses(suite);
+        sDeploy.externalDeployedAddresses(LibEncodableDeploySuite.encodable(suite));
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMechanismData.selector, suite.suite));
-        sDeploy.externalRecordedAddresses(suite);
+        sDeploy.externalRecordedAddresses(LibEncodableDeploySuite.encodable(suite));
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMechanismData.selector, suite.suite));
-        this.zoltuDeployedAddress(suite);
+        this.zoltuDeployedAddress(LibEncodableDeploySuite.encodable(suite));
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMechanismData.selector, suite.suite));
-        this.zoltuDeployStepData(suite);
+        this.zoltuDeployStepData(LibEncodableDeploySuite.encodable(suite));
     }
 
     /// The Zoltu step deploys its suite to the suite's derived address.
@@ -96,30 +102,32 @@ contract RainDeploySuitesBaseZoltuMechanismTest is Test {
         LibRainDeploy.etchZoltuFactory(vm);
         address deployed = sDeploy.externalRunDeployStep(
             Vm(address(new LocalForkVm())),
-            zoltu,
+            LibEncodableDeploySuite.encodable(zoltu),
             LibRainDeploy.ARBITRUM_ONE,
             address(this),
-            sDeploy.externalDeployStepData(zoltu, 42161)
+            sDeploy.externalDeployStepData(LibEncodableDeploySuite.encodable(zoltu), 42161)
         );
         assertEq(deployed, zoltu.storedDeployedAddress);
-        assertEq(deployed.code, zoltu.storedRuntimeCode);
+        assertEq(deployed.code, zoltu.storedRuntimeCode.get());
     }
 
     /// Zoltu answers one address for every network the suite lists, derived, recorded or deployed locally.
     function testZoltuAnswersOneAddressOnEveryListedNetwork() external {
         DeploySuite memory zoltu = zoltuMockDeployableSuite("zoltu");
-        address[] memory deployed = sDeploy.externalDeployedAddresses(zoltu);
-        (bool[] memory isRecorded, address[] memory recorded) = sDeploy.externalRecordedAddresses(zoltu);
+        address[] memory deployed = sDeploy.externalDeployedAddresses(LibEncodableDeploySuite.encodable(zoltu));
+        (bool[] memory isRecorded, address[] memory recorded) =
+            sDeploy.externalRecordedAddresses(LibEncodableDeploySuite.encodable(zoltu));
         assertEq(deployed.length, 2);
         assertEq(isRecorded.length, 2);
         assertEq(recorded.length, 2);
         for (uint256 i = 0; i < 2; i++) {
-            assertEq(deployed[i], LibRainDeploy.zoltuAddress(zoltu.creationCode));
+            assertEq(deployed[i], LibRainDeploy.zoltuAddress(zoltu.creationCode.get()));
             assertTrue(isRecorded[i]);
             assertEq(recorded[i], zoltu.storedDeployedAddress);
-            address local = sDeploy.externalDeployLocally(vm, zoltu, zoltu.networks[i]);
+            address local =
+                sDeploy.externalDeployLocally(vm, LibEncodableDeploySuite.encodable(zoltu), zoltu.networks[i]);
             assertEq(local, deployed[i]);
-            assertEq(local.code, zoltu.storedRuntimeCode);
+            assertEq(local.code, zoltu.storedRuntimeCode.get());
         }
     }
 }

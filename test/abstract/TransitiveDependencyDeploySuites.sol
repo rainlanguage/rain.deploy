@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {
     DeployDeclaration,
     DeployDependency,
@@ -30,7 +31,7 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
         d.externalDeployments[0] = ExternalDeployment({
             deployedAddress: READ_DEPENDENCY,
             codeHash: keccak256(type(MockDeployable).runtimeCode),
-            runtimeCode: type(MockDeployable).runtimeCode
+            runtimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode)
         });
         return d;
     }
@@ -45,7 +46,7 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
         DeployDependency[] memory deps = new DeployDependency[](1);
         deps[0] =
             DeployDependency({deployedAddress: READ_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)});
-        suite.dependencies = LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks());
+        suite.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks()));
         return suite;
     }
 
@@ -60,7 +61,7 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
         DeployDependency[] memory deps = new DeployDependency[](1);
         deps[0] =
             DeployDependency({deployedAddress: sibling, codeHash: keccak256(type(MockDependencyReader).runtimeCode)});
-        suite.dependencies = LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks());
+        suite.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks()));
         return suite;
     }
 

@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     NetworkDependency,
@@ -84,8 +86,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
 
     /// External wrapper for `checkInternallyConsistent` so `vm.expectRevert`
     /// works at the correct call depth.
-    /// @param suite The suite to check.
-    function externalCheckInternallyConsistent(DeploySuite memory suite) external {
+    /// @param encodedSuite The suite to check.
+    function externalCheckInternallyConsistent(EncodableDeploySuite memory encodedSuite) external {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         checkInternallyConsistent(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }
@@ -93,8 +96,12 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// External wrapper for `checkFrozenSnapshotsReleased` so `vm.expectRevert`
     /// works at the correct call depth.
     /// @param paths The frozen record's files.
-    /// @param released The declared released suites.
-    function externalCheckFrozenSnapshotsReleased(string[] memory paths, DeploySuite[] memory released) external view {
+    /// @param encodedReleased The declared released suites.
+    function externalCheckFrozenSnapshotsReleased(string[] memory paths, EncodableDeploySuite[] memory encodedReleased)
+        external
+        view
+    {
+        DeploySuite[] memory released = LibEncodableDeploySuite.lazy(encodedReleased);
         checkFrozenSnapshotsReleased(declaration(), paths, released);
     }
 
@@ -180,7 +187,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// A record declared by a released suite MUST pass, so the failing cases
     /// below are discriminating rather than a check that cannot succeed.
     function testFrozenSnapshotDeclaredPasses() external view {
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheGeneratedSnapshot(), declaration().released);
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(declaration().released)
+        );
     }
 
     /// A release in the record that the declaration does not name MUST fail,
@@ -189,7 +198,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// and every other assertion stays green.
     function testFrozenSnapshotUndeclaredReverts() external {
         vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotNotReleased.selector, recordOfTheGeneratedSnapshot()[0]));
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheGeneratedSnapshot(), new DeploySuite[](0));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(new DeploySuite[](0))
+        );
     }
 
     /// The match MUST be against what each suite's creation code derives, not
@@ -202,7 +213,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         assertEq(wrongRelease[0].suite, "second-address");
 
         vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotNotReleased.selector, recordOfTheGeneratedSnapshot()[0]));
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheGeneratedSnapshot(), wrongRelease);
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(wrongRelease)
+        );
     }
 
     function recordOfTheTwinReleases() internal pure returns (string[] memory) {
@@ -216,14 +229,14 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         return DeploySuite({
             networks: LibRainDeploy.supportedNetworks(),
             suite: "address-registry@0_1_10",
-            creationCode: ADDRESS_REGISTRY_0_1_10_CREATION_CODE,
+            creationCode: LibLazyBytes.inlined(ADDRESS_REGISTRY_0_1_10_CREATION_CODE),
             storedDeployedAddress: ADDRESS_REGISTRY_0_1_10_DEPLOYED_ADDRESS,
             storedBytecodeHash: ADDRESS_REGISTRY_0_1_10_BYTECODE_HASH,
-            storedRuntimeCode: ADDRESS_REGISTRY_0_1_10_RUNTIME_CODE,
+            storedRuntimeCode: LibLazyBytes.inlined(ADDRESS_REGISTRY_0_1_10_RUNTIME_CODE),
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -231,14 +244,14 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         return DeploySuite({
             networks: LibRainDeploy.supportedNetworks(),
             suite: "address-registry@0_1_11",
-            creationCode: ADDRESS_REGISTRY_0_1_11_CREATION_CODE,
+            creationCode: LibLazyBytes.inlined(ADDRESS_REGISTRY_0_1_11_CREATION_CODE),
             storedDeployedAddress: ADDRESS_REGISTRY_0_1_11_DEPLOYED_ADDRESS,
             storedBytecodeHash: ADDRESS_REGISTRY_0_1_11_BYTECODE_HASH,
-            storedRuntimeCode: ADDRESS_REGISTRY_0_1_11_RUNTIME_CODE,
+            storedRuntimeCode: LibLazyBytes.inlined(ADDRESS_REGISTRY_0_1_11_RUNTIME_CODE),
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -264,7 +277,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
                 uint256(1)
             )
         );
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheTwinReleases(), released);
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheTwinReleases(), LibEncodableDeploySuite.encodable(released)
+        );
     }
 
     function testFrozenSnapshotTwinReleasesBothDeclaredPasses() external view {
@@ -272,7 +287,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         released[0] = declaredOlderTwin();
         released[1] = declaredNewerTwin();
 
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheTwinReleases(), released);
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheTwinReleases(), LibEncodableDeploySuite.encodable(released)
+        );
     }
 
     function testFrozenSnapshotMoreDeclarationsThanRecordFilesPasses() external view {
@@ -283,7 +300,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         released[0] = declaredOlderTwin();
         released[1] = declaredNewerTwin();
 
-        this.externalCheckFrozenSnapshotsReleased(paths, released);
+        this.externalCheckFrozenSnapshotsReleased(paths, LibEncodableDeploySuite.encodable(released));
     }
 
     /// A record in the generated shape that DECLARES one address and merely
@@ -320,7 +337,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// and a `.sol` fixture left behind by a failed run is a file the next
     /// build has to compile.
     function testFrozenSnapshotMatchesTheDeclarationNotTheText() external view {
-        address released = LibRainDeploy.zoltuAddress(declaration().released[0].creationCode);
+        address released = LibRainDeploy.zoltuAddress(declaration().released[0].creationCode.get());
         assertEq(released, CONFIG_REGISTRY_DEPLOYED_ADDRESS);
 
         string memory record = recordDeclaring(address(0xdead), released);
@@ -362,7 +379,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// it, so a line naming `DEPLOYED_ADDRESS` other than the writer's
     /// declaration, a line comment among them, makes the record unreadable.
     function testFrozenSnapshotRefusesALineCommentedDeclaration() external {
-        address released = LibRainDeploy.zoltuAddress(declaration().released[0].creationCode);
+        address released = LibRainDeploy.zoltuAddress(declaration().released[0].creationCode.get());
         assertEq(released, CONFIG_REGISTRY_DEPLOYED_ADDRESS);
 
         string memory record = recordCommentingOutADeclaration(address(0xdead), released);
@@ -409,7 +426,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// while recording something else — the undeclared-record case this group
     /// exists to fail on, passing.
     function testFrozenSnapshotIgnoresABlockCommentedDeclaration() external view {
-        address released = LibRainDeploy.zoltuAddress(declaration().released[0].creationCode);
+        address released = LibRainDeploy.zoltuAddress(declaration().released[0].creationCode.get());
         assertEq(released, CONFIG_REGISTRY_DEPLOYED_ADDRESS);
 
         string memory record = recordBlockCommentingOutADeclaration(address(0xdead), released);
@@ -474,7 +491,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// never would. Refusing is also the only answer a hand edit cannot aim at
     /// by choosing which copy to put where.
     function testFrozenSnapshotWithTwoDeclarationsReverts() external {
-        address released = LibRainDeploy.zoltuAddress(declaration().released[0].creationCode);
+        address released = LibRainDeploy.zoltuAddress(declaration().released[0].creationCode.get());
         assertEq(released, CONFIG_REGISTRY_DEPLOYED_ADDRESS);
 
         string memory record = string.concat(
@@ -518,7 +535,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// Driven at the read: the wrapper this repo's generator emits is the
     /// wrapped form, so the bare form is a record no committed file is in.
     function testFrozenSnapshotReadsABareAddressLiteral() external view {
-        address released = LibRainDeploy.zoltuAddress(declaration().released[0].creationCode);
+        address released = LibRainDeploy.zoltuAddress(declaration().released[0].creationCode.get());
         assertEq(released, CONFIG_REGISTRY_DEPLOYED_ADDRESS);
 
         string memory bare = recordDeclaringABareLiteral(released);
@@ -549,7 +566,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         paths[0] = "src/concrete/ConfigRegistry.sol";
 
         vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotUnreadable.selector, paths[0]));
-        this.externalCheckFrozenSnapshotsReleased(paths, declaration().released);
+        this.externalCheckFrozenSnapshotsReleased(paths, LibEncodableDeploySuite.encodable(declaration().released));
     }
 
     /// EVERY file in the record MUST be checked, not just the first. The
@@ -562,10 +579,12 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         // advance.
         string[] memory first = new string[](1);
         first[0] = recordOfBothGeneratedSnapshots()[0];
-        this.externalCheckFrozenSnapshotsReleased(first, declaration().released);
+        this.externalCheckFrozenSnapshotsReleased(first, LibEncodableDeploySuite.encodable(declaration().released));
 
         vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotNotReleased.selector, recordOfBothGeneratedSnapshots()[1]));
-        this.externalCheckFrozenSnapshotsReleased(recordOfBothGeneratedSnapshots(), declaration().released);
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfBothGeneratedSnapshots(), LibEncodableDeploySuite.encodable(declaration().released)
+        );
     }
 
     /// An unreadable file MUST be named as the file the loop is ON. Its path is
@@ -581,7 +600,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         paths[1] = "src/concrete/ConfigRegistry.sol";
 
         vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotUnreadable.selector, paths[1]));
-        this.externalCheckFrozenSnapshotsReleased(paths, declaration().released);
+        this.externalCheckFrozenSnapshotsReleased(paths, LibEncodableDeploySuite.encodable(declaration().released));
     }
 
     /// The inner search MUST reach every released suite, not just the first.
@@ -595,7 +614,9 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         reordered[1] = released[0];
         assertEq(reordered[1].suite, "config-registry@0_0_1");
 
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheGeneratedSnapshot(), reordered);
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(reordered)
+        );
     }
 
     /// An empty declaration against a record with several files fails on the
@@ -604,15 +625,21 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// the last one in the record.
     function testFrozenSnapshotEmptyDeclarationFailsOnTheFirstRecordFile() external {
         vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotNotReleased.selector, recordOfBothGeneratedSnapshots()[0]));
-        this.externalCheckFrozenSnapshotsReleased(recordOfBothGeneratedSnapshots(), new DeploySuite[](0));
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfBothGeneratedSnapshots(), LibEncodableDeploySuite.encodable(new DeploySuite[](0))
+        );
     }
 
     /// A record with no files at all is a repo that has released nothing —
     /// which is this repo's own state — and MUST pass rather than fail on a
     /// declaration it has nothing to check against.
     function testFrozenSnapshotEmptyRecordPasses() external view {
-        this.externalCheckFrozenSnapshotsReleased(new string[](0), declaration().released);
-        this.externalCheckFrozenSnapshotsReleased(new string[](0), new DeploySuite[](0));
+        this.externalCheckFrozenSnapshotsReleased(
+            new string[](0), LibEncodableDeploySuite.encodable(declaration().released)
+        );
+        this.externalCheckFrozenSnapshotsReleased(
+            new string[](0), LibEncodableDeploySuite.encodable(new DeploySuite[](0))
+        );
     }
 
     /// The frozen `0_0_1` release, which every negative case below breaks one
@@ -622,14 +649,14 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         return DeploySuite({
             networks: LibRainDeploy.supportedNetworks(),
             suite: "config-registry@0_0_1",
-            creationCode: CONFIG_REGISTRY_CREATION_CODE,
+            creationCode: LibLazyBytes.inlined(CONFIG_REGISTRY_CREATION_CODE),
             storedDeployedAddress: CONFIG_REGISTRY_DEPLOYED_ADDRESS,
             storedBytecodeHash: CONFIG_REGISTRY_BYTECODE_HASH,
-            storedRuntimeCode: CONFIG_REGISTRY_RUNTIME_CODE,
+            storedRuntimeCode: LibLazyBytes.inlined(CONFIG_REGISTRY_RUNTIME_CODE),
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: new NetworkDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -648,7 +675,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
                 CONFIG_REGISTRY_DEPLOYED_ADDRESS
             )
         );
-        this.externalCheckInternallyConsistent(suite);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(suite));
     }
 
     /// A recorded code hash that is not the one the recorded creation code
@@ -666,7 +693,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
                 CONFIG_REGISTRY_BYTECODE_HASH
             )
         );
-        this.externalCheckInternallyConsistent(suite);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(suite));
     }
 
     /// Recorded runtime code that does not hash to the code hash recorded
@@ -676,7 +703,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     /// suite.
     function testStoredRuntimeCodeHashMismatchReverts() external {
         DeploySuite memory suite = consistentSuite();
-        suite.storedRuntimeCode = hex"00";
+        suite.storedRuntimeCode = LibLazyBytes.inlined(hex"00");
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -686,7 +713,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
                 keccak256(hex"00")
             )
         );
-        this.externalCheckInternallyConsistent(suite);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(suite));
     }
 
     /// Two suites that record the SAME creation code MUST both derive, which
@@ -696,11 +723,11 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         DeploySuite[] memory suites = allSuites(declaration());
         assertEq(suites.length, 4);
         assertEq(suites[0].storedDeployedAddress, suites[2].storedDeployedAddress);
-        assertEq(keccak256(suites[0].creationCode), keccak256(suites[2].creationCode));
+        assertEq(keccak256(suites[0].creationCode.get()), keccak256(suites[2].creationCode.get()));
 
         // Neither derivation is disturbed by the other.
-        this.externalCheckInternallyConsistent(suites[0]);
-        this.externalCheckInternallyConsistent(suites[2]);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(suites[0]));
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(suites[2]));
     }
 
     /// The pure address formula and the factory bytecode the derivation etches
@@ -730,7 +757,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
                 LibRainDeploy.ZOLTU_FACTORY
             )
         );
-        this.externalCheckInternallyConsistent(suite);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(suite));
     }
 
     /// The record is matched on the address a released suite's creation code
@@ -753,10 +780,12 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
 
         // It really is the record's release, and it really does record
         // something else.
-        assertEq(LibRainDeploy.zoltuAddress(released[0].creationCode), CONFIG_REGISTRY_DEPLOYED_ADDRESS);
+        assertEq(LibRainDeploy.zoltuAddress(released[0].creationCode.get()), CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         assertNotEq(released[0].storedDeployedAddress, CONFIG_REGISTRY_DEPLOYED_ADDRESS);
 
-        this.externalCheckFrozenSnapshotsReleased(recordOfTheGeneratedSnapshot(), released);
+        this.externalCheckFrozenSnapshotsReleased(
+            recordOfTheGeneratedSnapshot(), LibEncodableDeploySuite.encodable(released)
+        );
     }
 
     /// The inherited internal-consistency check MUST reach EVERY declared
@@ -777,10 +806,12 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
     function testSnapshotInternallyConsistentReachesEverySuite() external {
         DeploySuite[] memory suites = allSuites(declaration());
         assertEq(suites[1].suite, "second-address");
-        assertNotEq(keccak256(suites[0].creationCode), keccak256(suites[1].creationCode));
+        assertNotEq(keccak256(suites[0].creationCode.get()), keccak256(suites[1].creationCode.get()));
 
         vm.mockCall(
-            LibRainDeploy.ZOLTU_FACTORY, suites[1].creationCode, abi.encodePacked(bytes20(LibRainDeploy.ZOLTU_FACTORY))
+            LibRainDeploy.ZOLTU_FACTORY,
+            suites[1].creationCode.get(),
+            abi.encodePacked(bytes20(LibRainDeploy.ZOLTU_FACTORY))
         );
 
         vm.expectRevert(
@@ -811,7 +842,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
         assertEq(vm.getNonce(suite.storedDeployedAddress), 1);
         assertEq(suite.storedDeployedAddress.code.length, 0);
 
-        this.externalCheckInternallyConsistent(suite);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(suite));
     }
 
     /// The derivation MUST leave nothing behind. A local deploy that survived
@@ -823,7 +854,7 @@ contract RainDeployVerifySnapshotBaseTest is ExampleDeploySuites, RainDeployVeri
             assertEq(suites[i].storedDeployedAddress.code.length, 0);
         }
 
-        this.externalCheckInternallyConsistent(suites[0]);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(suites[0]));
 
         for (uint256 i = 0; i < suites.length; i++) {
             assertEq(suites[i].storedDeployedAddress.code.length, 0);

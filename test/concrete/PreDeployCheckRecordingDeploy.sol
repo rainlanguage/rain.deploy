@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {DeployDeclaration, DeploySuite, ExternalDeployment} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {SupportedNetwork} from "../../src/lib/LibRainDeploy.sol";
 import {MockCreate2Deploy} from "./MockCreate2Deploy.sol";
@@ -37,7 +38,9 @@ contract PreDeployCheckRecordingDeploy is MockCreate2Deploy {
         DeployDeclaration memory d = super.declaration();
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({
-            deployedAddress: PRE_DEPLOY_CHECK_DEPENDENCY, codeHash: keccak256(hex"00"), runtimeCode: hex"00"
+            deployedAddress: PRE_DEPLOY_CHECK_DEPENDENCY,
+            codeHash: keccak256(hex"00"),
+            runtimeCode: LibLazyBytes.inlined(hex"00")
         });
         return d;
     }
