@@ -2377,17 +2377,24 @@ library LibRainDeploySnapshot {
         }
         uint256 mark = LibRainDeployMemory.freeMemoryPointer();
         string memory libraryName = releasedLibraryName(contractName);
+        string memory body = releasedLibBody(vm, config, paths, libraryName, contractName, template);
         string memory path = pathForLib(config.libDir, libraryName);
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.writeFile(
-            path,
-            string.concat(
-                LibCodeGen.filePrefix(config.spdxLicenseIdentifier, config.copyrightText),
-                "\n",
-                releasedLibBody(vm, paths, libraryName, contractName, template, config.d, config.suitesImportPath)
-            )
+            path, string.concat(LibCodeGen.filePrefix(config.spdxLicenseIdentifier, config.copyrightText), "\n", body)
         );
         return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
+    }
+
+    function releasedLibBody(
+        Vm vm,
+        ReleasedLibConfig memory config,
+        string[] memory paths,
+        string memory libraryName,
+        string memory contractName,
+        DeploySuite memory template
+    ) private view returns (string memory) {
+        return releasedLibBody(vm, paths, libraryName, contractName, template, config.d, config.suitesImportPath);
     }
 
     /// `writeReleasedSuitesLib` of each of `contractNames`, reading the record once.
