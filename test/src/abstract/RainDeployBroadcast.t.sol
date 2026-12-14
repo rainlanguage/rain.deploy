@@ -2,18 +2,14 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-<<<<<<< HEAD
 import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
-import {DeployDependency, DeploySuite, UnknownDeploymentSuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
-=======
 import {
     DeployDependency,
     DeploySuite,
     UnknownDeploymentSuite,
     DependencyRuntimeCodeMismatch
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
->>>>>>> 32c9b3f8baad1f4f09a0415db2c9e0c782dd9f6d
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {ExampleDeploy} from "../../concrete/ExampleDeploy.sol";
 import {ExampleDeployNarrowNetworks} from "../../concrete/ExampleDeployNarrowNetworks.sol";
