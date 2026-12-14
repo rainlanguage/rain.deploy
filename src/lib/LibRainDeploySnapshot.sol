@@ -2510,9 +2510,13 @@ library LibRainDeploySnapshot {
         DeployDeclaration memory d
     ) internal returns (string memory) {
         uint256 mark = LibRainDeployMemory.freeMemoryPointer();
-        string memory path =
-            writeReleasedSuitesLib(vm, libDir, recordRoot, contractName, template, d, derivedSuitesImportPath(vm));
-        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
+        string memory suitesImportPath = derivedSuitesImportPath(vm);
+        return string(
+            LibRainDeployMemory.reclaimKeeping(
+                mark,
+                bytes(writeReleasedSuitesLib(vm, libDir, recordRoot, contractName, template, d, suitesImportPath))
+            )
+        );
     }
 
     /// The import block of the generated aggregate lib.
