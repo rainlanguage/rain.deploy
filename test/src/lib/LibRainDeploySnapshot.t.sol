@@ -1189,12 +1189,12 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(rest.length, 2, "CREATION_CODE is not declared exactly once, after DEPLOYED_ADDRESS");
         rest = vm.split(rest[1], "\nbytes constant RUNTIME_CODE =");
         assertEq(rest.length, 2, "RUNTIME_CODE is not declared exactly once, after CREATION_CODE");
-        rest = vm.split(rest[1], "\nbytes constant DEPENDENCIES =");
-        assertEq(rest.length, 2, "DEPENDENCIES is not declared exactly once, after RUNTIME_CODE");
+        rest = vm.split(rest[1], "\nbytes constant DEPENDENCY_HASHES =");
+        assertEq(rest.length, 2, "DEPENDENCY_HASHES is not declared exactly once, after RUNTIME_CODE");
 
         // And nothing else is declared. Counted by type at the start of a line,
         // because the word `constant` also occurs in the prose above
-        // `DEPENDENCIES`.
+        // `DEPENDENCY_HASHES`.
         assertEq(vm.split(source, "\nbytes32 constant ").length, 2, "an unexpected bytes32 constant");
         assertEq(vm.split(source, "\naddress constant ").length, 2, "an unexpected address constant");
         assertEq(vm.split(source, "\nbytes constant ").length, 4, "an unexpected bytes constant");
@@ -1817,11 +1817,11 @@ contract LibRainDeploySnapshotTest is Test {
         declared.dependencies = new NetworkDependency[](2);
         declared.dependencies[0] = NetworkDependency({
             networks: onlyOn("arbitrum"),
-            dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
+            dependency: DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(hex"d0d0")})
         });
         declared.dependencies[1] = NetworkDependency({
             networks: onlyOn("polygon"),
-            dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
+            dependency: DeployDependency({deployedAddress: address(0xbeef), codeHash: keccak256(hex"b0b0")})
         });
 
         string memory emitted = LibRainDeploySnapshot.releasedLibraryBlock(
@@ -1913,25 +1913,26 @@ contract LibRainDeploySnapshotTest is Test {
         return source;
     }
 
-    /// The `NetworkDependency[]` a snapshot's `DEPENDENCIES` constant holds,
+    /// The `NetworkDependency[]` a snapshot's `DEPENDENCY_HASHES` constant holds,
     /// decoded out of the source the generator wrote.
     ///
     /// Read back out of the FILE rather than returned by the writer, because
     /// the file is the whole point: what a release required has to survive as
     /// bytes on disk that a repo whose source has since changed can still read.
-    /// `decodedDependencies` here is the same call `releasedLibraryBlock` emits
+    /// `decodedDependencyHashes` here is the same call `releasedLibraryBlock` emits
     /// into the released lib, so what that expression evaluates to is what this
     /// asserts about.
     /// @param source The snapshot source.
     /// @return The frozen dependency list.
     function frozenDependencies(string memory source) internal pure returns (NetworkDependency[] memory) {
-        string[] memory afterName = vm.split(source, "bytes constant DEPENDENCIES =");
+        string[] memory afterName = vm.split(source, "bytes constant DEPENDENCY_HASHES =");
         string[] memory afterOpen = vm.split(afterName[1], "hex\"");
-        return LibRainDeploy.decodedDependencies(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])));
+        return
+            LibRainDeploy.decodedDependencyHashes(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])));
     }
 
     /// A snapshot MUST record the dependency list it is handed, exactly, and
-    /// `decodedDependencies` MUST give that list back. This is the half of the freeze
+    /// `decodedDependencyHashes` MUST give that list back. This is the half of the freeze
     /// that lives on disk: the released lib only ever names the constant, so a
     /// list the constant does not hold is a list no release can read.
     ///
@@ -1940,31 +1941,32 @@ contract LibRainDeploySnapshotTest is Test {
     /// quietly wrong about — an encoder that wrote nothing at all would look
     /// correct against this repo's own committed snapshots forever.
     ///
-    /// Compared as `abi.encode` of the whole list because an entry carries a
-    /// `bytes` and forge-std has no assertion for an array of those.
+    /// Compared as `abi.encode` of the whole list because forge-std has no
+    /// assertion for an array of structs.
     function testWriteSnapshotFreezesTheDependencyList() external {
         NetworkDependency[] memory none = new NetworkDependency[](0);
 
         NetworkDependency[] memory one = new NetworkDependency[](1);
         one[0] = NetworkDependency({
             networks: onlyOn("arbitrum"),
-            dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
+            dependency: DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(hex"d0d0")})
         });
 
         NetworkDependency[] memory three = new NetworkDependency[](3);
         three[0] = NetworkDependency({
             networks: onlyOn("arbitrum", "base"),
-            dependency: DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"})
+            dependency: DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(hex"d0d0")})
         });
         // Empty values in the middle: `abi.encode` is not self-delimiting, so a
         // wrong length or offset reads a neighbour rather than failing, and
         // these are the values that would hide it.
         three[1] = NetworkDependency({
-            networks: new string[](0), dependency: DeployDependency({deployedAddress: address(0), runtimeCode: hex""})
+            networks: new string[](0),
+            dependency: DeployDependency({deployedAddress: address(0), codeHash: keccak256(hex"")})
         });
         three[2] = NetworkDependency({
             networks: onlyOn("polygon"),
-            dependency: DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"})
+            dependency: DeployDependency({deployedAddress: address(0xbeef), codeHash: keccak256(hex"b0b0")})
         });
 
         // Read while the snapshots are still there, asserted once they are
@@ -2127,7 +2129,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// A frozen snapshot is read by repos that do not have the contract's
     /// source -- that is what a release record is for -- so the file's own
     /// prose is the whole of what a reader is told about four values that all
-    /// look like opaque hex. `DEPENDENCIES` has to say that it is a
+    /// look like opaque hex. `DEPENDENCY_HASHES` has to say that it is a
     /// PRECONDITION of the broadcast rather than a note about one, and why it
     /// is `bytes` and not `DeployDependency[]`, or the next reader tidies the
     /// type and silently retypes an append-only record.
@@ -2155,13 +2157,13 @@ contract LibRainDeploySnapshotTest is Test {
             vm.contains(
                 constants,
                 "/// @dev What MUST already be on each network before this release can be\n"
-                "/// broadcast there: an address, the runtime code that belongs at it, and the\n"
-                "/// networks it is required on. `abi.encode`d as parallel `string[][]` networks\n"
-                "/// and `DeployDependency[]` dependencies of the same length,\n"
-                "/// because Solidity has no file-scope constant of dynamic array type.\n"
-                "bytes constant DEPENDENCIES ="
+                "/// broadcast there: an address, the hash of the runtime code that belongs at\n"
+                "/// it, and the networks it is required on. `abi.encode`d as parallel\n"
+                "/// `string[][]` networks and `DeployDependency[]` dependencies of the same\n"
+                "/// length, because Solidity has no file-scope constant of dynamic array type.\n"
+                "bytes constant DEPENDENCY_HASHES ="
             ),
-            "DEPENDENCIES is not documented"
+            "DEPENDENCY_HASHES is not documented"
         );
     }
 
@@ -3943,5 +3945,19 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(lines.length, 2);
         assertEq(lines[0], "rainix-codegen owns src/generated/candidate/Alpha.sol");
         assertEq(lines[1], "rainix-codegen owns src/generated/LibReleasedSuites.sol");
+    }
+
+    /// A record's lines drop its block comments, and a record without one splits unchanged.
+    function testSplitRecordLinesDropsBlockCommentsOnly() external pure {
+        string[] memory commented = LibRainDeploySnapshot.splitRecordLines(vm, "a/* b\nc */d\ne");
+        assertEq(commented.length, 3);
+        assertEq(commented[0], "a");
+        assertEq(commented[1], "d");
+        assertEq(commented[2], "e");
+        string[] memory plain = LibRainDeploySnapshot.splitRecordLines(vm, "a // b\n\"*/\"\ne");
+        assertEq(plain.length, 3);
+        assertEq(plain[0], "a // b");
+        assertEq(plain[1], "\"*/\"");
+        assertEq(plain[2], "e");
     }
 }

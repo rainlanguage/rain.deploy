@@ -119,10 +119,10 @@ error UnknownDependency(string suite, address dependency);
 /// @param suite The suite whose dependency closure reaches its own address.
 error DependencyCycle(string suite);
 
-/// @param suite The suite whose local deploy placed `dependency`.
+/// @param suite The suite whose local deploy placed `dependency`, or whose dependency closure etches it.
 /// @param dependency The dependency address.
 /// @param expectedCodeHash The hash of the dependency's declared runtime code.
-/// @param actualCodeHash The hash of the code the suite's local deploy left there.
+/// @param actualCodeHash The hash of the code the suite's local deploy left there, or of the runtime code to etch.
 error DependencyRuntimeCodeMismatch(string suite, address dependency, bytes32 expectedCodeHash, bytes32 actualCodeHash);
 
 /// @param suite The suite.
@@ -225,11 +225,14 @@ struct DescribedByMetaEmission {
 struct ExternalDeployment {
     address deployedAddress;
     bytes32 codeHash;
+    /// The code a local deploy etches at `deployedAddress`; MUST hash to `codeHash`.
+    bytes runtimeCode;
 }
 
 /// A deploy mechanism, one function per mechanism step. It handles exactly the suites and records declaring its `id`
-/// as the first word of their `mechanismData`. The `add*` steps mutate the suite they are given. `references` lists the
-/// values its deploy step on a network references: a deployment it embeds there is one of them.
+/// as the first word of their `mechanismData`. The `add*` steps mutate the suite they are given. `references` lists, for each
+/// chain id it is given, the values its deploy step on that network references: a deployment it embeds there is one
+/// of them.
 struct DeployMechanismHandler {
     bytes32 id;
     bytes config;
@@ -237,7 +240,8 @@ struct DeployMechanismHandler {
     function(DeployDeclaration memory, DeploySuite memory, uint256) internal view returns (bool, address)
         recordedAddress;
     function(DeployDeclaration memory, DeploySuite memory, uint256) internal view returns (bytes memory) deployStepData;
-    function(DeployDeclaration memory, DeploySuite memory, uint256) internal view returns (uint256[] memory) references;
+    function(DeployDeclaration memory, DeploySuite memory, uint256[] memory) internal view returns (uint256[][] memory)
+        references;
     function(DeployDeclaration memory, DeploySuite memory)
         internal
         view returns (function(Vm, string memory, address, bytes memory) internal returns (address)) deployStep;
@@ -438,8 +442,28 @@ abstract contract RainDeploySuitesBase {
         uint256 chainId,
         address deployer
     ) internal returns (address) {
+        return deployStepDataLocallyAt(ctx, suite, chainId, deployer, prepareDeployStepLocally(ctx, suite, chainId));
+    }
+
+    /// Etches `suite`'s dependency closure on `ctx.network` and clears its address for the deploy step.
+    /// @return `deployedAddress(ctx.d, suite, chainId)`.
+    function prepareDeployStepLocally(LocalDeployContext memory ctx, DeploySuite memory suite, uint256 chainId)
+        internal
+        returns (address)
+    {
         address expected = deployedAddress(ctx.d, suite, chainId);
         clearForDeployStep(ctx, suite, expected);
+        return expected;
+    }
+
+    /// `deployStepDataLocally` after `prepareDeployStepLocally` returned `expected`.
+    function deployStepDataLocallyAt(
+        LocalDeployContext memory ctx,
+        DeploySuite memory suite,
+        uint256 chainId,
+        address deployer,
+        address expected
+    ) internal returns (address) {
         address actual = runDeployStepLocally(ctx.d, ctx.vm, suite, chainId, deployer);
         if (actual != expected) {
             revert DeployStepAddressMismatch(suite.suite, chainId, expected, actual);

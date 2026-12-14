@@ -41,8 +41,14 @@ struct DeployDependency {
     /// The address that MUST already have code on a network before the suite
     /// declaring it is broadcast there.
     address deployedAddress;
-    /// The runtime code that MUST be at `deployedAddress`, etched by local deploys and held against each forked
-    /// chain before a broadcast.
+    /// The hash of the runtime code that MUST be at `deployedAddress` on each forked chain before a broadcast. A local
+    /// deploy places the code declared at `deployedAddress`: the suite recorded there or the external deployment.
+    bytes32 codeHash;
+}
+
+/// A dependency as a record's `DEPENDENCIES` constant, the format before `DEPENDENCY_HASHES`, encodes it.
+struct EncodedDeployDependency {
+    address deployedAddress;
     bytes runtimeCode;
 }
 
@@ -146,10 +152,14 @@ library LibRainDeploy {
     /// @param forkIdsLength How many fork ids were given.
     error ForkIdsLengthMismatch(uint256 networksLength, uint256 forkIdsLength);
 
-    /// Thrown when a `DEPENDENCIES` encoding's networks and dependencies do not pair up.
+    /// Thrown when a `DEPENDENCIES` or `DEPENDENCY_HASHES` encoding's networks and dependencies do not pair up.
     /// @param networksLength How many network lists were encoded.
     /// @param dependenciesLength How many dependencies were encoded.
     error DependenciesLengthMismatch(uint256 networksLength, uint256 dependenciesLength);
+
+    /// Thrown when a `DEPENDENCIES` or `DEPENDENCY_HASHES` encoding points outside itself or holds an address wider
+    /// than 160 bits.
+    error DependenciesMalformed();
 
     /// Thrown when the per-network step data, expected addresses or derived addresses handed to
     /// `deployStepToNetworks` do not pair up with its networks.
@@ -877,7 +887,7 @@ library LibRainDeploy {
             if (dependency.code.length == 0) {
                 revert MissingDependency(network, dependency);
             }
-            bytes32 expectedDependencyCodeHash = keccak256(dependencies[j].runtimeCode);
+            bytes32 expectedDependencyCodeHash = dependencies[j].codeHash;
             if (dependency.codehash != expectedDependencyCodeHash) {
                 revert DependencyChanged(network, dependency, expectedDependencyCodeHash, dependency.codehash);
             }
@@ -926,26 +936,144 @@ library LibRainDeploy {
         return out;
     }
 
-    /// A record's `DEPENDENCIES` constant.
-    /// @param encoded The `abi.encode`d networks and dependencies, as `encodedDependencies` writes them.
+    /// A record's `DEPENDENCY_HASHES` constant, decoded with each network name a view into `encoded`.
+    /// @param encoded The `abi.encode`d networks and dependencies, as `encodedDependencyHashes` writes them.
     /// @return The dependencies.
-    function decodedDependencies(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
-        (string[][] memory networks, DeployDependency[] memory dependencies) =
-            abi.decode(encoded, (string[][], DeployDependency[]));
-        if (networks.length != dependencies.length) {
-            revert DependenciesLengthMismatch(networks.length, dependencies.length);
+    function decodedDependencyHashes(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
+        uint256 base;
+        assembly ("memory-safe") {
+            base := add(encoded, 0x20)
         }
-        NetworkDependency[] memory out = new NetworkDependency[](dependencies.length);
-        for (uint256 i = 0; i < dependencies.length; i++) {
-            out[i] = NetworkDependency(networks[i], dependencies[i]);
+        uint256 end = base + encoded.length;
+        uint256 networksAt = encodedOffset(base, base, end);
+        uint256 dependenciesAt = encodedOffset(base, base + 0x20, end);
+        uint256 count = encodedWord(networksAt, end);
+        if (count != encodedWord(dependenciesAt, end)) {
+            revert DependenciesLengthMismatch(count, encodedWord(dependenciesAt, end));
+        }
+        if (count > (end - networksAt) / 0x20 || count > (end - dependenciesAt) / 0x40) {
+            revert DependenciesMalformed();
+        }
+        NetworkDependency[] memory out = new NetworkDependency[](count);
+        for (uint256 i = 0; i < count; i++) {
+            uint256 tuple = dependenciesAt + 0x20 + 0x40 * i;
+            uint256 word = encodedWord(tuple, end);
+            if (word > type(uint160).max) {
+                revert DependenciesMalformed();
+            }
+            address deployedAddress;
+            assembly ("memory-safe") {
+                deployedAddress := word
+            }
+            out[i] = NetworkDependency(
+                decodedNetworks(encodedOffset(networksAt + 0x20, networksAt + 0x20 * (i + 1), end), end),
+                DeployDependency(deployedAddress, bytes32(encodedWord(tuple + 0x20, end)))
+            );
         }
         return out;
     }
 
-    /// The `DEPENDENCIES` encoding of `dependencies`: `abi.encode(string[][], DeployDependency[])`, same length.
+    /// A record's `DEPENDENCIES` constant, the format before `DEPENDENCY_HASHES`, decoded in place: each network name
+    /// and runtime code is a view into `encoded` rather than a copy, and each code is hashed there.
+    /// @param encoded The `abi.encode`d networks and `EncodedDeployDependency[]` dependencies.
+    /// @return The dependencies.
+    function decodedDependencies(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
+        uint256 base;
+        assembly ("memory-safe") {
+            base := add(encoded, 0x20)
+        }
+        uint256 end = base + encoded.length;
+        return decodedPairs(encodedOffset(base, base, end), encodedOffset(base, base + 0x20, end), end);
+    }
+
+    /// @return The network lists encoded at `networksAt` paired by index with the dependencies at `dependenciesAt`.
+    function decodedPairs(uint256 networksAt, uint256 dependenciesAt, uint256 end)
+        private
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        uint256 count = encodedWord(networksAt, end);
+        if (count != encodedWord(dependenciesAt, end)) {
+            revert DependenciesLengthMismatch(count, encodedWord(dependenciesAt, end));
+        }
+        if (count > (end - networksAt) / 0x20) {
+            revert DependenciesMalformed();
+        }
+        NetworkDependency[] memory out = new NetworkDependency[](count);
+        for (uint256 i = 0; i < count; i++) {
+            out[i] = NetworkDependency(
+                decodedNetworks(encodedOffset(networksAt + 0x20, networksAt + 0x20 * (i + 1), end), end),
+                decodedDependency(encodedOffset(dependenciesAt + 0x20, dependenciesAt + 0x20 * (i + 1), end), end)
+            );
+        }
+        return out;
+    }
+
+    /// @return The `string[]` encoded at `list`, each name in place.
+    function decodedNetworks(uint256 list, uint256 end) private pure returns (string[] memory) {
+        uint256 names = encodedWord(list, end);
+        if (names > (end - list) / 0x20) {
+            revert DependenciesMalformed();
+        }
+        string[] memory networks = new string[](names);
+        for (uint256 j = 0; j < names; j++) {
+            networks[j] = string(encodedBytes(encodedOffset(list + 0x20, list + 0x20 * (j + 1), end), end));
+        }
+        return networks;
+    }
+
+    /// @return The `DeployDependency` encoded at `tuple`, its runtime code in place.
+    function decodedDependency(uint256 tuple, uint256 end) private pure returns (DeployDependency memory) {
+        uint256 word = encodedWord(tuple, end);
+        if (word > type(uint160).max) {
+            revert DependenciesMalformed();
+        }
+        address deployedAddress;
+        assembly ("memory-safe") {
+            deployedAddress := word
+        }
+        return DeployDependency(deployedAddress, keccak256(encodedBytes(encodedOffset(tuple, tuple + 0x20, end), end)));
+    }
+
+    /// @return The word at `at`, refusing `DependenciesMalformed` unless it lies before `end`.
+    function encodedWord(uint256 at, uint256 end) private pure returns (uint256) {
+        if (at + 0x20 > end) {
+            revert DependenciesMalformed();
+        }
+        uint256 word;
+        assembly ("memory-safe") {
+            word := mload(at)
+        }
+        return word;
+    }
+
+    /// @return `origin` plus the offset held at `at`, refusing `DependenciesMalformed` unless it lies by `end`.
+    function encodedOffset(uint256 origin, uint256 at, uint256 end) private pure returns (uint256) {
+        uint256 offset = encodedWord(at, end);
+        if (offset > end - origin) {
+            revert DependenciesMalformed();
+        }
+        return origin + offset;
+    }
+
+    /// @return The length-prefixed bytes at `at`, in place, refusing `DependenciesMalformed` unless they end by `end`.
+    function encodedBytes(uint256 at, uint256 end) private pure returns (bytes memory) {
+        uint256 length = encodedWord(at, end);
+        if (length > end - at - 0x20) {
+            revert DependenciesMalformed();
+        }
+        bytes memory slice;
+        assembly ("memory-safe") {
+            slice := at
+        }
+        return slice;
+    }
+
+    /// The `DEPENDENCY_HASHES` encoding of `dependencies`: `abi.encode`d parallel `string[][]` networks and
+    /// `DeployDependency[]`.
     /// @param dependencies The dependencies.
     /// @return The encoding.
-    function encodedDependencies(NetworkDependency[] memory dependencies) internal pure returns (bytes memory) {
+    function encodedDependencyHashes(NetworkDependency[] memory dependencies) internal pure returns (bytes memory) {
         string[][] memory networks = new string[][](dependencies.length);
         DeployDependency[] memory deps = new DeployDependency[](dependencies.length);
         for (uint256 i = 0; i < dependencies.length; i++) {

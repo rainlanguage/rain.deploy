@@ -70,7 +70,7 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
 
     function externalCheckDependingOn(address dependency, bytes memory runtimeCode) external view {
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency({deployedAddress: dependency, runtimeCode: runtimeCode});
+        dependencies[0] = DeployDependency({deployedAddress: dependency, codeHash: keccak256(runtimeCode)});
         checkDependencyRuntimeCodeIsKnown(declarationWith(dependencies));
     }
 
@@ -183,7 +183,7 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
         dependencies[0] = NetworkDependency({
             networks: networks,
             dependency: DeployDependency({
-                deployedAddress: landing(perChainCodeChainIds()[0]), runtimeCode: runtimeCode
+                deployedAddress: landing(perChainCodeChainIds()[0]), codeHash: keccak256(runtimeCode)
             })
         });
         checkDependencyRuntimeCodeIsKnown(declarationWith(sharingTheFirstLanding(), dependencies));

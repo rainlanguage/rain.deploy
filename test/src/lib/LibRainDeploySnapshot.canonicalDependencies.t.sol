@@ -3,7 +3,12 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDependency, LibRainDeploy, NetworkDependency} from "../../../src/lib/LibRainDeploy.sol";
+import {
+    DeployDependency,
+    EncodedDeployDependency,
+    LibRainDeploy,
+    NetworkDependency
+} from "../../../src/lib/LibRainDeploy.sol";
 import {
     DEPENDENCIES_COMMENT,
     FrozenSnapshotUnreadable,
@@ -36,16 +41,18 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         return vm.replace(vm.toString(data), "0x", "");
     }
 
-    function declared(string memory name, bytes memory encoded) internal pure returns (string memory) {
-        return string.concat("bytes constant ", name, " =\n    hex\"", digits(encoded), "\";\n");
+    function declared(string memory name, bytes memory value) internal pure returns (string memory) {
+        return string.concat("bytes constant ", name, " =\n    hex\"", digits(value), "\";\n");
     }
 
     function parallel(NetworkDependency[] memory dependencies) internal pure returns (bytes memory) {
         string[][] memory networks = new string[][](dependencies.length);
-        DeployDependency[] memory deps = new DeployDependency[](dependencies.length);
+        EncodedDeployDependency[] memory deps = new EncodedDeployDependency[](dependencies.length);
         for (uint256 i = 0; i < dependencies.length; i++) {
             networks[i] = dependencies[i].networks;
-            deps[i] = dependencies[i].dependency;
+            deps[i] = EncodedDeployDependency(
+                dependencies[i].dependency.deployedAddress, codeOf(dependencies[i].dependency.codeHash)
+            );
         }
         return abi.encode(networks, deps);
     }
@@ -87,7 +94,25 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         pure
         returns (DeployDependency memory)
     {
-        return DeployDependency({deployedAddress: deployedAddress, runtimeCode: runtimeCode});
+        return DeployDependency({deployedAddress: deployedAddress, codeHash: keccak256(runtimeCode)});
+    }
+
+    function encoded(address deployedAddress, bytes memory runtimeCode)
+        internal
+        pure
+        returns (EncodedDeployDependency memory)
+    {
+        return EncodedDeployDependency({deployedAddress: deployedAddress, runtimeCode: runtimeCode});
+    }
+
+    function codeOf(bytes32 codeHash) internal pure returns (bytes memory) {
+        bytes[3] memory codes = [bytes(hex"01"), hex"02", hex"03"];
+        for (uint256 i = 0; i < codes.length; i++) {
+            if (keccak256(codes[i]) == codeHash) {
+                return codes[i];
+            }
+        }
+        revert("unknown code");
     }
 
     function onNetwork(string memory network, address deployedAddress, bytes memory runtimeCode)
@@ -95,7 +120,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         pure
         returns (RecordedNetworkDependency memory)
     {
-        return RecordedNetworkDependency({network: network, dependency: dependency(deployedAddress, runtimeCode)});
+        return RecordedNetworkDependency({network: network, dependency: encoded(deployedAddress, runtimeCode)});
     }
 
     function perNetworkRecord() internal pure returns (string memory) {
@@ -118,14 +143,14 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         return expected;
     }
 
-    function oldRecord(DeployDependency[] memory dependencies) internal pure returns (string memory) {
+    function oldRecord(EncodedDeployDependency[] memory dependencies) internal pure returns (string memory) {
         return string.concat(HEAD, OLD_COMMENT, declared("DEPENDENCIES", abi.encode(dependencies)), TAIL);
     }
 
-    function twoOld() internal pure returns (DeployDependency[] memory) {
-        DeployDependency[] memory old = new DeployDependency[](2);
-        old[0] = dependency(A, hex"01");
-        old[1] = dependency(B, hex"02");
+    function twoOld() internal pure returns (EncodedDeployDependency[] memory) {
+        EncodedDeployDependency[] memory old = new EncodedDeployDependency[](2);
+        old[0] = encoded(A, hex"01");
+        old[1] = encoded(B, hex"02");
         return old;
     }
 
@@ -147,7 +172,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
     }
 
     function testAnEmptyOldRecordIsUnchangedInValue() external pure {
-        string memory record = oldRecord(new DeployDependency[](0));
+        string memory record = oldRecord(new EncodedDeployDependency[](0));
         string memory out = canonical(record, names("arbitrum", "polygon"));
         assertEq(out, canonicalRecord(new NetworkDependency[](0)));
         assertEq(recordedDependencies(out).length, 0);
@@ -238,7 +263,7 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
             HEAD,
             OLD_COMMENT,
             "bytes constant DEPENDENCIES = hex\"",
-            digits(abi.encode(new DeployDependency[](0))),
+            digits(abi.encode(new EncodedDeployDependency[](0))),
             "\";\n",
             TAIL
         );

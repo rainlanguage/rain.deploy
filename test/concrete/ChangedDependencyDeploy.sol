@@ -55,7 +55,9 @@ contract ChangedDependencyDeploy is RainDeployBroadcast {
         LibRainDeployDeclaration.addReleased(d, moreReleased());
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY,
+            codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH,
+            runtimeCode: LibRainDeploy.ZOLTU_FACTORY_BYTECODE
         });
         return d;
     }
@@ -68,7 +70,7 @@ contract ChangedDependencyDeploy is RainDeployBroadcast {
     function moreReleased() internal pure returns (DeploySuite[] memory) {
         DeployDependency[] memory dependencies = new DeployDependency[](1);
         dependencies[0] = DeployDependency({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: MISDECLARED_DEPENDENCY_RUNTIME_CODE
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(MISDECLARED_DEPENDENCY_RUNTIME_CODE)
         });
 
         DeploySuite[] memory more = new DeploySuite[](1);

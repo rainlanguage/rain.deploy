@@ -22,7 +22,7 @@ library LibDeploySuiteCopy {
                 depNetworks[k] = suite.dependencies[i].networks[k];
             }
             dependencies[i] =
-                NetworkDependency(depNetworks, DeployDependency(dependency.deployedAddress, dependency.runtimeCode));
+                NetworkDependency(depNetworks, DeployDependency(dependency.deployedAddress, dependency.codeHash));
         }
         string[] memory networks = new string[](suite.networks.length);
         for (uint256 i = 0; i < networks.length; i++) {

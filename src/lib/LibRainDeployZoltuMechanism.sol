@@ -104,15 +104,20 @@ library LibRainDeployZoltuMechanism {
         return suite.creationCode;
     }
 
-    /// @return The constants reachable in its creation code, on every network. A data contract's payload is not
-    /// reachable.
-    function references(DeployDeclaration memory, DeploySuite memory suite, uint256)
+    /// @return The constants reachable in its creation code, the same on each of `chainIds`. A data contract's payload
+    /// is not reachable.
+    function references(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
         internal
         pure
-        returns (uint256[] memory)
+        returns (uint256[][] memory)
     {
         checkMechanismData(suite);
-        return LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode);
+        uint256[] memory values = LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode);
+        uint256[][] memory perChain = new uint256[][](chainIds.length);
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            perChain[i] = values;
+        }
+        return perChain;
     }
 
     function deployStep(DeployDeclaration memory, DeploySuite memory suite)

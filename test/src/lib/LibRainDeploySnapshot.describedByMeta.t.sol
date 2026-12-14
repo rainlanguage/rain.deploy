@@ -121,7 +121,10 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
                 mechanismId: bytes32(0),
                 mechanismData: mechanismData,
                 perNetwork: perNetwork,
-                describedByMeta: LibRainDeploySnapshot.recordedDescribedByMeta(vm, path)
+                describedByMeta: LibRainDeploySnapshot.recordedDescribedByMeta(vm, path),
+                dependencyHashes: LibRainDeploySnapshot.recordedDependencyHashes(
+                        path, LibRainDeploySnapshot.recordLines(vm, path, vm.readFile(path))
+                    )
             })
         );
     }
@@ -130,9 +133,9 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
         return LibRainDeploySnapshot.releasedSuiteEntry(vm, 0, path, suite(""), zoltuDeclaration());
     }
 
-    /// The source after the `DEPENDENCIES` declaration, which MUST be declared exactly once.
+    /// The source after the `DEPENDENCY_HASHES` declaration, which MUST be declared exactly once.
     function afterDependencies(string memory source) internal pure returns (string memory) {
-        string[] memory parts = vm.split(source, "\nbytes constant DEPENDENCIES =");
+        string[] memory parts = vm.split(source, "\nbytes constant DEPENDENCY_HASHES =");
         assertEq(parts.length, 2);
         return parts[1];
     }
@@ -177,7 +180,8 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
             imported,
             "import {\n    DEPLOYED_ADDRESS as Record_0_1_0_DEPLOYED_ADDRESS,\n"
             "    BYTECODE_HASH as Record_0_1_0_BYTECODE_HASH,\n" "    CREATION_CODE as Record_0_1_0_CREATION_CODE,\n"
-            "    RUNTIME_CODE as Record_0_1_0_RUNTIME_CODE,\n" "    DEPENDENCIES as Record_0_1_0_DEPENDENCIES,\n"
+            "    RUNTIME_CODE as Record_0_1_0_RUNTIME_CODE,\n"
+            "    DEPENDENCY_HASHES as Record_0_1_0_DEPENDENCY_HASHES,\n"
             "    DESCRIBED_BY_META as Record_0_1_0_DESCRIBED_BY_META\n" "} from \"./0_1_0/Record.sol\";\n\n"
         );
         assertEq(
@@ -188,7 +192,7 @@ contract LibRainDeploySnapshotDescribedByMetaTest is Test {
             "            storedBytecodeHash: Record_0_1_0_BYTECODE_HASH,\n"
             "            storedRuntimeCode: Record_0_1_0_RUNTIME_CODE,\n"
             "            artifactPath: \"test/concrete/MockDeployable.sol:MockDeployable\",\n"
-            "            dependencies: LibRainDeploy.decodedDependencies(Record_0_1_0_DEPENDENCIES),\n"
+            "            dependencies: LibRainDeploy.decodedDependencyHashes(Record_0_1_0_DEPENDENCY_HASHES),\n"
             "            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),\n"
             "            networks: networks,\n" "            describedByMeta: Record_0_1_0_DESCRIBED_BY_META\n"
             "        });\n"

@@ -406,7 +406,7 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
     /// record is for, of these types, in this order. A rename, a retype, a
     /// reorder or a sixth constant each fail here and name what broke.
     ///
-    /// `DEPENDENCIES` is `bytes` rather than an array because Solidity has
+    /// `DEPENDENCY_HASHES` is `bytes` rather than an array because Solidity has
     /// no file-scope constant of dynamic array type. It is the `abi.encode` of
     /// the list, which `releasedLibraryBlock` emits the `abi.decode` of — the
     /// type is a language constraint, so it is asserted here as one rather than
@@ -421,14 +421,14 @@ contract GeneratedSnapshotShapeTest is RegistryDeploySuites, Test {
             assertEq(declarations[1], "address DEPLOYED_ADDRESS", "second constant is not address DEPLOYED_ADDRESS");
             assertEq(declarations[2], "bytes CREATION_CODE", "third constant is not bytes CREATION_CODE");
             assertEq(declarations[3], "bytes RUNTIME_CODE", "fourth constant is not bytes RUNTIME_CODE");
-            assertEq(declarations[4], "bytes DEPENDENCIES", "fifth constant is not bytes DEPENDENCIES");
+            assertEq(declarations[4], "bytes DEPENDENCY_HASHES", "fifth constant is not bytes DEPENDENCY_HASHES");
         }
     }
 
     /// PROPERTY: every parameterised contract's snapshot declares exactly the
     /// three code constants, of these types, in this order: no
     /// `DEPLOYED_ADDRESS`, because each constructor argument set deploys to its
-    /// own address, and no `DEPENDENCIES`, because it is not broadcast as a
+    /// own address, and no `DEPENDENCY_HASHES`, because it is not broadcast as a
     /// suite.
     function testParameterisedSnapshotDeclaresTheThreeCodeConstantsInOrder() external view {
         ParameterisedContract[] memory parameterised = parameterisedContracts();

@@ -226,12 +226,12 @@ library LibMockCreate2Mechanism {
         return abi.encode(decode(suite).factory, salt(suite, chainId), suite.creationCode);
     }
 
-    /// @return The constants reachable in its creation code, then its factory, then, per network, each word of its
-    /// data on `chainId`.
-    function references(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
+    /// @return Per chain id: the constants reachable in its creation code, then its factory, then, per network, each
+    /// word of its data on that chain.
+    function references(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
         internal
         pure
-        returns (uint256[] memory)
+        returns (uint256[][] memory)
     {
         MockCreate2Mechanism memory mechanism = decode(suite);
         uint256[] memory factory = new uint256[](1);
@@ -239,17 +239,21 @@ library LibMockCreate2Mechanism {
         uint256[] memory values = LibRainDeployDeclaration.concatValues(
             LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode), factory
         );
-        if (!mechanism.perNetwork) {
-            return values;
-        }
-        (bool found, uint256 index) = networkIndex(mechanism, chainId);
-        if (!found) {
-            revert MockCreate2NetworkUndeclared(suite.suite, chainId);
-        }
-        return
-            LibRainDeployDeclaration.concatValues(
+        uint256[][] memory perChain = new uint256[][](chainIds.length);
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            if (!mechanism.perNetwork) {
+                perChain[i] = values;
+                continue;
+            }
+            (bool found, uint256 index) = networkIndex(mechanism, chainIds[i]);
+            if (!found) {
+                revert MockCreate2NetworkUndeclared(suite.suite, chainIds[i]);
+            }
+            perChain[i] = LibRainDeployDeclaration.concatValues(
                 values, LibRainDeployDeclaration.words(mechanism.networks[index].data)
             );
+        }
+        return perChain;
     }
 
     function deployStep(DeployDeclaration memory, DeploySuite memory)

@@ -50,7 +50,8 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
             key, bytes.concat(type(MockDeployable).creationCode, bytes(key)), type(MockDeployable).runtimeCode
         );
         DeployDependency[] memory declaredDependencies = new DeployDependency[](1);
-        declaredDependencies[0] = DeployDependency({deployedAddress: dependency, runtimeCode: declaredRuntimeCode});
+        declaredDependencies[0] =
+            DeployDependency({deployedAddress: dependency, codeHash: keccak256(declaredRuntimeCode)});
         suite.dependencies = LibRainDeploy.onNetworks(declaredDependencies, suite.networks);
         return suite;
     }
@@ -68,8 +69,11 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeployDeclaration memory d;
         LibRainDeployZoltuMechanism.extend(d);
         d.externalDeployments = new ExternalDeployment[](1);
-        d.externalDeployments[0] =
-            ExternalDeployment({deployedAddress: EXTERNAL, codeHash: keccak256(type(MockBoundOwner).runtimeCode)});
+        d.externalDeployments[0] = ExternalDeployment({
+            deployedAddress: EXTERNAL,
+            codeHash: keccak256(type(MockBoundOwner).runtimeCode),
+            runtimeCode: type(MockBoundOwner).runtimeCode
+        });
         d.released = new DeploySuite[](3);
         d.released[0] = first;
         d.released[1] = a;
@@ -152,6 +156,45 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         assertEq(MockBoundOwner(EXTERNAL).owner(), address(0));
     }
 
+    function deployLocallyAmong(
+        DeploySuite memory released,
+        DeploySuite memory suite,
+        ExternalDeployment[] memory externals
+    ) external returns (address) {
+        DeployDeclaration memory d = declarationOf(released, suite, otherSuite());
+        d.externalDeployments = externals;
+        return LibRainDeployZoltuMechanism.deployLocally(
+            LocalDeployContext({
+                d: d, index: LibRainDeployDeclaration.emptyIndex(), vm: vm, network: suite.networks[0]
+            }),
+            suite
+        );
+    }
+
+    function testForeignDependencyIsEtchedWithTheRuntimeCodeOfTheExternalDeploymentAtItsAddress(bytes memory code)
+        external
+    {
+        vm.assume(code.length > 0);
+        address second = address(0xe1);
+        ExternalDeployment[] memory externals = new ExternalDeployment[](3);
+        externals[0] = ExternalDeployment({
+            deployedAddress: EXTERNAL,
+            codeHash: keccak256(type(MockBoundOwner).runtimeCode),
+            runtimeCode: type(MockBoundOwner).runtimeCode
+        });
+        externals[1] = ExternalDeployment({deployedAddress: second, codeHash: keccak256(code), runtimeCode: code});
+        externals[2] =
+            ExternalDeployment({deployedAddress: address(0xe2), codeHash: keccak256(hex"ee"), runtimeCode: hex"ee"});
+        DeploySuite memory subject = dependentSuite("subject", second, code);
+
+        address deployed = this.deployLocallyAmong(ownedSuite(), subject, externals);
+
+        assertEq(deployed.code, type(MockDeployable).runtimeCode);
+        assertEq(second.code, code);
+        assertEq(EXTERNAL.code.length, 0);
+        assertEq(address(0xe2).code.length, 0);
+    }
+
     function testDependencyDeclaredOnlyOnAnotherNetworkIsNotEtched() external {
         DeploySuite memory subject = dependentSuite("subject", EXTERNAL, type(MockBoundOwner).runtimeCode);
         string[] memory polygon = new string[](1);
@@ -177,7 +220,7 @@ contract LibRainDeployDeclarationEtchDependencyClosureTest is Test {
         DeployDependency[] memory dependencies = new DeployDependency[](2);
         dependencies[0] = subject.dependencies[0].dependency;
         dependencies[1] = DeployDependency({
-            deployedAddress: mid.storedDeployedAddress, runtimeCode: type(MockDeployable).runtimeCode
+            deployedAddress: mid.storedDeployedAddress, codeHash: keccak256(type(MockDeployable).runtimeCode)
         });
         subject.dependencies = LibRainDeploy.onNetworks(dependencies, subject.networks);
 

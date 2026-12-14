@@ -80,7 +80,7 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
 
     function deps(address at, bytes memory code) internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory list = new DeployDependency[](1);
-        list[0] = DeployDependency({deployedAddress: at, runtimeCode: code});
+        list[0] = DeployDependency({deployedAddress: at, codeHash: keccak256(code)});
         return list;
     }
 

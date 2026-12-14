@@ -13,7 +13,7 @@ contract LibRainDeployCheckNetworkDependenciesTest is Test {
     function only(string[] memory networks, address at) internal pure returns (NetworkDependency[] memory) {
         NetworkDependency[] memory deps = new NetworkDependency[](1);
         deps[0] = NetworkDependency({
-            networks: networks, dependency: DeployDependency({deployedAddress: at, runtimeCode: hex"00"})
+            networks: networks, dependency: DeployDependency({deployedAddress: at, codeHash: keccak256(hex"00")})
         });
         return deps;
     }

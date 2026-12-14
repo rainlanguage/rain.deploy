@@ -96,17 +96,22 @@ library LibMockSaltMechanism {
         return abi.encode(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode);
     }
 
-    /// @return The constants reachable in its creation code, then its factory.
-    function references(DeployDeclaration memory, DeploySuite memory suite, uint256)
+    /// @return Per chain id: the constants reachable in its creation code, then its factory.
+    function references(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
         internal
         pure
-        returns (uint256[] memory)
+        returns (uint256[][] memory)
     {
         uint256[] memory factory = new uint256[](1);
         factory[0] = uint256(uint160(MOCK_CREATE2_FACTORY));
-        return LibRainDeployDeclaration.concatValues(
+        uint256[] memory values = LibRainDeployDeclaration.concatValues(
             LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode), factory
         );
+        uint256[][] memory perChain = new uint256[][](chainIds.length);
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            perChain[i] = values;
+        }
+        return perChain;
     }
 
     function deployStep(DeployDeclaration memory, DeploySuite memory)
