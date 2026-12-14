@@ -41,8 +41,8 @@ contract LibRainDeploySnapshotCanonicalDependenciesTest is Test {
         return vm.replace(vm.toString(data), "0x", "");
     }
 
-    function declared(string memory name, bytes memory encoded) internal pure returns (string memory) {
-        return string.concat("bytes constant ", name, " =\n    hex\"", digits(encoded), "\";\n");
+    function declared(string memory name, bytes memory value) internal pure returns (string memory) {
+        return string.concat("bytes constant ", name, " =\n    hex\"", digits(value), "\";\n");
     }
 
     function parallel(NetworkDependency[] memory dependencies) internal pure returns (bytes memory) {
