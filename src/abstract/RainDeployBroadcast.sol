@@ -431,9 +431,10 @@ abstract contract RainDeployBroadcast is RainDeploySuitesBase, Script {
             forkVm.selectFork(forkIds[i]);
             LibRainDeploy.checkNetworkChainId(targets[i]);
             uint256 snapshotId = vm.snapshotState();
-            vm.startPrank(deployer, deployer);
             ctx.network = targets[i].name;
-            address deployed = deployStepDataLocally(ctx, suite, targets[i].chainId, deployer);
+            address expected = prepareDeployStepLocally(ctx, suite, targets[i].chainId);
+            vm.startPrank(deployer, deployer);
+            address deployed = deployStepDataLocallyAt(ctx, suite, targets[i].chainId, deployer, expected);
             vm.stopPrank();
             // slither-disable-next-line low-level-calls
             (bool answered, bytes memory owner) = deployed.staticcall(abi.encodeCall(IERC5313.owner, ()));

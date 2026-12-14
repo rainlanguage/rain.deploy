@@ -358,8 +358,6 @@ contract RainDeployBroadcastTest is ZoltuDeployOrAdopt {
             )
         );
         misdeclared.run();
-        // Refused mid-prank: the revert leaves the prank `run()` started.
-        vm.stopPrank();
 
         // ## And so is the recorded code hash
         //
