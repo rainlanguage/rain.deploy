@@ -12,7 +12,11 @@ import {
     DeploySuite,
     SnapshotFile
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploySnapshot, RecordFacts} from "../../../src/lib/LibRainDeploySnapshot.sol";
+import {
+    LibRainDeploySnapshot,
+    RecordFacts,
+    FrozenSnapshotDependencyHashesAmbiguous
+} from "../../../src/lib/LibRainDeploySnapshot.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
@@ -228,6 +232,32 @@ contract LibRainDeploySnapshotDependencyHashesTest is Test {
         );
         checkRecorded(
             "indented", string.concat(addressLine(), "    bytes constant DEPENDENCY_HASHES = hex\"00\";\n"), false
+        );
+    }
+
+    function externalRecorded(string memory path) external view returns (bool) {
+        return recorded(path);
+    }
+
+    function checkAmbiguous(string memory name, string memory declarations) internal {
+        (string memory root, string memory path) = writeRecord(name, string.concat(addressLine(), declarations));
+        vm.expectRevert(abi.encodeWithSelector(FrozenSnapshotDependencyHashesAmbiguous.selector, path));
+        this.externalRecorded(path);
+        removeRoot(root);
+    }
+
+    /// A record names its dependencies once, in one format.
+    function testDependencyHashesBesideAnotherDependencyDeclarationIsRefused() external {
+        checkAmbiguous(
+            "twice", "bytes constant DEPENDENCY_HASHES = hex\"00\";\nbytes constant DEPENDENCY_HASHES = hex\"00\";\n"
+        );
+        checkAmbiguous(
+            "with-dependencies",
+            "bytes constant DEPENDENCY_HASHES = hex\"00\";\nbytes constant DEPENDENCIES = hex\"00\";\n"
+        );
+        checkAmbiguous(
+            "with-network-dependencies",
+            "bytes constant NETWORK_DEPENDENCIES = hex\"00\";\nbytes constant DEPENDENCY_HASHES = hex\"00\";\n"
         );
     }
 }
