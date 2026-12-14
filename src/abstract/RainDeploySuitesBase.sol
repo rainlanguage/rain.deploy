@@ -13,6 +13,7 @@ import {LibDeploySuiteCopy} from "../lib/LibDeploySuiteCopy.sol";
 import {LazyBytes, LazyDependencies, LazyKeyOutOfRange, LibLazyBytes} from "../lib/LibLazyBytes.sol";
 import {DeployDependency, LibRainDeploy, NetworkDependency, SupportedNetwork} from "../lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
+import {LibRainDeployMemory} from "../lib/LibRainDeployMemory.sol";
 import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "../lib/LibRainDeployDeclaration.sol";
 import {MetaBoardUndeclared} from "../lib/LibRainDeployDescribedByMeta.sol";
 
@@ -532,6 +533,8 @@ abstract contract RainDeploySuitesBase {
         d.mechanisms[mechanismIndexOf(d, suite)].logVerification(d, vm, networks, suite, deployed);
     }
 
+    /// Frees everything the write allocates but the returned path, so a caller writing one snapshot per suite pays for
+    /// no earlier snapshot's memory. `index` is built first, so its arrays outlive the write.
     function writeSuiteSnapshot(
         DeployDeclaration memory d,
         DeploySuiteIndex memory index,
@@ -539,7 +542,10 @@ abstract contract RainDeploySuitesBase {
         SnapshotFile memory file,
         DeploySuite memory suite
     ) internal returns (string memory) {
-        return d.mechanisms[mechanismIndexOf(d, suite)].writeSuiteSnapshot(d, index, vm, file, suite);
+        LibRainDeployDeclaration.buildIndex(d, index);
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+        string memory path = d.mechanisms[mechanismIndexOf(d, suite)].writeSuiteSnapshot(d, index, vm, file, suite);
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
     }
 
     /// @param suite The suite.

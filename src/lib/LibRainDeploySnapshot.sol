@@ -22,6 +22,7 @@ import {
 } from "../abstract/RainDeploySuitesBase.sol";
 import {EncodedDeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "./LibRainDeployDeclaration.sol";
+import {LibRainDeployMemory} from "./LibRainDeployMemory.sol";
 import {ZOLTU_MECHANISM_ID} from "./LibRainDeployZoltuMechanism.sol";
 
 /// Thrown when `[external.package].version` is not strict `X.Y.Z`. A version
@@ -120,6 +121,12 @@ struct RecordedNetworkDependency {
 /// @param perNetwork Whether it declares its addresses per network.
 /// @param describedByMeta Whether it declares `DESCRIBED_BY_META`.
 /// @param dependencyHashes Whether it declares `DEPENDENCY_HASHES` rather than `DEPENDENCIES`.
+/// The licence header a generated lib declares.
+struct ReleasedLibHeader {
+    string spdxLicenseIdentifier;
+    string copyrightText;
+}
+
 struct RecordFacts {
     bytes32 mechanismId;
     bool mechanismData;
@@ -1328,23 +1335,47 @@ library LibRainDeploySnapshot {
         view
         returns (string[] memory)
     {
+        string[] memory contractNames = new string[](1);
+        contractNames[0] = contractName;
+        return recordPathsForContracts(vm, recordRoot, contractNames)[0];
+    }
+
+    /// `recordPathsForContract` of each of `contractNames`, from one read of the record.
+    /// @param vm The Vm instance for file operations.
+    /// @param recordRoot The record root to read releases from.
+    /// @param contractNames The contracts to select.
+    /// @return Each contract's record paths, in tag order, index-aligned with `contractNames`.
+    function recordPathsForContracts(Vm vm, string memory recordRoot, string[] memory contractNames)
+        internal
+        view
+        returns (string[][] memory)
+    {
         string[] memory paths = frozenSnapshotPaths(vm, recordRoot);
-
-        string[] memory found = new string[](paths.length);
-        uint256 count = 0;
+        bytes32[] memory contracts = new bytes32[](paths.length);
         for (uint256 i = 0; i < paths.length; i++) {
-            if (keccak256(bytes(contractForRecordPath(vm, paths[i]))) != keccak256(bytes(contractName))) {
-                continue;
-            }
-            found[count] = paths[i];
-            count++;
+            contracts[i] = keccak256(bytes(contractForRecordPath(vm, paths[i])));
         }
 
-        string[] memory selected = new string[](count);
-        for (uint256 i = 0; i < count; i++) {
-            selected[i] = found[i];
+        string[][] memory selected = new string[][](contractNames.length);
+        for (uint256 j = 0; j < contractNames.length; j++) {
+            bytes32 contractName = keccak256(bytes(contractNames[j]));
+            uint256 count = 0;
+            for (uint256 i = 0; i < paths.length; i++) {
+                if (contracts[i] == contractName) {
+                    count++;
+                }
+            }
+            string[] memory found = new string[](count);
+            count = 0;
+            for (uint256 i = 0; i < paths.length; i++) {
+                if (contracts[i] == contractName) {
+                    found[count] = paths[i];
+                    count++;
+                }
+            }
+            selected[j] = sortedRecordPaths(vm, found);
         }
-        return sortedRecordPaths(vm, selected);
+        return selected;
     }
 
     /// The name of the alias lib that re-exports ONE contract's newest release pins.
@@ -2300,17 +2331,72 @@ library LibRainDeploySnapshot {
         DeployDeclaration memory d,
         string memory suitesImportPath
     ) internal returns (string memory) {
-        string[] memory paths = recordPathsForContract(vm, recordRoot, contractName);
+        return writeReleasedSuitesLib(
+            vm,
+            libDir,
+            recordPathsForContract(vm, recordRoot, contractName),
+            contractName,
+            ReleasedLibHeader({spdxLicenseIdentifier: spdxLicenseIdentifier, copyrightText: copyrightText}),
+            template,
+            d,
+            suitesImportPath
+        );
+    }
+
+    /// `writeReleasedSuitesLib` from `contractName`'s already-read record paths. Frees everything it allocates but
+    /// the returned path, so a caller writing one lib per contract pays for no earlier lib's memory.
+    /// @param paths `recordPathsForContract` of `contractName`.
+    /// @return The path written, or empty when `paths` is empty and nothing is written.
+    function writeReleasedSuitesLib(
+        Vm vm,
+        string memory libDir,
+        string[] memory paths,
+        string memory contractName,
+        ReleasedLibHeader memory header,
+        DeploySuite memory template,
+        DeployDeclaration memory d,
+        string memory suitesImportPath
+    ) internal returns (string memory) {
         if (paths.length == 0) {
             return "";
         }
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
         string memory libraryName = releasedLibraryName(contractName);
         string memory path = pathForLib(libDir, libraryName);
-        string memory body = releasedLibBody(vm, paths, libraryName, contractName, template, d, suitesImportPath);
-
         //forge-lint: disable-next-line(unsafe-cheatcode)
-        vm.writeFile(path, string.concat(LibCodeGen.filePrefix(spdxLicenseIdentifier, copyrightText), "\n", body));
-        return path;
+        vm.writeFile(
+            path,
+            string.concat(
+                LibCodeGen.filePrefix(header.spdxLicenseIdentifier, header.copyrightText),
+                "\n",
+                releasedLibBody(vm, paths, libraryName, contractName, template, d, suitesImportPath)
+            )
+        );
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
+    }
+
+    /// `writeReleasedSuitesLib` of each of `contractNames`, reading the record once.
+    /// @param contractNames The contracts to write a lib for.
+    /// @param templates Each contract's template, index-aligned with `contractNames`.
+    /// @return Each path written, empty where a contract has no record, index-aligned with `contractNames`.
+    function writeReleasedSuitesLibs(
+        Vm vm,
+        string memory libDir,
+        string memory recordRoot,
+        string[] memory contractNames,
+        ReleasedLibHeader memory header,
+        DeploySuite[] memory templates,
+        DeployDeclaration memory d
+    ) internal returns (string[] memory) {
+        string[][] memory paths = recordPathsForContracts(vm, recordRoot, contractNames);
+        string[] memory written = new string[](contractNames.length);
+        string memory suitesImportPath = derivedSuitesImportPath(vm);
+        for (uint256 i = 0; i < contractNames.length; i++) {
+            written[i] = writeReleasedSuitesLib(
+                vm, libDir, paths[i], contractNames[i], header, templates[i], d, suitesImportPath
+            );
+        }
+        return written;
     }
 
     /// `writeReleasedSuitesLib` applied to `RAIN_SPDX_LICENSE_IDENTIFIER` and
