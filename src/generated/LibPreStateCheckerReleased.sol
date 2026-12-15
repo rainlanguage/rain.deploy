@@ -48,6 +48,14 @@ import {
     DEPENDENCY_HASHES as PreStateChecker_0_1_60_DEPENDENCY_HASHES
 } from "./0_1_60/PreStateChecker.sol";
 
+import {
+    DEPLOYED_ADDRESS as PreStateChecker_0_1_61_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as PreStateChecker_0_1_61_BYTECODE_HASH,
+    CREATION_CODE as PreStateChecker_0_1_61_CREATION_CODE,
+    RUNTIME_CODE as PreStateChecker_0_1_61_RUNTIME_CODE,
+    DEPENDENCY_HASHES as PreStateChecker_0_1_61_DEPENDENCY_HASHES
+} from "./0_1_61/PreStateChecker.sol";
+
 /// @title LibPreStateCheckerReleased
 /// @notice Every frozen release of `PreStateChecker`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -69,7 +77,7 @@ library LibPreStateCheckerReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](4);
+        DeploySuite[] memory suites = new DeploySuite[](5);
         suites[0] = DeploySuite({
             suite: "pre-state-checker@0_1_57",
             creationCode: LazyBytes(creationCode, 0),
@@ -118,6 +126,18 @@ library LibPreStateCheckerReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[4] = DeploySuite({
+            suite: "pre-state-checker@0_1_61",
+            creationCode: LazyBytes(creationCode, 4),
+            storedDeployedAddress: PreStateChecker_0_1_61_DEPLOYED_ADDRESS,
+            storedBytecodeHash: PreStateChecker_0_1_61_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 4),
+            artifactPath: "src/concrete/PreStateChecker.sol:PreStateChecker",
+            dependencies: LazyDependencies(dependencies, 4),
+            mechanismData: LazyBytes(mechanismData, 4),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -126,6 +146,7 @@ library LibPreStateCheckerReleased {
         if (i == 1) return PreStateChecker_0_1_58_CREATION_CODE;
         if (i == 2) return PreStateChecker_0_1_59_CREATION_CODE;
         if (i == 3) return PreStateChecker_0_1_60_CREATION_CODE;
+        if (i == 4) return PreStateChecker_0_1_61_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -134,6 +155,7 @@ library LibPreStateCheckerReleased {
         if (i == 1) return PreStateChecker_0_1_58_RUNTIME_CODE;
         if (i == 2) return PreStateChecker_0_1_59_RUNTIME_CODE;
         if (i == 3) return PreStateChecker_0_1_60_RUNTIME_CODE;
+        if (i == 4) return PreStateChecker_0_1_61_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -142,6 +164,7 @@ library LibPreStateCheckerReleased {
         if (i == 1) return LibRainDeploy.decodedDependencies(PreStateChecker_0_1_58_DEPENDENCIES);
         if (i == 2) return LibRainDeploy.decodedDependencies(PreStateChecker_0_1_59_DEPENDENCIES);
         if (i == 3) return LibRainDeploy.decodedDependencyHashes(PreStateChecker_0_1_60_DEPENDENCY_HASHES);
+        if (i == 4) return LibRainDeploy.decodedDependencyHashes(PreStateChecker_0_1_61_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -150,6 +173,7 @@ library LibPreStateCheckerReleased {
         if (i == 1) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 2) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 3) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 4) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 
