@@ -45,14 +45,14 @@ contract LibRainDeployMemoryTest is Test {
         assertEq(moved, content);
     }
 
-    function assertFreed(uint256 from, uint256 to) internal pure {
-        for (uint256 at = from; at < to; at += 0x20) {
-            uint256 word;
-            assembly ("memory-safe") {
-                word := mload(at)
-            }
-            assertEq(word, FREED_MEMORY);
+    /// Reads the range without allocating or calling out, either of which would write over it.
+    function isFreed(uint256 from, uint256 to) internal pure returns (bool) {
+        bool freed = true;
+        uint256 value = FREED_MEMORY;
+        assembly ("memory-safe") {
+            for {} lt(from, to) { from := add(from, 0x20) } { freed := and(freed, eq(mload(from), value)) }
         }
+        return freed;
     }
 
     /// A pointer into memory `reclaim` freed reads `FREED_MEMORY`, not what was written there.
@@ -62,7 +62,8 @@ contract LibRainDeployMemoryTest is Test {
         dangling[0] = 0x01;
         uint256 end = LibRainDeployMemory.freeMemoryPointer();
         LibRainDeployMemory.reclaim(pointer);
-        assertFreed(pointer, end);
+        bool freed = isFreed(pointer, end);
+        assertTrue(freed);
         assertEq(dangling.length, type(uint256).max);
     }
 
@@ -73,7 +74,8 @@ contract LibRainDeployMemoryTest is Test {
         bytes memory kept = bytes.concat(content);
         uint256 end = LibRainDeployMemory.freeMemoryPointer();
         bytes memory moved = LibRainDeployMemory.reclaimKeeping(pointer, kept);
+        bool freed = isFreed(LibRainDeployMemory.freeMemoryPointer(), end);
+        assertTrue(freed);
         assertEq(moved, content);
-        assertFreed(LibRainDeployMemory.freeMemoryPointer(), end);
     }
 }
