@@ -3,7 +3,8 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {LibAffix} from "rain-string-0.3.11/src/lib/affix/LibAffix.sol";
+import {LibAffix} from "rain-string-0.3.12/src/lib/affix/LibAffix.sol";
+import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStringList.sol";
 import {LibBytes} from "rain-solmem-0.1.28/src/lib/LibBytes.sol";
 import {LibMemCpy, LibPointer, Pointer} from "rain-solmem-0.1.28/src/lib/LibMemCpy.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
@@ -22,6 +23,7 @@ import {
 } from "../abstract/RainDeploySuitesBase.sol";
 import {EncodedDeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "./LibRainDeployDeclaration.sol";
+import {LibRainDeployMemory} from "./LibRainDeployMemory.sol";
 import {ZOLTU_MECHANISM_ID} from "./LibRainDeployZoltuMechanism.sol";
 
 /// Thrown when `[external.package].version` is not strict `X.Y.Z`. A version
@@ -126,6 +128,20 @@ struct RecordFacts {
     bool perNetwork;
     bool describedByMeta;
     bool dependencyHashes;
+}
+
+/// What every released-suites lib one build writes shares.
+/// @param libDir The directory the libs are written into.
+/// @param spdxLicenseIdentifier The SPDX licence identifier each lib declares.
+/// @param copyrightText The copyright text each lib declares.
+/// @param d The declaration whose mechanism for each record gives its entry `mechanismData`.
+/// @param suitesImportPath The path the libs reach the suite types by.
+struct ReleasedLibConfig {
+    string libDir;
+    string spdxLicenseIdentifier;
+    string copyrightText;
+    DeployDeclaration d;
+    string suitesImportPath;
 }
 
 /// @dev The NatSpec above a record's `DEPENDENCIES`, as `canonicaliseFrozenDependencies` writes it.
@@ -1328,23 +1344,47 @@ library LibRainDeploySnapshot {
         view
         returns (string[] memory)
     {
+        string[] memory contractNames = new string[](1);
+        contractNames[0] = contractName;
+        return recordPathsForContracts(vm, recordRoot, contractNames)[0];
+    }
+
+    /// `recordPathsForContract` of each of `contractNames`, from one read of the record.
+    /// @param vm The Vm instance for file operations.
+    /// @param recordRoot The record root to read releases from.
+    /// @param contractNames The contracts to select.
+    /// @return Each contract's record paths, in tag order, index-aligned with `contractNames`.
+    function recordPathsForContracts(Vm vm, string memory recordRoot, string[] memory contractNames)
+        internal
+        view
+        returns (string[][] memory)
+    {
         string[] memory paths = frozenSnapshotPaths(vm, recordRoot);
-
-        string[] memory found = new string[](paths.length);
-        uint256 count = 0;
+        bytes32[] memory contracts = new bytes32[](paths.length);
         for (uint256 i = 0; i < paths.length; i++) {
-            if (keccak256(bytes(contractForRecordPath(vm, paths[i]))) != keccak256(bytes(contractName))) {
-                continue;
-            }
-            found[count] = paths[i];
-            count++;
+            contracts[i] = keccak256(bytes(contractForRecordPath(vm, paths[i])));
         }
 
-        string[] memory selected = new string[](count);
-        for (uint256 i = 0; i < count; i++) {
-            selected[i] = found[i];
+        string[][] memory selected = new string[][](contractNames.length);
+        for (uint256 j = 0; j < contractNames.length; j++) {
+            bytes32 contractName = keccak256(bytes(contractNames[j]));
+            uint256 count = 0;
+            for (uint256 i = 0; i < paths.length; i++) {
+                if (contracts[i] == contractName) {
+                    count++;
+                }
+            }
+            string[] memory found = new string[](count);
+            count = 0;
+            for (uint256 i = 0; i < paths.length; i++) {
+                if (contracts[i] == contractName) {
+                    found[count] = paths[i];
+                    count++;
+                }
+            }
+            selected[j] = sortedRecordPaths(vm, found);
         }
-        return sortedRecordPaths(vm, selected);
+        return selected;
     }
 
     /// The name of the alias lib that re-exports ONE contract's newest release pins.
@@ -1966,13 +2006,14 @@ library LibRainDeploySnapshot {
             suitesImportPath,
             "\";\n"
         );
-        imports = string.concat(
-            imports, distinctConcat(mechanismImports(paths, facts, importRoot(suitesImportPath), d)), "\n"
-        );
+        StringList list = LibStringList.append(StringList.wrap(0), imports);
+        list =
+            LibStringList.append(list, distinctConcat(mechanismImports(paths, facts, importRoot(suitesImportPath), d)));
+        list = LibStringList.append(list, "\n");
         for (uint256 i = 0; i < paths.length; i++) {
-            imports = string.concat(imports, releasedImport(vm, paths[i], facts[i]));
+            list = LibStringList.append(list, releasedImport(vm, paths[i], facts[i]));
         }
-        return imports;
+        return LibStringList.join(list);
     }
 
     /// The import each record's mechanism in `d` gives its `releasedMechanismData`.
@@ -1999,7 +2040,7 @@ library LibRainDeploySnapshot {
     /// @param parts The parts.
     /// @return The concatenation.
     function distinctConcat(string[] memory parts) internal pure returns (string memory) {
-        string memory out = "";
+        StringList out = StringList.wrap(0);
         bytes32[] memory seen = new bytes32[](parts.length);
         uint256 seenLength = 0;
         for (uint256 i = 0; i < parts.length; i++) {
@@ -2014,10 +2055,10 @@ library LibRainDeploySnapshot {
             if (!duplicate) {
                 seen[seenLength] = hash;
                 seenLength++;
-                out = string.concat(out, parts[i]);
+                out = LibStringList.append(out, parts[i]);
             }
         }
-        return out;
+        return LibStringList.join(out);
     }
 
     /// `releasedImportBlock` applied to this repo's own `suitesImportPathInThisRepo`.
@@ -2149,9 +2190,9 @@ library LibRainDeploySnapshot {
         DeploySuite memory template,
         DeployDeclaration memory d
     ) internal view returns (string memory) {
-        string memory entries = "";
+        StringList entries = StringList.wrap(0);
         for (uint256 i = 0; i < paths.length; i++) {
-            entries = string.concat(entries, releasedSuiteEntry(vm, i, paths[i], facts[i], template));
+            entries = LibStringList.append(entries, releasedSuiteEntry(vm, i, paths[i], facts[i], template));
         }
 
         return string.concat(
@@ -2179,7 +2220,7 @@ library LibRainDeploySnapshot {
             "        DeploySuite[] memory suites = new DeploySuite[](",
             vm.toString(paths.length),
             ");\n",
-            entries,
+            LibStringList.join(entries),
             "        return suites;\n    }\n",
             releasedLoaders(vm, paths, facts, d),
             "}\n"
@@ -2198,30 +2239,30 @@ library LibRainDeploySnapshot {
         view
         returns (string memory)
     {
-        string memory creationCode = "";
-        string memory runtimeCode = "";
-        string memory dependencies = "";
-        string memory mechanismData = "";
-        string memory describedByMeta = "";
+        // creationCode, runtimeCode, dependencies, mechanismData, describedByMeta; five locals are stack too deep.
+        StringList[5] memory loaders =
+            [StringList.wrap(0), StringList.wrap(0), StringList.wrap(0), StringList.wrap(0), StringList.wrap(0)];
         for (uint256 i = 0; i < paths.length; i++) {
             string memory prefix = releasedConstantPrefix(vm, paths[i]);
             string memory branch = string.concat("        if (i == ", vm.toString(i), ") return ");
-            creationCode = string.concat(creationCode, branch, prefix, "_CREATION_CODE;\n");
-            runtimeCode = string.concat(runtimeCode, branch, prefix, "_RUNTIME_CODE;\n");
-            dependencies =
-                string.concat(dependencies, branch, releasedDependencies(prefix, facts[i].dependencyHashes), ";\n");
-            mechanismData =
-                string.concat(mechanismData, branch, releasedMechanismExpression(vm, paths[i], facts[i], d), ";\n");
+            loaders[0] = LibStringList.append(loaders[0], string.concat(branch, prefix, "_CREATION_CODE;\n"));
+            loaders[1] = LibStringList.append(loaders[1], string.concat(branch, prefix, "_RUNTIME_CODE;\n"));
+            loaders[2] = LibStringList.append(
+                loaders[2], string.concat(branch, releasedDependencies(prefix, facts[i].dependencyHashes), ";\n")
+            );
+            loaders[3] = LibStringList.append(
+                loaders[3], string.concat(branch, releasedMechanismExpression(vm, paths[i], facts[i], d), ";\n")
+            );
             if (facts[i].describedByMeta) {
-                describedByMeta = string.concat(describedByMeta, branch, prefix, "_DESCRIBED_BY_META;\n");
+                loaders[4] = LibStringList.append(loaders[4], string.concat(branch, prefix, "_DESCRIBED_BY_META;\n"));
             }
         }
         return string.concat(
-            releasedLoader("creationCode", "bytes", creationCode),
-            releasedLoader("runtimeCode", "bytes", runtimeCode),
-            releasedLoader("dependencies", "NetworkDependency[]", dependencies),
-            releasedLoader("mechanismData", "bytes", mechanismData),
-            releasedLoader("describedByMeta", "bytes", describedByMeta)
+            releasedLoader("creationCode", "bytes", LibStringList.join(loaders[0])),
+            releasedLoader("runtimeCode", "bytes", LibStringList.join(loaders[1])),
+            releasedLoader("dependencies", "NetworkDependency[]", LibStringList.join(loaders[2])),
+            releasedLoader("mechanismData", "bytes", LibStringList.join(loaders[3])),
+            releasedLoader("describedByMeta", "bytes", LibStringList.join(loaders[4]))
         );
     }
 
@@ -2300,17 +2341,83 @@ library LibRainDeploySnapshot {
         DeployDeclaration memory d,
         string memory suitesImportPath
     ) internal returns (string memory) {
-        string[] memory paths = recordPathsForContract(vm, recordRoot, contractName);
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+        string memory path = writeReleasedSuitesLib(
+            vm,
+            ReleasedLibConfig({
+                libDir: libDir,
+                spdxLicenseIdentifier: spdxLicenseIdentifier,
+                copyrightText: copyrightText,
+                d: d,
+                suitesImportPath: suitesImportPath
+            }),
+            recordPathsForContract(vm, recordRoot, contractName),
+            contractName,
+            template
+        );
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
+    }
+
+    /// `writeReleasedSuitesLib` from `contractName`'s already-read record paths. Frees everything it allocates but
+    /// the returned path, so a caller writing one lib per contract pays for no earlier lib's memory.
+    /// @param vm The Vm instance for file operations.
+    /// @param config What every lib of the build shares.
+    /// @param paths `recordPathsForContract` of `contractName`.
+    /// @param contractName The contract the released record describes.
+    /// @param template The generated contract's template the metadata comes from.
+    /// @return The path written, or empty when `paths` is empty and nothing is written.
+    function writeReleasedSuitesLib(
+        Vm vm,
+        ReleasedLibConfig memory config,
+        string[] memory paths,
+        string memory contractName,
+        DeploySuite memory template
+    ) internal returns (string memory) {
         if (paths.length == 0) {
             return "";
         }
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
         string memory libraryName = releasedLibraryName(contractName);
-        string memory path = pathForLib(libDir, libraryName);
-        string memory body = releasedLibBody(vm, paths, libraryName, contractName, template, d, suitesImportPath);
-
+        string memory body = releasedLibBody(vm, config, paths, libraryName, contractName, template);
+        string memory path = pathForLib(config.libDir, libraryName);
         //forge-lint: disable-next-line(unsafe-cheatcode)
-        vm.writeFile(path, string.concat(LibCodeGen.filePrefix(spdxLicenseIdentifier, copyrightText), "\n", body));
-        return path;
+        vm.writeFile(
+            path, string.concat(LibCodeGen.filePrefix(config.spdxLicenseIdentifier, config.copyrightText), "\n", body)
+        );
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
+    }
+
+    function releasedLibBody(
+        Vm vm,
+        ReleasedLibConfig memory config,
+        string[] memory paths,
+        string memory libraryName,
+        string memory contractName,
+        DeploySuite memory template
+    ) private view returns (string memory) {
+        return releasedLibBody(vm, paths, libraryName, contractName, template, config.d, config.suitesImportPath);
+    }
+
+    /// `writeReleasedSuitesLib` of each of `contractNames`, reading the record once.
+    /// @param vm The Vm instance for file operations.
+    /// @param config What every lib of the build shares.
+    /// @param recordRoot The record root to read releases from.
+    /// @param contractNames The contracts to write a lib for.
+    /// @param templates Each contract's template, index-aligned with `contractNames`.
+    /// @return Each path written, empty where a contract has no record, index-aligned with `contractNames`.
+    function writeReleasedSuitesLibs(
+        Vm vm,
+        ReleasedLibConfig memory config,
+        string memory recordRoot,
+        string[] memory contractNames,
+        DeploySuite[] memory templates
+    ) internal returns (string[] memory) {
+        string[][] memory paths = recordPathsForContracts(vm, recordRoot, contractNames);
+        string[] memory written = new string[](contractNames.length);
+        for (uint256 i = 0; i < contractNames.length; i++) {
+            written[i] = writeReleasedSuitesLib(vm, config, paths[i], contractNames[i], templates[i]);
+        }
+        return written;
     }
 
     /// `writeReleasedSuitesLib` applied to `RAIN_SPDX_LICENSE_IDENTIFIER` and
@@ -2335,7 +2442,8 @@ library LibRainDeploySnapshot {
         DeployDeclaration memory d,
         string memory suitesImportPath
     ) internal returns (string memory) {
-        return writeReleasedSuitesLib(
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+        string memory path = writeReleasedSuitesLib(
             vm,
             libDir,
             recordRoot,
@@ -2346,6 +2454,7 @@ library LibRainDeploySnapshot {
             d,
             suitesImportPath
         );
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
     }
 
     /// `writeReleasedSuitesLib` applied to `derivedSuitesImportPath`, keeping the
@@ -2375,10 +2484,12 @@ library LibRainDeploySnapshot {
         // at once is stack too deep on solc 0.8.25 without `--via-ir`, the same
         // limit the full arity's body is already shaped around. Not a style
         // choice — the inlined form does not compile.
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
         string memory suitesImportPath = derivedSuitesImportPath(vm);
-        return writeReleasedSuitesLib(
+        string memory path = writeReleasedSuitesLib(
             vm, libDir, recordRoot, contractName, spdxLicenseIdentifier, copyrightText, template, d, suitesImportPath
         );
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
     }
 
     /// `writeReleasedSuitesLib` applied to `derivedSuitesImportPath` as well, so
@@ -2402,7 +2513,13 @@ library LibRainDeploySnapshot {
         DeploySuite memory template,
         DeployDeclaration memory d
     ) internal returns (string memory) {
-        return writeReleasedSuitesLib(vm, libDir, recordRoot, contractName, template, d, derivedSuitesImportPath(vm));
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+        string memory suitesImportPath = derivedSuitesImportPath(vm);
+        return string(
+            LibRainDeployMemory.reclaimKeeping(
+                mark, bytes(writeReleasedSuitesLib(vm, libDir, recordRoot, contractName, template, d, suitesImportPath))
+            )
+        );
     }
 
     /// The import block of the generated aggregate lib.
@@ -2425,18 +2542,23 @@ library LibRainDeploySnapshot {
         string memory suitesImportPath,
         string memory concatImportPath
     ) internal pure returns (string memory) {
-        string memory imports = string.concat(
-            "import {DeploySuite} from \"",
-            suitesImportPath,
-            "\";\n\nimport {LibDeploySuiteConcat} from \"",
-            concatImportPath,
-            "\";\n\n"
+        StringList imports = LibStringList.append(
+            StringList.wrap(0),
+            string.concat(
+                "import {DeploySuite} from \"",
+                suitesImportPath,
+                "\";\n\nimport {LibDeploySuiteConcat} from \"",
+                concatImportPath,
+                "\";\n\n"
+            )
         );
         for (uint256 i = 0; i < contractNames.length; i++) {
             string memory libraryName = releasedLibraryName(contractNames[i]);
-            imports = string.concat(imports, "import {", libraryName, "} from \"./", libraryName, ".sol\";\n\n");
+            imports = LibStringList.append(
+                imports, string.concat("import {", libraryName, "} from \"./", libraryName, ".sol\";\n\n")
+            );
         }
-        return imports;
+        return LibStringList.join(imports);
     }
 
     /// `aggregateImportBlock` applied to this repo's own
@@ -2468,16 +2590,18 @@ library LibRainDeploySnapshot {
     function aggregateLibraryBlock(Vm vm, string[] memory contractNames) internal pure returns (string memory) {
         // One line per contract, reading its released lib into its own slot of
         // the array of arrays the sum and the copy walk.
-        string memory reads = "";
+        StringList reads = StringList.wrap(0);
 
         for (uint256 i = 0; i < contractNames.length; i++) {
-            reads = string.concat(
+            reads = LibStringList.append(
                 reads,
-                "        released[",
-                vm.toString(i),
-                "] = ",
-                releasedLibraryName(contractNames[i]),
-                ".releasedSuites(networks);\n"
+                string.concat(
+                    "        released[",
+                    vm.toString(i),
+                    "] = ",
+                    releasedLibraryName(contractNames[i]),
+                    ".releasedSuites(networks);\n"
+                )
             );
         }
 
@@ -2504,7 +2628,7 @@ library LibRainDeploySnapshot {
                 "        DeploySuite[][] memory released = new DeploySuite[][](",
                 vm.toString(contractNames.length),
                 ");\n",
-                reads,
+                LibStringList.join(reads),
                 "        return LibDeploySuiteConcat.concat(released);\n"
             ),
             "    }\n}\n"
@@ -2810,9 +2934,14 @@ library LibRainDeploySnapshot {
     function canonicaliseFrozenDependencies(Vm vm, string memory root, string[] memory networks) internal {
         string[] memory paths = frozenSnapshotPaths(vm, root);
         for (uint256 i = 0; i < paths.length; i++) {
-            string memory canonical = canonicalDependencies(vm, paths[i], vm.readFile(paths[i]), networks);
-            //forge-lint: disable-next-line(unsafe-cheatcode)
-            vm.writeFile(paths[i], canonical);
+            uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+            string memory record = vm.readFile(paths[i]);
+            string memory canonical = canonicalDependencies(vm, paths[i], record, networks);
+            if (keccak256(bytes(canonical)) != keccak256(bytes(record))) {
+                //forge-lint: disable-next-line(unsafe-cheatcode)
+                vm.writeFile(paths[i], canonical);
+            }
+            LibRainDeployMemory.reclaim(mark);
         }
     }
 

@@ -15,7 +15,7 @@ import {
 import {LibLazyBytes} from "../lib/LibLazyBytes.sol";
 import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 import {LibRainDeployConfig} from "../lib/LibRainDeployConfig.sol";
-import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
+import {LibRainDeploySnapshot, ReleasedLibConfig} from "../lib/LibRainDeploySnapshot.sol";
 
 /// One contract a deploy repo builds into `candidate/`: build-only input, carrying no code.
 struct GeneratedContract {
@@ -279,17 +279,11 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         string memory dir = libDir();
         string memory spdxLicenseIdentifier = libSpdxLicenseIdentifier();
         string memory copyrightText = libCopyrightText();
+        string[] memory contractNames = new string[](retired.length + generated.length);
+        DeploySuite[] memory templates = new DeploySuite[](contractNames.length);
         for (uint256 i = 0; i < retired.length; i++) {
-            LibRainDeploySnapshot.writeReleasedSuitesLib(
-                vm,
-                dir,
-                recordRoot(),
-                retired[i].contractName,
-                spdxLicenseIdentifier,
-                copyrightText,
-                retired[i].template,
-                d
-            );
+            contractNames[i] = retired[i].contractName;
+            templates[i] = retired[i].template;
         }
         for (uint256 i = 0; i < generated.length; i++) {
             if (hasAliasLib(generated[i])) {
@@ -303,17 +297,22 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
                     copyrightText
                 );
             }
-            LibRainDeploySnapshot.writeReleasedSuitesLib(
-                vm,
-                dir,
-                recordRoot(),
-                generated[i].contractName,
-                spdxLicenseIdentifier,
-                copyrightText,
-                releaseTemplate(generated[i]),
-                d
-            );
+            contractNames[retired.length + i] = generated[i].contractName;
+            templates[retired.length + i] = releaseTemplate(generated[i]);
         }
+        LibRainDeploySnapshot.writeReleasedSuitesLibs(
+            vm,
+            ReleasedLibConfig({
+                libDir: dir,
+                spdxLicenseIdentifier: spdxLicenseIdentifier,
+                copyrightText: copyrightText,
+                d: d,
+                suitesImportPath: LibRainDeploySnapshot.derivedSuitesImportPath(vm)
+            }),
+            recordRoot(),
+            contractNames,
+            templates
+        );
         LibRainDeploySnapshot.writeReleasedSuitesAggregate(
             vm, dir, spdxLicenseIdentifier, copyrightText, releasedContractNames(generated)
         );

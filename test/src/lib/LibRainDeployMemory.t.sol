@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {LibRainDeployMemory} from "../../../src/lib/LibRainDeployMemory.sol";
+import {FREED_MEMORY, LibRainDeployMemory} from "../../../src/lib/LibRainDeployMemory.sol";
 
 contract LibRainDeployMemoryTest is Test {
     /// `reclaim` hands the next allocation the memory freed since `freeMemoryPointer`.
@@ -42,6 +42,40 @@ contract LibRainDeployMemoryTest is Test {
     function testReclaimKeepingWithNothingBeforeTheKeptBytes(bytes memory content) external pure {
         uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
         bytes memory moved = LibRainDeployMemory.reclaimKeeping(pointer, bytes.concat(content));
+        assertEq(moved, content);
+    }
+
+    /// Reads the range without allocating or calling out, either of which would write over it.
+    function isFreed(uint256 from, uint256 to) internal pure returns (bool) {
+        bool freed = true;
+        uint256 value = FREED_MEMORY;
+        assembly ("memory-safe") {
+            for {} lt(from, to) { from := add(from, 0x20) } { freed := and(freed, eq(mload(from), value)) }
+        }
+        return freed;
+    }
+
+    /// A pointer into memory `reclaim` freed reads `FREED_MEMORY`, not what was written there.
+    function testReclaimOverwritesTheFreedMemory(uint8 length) external pure {
+        uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+        bytes memory dangling = new bytes(uint256(length) + 1);
+        dangling[0] = 0x01;
+        uint256 end = LibRainDeployMemory.freeMemoryPointer();
+        LibRainDeployMemory.reclaim(pointer);
+        bool freed = isFreed(pointer, end);
+        assertTrue(freed);
+        assertEq(dangling.length, type(uint256).max);
+    }
+
+    /// `reclaimKeeping` overwrites everything it frees after the moved bytes, and nothing of them.
+    function testReclaimKeepingOverwritesOnlyWhatItFrees(bytes memory content, uint8 garbage) external pure {
+        uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+        new bytes(garbage);
+        bytes memory kept = bytes.concat(content);
+        uint256 end = LibRainDeployMemory.freeMemoryPointer();
+        bytes memory moved = LibRainDeployMemory.reclaimKeeping(pointer, kept);
+        bool freed = isFreed(LibRainDeployMemory.freeMemoryPointer(), end);
+        assertTrue(freed);
         assertEq(moved, content);
     }
 }
