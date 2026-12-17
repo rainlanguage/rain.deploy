@@ -5,6 +5,11 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {SafeProxyFactory} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxyFactory.sol";
+import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
+import {ModuleManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/ModuleManager.sol";
+import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/GuardManager.sol";
+import {FallbackManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/FallbackManager.sol";
+import {StorageAccessible} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/StorageAccessible.sol";
 import {
     CallOrdering,
     IResourceKind,
@@ -14,17 +19,12 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {DeclaredState, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
-import {
-    ISafePolicy,
-    SafePolicyDeclaration,
-    SafePolicyResourceKind
-} from "../../../../src/concrete/kind/SafePolicyResourceKind.sol";
+import {LibSafe} from "../../../../src/lib/LibSafe.sol";
+import {SafePolicyDeclaration, SafePolicyResourceKind} from "../../../../src/concrete/kind/SafePolicyResourceKind.sol";
 import {AcceptingGuard} from "../../../concrete/AcceptingGuard.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract SafePolicyResourceKindTest is Test {
-    address internal constant SENTINEL = address(0x1);
-    bytes32 internal constant GUARD_STORAGE_SLOT = keccak256("guard_manager.guard.address");
     address internal constant A = address(0xA1);
     address internal constant B = address(0xB1);
     address internal constant C = address(0xC1);
@@ -87,14 +87,29 @@ contract SafePolicyResourceKindTest is Test {
         return l;
     }
 
+    function declaration(
+        address[] memory owners,
+        uint256 threshold,
+        address[] memory modules,
+        address guard,
+        address fallbackHandler
+    ) internal view returns (SafePolicyDeclaration memory) {
+        return SafePolicyDeclaration({
+            safe: payable(address(safe)),
+            owners: owners,
+            threshold: threshold,
+            modules: modules,
+            guard: guard,
+            fallbackHandler: fallbackHandler
+        });
+    }
+
     function declaration(address[] memory owners, uint256 threshold, address[] memory modules, address guard)
         internal
         view
         returns (SafePolicyDeclaration memory)
     {
-        return SafePolicyDeclaration({
-            safe: payable(address(safe)), owners: owners, threshold: threshold, modules: modules, guard: guard
-        });
+        return declaration(owners, threshold, modules, guard, address(0));
     }
 
     function data(address[] memory owners, uint256 threshold, address[] memory modules, address guard)
@@ -129,7 +144,16 @@ contract SafePolicyResourceKindTest is Test {
     }
 
     function guardOf() internal view returns (address) {
-        return abi.decode(safe.getStorageAt(uint256(GUARD_STORAGE_SLOT), 1), (address));
+        return abi.decode(safe.getStorageAt(uint256(LibSafe.SAFE_GUARD_STORAGE_SLOT), 1), (address));
+    }
+
+    function fallbackHandlerOf() internal view returns (address) {
+        return abi.decode(safe.getStorageAt(uint256(LibSafe.SAFE_FALLBACK_HANDLER_STORAGE_SLOT), 1), (address));
+    }
+
+    function setFallbackHandler(address handler) internal {
+        vm.prank(address(safe));
+        safe.setFallbackHandler(handler);
     }
 
     function assertSameSet(address[] memory actual, address[] memory expected) internal pure {
@@ -150,9 +174,10 @@ contract SafePolicyResourceKindTest is Test {
         executeAsSafe(bundlePlan(encoded));
         assertSameSet(safe.getOwners(), declared.owners);
         assertEq(safe.getThreshold(), declared.threshold);
-        (address[] memory modules,) = safe.getModulesPaginated(SENTINEL, 100);
+        (address[] memory modules,) = safe.getModulesPaginated(LibSafe.SAFE_MODULES_SENTINEL, 100);
         assertSameSet(modules, declared.modules);
         assertEq(guardOf(), declared.guard);
+        assertEq(fallbackHandlerOf(), declared.fallbackHandler);
         assertEq(planObserved(encoded).length, 0);
     }
 
@@ -174,16 +199,25 @@ contract SafePolicyResourceKindTest is Test {
         assertEq(kind.name(), "safe-policy");
     }
 
-    function testObserveReadsOwnersThresholdModulesAndGuardOnSafe() external view {
+    function testObserveReadsOwnersThresholdModulesGuardAndFallbackHandlerOnSafe() external view {
         Observation[] memory observations = kind.observe(data(list(A, B), 1, list(), address(0)));
-        assertEq(observations.length, 4);
-        for (uint256 i = 0; i < 4; i++) {
+        assertEq(observations.length, 5);
+        for (uint256 i = 0; i < 5; i++) {
             assertEq(observations[i].target, address(safe));
         }
-        assertEq(observations[0].data, abi.encodeCall(ISafePolicy.getOwners, ()));
-        assertEq(observations[1].data, abi.encodeCall(ISafePolicy.getThreshold, ()));
-        assertEq(observations[2].data, abi.encodeCall(ISafePolicy.getModulesPaginated, (SENTINEL, 64)));
-        assertEq(observations[3].data, abi.encodeCall(ISafePolicy.getStorageAt, (uint256(GUARD_STORAGE_SLOT), 1)));
+        assertEq(observations[0].data, abi.encodeCall(OwnerManager.getOwners, ()));
+        assertEq(observations[1].data, abi.encodeCall(OwnerManager.getThreshold, ()));
+        assertEq(
+            observations[2].data, abi.encodeCall(ModuleManager.getModulesPaginated, (LibSafe.SAFE_MODULES_SENTINEL, 64))
+        );
+        assertEq(
+            observations[3].data,
+            abi.encodeCall(StorageAccessible.getStorageAt, (uint256(LibSafe.SAFE_GUARD_STORAGE_SLOT), 1))
+        );
+        assertEq(
+            observations[4].data,
+            abi.encodeCall(StorageAccessible.getStorageAt, (uint256(LibSafe.SAFE_FALLBACK_HANDLER_STORAGE_SLOT), 1))
+        );
     }
 
     function testCheckRefusesZeroSafe() external view {
@@ -220,7 +254,7 @@ contract SafePolicyResourceKindTest is Test {
 
     function testCheckRefusesZeroOrSentinelOwner() external view {
         assertEq(kind.check(data(list(A, address(0)), 1, list(), address(0))), "invalid owner");
-        assertEq(kind.check(data(list(SENTINEL, A), 1, list(), address(0))), "invalid owner");
+        assertEq(kind.check(data(list(LibSafe.SAFE_OWNERS_SENTINEL, A), 1, list(), address(0))), "invalid owner");
     }
 
     function testCheckRefusesDuplicateOwner() external view {
@@ -229,7 +263,7 @@ contract SafePolicyResourceKindTest is Test {
 
     function testCheckRefusesZeroOrSentinelModule() external view {
         assertEq(kind.check(data(list(A), 1, list(address(0)), address(0))), "invalid module");
-        assertEq(kind.check(data(list(A), 1, list(M1, SENTINEL), address(0))), "invalid module");
+        assertEq(kind.check(data(list(A), 1, list(M1, LibSafe.SAFE_MODULES_SENTINEL), address(0))), "invalid module");
     }
 
     function testCheckRefusesDuplicateModule() external view {
@@ -260,9 +294,9 @@ contract SafePolicyResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved(data(list(C, A, D, B), 1, list(), address(0)));
         assertEq(calls.length, 2);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Grant));
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.addOwnerWithThreshold, (D, 1)));
+        assertEq(calls[0].data, abi.encodeCall(OwnerManager.addOwnerWithThreshold, (D, 1)));
         assertEq(calls[0].description, string.concat("add owner ", vm.toLowercase(vm.toString(D)), " to root"));
-        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.addOwnerWithThreshold, (C, 1)));
+        assertEq(calls[1].data, abi.encodeCall(OwnerManager.addOwnerWithThreshold, (C, 1)));
     }
 
     function testPlanRemovesOwnersWithLinkedListPredecessors() external {
@@ -270,9 +304,9 @@ contract SafePolicyResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved(data(list(A, C), 1, list(), address(0)));
         assertEq(calls.length, 2);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Revoke));
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.removeOwner, (A, B, 1)));
+        assertEq(calls[0].data, abi.encodeCall(OwnerManager.removeOwner, (A, B, 1)));
         assertEq(calls[0].description, string.concat("remove owner ", vm.toLowercase(vm.toString(B)), " from root"));
-        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.removeOwner, (C, D, 1)));
+        assertEq(calls[1].data, abi.encodeCall(OwnerManager.removeOwner, (C, D, 1)));
         assertConverges(declaration(list(A, C), 1, list(), address(0)));
     }
 
@@ -280,7 +314,7 @@ contract SafePolicyResourceKindTest is Test {
         safe = deploySafe(list(A, B, C), 1);
         PlannedCall[] memory calls = planObserved(data(list(B, C), 1, list(), address(0)));
         assertEq(calls.length, 1);
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.removeOwner, (SENTINEL, A, 1)));
+        assertEq(calls[0].data, abi.encodeCall(OwnerManager.removeOwner, (LibSafe.SAFE_OWNERS_SENTINEL, A, 1)));
         assertConverges(declaration(list(B, C), 1, list(), address(0)));
     }
 
@@ -288,8 +322,8 @@ contract SafePolicyResourceKindTest is Test {
         safe = deploySafe(list(A, B, C), 3);
         PlannedCall[] memory calls = planObserved(data(list(A), 1, list(), address(0)));
         assertEq(calls.length, 2);
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.removeOwner, (A, B, 2)));
-        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.removeOwner, (A, C, 1)));
+        assertEq(calls[0].data, abi.encodeCall(OwnerManager.removeOwner, (A, B, 2)));
+        assertEq(calls[1].data, abi.encodeCall(OwnerManager.removeOwner, (A, C, 1)));
         assertConverges(declaration(list(A), 1, list(), address(0)));
     }
 
@@ -297,9 +331,9 @@ contract SafePolicyResourceKindTest is Test {
         safe = deploySafe(list(A, B, C), 3);
         PlannedCall[] memory calls = planObserved(data(list(D, B), 2, list(), address(0)));
         assertEq(calls.length, 3);
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.addOwnerWithThreshold, (D, 3)));
-        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.removeOwner, (D, A, 3)));
-        assertEq(calls[2].data, abi.encodeCall(ISafePolicy.removeOwner, (B, C, 2)));
+        assertEq(calls[0].data, abi.encodeCall(OwnerManager.addOwnerWithThreshold, (D, 3)));
+        assertEq(calls[1].data, abi.encodeCall(OwnerManager.removeOwner, (D, A, 3)));
+        assertEq(calls[2].data, abi.encodeCall(OwnerManager.removeOwner, (B, C, 2)));
         assertConverges(declaration(list(D, B), 2, list(), address(0)));
     }
 
@@ -307,9 +341,9 @@ contract SafePolicyResourceKindTest is Test {
         safe = deploySafe(list(A, B, C), 1);
         PlannedCall[] memory calls = planObserved(data(list(A, B), 2, list(), address(0)));
         assertEq(calls.length, 2);
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.removeOwner, (B, C, 1)));
+        assertEq(calls[0].data, abi.encodeCall(OwnerManager.removeOwner, (B, C, 1)));
         assertEq(uint256(calls[1].ordering), uint256(CallOrdering.Revoke));
-        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.changeThreshold, (2)));
+        assertEq(calls[1].data, abi.encodeCall(OwnerManager.changeThreshold, (2)));
         assertEq(calls[1].description, "set threshold of root to 2");
         assertConverges(declaration(list(A, B), 2, list(), address(0)));
     }
@@ -318,7 +352,7 @@ contract SafePolicyResourceKindTest is Test {
         safe = deploySafe(list(A, B), 2);
         PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(), address(0)));
         assertEq(calls.length, 1);
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.changeThreshold, (1)));
+        assertEq(calls[0].data, abi.encodeCall(OwnerManager.changeThreshold, (1)));
         assertConverges(declaration(list(A, B), 1, list(), address(0)));
     }
 
@@ -335,24 +369,24 @@ contract SafePolicyResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(M1, M2), address(0)));
         assertEq(calls.length, 2);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Grant));
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.enableModule, (M2)));
+        assertEq(calls[0].data, abi.encodeCall(ModuleManager.enableModule, (M2)));
         assertEq(calls[0].description, string.concat("enable module ", vm.toLowercase(vm.toString(M2)), " on root"));
-        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.enableModule, (M1)));
+        assertEq(calls[1].data, abi.encodeCall(ModuleManager.enableModule, (M1)));
         assertConverges(declaration(list(A, B), 1, list(M1, M2), address(0)));
     }
 
     function testPlanDisablesModulesWithLinkedListPredecessors() external {
         enableModules(list(M1, M2, M3));
-        (address[] memory observed,) = safe.getModulesPaginated(SENTINEL, 10);
+        (address[] memory observed,) = safe.getModulesPaginated(LibSafe.SAFE_MODULES_SENTINEL, 10);
         assertEq(observed[0], M3);
         assertEq(observed[1], M2);
         assertEq(observed[2], M1);
         PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(M2), address(0)));
         assertEq(calls.length, 2);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Revoke));
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.disableModule, (SENTINEL, M3)));
+        assertEq(calls[0].data, abi.encodeCall(ModuleManager.disableModule, (LibSafe.SAFE_MODULES_SENTINEL, M3)));
         assertEq(calls[0].description, string.concat("disable module ", vm.toLowercase(vm.toString(M3)), " on root"));
-        assertEq(calls[1].data, abi.encodeCall(ISafePolicy.disableModule, (M2, M1)));
+        assertEq(calls[1].data, abi.encodeCall(ModuleManager.disableModule, (M2, M1)));
         assertConverges(declaration(list(A, B), 1, list(M2), address(0)));
     }
 
@@ -366,7 +400,7 @@ contract SafePolicyResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(), guard));
         assertEq(calls.length, 1);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Bind));
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.setGuard, (guard)));
+        assertEq(calls[0].data, abi.encodeCall(GuardManager.setGuard, (guard)));
         assertEq(calls[0].description, string.concat("set guard of root to ", vm.toLowercase(vm.toString(guard))));
         assertConverges(declaration(list(A, B), 1, list(), guard));
     }
@@ -377,14 +411,57 @@ contract SafePolicyResourceKindTest is Test {
         safe.setGuard(guard);
         PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(), address(0)));
         assertEq(calls.length, 1);
-        assertEq(calls[0].data, abi.encodeCall(ISafePolicy.setGuard, (address(0))));
+        assertEq(calls[0].data, abi.encodeCall(GuardManager.setGuard, (address(0))));
         assertConverges(declaration(list(A, B), 1, list(), address(0)));
+    }
+
+    function testPlanSetsDifferingFallbackHandlerAsOneBind() external {
+        address handler = address(0xFA11);
+        PlannedCall[] memory calls = planObserved(abi.encode(declaration(list(A, B), 1, list(), address(0), handler)));
+        assertEq(calls.length, 1);
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Bind));
+        assertEq(calls[0].target, address(safe));
+        assertEq(calls[0].data, abi.encodeCall(FallbackManager.setFallbackHandler, (handler)));
+        assertEq(
+            calls[0].description,
+            string.concat("set fallback handler of root to ", vm.toLowercase(vm.toString(handler)))
+        );
+        assertConverges(declaration(list(A, B), 1, list(), address(0), handler));
+    }
+
+    function testPlanMatchingFallbackHandlerPlansNoCalls() external {
+        address handler = address(0xFA11);
+        setFallbackHandler(handler);
+        assertEq(planObserved(abi.encode(declaration(list(A, B), 1, list(), address(0), handler))).length, 0);
+    }
+
+    function testPlanUnsetsFallbackHandler() external {
+        setFallbackHandler(address(0xFA11));
+        PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(), address(0)));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].data, abi.encodeCall(FallbackManager.setFallbackHandler, (address(0))));
+        assertConverges(declaration(list(A, B), 1, list(), address(0)));
+    }
+
+    function testPlanReplacesFallbackHandlerConverges() external {
+        setFallbackHandler(address(0xFA11));
+        assertConverges(declaration(list(A, B), 1, list(), address(0), address(0xFA12)));
+    }
+
+    function testPlanSetsGuardBeforeFallbackHandler() external {
+        address guard = address(new AcceptingGuard());
+        address handler = address(0xFA11);
+        PlannedCall[] memory calls = planObserved(abi.encode(declaration(list(A, B), 1, list(), guard, handler)));
+        assertEq(calls.length, 2);
+        assertEq(calls[0].data, abi.encodeCall(GuardManager.setGuard, (guard)));
+        assertEq(calls[1].data, abi.encodeCall(FallbackManager.setFallbackHandler, (handler)));
     }
 
     function testPlanEveryAspectAtOnceConverges() external {
         safe = deploySafe(list(A, B, C), 2);
         enableModules(list(M1, M2));
-        assertConverges(declaration(list(D, B), 2, list(M3), address(new AcceptingGuard())));
+        setFallbackHandler(address(0xFA11));
+        assertConverges(declaration(list(D, B), 2, list(M3), address(new AcceptingGuard()), address(0xFA12)));
     }
 
     function testPlanSixtyFourObservedModulesIsWithinThePage() external {
@@ -422,7 +499,7 @@ contract SafePolicyResourceKindTest is Test {
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
                 address(reverting),
-                abi.encodeCall(ISafePolicy.getOwners, ()),
+                abi.encodeCall(OwnerManager.getOwners, ()),
                 hex"c0ffee"
             )
         );
@@ -436,7 +513,7 @@ contract SafePolicyResourceKindTest is Test {
     ) external {
         bytes memory encoded = data(list(A, B), 1, list(), address(0));
         ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(encoded));
-        uint256 index = bound(failedIndex, 0, 3);
+        uint256 index = bound(failedIndex, 0, 4);
         results[index].data = resultData;
         results[index].success = false;
         results[index].returnData = returnData;
@@ -471,6 +548,7 @@ contract SafePolicyResourceKindTest is Test {
         uint8 moduleMask;
         uint256 thresholdSeed;
         bool guarded;
+        uint8 handlerSeed;
     }
 
     function pool(uint256 base) internal pure returns (address[] memory) {
@@ -492,7 +570,9 @@ contract SafePolicyResourceKindTest is Test {
             owners,
             bound(seed.thresholdSeed, 1, owners.length),
             pick(pool(0xB000), seed.moduleMask & 63, 5 - rotation),
-            seed.guarded ? guard : address(0)
+            seed.guarded ? guard : address(0),
+            // forge-lint: disable-next-line(unsafe-typecast)
+            seed.handlerSeed % 3 == 0 ? address(0) : address(uint160(0xF000 + seed.handlerSeed % 3))
         );
     }
 
@@ -507,12 +587,20 @@ contract SafePolicyResourceKindTest is Test {
         enableModules(observed.modules);
         vm.prank(address(safe));
         safe.setGuard(observed.guard);
+        setFallbackHandler(observed.fallbackHandler);
         assertConverges(seededPolicy(declaredSeed, bound(rotation, 0, 5), guard));
     }
 
     function testDescribeIsPolicySummary() external view {
         assertEq(
-            kind.describe("root", data(list(A, B), 2, list(M1), address(0xBEEF))),
+            kind.describe(
+                "root",
+                abi.encode(
+                    declaration(
+                        list(A, B), 2, list(M1), address(0xBEEF), LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER
+                    )
+                )
+            ),
             string.concat(
                 "root owned by 2 of [",
                 vm.toLowercase(vm.toString(A)),
@@ -521,14 +609,22 @@ contract SafePolicyResourceKindTest is Test {
                 "], modules [",
                 vm.toLowercase(vm.toString(M1)),
                 "], guard ",
-                vm.toLowercase(vm.toString(address(0xBEEF)))
+                vm.toLowercase(vm.toString(address(0xBEEF))),
+                ", fallback handler ",
+                vm.toLowercase(vm.toString(LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER))
             )
         );
     }
 
     function testEmitJsonIsChecksummedPolicy() external view {
         assertEq(
-            kind.emitJson(data(list(A, B), 2, list(M1, M2), address(0xBEEF))),
+            kind.emitJson(
+                abi.encode(
+                    declaration(
+                        list(A, B), 2, list(M1, M2), address(0xBEEF), LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER
+                    )
+                )
+            ),
             string.concat(
                 "\"safe\":\"",
                 vm.toString(address(safe)),
@@ -542,6 +638,8 @@ contract SafePolicyResourceKindTest is Test {
                 vm.toString(M2),
                 "\"],\"guard\":\"",
                 vm.toString(address(0xBEEF)),
+                "\",\"fallbackHandler\":\"",
+                vm.toString(LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER),
                 "\""
             )
         );
@@ -553,6 +651,8 @@ contract SafePolicyResourceKindTest is Test {
                 "\",\"owners\":[\"",
                 vm.toString(A),
                 "\"],\"threshold\":1,\"modules\":[],\"guard\":\"",
+                vm.toString(address(0)),
+                "\",\"fallbackHandler\":\"",
                 vm.toString(address(0)),
                 "\""
             )
