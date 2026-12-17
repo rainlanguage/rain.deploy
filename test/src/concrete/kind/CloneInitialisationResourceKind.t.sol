@@ -7,6 +7,7 @@ import {Initializable} from "@openzeppelin-contracts-5.7.0/proxy/utils/Initializ
 import {Clones} from "@openzeppelin-contracts-5.7.0/proxy/Clones.sol";
 import {
     CallOrdering,
+    IResourceKind,
     Observation,
     ObservationResult,
     PlannedCall,
@@ -32,13 +33,12 @@ contract CloneInitialisationResourceKindTest is Test {
         clone = MockInitializable(Clones.clone(address(new MockInitializable())));
     }
 
+    function initializeCall() internal pure returns (bytes memory) {
+        return abi.encodeCall(MockInitializable.initialize, (VALUE));
+    }
+
     function declaration(address target) internal pure returns (CloneInitialisationDeclaration memory) {
-        return CloneInitialisationDeclaration({
-            target: target,
-            initializeCall: abi.encodeCall(MockInitializable.initialize, (VALUE)),
-            probeCall: abi.encodeCall(MockInitializable.value, ()),
-            initialisedResult: abi.encode(true, abi.encode(VALUE))
-        });
+        return CloneInitialisationDeclaration({target: target, initializeCall: initializeCall()});
     }
 
     function data(address target) internal pure returns (bytes memory) {
@@ -52,12 +52,21 @@ contract CloneInitialisationResourceKindTest is Test {
     function result(bool success, bytes memory returnData) internal view returns (ObservationResult[] memory) {
         ObservationResult[] memory results = new ObservationResult[](1);
         results[0] = ObservationResult({
-            target: address(clone),
-            data: abi.encodeCall(MockInitializable.value, ()),
-            success: success,
-            returnData: returnData
+            target: address(clone), data: initializeCall(), success: success, returnData: returnData
         });
         return results;
+    }
+
+    function invalidInitialization() internal pure returns (bytes memory) {
+        return abi.encodeWithSelector(Initializable.InvalidInitialization.selector);
+    }
+
+    function expectObservationReverted(bytes memory returnData) internal {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector, address(clone), initializeCall(), returnData
+            )
+        );
     }
 
     function initDescription() internal view returns (string memory) {
@@ -69,7 +78,7 @@ contract CloneInitialisationResourceKindTest is Test {
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Init));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(clone));
-        assertEq(calls[0].data, abi.encodeCall(MockInitializable.initialize, (VALUE)));
+        assertEq(calls[0].data, initializeCall());
         assertEq(calls[0].description, initDescription());
     }
 
@@ -84,11 +93,25 @@ contract CloneInitialisationResourceKindTest is Test {
         assertEq(kind.name(), "clone-initialisation");
     }
 
-    function testObserveIsTheProbeCallOnTarget() external view {
+    function testObserveIsTheInitializeCallOnTarget() external view {
         Observation[] memory observations = kind.observe(data(address(clone)));
         assertEq(observations.length, 1);
         assertEq(observations[0].target, address(clone));
-        assertEq(observations[0].data, abi.encodeCall(MockInitializable.value, ()));
+        assertEq(observations[0].data, initializeCall());
+    }
+
+    function testObservingAnUninitialisedCloneRevertsEmptyAndWritesNothing() external view {
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(data(address(clone))));
+        assertFalse(results[0].success);
+        assertEq(results[0].returnData, "");
+        assertEq(clone.value(), 0);
+    }
+
+    function testObservingAnInitialisedCloneRevertsInvalidInitialization() external {
+        clone.initialize(VALUE);
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(data(address(clone))));
+        assertFalse(results[0].success);
+        assertEq(results[0].returnData, invalidInitialization());
     }
 
     function testCheckRefusesZeroTarget() external view {
@@ -101,30 +124,27 @@ contract CloneInitialisationResourceKindTest is Test {
         assertEq(kind.check(abi.encode(d)), "no initialize call");
     }
 
-    function testCheckRefusesProbeCallShorterThanASelector() external view {
-        CloneInitialisationDeclaration memory d = declaration(address(clone));
-        d.probeCall = hex"aabbcc";
-        assertEq(kind.check(abi.encode(d)), "no probe call");
-    }
-
-    function testCheckReasonOrderIsTargetThenInitializeThenProbe() external view {
+    function testCheckReasonOrderIsTargetThenInitialize() external view {
         CloneInitialisationDeclaration memory d = declaration(address(0));
         d.initializeCall = "";
-        d.probeCall = "";
         assertEq(kind.check(abi.encode(d)), "zero target");
         d.target = address(clone);
         assertEq(kind.check(abi.encode(d)), "no initialize call");
     }
 
-    function testCheckAcceptsFourByteCalls() external view {
+    function testCheckAcceptsFourByteCall() external view {
         CloneInitialisationDeclaration memory d = declaration(address(clone));
         d.initializeCall = hex"aabbccdd";
-        d.probeCall = hex"aabbccdd";
         assertEq(kind.check(abi.encode(d)), "");
     }
 
     function testPlanUninitialisedCloneInitialises() external view {
         assertInitCall(planObserved(data(address(clone))));
+    }
+
+    function testPlanInitialisedClonePlansNoCalls() external {
+        clone.initialize(VALUE);
+        assertEq(planObserved(data(address(clone))).length, 0);
     }
 
     function testPlannedInitConvergesToNoCalls() external {
@@ -135,52 +155,74 @@ contract CloneInitialisationResourceKindTest is Test {
         assertEq(planObserved(data(address(clone))).length, 0);
     }
 
-    function testPlanInitialisedResultMatchPlansNoCalls() external view {
-        assertEq(kind.plan(ROOT, "clone", data(address(clone)), result(true, abi.encode(VALUE))).length, 0);
+    function testPlanInvalidInitializationRevertPlansNoCalls() external view {
+        assertEq(kind.plan(ROOT, "clone", data(address(clone)), result(false, invalidInitialization())).length, 0);
     }
 
-    function testPlanSuccessWithOtherReturnDataInitialises() external view {
-        assertInitCall(kind.plan(ROOT, "clone", data(address(clone)), result(true, abi.encode(VALUE + 1))));
+    function testPlanEmptyRevertInitialises() external view {
+        assertInitCall(kind.plan(ROOT, "clone", data(address(clone)), result(false, "")));
     }
 
-    function testPlanRevertedProbeInitialises(bytes memory returnData) external view {
-        assertInitCall(kind.plan(ROOT, "clone", data(address(clone)), result(false, returnData)));
+    function testPlanSuccessRaisesObservationReverted(bytes memory returnData) external {
+        ObservationResult[] memory results = result(true, returnData);
+        expectObservationReverted(returnData);
+        kind.plan(ROOT, "clone", data(address(clone)), results);
     }
 
-    function testPlanDeclaredRevertResultPlansNoCallsOnlyForThatRevert() external view {
-        bytes memory revertData = abi.encodeWithSelector(Initializable.InvalidInitialization.selector);
-        CloneInitialisationDeclaration memory d = declaration(address(clone));
-        d.initialisedResult = abi.encode(false, revertData);
-        assertEq(kind.plan(ROOT, "clone", abi.encode(d), result(false, revertData)).length, 0);
-        assertEq(kind.plan(ROOT, "clone", abi.encode(d), result(true, revertData)).length, 1);
-        assertEq(kind.plan(ROOT, "clone", abi.encode(d), result(false, "")).length, 1);
+    function testPlanSuccessWithInvalidInitializationDataRaisesObservationReverted() external {
+        ObservationResult[] memory results = result(true, invalidInitialization());
+        expectObservationReverted(invalidInitialization());
+        kind.plan(ROOT, "clone", data(address(clone)), results);
     }
 
-    function testPlanRevertingProbeTargetInitialises() external {
+    function testPlanOtherRevertRaisesObservationReverted(bytes memory returnData) external {
+        vm.assume(returnData.length > 0);
+        vm.assume(keccak256(returnData) != keccak256(invalidInitialization()));
+        ObservationResult[] memory results = result(false, returnData);
+        expectObservationReverted(returnData);
+        kind.plan(ROOT, "clone", data(address(clone)), results);
+    }
+
+    function testPlanInvalidInitializationWithTrailingBytesRaisesObservationReverted(bytes memory tail) external {
+        vm.assume(tail.length > 0);
+        bytes memory returnData = bytes.concat(invalidInitialization(), tail);
+        ObservationResult[] memory results = result(false, returnData);
+        expectObservationReverted(returnData);
+        kind.plan(ROOT, "clone", data(address(clone)), results);
+    }
+
+    function testPlanTruncatedInvalidInitializationRaisesObservationReverted() external {
+        bytes memory returnData = abi.encodePacked(bytes3(Initializable.InvalidInitialization.selector));
+        ObservationResult[] memory results = result(false, returnData);
+        expectObservationReverted(returnData);
+        kind.plan(ROOT, "clone", data(address(clone)), results);
+    }
+
+    function testPlanRevertingTargetRaisesObservationReverted() external {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
         reverting.setAnswer(true, hex"c0ffee");
-        PlannedCall[] memory calls = planObserved(data(address(reverting)));
-        assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Init));
-        assertEq(calls[0].target, address(reverting));
+        bytes memory declared = data(address(reverting));
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector, address(reverting), initializeCall(), hex"c0ffee"
+            )
+        );
+        kind.plan(ROOT, "clone", declared, results);
     }
 
     function testDescribeIsInitDescription() external view {
         assertEq(kind.describe("clone", data(address(clone))), initDescription());
     }
 
-    function testEmitJsonIsChecksummedTargetAndHexCalls() external view {
+    function testEmitJsonIsChecksummedTargetAndHexInitializeCall() external view {
         assertEq(
             kind.emitJson(data(address(clone))),
             string.concat(
                 "\"target\":\"",
                 vm.toString(address(clone)),
                 "\",\"initializeCall\":\"",
-                vm.toString(abi.encodeCall(MockInitializable.initialize, (VALUE))),
-                "\",\"probeCall\":\"",
-                vm.toString(abi.encodeCall(MockInitializable.value, ())),
-                "\",\"initialisedResult\":\"",
-                vm.toString(abi.encode(true, abi.encode(VALUE))),
+                vm.toString(initializeCall()),
                 "\""
             )
         );
