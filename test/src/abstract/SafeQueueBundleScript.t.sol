@@ -12,7 +12,11 @@ import {
     SafeQueueNonceMismatch
 } from "../../../src/abstract/SafeQueueBundleScript.sol";
 import {Resource} from "../../../src/interface/IResourceKind.sol";
-import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS, Prerequisite} from "../../../src/interface/IMigrationRegistryV5.sol";
+import {
+    IMigrationRegistryV5,
+    MIGRATION_HEAD_GENESIS,
+    Prerequisite
+} from "../../../src/interface/IMigrationRegistryV5.sol";
 import {MigrationRegistry} from "../../../src/concrete/MigrationRegistry.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
@@ -264,7 +268,6 @@ contract SafeQueueBundleScriptTest is Test {
         assertEq(sRecorder.calls(1).data, bytes("bundle"), "bundle call second");
     }
 
-
     /// A `DeclaredStateBundleScript` replays the queue on its root Safe, then
     /// authors at the nonce after it, its registry record on top of the
     /// migration the queue applied.
@@ -273,7 +276,8 @@ contract SafeQueueBundleScriptTest is Test {
         uint256 live = sSafe.nonce();
         IMigrationRegistryV5 registry =
             IMigrationRegistryV5(LibRainDeploy.etchAndDeployZoltu(vm, type(MigrationRegistry).creationCode));
-        ExampleDeclaredStateBundleScript script = new ExampleDeclaredStateBundleScript(sSafe, address(new PreStateChecker()));
+        ExampleDeclaredStateBundleScript script =
+            new ExampleDeclaredStateBundleScript(sSafe, address(new PreStateChecker()));
         MockOwnable owned = new MockOwnable(address(sSafe));
         address next = makeAddr("next");
         Resource[] memory resources = new Resource[](1);
@@ -332,6 +336,7 @@ contract SafeQueueBundleScriptTest is Test {
         assertEq(owned.owner(), next, "declared: owner");
         assertEq(registry.headV5(address(sSafe), namespace), migration, "declared: head");
     }
+
     function transferTx() internal view returns (SafeTx memory) {
         return
             SafeTx({to: address(sRecorder), value: TRANSFER_VALUE, data: hex"c0ffee", operation: Enum.Operation.Call});
