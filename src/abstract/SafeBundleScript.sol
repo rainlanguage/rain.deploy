@@ -109,7 +109,9 @@ abstract contract SafeBundleScript is Script {
     ///
     /// Any file already at `artifactPath()` or `recordPath()` is removed first, so a run that
     /// refuses leaves nothing behind for a signer to load.
-    /// @return The bundle's `safeTxHash` at the nonce before execution.
+    /// An empty bundle executes and writes nothing.
+    /// @return The bundle's `safeTxHash` at the nonce before execution, or
+    /// zero for an empty bundle.
     function run() external returns (bytes32) {
         string memory path = artifactPath();
         if (vm.exists(path)) vm.removeFile(path);
@@ -117,6 +119,10 @@ abstract contract SafeBundleScript is Script {
         bool hasRecord = bytes(record).length != 0;
         if (hasRecord && vm.exists(record)) vm.removeFile(record);
         SafeTx[] memory txs = bundle();
+        if (txs.length == 0) {
+            console2.log("Bundle is empty: nothing to do.");
+            return bytes32(0);
+        }
         Safe bundleSafe = safe();
         uint256 nonce = bundleSafe.nonce();
         bytes32 bundleSafeTxHash = LibSafeTx.bundleSafeTxHash(bundleSafe, txs, nonce);

@@ -9,7 +9,6 @@ import {SafeTx} from "../lib/LibSafeTx.sol";
 import {SafeQueueBundleScript} from "./SafeQueueBundleScript.sol";
 
 abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
-    error PlanEmpty();
     error ReplanNotEmpty(uint256 calls);
 
     function declaredState() internal view virtual returns (DeclaredState memory);
@@ -27,11 +26,10 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         return Safe(payable(declaredState().rootSafe));
     }
 
-    function preflight() internal view override {
-        if (LibDeclaredState.plan(declaredState()).calls.length == 0) revert PlanEmpty();
-    }
+    function preflight() internal view override {}
 
     function authorBundle() internal view override returns (SafeTx[] memory) {
+        if (LibDeclaredState.plan(declaredState()).calls.length == 0) return new SafeTx[](0);
         return declaredBundle().txs;
     }
 
