@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {
     DeployDeclaration,
     DeployDependency,
@@ -9,6 +10,7 @@ import {
     ExternalDeployment,
     RainDeploySuitesBase
 } from "../../src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {LibBeaconTest} from "../lib/LibBeaconTest.sol";
@@ -27,7 +29,9 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
         LibRainDeployDeclaration.addReleased(d, released);
         d.externalDeployments = new ExternalDeployment[](1);
         d.externalDeployments[0] = ExternalDeployment({
-            deployedAddress: READ_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+            deployedAddress: READ_DEPENDENCY,
+            codeHash: keccak256(type(MockDeployable).runtimeCode),
+            runtimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode)
         });
         return d;
     }
@@ -39,9 +43,10 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
             type(MockDependencyReader).runtimeCode,
             "test/concrete/MockDependencyReader.sol:MockDependencyReader"
         );
-        suite.dependencies = new DeployDependency[](1);
-        suite.dependencies[0] =
-            DeployDependency({deployedAddress: READ_DEPENDENCY, runtimeCode: type(MockDeployable).runtimeCode});
+        DeployDependency[] memory deps = new DeployDependency[](1);
+        deps[0] =
+            DeployDependency({deployedAddress: READ_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)});
+        suite.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks()));
         return suite;
     }
 
@@ -53,9 +58,10 @@ abstract contract TransitiveDependencyDeploySuites is RainDeploySuitesBase {
             type(MockDependencyReaderCaller).runtimeCode,
             "test/concrete/MockDependencyReaderCaller.sol:MockDependencyReaderCaller"
         );
-        suite.dependencies = new DeployDependency[](1);
-        suite.dependencies[0] =
-            DeployDependency({deployedAddress: sibling, runtimeCode: type(MockDependencyReader).runtimeCode});
+        DeployDependency[] memory deps = new DeployDependency[](1);
+        deps[0] =
+            DeployDependency({deployedAddress: sibling, codeHash: keccak256(type(MockDependencyReader).runtimeCode)});
+        suite.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(deps, LibRainDeploy.supportedNetworks()));
         return suite;
     }
 

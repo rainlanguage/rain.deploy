@@ -11,8 +11,9 @@ import {
     RainDeploySuitesBase,
     ZoltuDerivationMismatch
 } from "./RainDeploySuitesBase.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
+import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "../lib/LibRainDeployDeclaration.sol";
 import {DerivedDeploy, NotDerivedOnChain} from "../lib/LibRainDeploy.sol";
+import {LibRainDeployMemory} from "../lib/LibRainDeployMemory.sol";
 
 /// Thrown when a suite's mechanism derives no deployed address on any of the suite's `networks`, so there is no
 /// code to take the suite's code hash from.
@@ -39,14 +40,19 @@ abstract contract RainDeployVerifyBase is RainDeploySuitesBase, Test {
         });
         (bool[] memory recorded,) = recordedAddresses(d, suite);
         bool anyDerived = false;
+        // Built before the loop, which reclaims what each network allocates.
+        LibRainDeployDeclaration.buildIndex(d, index);
+        LocalDeployContext memory ctx = LocalDeployContext({d: d, index: index, vm: vm, network: ""});
         for (uint256 i = 0; i < chainIds.length; i++) {
             // Mechanisms refuse to address a network they record nothing on.
             if (!recorded[i]) {
                 continue;
             }
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             uint256 snapshotId = vm.snapshotState();
             vm.chainId(chainIds[i]);
-            address deployed = deployStepDataLocally(d, index, vm, suite, chainIds[i], address(this));
+            ctx.network = suite.networks[i];
+            address deployed = deployStepDataLocally(ctx, suite, chainIds[i], address(this));
             derived.deployedAddresses[i] = deployed;
             derived.bytecodeHashes[i] = deployed.codehash;
             anyDerived = true;
@@ -57,6 +63,7 @@ abstract contract RainDeployVerifyBase is RainDeploySuitesBase, Test {
             if (!vm.revertToState(snapshotId)) {
                 revert DerivationSnapshotRevertFailed(suite.suite, snapshotId);
             }
+            LibRainDeployMemory.reclaim(pointer);
         }
         if (!anyDerived) {
             revert NoDerivedDeployment(suite.suite);

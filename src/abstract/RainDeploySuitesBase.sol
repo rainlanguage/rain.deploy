@@ -10,9 +10,11 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 // released lib names, and the struct lives beside `deployToNetworks`, which is
 // what holds a declared pair to a chain.
 import {LibDeploySuiteCopy} from "../lib/LibDeploySuiteCopy.sol";
-import {DeployDependency, LibRainDeploy, SupportedNetwork} from "../lib/LibRainDeploy.sol";
+import {LazyBytes, LazyDependencies, LazyKeyOutOfRange, LibLazyBytes} from "../lib/LibLazyBytes.sol";
+import {DeployDependency, LibRainDeploy, NetworkDependency, SupportedNetwork} from "../lib/LibRainDeploy.sol";
 import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployMemory} from "../lib/LibRainDeployMemory.sol";
+import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "../lib/LibRainDeployDeclaration.sol";
 import {MetaBoardUndeclared} from "../lib/LibRainDeployDescribedByMeta.sol";
 
 /// Thrown when two suites share a key. The key selects what gets broadcast, so
@@ -119,10 +121,10 @@ error UnknownDependency(string suite, address dependency);
 /// @param suite The suite whose dependency closure reaches its own address.
 error DependencyCycle(string suite);
 
-/// @param suite The suite whose local deploy placed `dependency`.
+/// @param suite The suite whose local deploy placed `dependency`, or whose dependency closure etches it.
 /// @param dependency The dependency address.
 /// @param expectedCodeHash The hash of the dependency's declared runtime code.
-/// @param actualCodeHash The hash of the code the suite's local deploy left there.
+/// @param actualCodeHash The hash of the code the suite's local deploy left there, or of the runtime code to etch.
 error DependencyRuntimeCodeMismatch(string suite, address dependency, bytes32 expectedCodeHash, bytes32 actualCodeHash);
 
 /// @param suite The suite.
@@ -151,30 +153,30 @@ struct DeploySuite {
     /// A frozen generated `CREATION_CODE` constant. Frozen matters: a released
     /// suite broadcasts the exact bytes its audit covered, whatever the current
     /// source now compiles to.
-    bytes creationCode;
+    LazyBytes creationCode;
     /// The deploy address recorded for this suite, on every network.
     address storedDeployedAddress;
     /// The deployed code hash recorded for this suite.
     bytes32 storedBytecodeHash;
     /// The runtime code recorded for this suite. A generated `RUNTIME_CODE`
     /// constant.
-    bytes storedRuntimeCode;
+    LazyBytes storedRuntimeCode;
     /// `<path>:<Name>`: the contract this suite is a snapshot OF.
     ///
     /// Declared rather than derived from the contract name. `src/concrete/`
     /// holds only the flattest repos; a repo that groups concretes into
     /// subdirectories has paths no naming convention recovers.
     string artifactPath;
-    /// What this suite's own code or mechanism data reaches, each address with the runtime code that MUST be at it;
-    /// local deploys and broadcast fork checks hold the transitive closure of these.
-    DeployDependency[] dependencies;
+    /// What this suite's own code or mechanism data reaches: each address once, the runtime code that MUST be at it,
+    /// and the networks it is required on; local deploys and broadcast fork checks hold the transitive closure of these.
+    LazyDependencies dependencies;
     /// What the suite's mechanism needs: `abi.encode(id, payload)` for the mechanism with that id, Zoltu's included.
-    bytes mechanismData;
+    LazyBytes mechanismData;
     /// The networks, as `[rpc_endpoints]` aliases, the suite has an address on and the broadcast deploys it to.
     string[] networks;
     /// The Rain meta the deployment's `describedByMetaV1()` hashes to, emitted on the declaration's `metaBoard`,
     /// frozen with each release. Empty for a suite that describes nothing.
-    bytes describedByMeta;
+    LazyBytes describedByMeta;
 }
 
 /// Where a suite's snapshot is written and the header it carries. Read-only input to `writeSuiteSnapshot`.
@@ -225,10 +227,14 @@ struct DescribedByMetaEmission {
 struct ExternalDeployment {
     address deployedAddress;
     bytes32 codeHash;
+    /// The code a local deploy etches at `deployedAddress`; MUST hash to `codeHash`.
+    LazyBytes runtimeCode;
 }
 
 /// A deploy mechanism, one function per mechanism step. It handles exactly the suites and records declaring its `id`
-/// as the first word of their `mechanismData`. The `add*` steps mutate the suite they are given.
+/// as the first word of their `mechanismData`. The `add*` steps mutate the suite they are given. `references` lists, for each
+/// chain id it is given, the values its deploy step on that network references: a deployment it embeds there is one
+/// of them.
 struct DeployMechanismHandler {
     bytes32 id;
     bytes config;
@@ -236,15 +242,16 @@ struct DeployMechanismHandler {
     function(DeployDeclaration memory, DeploySuite memory, uint256) internal view returns (bool, address)
         recordedAddress;
     function(DeployDeclaration memory, DeploySuite memory, uint256) internal view returns (bytes memory) deployStepData;
+    function(DeployDeclaration memory, DeploySuite memory, uint256[] memory) internal view returns (uint256[][] memory)
+        references;
     function(DeployDeclaration memory, DeploySuite memory)
         internal
         view returns (function(Vm, string memory, address, bytes memory) internal returns (address)) deployStep;
     function(DeployDeclaration memory, DeploySuite memory)
         internal
         view returns (function(Vm, address, bytes memory) internal returns (address)) deployStepLocally;
-    function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory)
-        internal returns (address[] memory) deployLocally;
-    function(DeployDeclaration memory, DeploySuiteIndex memory, Vm, DeploySuite memory) internal deployLocallyOnChain;
+    function(LocalDeployContext memory, DeploySuite memory) internal returns (address) deployLocally;
+    function(LocalDeployContext memory, DeploySuite memory) internal deployLocallyOnChain;
     function(DeployDeclaration memory, DeploySuite memory) internal view addRecordedNetworks;
     function(DeployDeclaration memory, DeploySuite memory, string memory, uint256, address) internal view
         checkNetworkFrozen;
@@ -311,8 +318,8 @@ abstract contract RainDeploySuitesBase {
     /// @param d The declaration.
     /// @param suite The suite.
     /// @return The metaboard.
-    function checkedMetaBoard(DeployDeclaration memory d, DeploySuite memory suite) internal pure returns (address) {
-        if (suite.describedByMeta.length != 0 && d.metaBoard == address(0)) {
+    function checkedMetaBoard(DeployDeclaration memory d, DeploySuite memory suite) internal view returns (address) {
+        if (suite.describedByMeta.length() != 0 && d.metaBoard == address(0)) {
             revert MetaBoardUndeclared(suite.suite);
         }
         return d.metaBoard;
@@ -346,18 +353,15 @@ abstract contract RainDeploySuitesBase {
     /// shorter than a word.
     /// @param suite The suite.
     /// @return The id.
-    function mechanismIdOf(DeploySuite memory suite) internal pure returns (bytes32) {
+    function mechanismIdOf(DeploySuite memory suite) internal view returns (bytes32) {
         return LibRainDeployDeclaration.mechanismIdOf(suite);
     }
 
+    /// @param d The declaration.
     /// @param suite The suite.
-    /// @return The handler of the mechanism its data declares.
-    function mechanismOf(DeployDeclaration memory d, DeploySuite memory suite)
-        internal
-        pure
-        returns (DeployMechanismHandler memory)
-    {
-        return LibRainDeployDeclaration.mechanismOf(d, suite);
+    /// @return The index in `d.mechanisms` of the mechanism its data declares.
+    function mechanismIndexOf(DeployDeclaration memory d, DeploySuite memory suite) internal view returns (uint256) {
+        return LibRainDeployDeclaration.mechanismIndexOf(d, suite);
     }
 
     function deployedAddress(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
@@ -366,7 +370,7 @@ abstract contract RainDeploySuitesBase {
         virtual
         returns (address)
     {
-        return mechanismOf(d, suite).deployedAddress(d, suite, chainId);
+        return d.mechanisms[mechanismIndexOf(d, suite)].deployedAddress(d, suite, chainId);
     }
 
     function recordedAddress(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)
@@ -412,7 +416,7 @@ abstract contract RainDeploySuitesBase {
         virtual
         returns (bytes memory)
     {
-        return mechanismOf(d, suite).deployStepData(d, suite, chainId);
+        return d.mechanisms[mechanismIndexOf(d, suite)].deployStepData(d, suite, chainId);
     }
 
     function deployStep(DeployDeclaration memory d, DeploySuite memory suite)
@@ -420,49 +424,58 @@ abstract contract RainDeploySuitesBase {
         view
         returns (function(Vm, string memory, address, bytes memory) internal returns (address))
     {
-        return mechanismOf(d, suite).deployStep(d, suite);
+        return d.mechanisms[mechanismIndexOf(d, suite)].deployStep(d, suite);
     }
 
-    function deployLocally(DeployDeclaration memory d, DeploySuiteIndex memory index, Vm vm, DeploySuite memory suite)
-        internal
-        returns (address[] memory)
-    {
-        return mechanismOf(d, suite).deployLocally(d, index, vm, suite);
+    function deployLocally(LocalDeployContext memory ctx, DeploySuite memory suite) internal returns (address) {
+        return ctx.d.mechanisms[mechanismIndexOf(ctx.d, suite)].deployLocally(ctx, suite);
     }
 
-    /// Deploys `deployStepData(d, suite, chainId)` through the local twin of the suite's deploy step with its
-    /// dependency closure etched, refusing `DeployStepAddressMismatch` unless it lands at
-    /// `deployedAddress(d, suite, chainId)`.
+    /// Deploys `deployStepData(ctx.d, suite, chainId)` through the local twin of the suite's deploy step with its
+    /// dependency closure on `ctx.network` etched, refusing `DeployStepAddressMismatch` unless it lands at
+    /// `deployedAddress(ctx.d, suite, chainId)`.
     /// @return The address deployed for `chainId`.
     function deployStepDataLocally(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
+        LocalDeployContext memory ctx,
         DeploySuite memory suite,
         uint256 chainId,
         address deployer
     ) internal returns (address) {
-        address expected = deployedAddress(d, suite, chainId);
-        clearForDeployStep(d, index, vm, suite, expected);
-        address actual = runDeployStepLocally(d, vm, suite, chainId, deployer);
+        return deployStepDataLocallyAt(ctx, suite, chainId, deployer, prepareDeployStepLocally(ctx, suite, chainId));
+    }
+
+    /// Etches `suite`'s dependency closure on `ctx.network` and clears its address for the deploy step.
+    /// @return `deployedAddress(ctx.d, suite, chainId)`.
+    function prepareDeployStepLocally(LocalDeployContext memory ctx, DeploySuite memory suite, uint256 chainId)
+        internal
+        returns (address)
+    {
+        address expected = deployedAddress(ctx.d, suite, chainId);
+        clearForDeployStep(ctx, suite, expected);
+        return expected;
+    }
+
+    /// `deployStepDataLocally` after `prepareDeployStepLocally` returned `expected`.
+    function deployStepDataLocallyAt(
+        LocalDeployContext memory ctx,
+        DeploySuite memory suite,
+        uint256 chainId,
+        address deployer,
+        address expected
+    ) internal returns (address) {
+        address actual = runDeployStepLocally(ctx.d, ctx.vm, suite, chainId, deployer);
         if (actual != expected) {
             revert DeployStepAddressMismatch(suite.suite, chainId, expected, actual);
         }
         return actual;
     }
 
-    function clearForDeployStep(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite,
-        address expected
-    ) private {
+    function clearForDeployStep(LocalDeployContext memory ctx, DeploySuite memory suite, address expected) private {
         address[] memory own = new address[](1);
         own[0] = expected;
-        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
-        vm.etch(expected, hex"");
-        vm.resetNonce(expected);
+        LibRainDeployDeclaration.etchDependencyClosure(ctx, suite, own);
+        ctx.vm.etch(expected, hex"");
+        ctx.vm.resetNonce(expected);
     }
 
     function runDeployStepLocally(
@@ -472,20 +485,16 @@ abstract contract RainDeploySuitesBase {
         uint256 chainId,
         address deployer
     ) private returns (address) {
-        return mechanismOf(d, suite).deployStepLocally(d, suite)(vm, deployer, deployStepData(d, suite, chainId));
+        uint256 mechanism = mechanismIndexOf(d, suite);
+        return d.mechanisms[mechanism].deployStepLocally(d, suite)(vm, deployer, deployStepData(d, suite, chainId));
     }
 
-    function deployLocallyOnChain(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite
-    ) internal {
-        mechanismOf(d, suite).deployLocallyOnChain(d, index, vm, suite);
+    function deployLocallyOnChain(LocalDeployContext memory ctx, DeploySuite memory suite) internal {
+        ctx.d.mechanisms[mechanismIndexOf(ctx.d, suite)].deployLocallyOnChain(ctx, suite);
     }
 
     function addRecordedNetworks(DeployDeclaration memory d, DeploySuite memory suite) internal view {
-        mechanismOf(d, suite).addRecordedNetworks(d, suite);
+        d.mechanisms[mechanismIndexOf(d, suite)].addRecordedNetworks(d, suite);
     }
 
     function checkNetworkFrozen(
@@ -495,7 +504,7 @@ abstract contract RainDeploySuitesBase {
         uint256 chainId,
         address where
     ) internal view {
-        mechanismOf(d, frozen).checkNetworkFrozen(d, frozen, network, chainId, where);
+        d.mechanisms[mechanismIndexOf(d, frozen)].checkNetworkFrozen(d, frozen, network, chainId, where);
     }
 
     function checkOnChain(
@@ -505,13 +514,13 @@ abstract contract RainDeploySuitesBase {
         uint256 chainId,
         address deployed
     ) internal {
-        mechanismOf(d, suite).checkOnChain(d, suite, network, chainId, deployed);
+        d.mechanisms[mechanismIndexOf(d, suite)].checkOnChain(d, suite, network, chainId, deployed);
     }
 
     function checkBroadcastSeat(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId, address deployer)
         internal
     {
-        mechanismOf(d, suite).checkBroadcastSeat(d, suite, chainId, deployer);
+        d.mechanisms[mechanismIndexOf(d, suite)].checkBroadcastSeat(d, suite, chainId, deployer);
     }
 
     function logVerification(
@@ -521,9 +530,11 @@ abstract contract RainDeploySuitesBase {
         DeploySuite memory suite,
         address[] memory deployed
     ) internal {
-        mechanismOf(d, suite).logVerification(d, vm, networks, suite, deployed);
+        d.mechanisms[mechanismIndexOf(d, suite)].logVerification(d, vm, networks, suite, deployed);
     }
 
+    /// Frees everything the write allocates but the returned path, so a caller writing one snapshot per suite pays for
+    /// no earlier snapshot's memory. `index` is built first, so its arrays outlive the write.
     function writeSuiteSnapshot(
         DeployDeclaration memory d,
         DeploySuiteIndex memory index,
@@ -531,7 +542,10 @@ abstract contract RainDeploySuitesBase {
         SnapshotFile memory file,
         DeploySuite memory suite
     ) internal returns (string memory) {
-        return mechanismOf(d, suite).writeSuiteSnapshot(d, index, vm, file, suite);
+        LibRainDeployDeclaration.buildIndex(d, index);
+        uint256 mark = LibRainDeployMemory.freeMemoryPointer();
+        string memory path = d.mechanisms[mechanismIndexOf(d, suite)].writeSuiteSnapshot(d, index, vm, file, suite);
+        return string(LibRainDeployMemory.reclaimKeeping(mark, bytes(path)));
     }
 
     /// @param suite The suite.

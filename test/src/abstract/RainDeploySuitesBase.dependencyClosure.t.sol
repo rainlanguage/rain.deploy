@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
@@ -14,7 +15,12 @@ import {
     SnapshotFile
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
+import {
+    DeploySuiteIndex,
+    LibRainDeployDeclaration,
+    LocalDeployContext
+} from "../../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {MockDeployable} from "../../concrete/MockDeployable.sol";
 import {LibBeaconTest} from "../../lib/LibBeaconTest.sol";
@@ -41,7 +47,9 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         DeploySuite memory suite
     ) internal returns (string memory) {
         LibRainDeployDeclaration.etchDependencyClosure(
-            d, index, fileVm, suite, LibRainDeployDeclaration.recordedOnly(d, suite)
+            LocalDeployContext({d: d, index: index, vm: fileVm, network: suite.networks[0]}),
+            suite,
+            LibRainDeployDeclaration.recordedOnly(d, suite)
         );
         return LibRainDeployZoltuMechanism.writeSuiteSnapshot(d, index, fileVm, file, suite);
     }
@@ -66,15 +74,15 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
             type(MockDeployable).runtimeCode,
             "test/concrete/MockDeployable.sol:MockDeployable"
         );
-        suite.dependencies = dependencies;
         suite.networks = new string[](1);
         suite.networks[0] = LibRainDeploy.ARBITRUM_ONE;
+        suite.dependencies = LibLazyBytes.inlined(LibRainDeploy.onNetworks(dependencies, suite.networks));
         return suite;
     }
 
     function deps(address at, bytes memory code) internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory list = new DeployDependency[](1);
-        list[0] = DeployDependency({deployedAddress: at, runtimeCode: code});
+        list[0] = DeployDependency({deployedAddress: at, codeHash: keccak256(code)});
         return list;
     }
 
@@ -133,7 +141,11 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         vm.removeDir(root, true);
 
         assertTrue(index.built);
-        assertEq(writtenOverTheBuiltIndex, 1);
+        assertEq(writtenOverTheBuiltIndex, suites.length - 1);
+        assertEq(index.suites.length, suites.length);
+        for (uint256 i = 0; i < suites.length; i++) {
+            assertEq(index.suites[i].suite, suites[i].suite);
+        }
         assertEq(placedAt(A).code, type(MockDeployable).runtimeCode);
         assertEq(placedAt(B).code, type(MockDeployable).runtimeCode);
     }
@@ -151,5 +163,30 @@ contract RainDeploySuitesBaseDependencyClosureTest is RainDeploySuitesBase, Test
         assertEq(placedAt(A).code, type(MockDeployable).runtimeCode);
         assertTrue(index.built);
         assertEq(index.suites.length, 3);
+    }
+
+    function freeMemoryPointer() internal pure returns (uint256) {
+        uint256 at;
+        assembly ("memory-safe") {
+            at := mload(0x40)
+        }
+        return at;
+    }
+
+    function testSnapshotWriteAllocatesOnlyItsPath() external {
+        string memory root = string.concat(ROOT, "/memory");
+        DeployDeclaration memory d = declaration();
+        DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
+        LibRainDeployDeclaration.buildIndex(d, index);
+        SnapshotFile memory file = snapshotFile(root, 0);
+
+        uint256 start = freeMemoryPointer();
+        string memory path = writeSuiteSnapshot(d, index, vm, file, d.released[2]);
+        uint256 allocated = freeMemoryPointer() - start;
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(root, true);
+
+        assertEq(allocated, 0x20 + ((bytes(path).length + 0x1f) & ~uint256(0x1f)));
+        assertEq(path, LibRainDeploySnapshot.pathForSnapshot(root, file.dir, file.contractName));
     }
 }

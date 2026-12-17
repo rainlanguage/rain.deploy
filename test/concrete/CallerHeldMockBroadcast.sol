@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {DeployDeclaration, DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {MockCreate2Deploy} from "./MockCreate2Deploy.sol";
@@ -16,15 +17,14 @@ contract CallerHeldMockBroadcast is MockCreate2Deploy {
     {
         DeployDeclaration memory d = declaration();
         DeploySuite memory suite = d.released[0];
-        bytes32 suiteBefore = keccak256(abi.encode(suite));
-        bytes32 declarationBefore = keccak256(abi.encode(d.released, d.networks));
+        bytes32 suiteBefore = keccak256(abi.encode(LibEncodableDeploySuite.encodable(suite)));
+        bytes32 declarationBefore = keccak256(abi.encode(LibEncodableDeploySuite.encodable(d.released), d.networks));
         broadcastSuite(d, forkVm, suite, networks, key);
-        return
-            (
-                suiteBefore,
-                keccak256(abi.encode(suite)),
-                declarationBefore,
-                keccak256(abi.encode(d.released, d.networks))
-            );
+        return (
+            suiteBefore,
+            keccak256(abi.encode(LibEncodableDeploySuite.encodable(suite))),
+            declarationBefore,
+            keccak256(abi.encode(LibEncodableDeploySuite.encodable(d.released), d.networks))
+        );
     }
 }

@@ -3,7 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {DeployDependency, LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
+import {NetworkDependency, LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {MockDeployableOwner} from "../concrete/MockDeployableOwner.sol";
 
 /// @title LibResolvedReadFixture
@@ -62,7 +62,7 @@ library LibResolvedReadFixture {
             "test/concrete/MockDeployableOwner.sol:MockDeployableOwner",
             LibRainDeploy.zoltuAddress(type(MockDeployableOwner).creationCode),
             keccak256(type(MockDeployableOwner).runtimeCode),
-            new DeployDependency[](0)
+            new NetworkDependency[](0)
         );
     }
 

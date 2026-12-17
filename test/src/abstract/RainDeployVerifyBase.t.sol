@@ -2,13 +2,18 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {DerivedDeploy, RainDeployVerifyBase} from "../../../src/abstract/RainDeployVerifyBase.sol";
 import {
     DependencyCycle,
+    DependencyRuntimeCodeMismatch,
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
-    ExternalDeployment
+    ExternalDeployment,
+    NetworkDependency,
+    UnknownDependency
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
@@ -32,13 +37,19 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         addExample(d);
         d.externalDeployments = new ExternalDeployment[](3);
         d.externalDeployments[0] = ExternalDeployment({
-            deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+            deployedAddress: FIRST_DEPENDENCY,
+            codeHash: keccak256(type(MockDeployable).runtimeCode),
+            runtimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode)
         });
         d.externalDeployments[1] = ExternalDeployment({
-            deployedAddress: SECOND_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+            deployedAddress: SECOND_DEPENDENCY,
+            codeHash: keccak256(type(MockDeployable).runtimeCode),
+            runtimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode)
         });
         d.externalDeployments[2] = ExternalDeployment({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY,
+            codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH,
+            runtimeCode: LibLazyBytes.inlined(LibRainDeploy.ZOLTU_FACTORY_BYTECODE)
         });
         return d;
     }
@@ -55,14 +66,14 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         DeploySuite memory suite = DeploySuite({
             networks: LibRainDeploy.supportedNetworks(),
             suite: "a-declared-key",
-            creationCode: CONFIG_REGISTRY_CREATION_CODE,
+            creationCode: LibLazyBytes.inlined(CONFIG_REGISTRY_CREATION_CODE),
             storedDeployedAddress: address(0xdead),
             storedBytecodeHash: bytes32(uint256(1)),
-            storedRuntimeCode: hex"00",
+            storedRuntimeCode: LibLazyBytes.inlined(hex"00"),
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: new DeployDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
 
         DeployDeclaration memory d = declaration();
@@ -80,7 +91,7 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         // creation code is a different answer from echoing them back.
         assertNotEq(derived.deployedAddresses[0], suite.storedDeployedAddress);
         assertNotEq(derived.bytecodeHashes[0], suite.storedBytecodeHash);
-        assertNotEq(derived.bytecodeHashes[0], keccak256(suite.storedRuntimeCode));
+        assertNotEq(derived.bytecodeHashes[0], keccak256(suite.storedRuntimeCode.get()));
     }
 
     /// @dev An address no test puts anything at, for a declaration to name.
@@ -110,14 +121,16 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         return DeploySuite({
             networks: LibRainDeploy.supportedNetworks(),
             suite: "a-dependent-key",
-            creationCode: creationCode,
+            creationCode: LibLazyBytes.inlined(creationCode),
             storedDeployedAddress: address(0xdead),
             storedBytecodeHash: bytes32(uint256(1)),
-            storedRuntimeCode: hex"00",
+            storedRuntimeCode: LibLazyBytes.inlined(hex"00"),
             artifactPath: "test/concrete/MockDependentDeployable.sol:MockDependentDeployable",
-            dependencies: dependencies,
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(
+                LibRainDeploy.onNetworks(dependencies, LibRainDeploy.supportedNetworks())
+            ),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -128,8 +141,9 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
     function mockDeployableDependencies(address[] memory addresses) internal pure returns (DeployDependency[] memory) {
         DeployDependency[] memory dependencies = new DeployDependency[](addresses.length);
         for (uint256 i = 0; i < addresses.length; i++) {
-            dependencies[i] =
-                DeployDependency({deployedAddress: addresses[i], runtimeCode: type(MockDeployable).runtimeCode});
+            dependencies[i] = DeployDependency({
+                deployedAddress: addresses[i], codeHash: keccak256(type(MockDeployable).runtimeCode)
+            });
         }
         return dependencies;
     }
@@ -153,9 +167,13 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
 
     /// External wrapper, so a derivation that cannot run its constructor is a
     /// failed CALL rather than a reverted test.
-    /// @param suite The suite to derive.
+    /// @param encodedSuite The suite to derive.
     /// @return The derivation.
-    function externalDeriveDeployment(DeploySuite memory suite) external returns (DerivedDeploy memory) {
+    function externalDeriveDeployment(EncodableDeploySuite memory encodedSuite)
+        external
+        returns (DerivedDeploy memory)
+    {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         return deriveDeployment(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }
@@ -188,7 +206,11 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         addresses[0] = FIRST_DEPENDENCY;
 
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
-        this.externalDeriveDeployment(dependentSuite(dependentCreationCode(addresses), new DeployDependency[](0)));
+        this.externalDeriveDeployment(
+            LibEncodableDeploySuite.encodable(
+                dependentSuite(dependentCreationCode(addresses), new DeployDependency[](0))
+            )
+        );
     }
 
     /// EVERY declared dependency MUST be etched, not the first of them.
@@ -218,7 +240,9 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
 
         vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
         this.externalDeriveDeployment(
-            dependentSuite(dependentCreationCode(twoDependencies()), mockDeployableDependencies(declared))
+            LibEncodableDeploySuite.encodable(
+                dependentSuite(dependentCreationCode(twoDependencies()), mockDeployableDependencies(declared))
+            )
         );
     }
 
@@ -231,28 +255,57 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         address subject = LibRainDeploy.zoltuAddress(creationCode);
 
         DeployDependency[] memory dependencies = new DeployDependency[](2);
-        dependencies[0] =
-            DeployDependency({deployedAddress: FIRST_DEPENDENCY, runtimeCode: type(MockDeployable).runtimeCode});
+        dependencies[0] = DeployDependency({
+            deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
         // The subject's own address, carrying code that is not the subject's.
-        dependencies[1] = DeployDependency({deployedAddress: subject, runtimeCode: type(MockDeployable).runtimeCode});
+        dependencies[1] =
+            DeployDependency({deployedAddress: subject, codeHash: keccak256(type(MockDeployable).runtimeCode)});
 
         vm.expectRevert(abi.encodeWithSelector(DependencyCycle.selector, "a-dependent-key"));
-        this.externalDeriveDeployment(dependentSuite(creationCode, dependencies));
+        this.externalDeriveDeployment(LibEncodableDeploySuite.encodable(dependentSuite(creationCode, dependencies)));
     }
 
-    /// A declaration MUST NOT replace the Zoltu factory bytecode the derivation
-    /// deploys THROUGH, and the factory is a legitimate dependency to declare.
+    /// A declared Zoltu factory whose code hash is not the factory's is refused, so the declaration cannot replace
+    /// the factory the derivation deploys THROUGH.
     function testDerivationDoesNotLetTheDeclarationReplaceTheZoltuFactory() external {
+        address[] memory addresses = new address[](1);
+        addresses[0] = FIRST_DEPENDENCY;
+
+        DeployDependency[] memory dependencies = new DeployDependency[](2);
+        dependencies[0] = DeployDependency({
+            deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
+        dependencies[1] = DeployDependency({
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DependencyRuntimeCodeMismatch.selector,
+                "a-dependent-key",
+                LibRainDeploy.ZOLTU_FACTORY,
+                keccak256(type(MockDeployable).runtimeCode),
+                LibRainDeploy.ZOLTU_FACTORY_CODEHASH
+            )
+        );
+        this.externalDeriveDeployment(
+            LibEncodableDeploySuite.encodable(dependentSuite(dependentCreationCode(addresses), dependencies))
+        );
+    }
+
+    /// The Zoltu factory declared with its true code hash is a legitimate dependency: the derivation proceeds.
+    function testDerivationAcceptsTheZoltuFactoryDeclaredWithItsTrueCodeHash() external {
         address[] memory addresses = new address[](1);
         addresses[0] = FIRST_DEPENDENCY;
         bytes memory creationCode = dependentCreationCode(addresses);
 
         DeployDependency[] memory dependencies = new DeployDependency[](2);
-        dependencies[0] =
-            DeployDependency({deployedAddress: FIRST_DEPENDENCY, runtimeCode: type(MockDeployable).runtimeCode});
-        // The factory's address, carrying code that is not the factory's.
+        dependencies[0] = DeployDependency({
+            deployedAddress: FIRST_DEPENDENCY, codeHash: keccak256(type(MockDeployable).runtimeCode)
+        });
         dependencies[1] = DeployDependency({
-            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, runtimeCode: type(MockDeployable).runtimeCode
+            deployedAddress: LibRainDeploy.ZOLTU_FACTORY, codeHash: LibRainDeploy.ZOLTU_FACTORY_CODEHASH
         });
 
         DeployDeclaration memory d = declaration();
@@ -263,16 +316,20 @@ contract RainDeployVerifyBaseTest is ExampleDeploySuites, RainDeployVerifyBase {
         assertEveryChainDerives(derived, keccak256(type(MockDependentDeployable).runtimeCode));
     }
 
-    /// A dependency declared with NO code is etched as no code, so a suite that
-    /// needs it fails rather than deriving against a presence marker.
-    function testDerivationEtchesTheDeclaredCodeAndNotAPresenceMarker() external {
+    /// A dependency at an address no suite or external deployment declares code for has no code to place, so the
+    /// derivation refuses it rather than deriving against a presence marker.
+    function testDerivationRefusesADependencyWithNoDeclaredCode() external {
+        address undeclared = address(0xdef3);
         address[] memory addresses = new address[](1);
-        addresses[0] = FIRST_DEPENDENCY;
+        addresses[0] = undeclared;
 
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency({deployedAddress: FIRST_DEPENDENCY, runtimeCode: hex""});
+        dependencies[0] =
+            DeployDependency({deployedAddress: undeclared, codeHash: keccak256(type(MockDeployable).runtimeCode)});
 
-        vm.expectRevert(abi.encodeWithSelector(LibRainDeploy.DeployFailed.selector, false, address(0)));
-        this.externalDeriveDeployment(dependentSuite(dependentCreationCode(addresses), dependencies));
+        vm.expectRevert(abi.encodeWithSelector(UnknownDependency.selector, "a-dependent-key", undeclared));
+        this.externalDeriveDeployment(
+            LibEncodableDeploySuite.encodable(dependentSuite(dependentCreationCode(addresses), dependencies))
+        );
     }
 }

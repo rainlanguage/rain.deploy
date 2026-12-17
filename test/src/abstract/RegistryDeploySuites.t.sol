@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {GeneratedContract} from "../../../src/abstract/BuildScript.sol";
 import {DeployDeclaration, DeploySuite, UnknownDeploymentSuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {RegistryDeploySuites} from "../../../src/abstract/RegistryDeploySuites.sol";
@@ -20,8 +21,8 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
         sBuild = new BuildHarness("");
     }
 
-    function externalSuiteByName(string memory requested) external view returns (DeploySuite memory) {
-        return suiteByName(declaration(), requested);
+    function externalSuiteByName(string memory requested) external view returns (EncodableDeploySuite memory) {
+        return LibEncodableDeploySuite.encodable(suiteByName(declaration(), requested));
     }
 
     /// No generated contract declares a deploy-time dependency, in what Build builds or in any release of it: a
@@ -33,7 +34,7 @@ contract RegistryDeploySuitesTest is RegistryDeploySuites, RainDeployDeclaration
         }
         DeploySuite[] memory released = declaration().released;
         for (uint256 i = 0; i < released.length; i++) {
-            assertEq(released[i].dependencies.length, 0, released[i].suite);
+            assertEq(released[i].dependencies.get().length, 0, released[i].suite);
         }
     }
 

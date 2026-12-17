@@ -2,6 +2,12 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
+import {
+    EncodableDeploySuite,
+    EncodableRetiredContract,
+    LibEncodableDeploySuite
+} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 
@@ -15,6 +21,7 @@ import {LibFs} from "rain-sol-codegen-0.1.39/src/lib/LibFs.sol";
 import {
     DeployDeclaration,
     DeployDependency,
+    NetworkDependency,
     DeploySuite,
     SnapshotFile,
     UnexpectedMechanismData
@@ -36,7 +43,6 @@ import {MockDeployable} from "../../concrete/MockDeployable.sol";
 import {LibReleasedSuitesAggregate} from "../../lib/LibReleasedSuitesAggregate.sol";
 import {LibMemoryKV, MemoryKV, MemoryKVKey, MemoryKVVal} from "rain-lib-memkv-0.2.0/src/lib/LibMemoryKV.sol";
 import {BuildHarness} from "../../concrete/BuildHarness.sol";
-import {RetiredContract} from "../../../script/Build.sol";
 
 /// The version `foundry.toml` declares is not the newest frozen release.
 /// @param tag The tag the version converts to.
@@ -131,12 +137,13 @@ contract LibRainDeploySnapshotTest is Test {
 
     /// External so `vm.expectRevert` sees the Zoltu suite writer's revert.
     /// @param file Where the snapshot lands.
-    /// @param suite The suite written.
+    /// @param encodedSuite The suite written.
     /// @return The written path.
-    function externalZoltuWriteSuiteSnapshot(SnapshotFile memory file, DeploySuite memory suite)
+    function externalZoltuWriteSuiteSnapshot(SnapshotFile memory file, EncodableDeploySuite memory encodedSuite)
         external
         returns (string memory)
     {
+        DeploySuite memory suite = encodedSuite.lazy();
         return LibRainDeployZoltuMechanism.writeSuiteSnapshot(
             zoltuDeclaration(), LibRainDeployDeclaration.emptyIndex(), vm, file, suite
         );
@@ -771,7 +778,7 @@ contract LibRainDeploySnapshotTest is Test {
             RAIN_SPDX_LICENSE_IDENTIFIER,
             RAIN_COPYRIGHT_TEXT,
             type(MockDeployable).creationCode,
-            new DeployDependency[](0)
+            new NetworkDependency[](0)
         );
         // Read while the snapshot is still there, asserted once it is gone.
         bool exists = vm.exists(written);
@@ -819,7 +826,7 @@ contract LibRainDeploySnapshotTest is Test {
                 ROOTED_FIXTURE_REAL_DIR,
                 FIXTURE_CONTRACT,
                 type(MockDeployable).creationCode,
-                new DeployDependency[](0)
+                new NetworkDependency[](0)
             )
         );
         vm.revertToState(undeployed);
@@ -830,7 +837,7 @@ contract LibRainDeploySnapshotTest is Test {
             ROOTED_FIXTURE_DIR,
             FIXTURE_CONTRACT,
             type(MockDeployable).creationCode,
-            new DeployDependency[](0)
+            new NetworkDependency[](0)
         );
 
         // Read while the fixtures are still there, asserted once they are gone.
@@ -880,7 +887,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// test, for the write that is not supposed to happen at all.
     function externalWriteSnapshotAt(string memory root, string memory dir) external {
         LibRainDeploySnapshot.writeSnapshot(
-            vm, root, dir, FIXTURE_CONTRACT, type(MockDeployable).creationCode, new DeployDependency[](0)
+            vm, root, dir, FIXTURE_CONTRACT, type(MockDeployable).creationCode, new NetworkDependency[](0)
         );
     }
 
@@ -1050,7 +1057,7 @@ contract LibRainDeploySnapshotTest is Test {
                 RAIN_SPDX_LICENSE_IDENTIFIER,
                 RAIN_COPYRIGHT_TEXT,
                 type(MockDeployable).creationCode,
-                new DeployDependency[](0)
+                new NetworkDependency[](0)
             )
         );
 
@@ -1130,7 +1137,7 @@ contract LibRainDeploySnapshotTest is Test {
                 LibRainDeploySnapshot.CANDIDATE,
                 FIXTURE_CONTRACT,
                 creationCode,
-                new DeployDependency[](0)
+                new NetworkDependency[](0)
             )
         );
         //forge-lint: disable-next-line(unsafe-cheatcode)
@@ -1169,7 +1176,7 @@ contract LibRainDeploySnapshotTest is Test {
                 LibRainDeploySnapshot.CANDIDATE,
                 FIXTURE_CONTRACT,
                 type(MockDeployable).creationCode,
-                new DeployDependency[](0)
+                new NetworkDependency[](0)
             )
         );
 
@@ -1188,12 +1195,12 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(rest.length, 2, "CREATION_CODE is not declared exactly once, after DEPLOYED_ADDRESS");
         rest = vm.split(rest[1], "\nbytes constant RUNTIME_CODE =");
         assertEq(rest.length, 2, "RUNTIME_CODE is not declared exactly once, after CREATION_CODE");
-        rest = vm.split(rest[1], "\nbytes constant DEPENDENCIES =");
-        assertEq(rest.length, 2, "DEPENDENCIES is not declared exactly once, after RUNTIME_CODE");
+        rest = vm.split(rest[1], "\nbytes constant DEPENDENCY_HASHES =");
+        assertEq(rest.length, 2, "DEPENDENCY_HASHES is not declared exactly once, after RUNTIME_CODE");
 
         // And nothing else is declared. Counted by type at the start of a line,
         // because the word `constant` also occurs in the prose above
-        // `DEPENDENCIES`.
+        // `DEPENDENCY_HASHES`.
         assertEq(vm.split(source, "\nbytes32 constant ").length, 2, "an unexpected bytes32 constant");
         assertEq(vm.split(source, "\naddress constant ").length, 2, "an unexpected address constant");
         assertEq(vm.split(source, "\nbytes constant ").length, 4, "an unexpected bytes constant");
@@ -1466,14 +1473,14 @@ contract LibRainDeploySnapshotTest is Test {
         return DeploySuite({
             networks: new string[](0),
             suite: "address-registry",
-            creationCode: "",
+            creationCode: LibLazyBytes.empty(),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-            dependencies: new DeployDependency[](0),
-            mechanismData: "",
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.empty(),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -1513,10 +1520,10 @@ contract LibRainDeploySnapshotTest is Test {
         );
     }
 
-    /// The generated library's text from its title down to the line that opens
+    /// The generated library's text from its title down to the NatSpec tags of
     /// `releasedSuites`. The same for every record, so the per-record
     /// assertions below are about the entries.
-    string constant EXPECTED_LIBRARY_HEADER = "/// @title LibAddressRegistryReleased\n"
+    string constant EXPECTED_LIBRARY_PREAMBLE = "/// @title LibAddressRegistryReleased\n"
         "/// @notice Every frozen release of `AddressRegistry`: one entry per file in\n"
         "/// the append-only `src/generated/<tag>/` record, in tag order.\n" "///\n"
         "/// The deploy address, code hash, creation code, runtime code and dependency\n"
@@ -1530,8 +1537,12 @@ contract LibRainDeploySnapshotTest is Test {
         "/// record. A moved source path retroactively updates every entry's artifact\n"
         "/// path, which is intended: the alternative is parsing this generated file\n"
         "/// back in to preserve what it last said.\n" "library LibAddressRegistryReleased {\n"
-        "    /// Every frozen release, in tag order.\n" "    /// @return The released suites.\n"
-        "    function releasedSuites() internal pure returns (DeploySuite[] memory) {\n";
+        "    /// Every frozen release, in tag order.\n";
+
+    /// `releasedSuites`' NatSpec and signature when at least one entry reads `networks`.
+    string constant EXPECTED_LIBRARY_SIGNATURE = "    /// @param networks The declaration's networks, each release's.\n"
+        "    /// @return The released suites.\n"
+        "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n";
 
     /// The entry one release contributes.
     /// @param index The entry's index.
@@ -1543,19 +1554,63 @@ contract LibRainDeploySnapshotTest is Test {
             index,
             "] = DeploySuite({\n            suite: \"address-registry@",
             tag,
-            "\",\n            creationCode: AddressRegistry_",
-            tag,
-            "_CREATION_CODE,\n            storedDeployedAddress: AddressRegistry_",
+            "\",\n            creationCode: LazyBytes(creationCode, ",
+            index,
+            "),\n            storedDeployedAddress: AddressRegistry_",
             tag,
             "_DEPLOYED_ADDRESS,\n            storedBytecodeHash: AddressRegistry_",
             tag,
-            "_BYTECODE_HASH,\n            storedRuntimeCode: AddressRegistry_",
-            tag,
-            "_RUNTIME_CODE,\n            artifactPath: \"src/concrete/AddressRegistry.sol:AddressRegistry\",\n",
-            "            dependencies: abi.decode(AddressRegistry_",
-            tag,
-            "_DEPENDENCIES, (DeployDependency[])),\n            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),\n",
-            "            networks: new string[](0),\n            describedByMeta: \"\"\n        });\n"
+            "_BYTECODE_HASH,\n            storedRuntimeCode: LazyBytes(runtimeCode, ",
+            index,
+            "),\n            artifactPath: \"src/concrete/AddressRegistry.sol:AddressRegistry\",\n",
+            "            dependencies: LazyDependencies(dependencies, ",
+            index,
+            "),\n            mechanismData: LazyBytes(mechanismData, ",
+            index,
+            "),\n            networks: networks,\n            describedByMeta: LibLazyBytes.empty()\n        });\n"
+        );
+    }
+
+    /// The loaders the entries of a record of `count` Zoltu releases, `0_0_1` upwards, reference by index.
+    function expectedLoaders(uint256 count) internal pure returns (string memory) {
+        string memory creationCode = "";
+        string memory runtimeCode = "";
+        string memory dependencies = "";
+        string memory mechanismData = "";
+        for (uint256 i = 0; i < count; i++) {
+            string memory branch = string.concat("        if (i == ", vm.toString(i), ") return ");
+            string memory prefix = string.concat("AddressRegistry_0_0_", vm.toString(i + 1));
+            creationCode = string.concat(creationCode, branch, prefix, "_CREATION_CODE;\n");
+            runtimeCode = string.concat(runtimeCode, branch, prefix, "_RUNTIME_CODE;\n");
+            dependencies =
+                string.concat(dependencies, branch, "LibRainDeploy.decodedDependencies(", prefix, "_DEPENDENCIES);\n");
+            mechanismData = string.concat(mechanismData, branch, "LibRainDeployZoltuMechanism.mechanismData();\n");
+        }
+        string memory outOfRange = "        revert LazyKeyOutOfRange(i);\n    }\n";
+        return string.concat(
+            string.concat(
+                "\n    function creationCode(uint256 i) internal pure returns (bytes memory) {\n",
+                creationCode,
+                outOfRange
+            ),
+            string.concat(
+                "\n    function runtimeCode(uint256 i) internal pure returns (bytes memory) {\n",
+                runtimeCode,
+                outOfRange
+            ),
+            string.concat(
+                "\n    function dependencies(uint256 i) internal pure returns (NetworkDependency[] memory) {\n",
+                dependencies,
+                outOfRange
+            ),
+            string.concat(
+                "\n    function mechanismData(uint256 i) internal pure returns (bytes memory) {\n",
+                mechanismData,
+                outOfRange
+            ),
+            string.concat(
+                "\n    function describedByMeta(uint256 i) internal pure returns (bytes memory) {\n", outOfRange
+            )
         );
     }
 
@@ -1569,13 +1624,13 @@ contract LibRainDeploySnapshotTest is Test {
     function testReleasedImportBlockAliasesEveryRecord() external view {
         assertEq(
             LibRainDeploySnapshot.releasedImportBlock(vm, recordOf(0), zoltuDeclaration()),
-            "import {DeployDependency, DeploySuite} from \"../abstract/RainDeploySuitesBase.sol\";\n\n"
+            "import {\n    DeployDependency,\n    DeploySuite,\n    LazyBytes,\n    LazyDependencies,\n    LazyKeyOutOfRange,\n    LibLazyBytes,\n    LibRainDeploy,\n    NetworkDependency\n} from \"../abstract/RainDeploySuitesBase.sol\";\n\n"
         );
 
         assertEq(
             LibRainDeploySnapshot.releasedImportBlock(vm, recordOf(1), zoltuDeclaration()),
             string.concat(
-                "import {DeployDependency, DeploySuite} from \"../abstract/RainDeploySuitesBase.sol\";\n",
+                "import {\n    DeployDependency,\n    DeploySuite,\n    LazyBytes,\n    LazyDependencies,\n    LazyKeyOutOfRange,\n    LibLazyBytes,\n    LibRainDeploy,\n    NetworkDependency\n} from \"../abstract/RainDeploySuitesBase.sol\";\n",
                 "import {LibRainDeployZoltuMechanism} from \"../lib/LibRainDeployZoltuMechanism.sol\";\n\n",
                 expectedImport("0_0_1")
             )
@@ -1584,7 +1639,7 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(
             LibRainDeploySnapshot.releasedImportBlock(vm, recordOf(2), zoltuDeclaration()),
             string.concat(
-                "import {DeployDependency, DeploySuite} from \"../abstract/RainDeploySuitesBase.sol\";\n",
+                "import {\n    DeployDependency,\n    DeploySuite,\n    LazyBytes,\n    LazyDependencies,\n    LazyKeyOutOfRange,\n    LibLazyBytes,\n    LibRainDeploy,\n    NetworkDependency\n} from \"../abstract/RainDeploySuitesBase.sol\";\n",
                 "import {LibRainDeployZoltuMechanism} from \"../lib/LibRainDeployZoltuMechanism.sol\";\n\n",
                 expectedImport("0_0_1"),
                 expectedImport("0_0_2")
@@ -1609,7 +1664,7 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(
             LibRainDeploySnapshot.releasedImportBlock(vm, recordOf(1), consumerPath, zoltuDeclaration()),
             string.concat(
-                "import {DeployDependency, DeploySuite} from \"rain-deploy-0.1.11/src/abstract/RainDeploySuitesBase.sol\";\n",
+                "import {\n    DeployDependency,\n    DeploySuite,\n    LazyBytes,\n    LazyDependencies,\n    LazyKeyOutOfRange,\n    LibLazyBytes,\n    LibRainDeploy,\n    NetworkDependency\n} from \"rain-deploy-0.1.11/src/abstract/RainDeploySuitesBase.sol\";\n",
                 "import {LibRainDeployZoltuMechanism} from \"rain-deploy-0.1.11/src/lib/LibRainDeployZoltuMechanism.sol\";\n\n",
                 expectedImport("0_0_1")
             )
@@ -1745,32 +1800,19 @@ contract LibRainDeploySnapshotTest is Test {
     /// The library block MUST declare one suite per record file, taking the
     /// four consensus fields from that file's aliased constants and the other
     /// three from the template.
-    ///
-    /// A record with nothing in it is the state of every deploy repo before its
-    /// first release, including this one, and it MUST still emit a compiling
-    /// library: the declaration is imported by ordinary source, so a repo that
-    /// could not emit one before its first release could not build.
     function testReleasedLibraryBlockDeclaresEveryRecord() external view {
-        assertEq(
-            LibRainDeploySnapshot.releasedLibraryBlock(
-                vm, EMITTED_LIBRARY, EMITTED_CONTRACT, recordOf(0), emitterTemplate(), zoltuDeclaration()
-            ),
-            string.concat(
-                EXPECTED_LIBRARY_HEADER,
-                "        DeploySuite[] memory suites = new DeploySuite[](0);\n",
-                "        return suites;\n    }\n}\n"
-            )
-        );
-
         assertEq(
             LibRainDeploySnapshot.releasedLibraryBlock(
                 vm, EMITTED_LIBRARY, EMITTED_CONTRACT, recordOf(1), emitterTemplate(), zoltuDeclaration()
             ),
             string.concat(
-                EXPECTED_LIBRARY_HEADER,
+                EXPECTED_LIBRARY_PREAMBLE,
+                EXPECTED_LIBRARY_SIGNATURE,
                 "        DeploySuite[] memory suites = new DeploySuite[](1);\n",
                 expectedEntry("0", "0_0_1"),
-                "        return suites;\n    }\n}\n"
+                "        return suites;\n    }\n",
+                expectedLoaders(1),
+                "}\n"
             )
         );
 
@@ -1779,11 +1821,14 @@ contract LibRainDeploySnapshotTest is Test {
                 vm, EMITTED_LIBRARY, EMITTED_CONTRACT, recordOf(2), emitterTemplate(), zoltuDeclaration()
             ),
             string.concat(
-                EXPECTED_LIBRARY_HEADER,
+                EXPECTED_LIBRARY_PREAMBLE,
+                EXPECTED_LIBRARY_SIGNATURE,
                 "        DeploySuite[] memory suites = new DeploySuite[](2);\n",
                 expectedEntry("0", "0_0_1"),
                 expectedEntry("1", "0_0_2"),
-                "        return suites;\n    }\n}\n"
+                "        return suites;\n    }\n",
+                expectedLoaders(2),
+                "}\n"
             )
         );
     }
@@ -1807,22 +1852,41 @@ contract LibRainDeploySnapshotTest is Test {
     ///
     /// The template differs from every record in BOTH halves, so an emitter
     /// that still read it would be seen writing them out.
+    function onlyOn(string memory a) internal pure returns (string[] memory) {
+        string[] memory networks = new string[](1);
+        networks[0] = a;
+        return networks;
+    }
+
+    function onlyOn(string memory a, string memory b) internal pure returns (string[] memory) {
+        string[] memory networks = new string[](2);
+        networks[0] = a;
+        networks[1] = b;
+        return networks;
+    }
+
     function testReleasedEntriesTakeDependenciesFromTheFrozenRecord() external view {
         DeploySuite memory declared = emitterTemplate();
-        declared.dependencies = new DeployDependency[](2);
-        declared.dependencies[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"});
-        declared.dependencies[1] = DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"});
+        declared.dependencies = LibLazyBytes.inlined(new NetworkDependency[](2));
+        declared.dependencies.get()[0] = NetworkDependency({
+            networks: onlyOn("arbitrum"),
+            dependency: DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(hex"d0d0")})
+        });
+        declared.dependencies.get()[1] = NetworkDependency({
+            networks: onlyOn("polygon"),
+            dependency: DeployDependency({deployedAddress: address(0xbeef), codeHash: keccak256(hex"b0b0")})
+        });
 
         string memory emitted = LibRainDeploySnapshot.releasedLibraryBlock(
             vm, EMITTED_LIBRARY, EMITTED_CONTRACT, recordOf(2), declared, zoltuDeclaration()
         );
 
         assertTrue(
-            vm.contains(emitted, "dependencies: abi.decode(AddressRegistry_0_0_1_DEPENDENCIES, (DeployDependency[]))"),
+            vm.contains(emitted, "return LibRainDeploy.decodedDependencies(AddressRegistry_0_0_1_DEPENDENCIES);"),
             "the first release does not read its own frozen dependency list"
         );
         assertTrue(
-            vm.contains(emitted, "dependencies: abi.decode(AddressRegistry_0_0_2_DEPENDENCIES, (DeployDependency[]))"),
+            vm.contains(emitted, "return LibRainDeploy.decodedDependencies(AddressRegistry_0_0_2_DEPENDENCIES);"),
             "the second release does not read its own frozen dependency list"
         );
 
@@ -1847,9 +1911,9 @@ contract LibRainDeploySnapshotTest is Test {
     /// a released entry's list, so it is stated as invariance rather than as
     /// two examples — two examples is also what a partial re-read passes.
     /// @param dependencies Any template dependency list.
-    function testReleasedEntriesIgnoreTheTemplateDependencies(DeployDependency[] memory dependencies) external view {
+    function testReleasedEntriesIgnoreTheTemplateDependencies(NetworkDependency[] memory dependencies) external view {
         DeploySuite memory declared = emitterTemplate();
-        declared.dependencies = dependencies;
+        declared.dependencies = LibLazyBytes.inlined(dependencies);
 
         assertEq(
             LibRainDeploySnapshot.releasedLibraryBlock(
@@ -1881,7 +1945,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// @param root The record root to freeze under.
     /// @param dependencies The list to freeze.
     /// @return The snapshot source.
-    function freezeDependencies(string memory root, DeployDependency[] memory dependencies)
+    function freezeDependencies(string memory root, NetworkDependency[] memory dependencies)
         internal
         returns (string memory)
     {
@@ -1902,25 +1966,26 @@ contract LibRainDeploySnapshotTest is Test {
         return source;
     }
 
-    /// The `DeployDependency[]` a snapshot's `DEPENDENCIES` constant holds,
+    /// The `NetworkDependency[]` a snapshot's `DEPENDENCY_HASHES` constant holds,
     /// decoded out of the source the generator wrote.
     ///
     /// Read back out of the FILE rather than returned by the writer, because
     /// the file is the whole point: what a release required has to survive as
     /// bytes on disk that a repo whose source has since changed can still read.
-    /// `abi.decode` here is the same expression `releasedLibraryBlock` emits
+    /// `decodedDependencyHashes` here is the same call `releasedLibraryBlock` emits
     /// into the released lib, so what that expression evaluates to is what this
     /// asserts about.
     /// @param source The snapshot source.
     /// @return The frozen dependency list.
-    function frozenDependencies(string memory source) internal pure returns (DeployDependency[] memory) {
-        string[] memory afterName = vm.split(source, "bytes constant DEPENDENCIES =");
+    function frozenDependencies(string memory source) internal pure returns (NetworkDependency[] memory) {
+        string[] memory afterName = vm.split(source, "bytes constant DEPENDENCY_HASHES =");
         string[] memory afterOpen = vm.split(afterName[1], "hex\"");
-        return abi.decode(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])), (DeployDependency[]));
+        return
+            LibRainDeploy.decodedDependencyHashes(vm.parseBytes(string.concat("0x", vm.split(afterOpen[1], "\"")[0])));
     }
 
     /// A snapshot MUST record the dependency list it is handed, exactly, and
-    /// `abi.decode` MUST give that list back. This is the half of the freeze
+    /// `decodedDependencyHashes` MUST give that list back. This is the half of the freeze
     /// that lives on disk: the released lib only ever names the constant, so a
     /// list the constant does not hold is a list no release can read.
     ///
@@ -1929,21 +1994,33 @@ contract LibRainDeploySnapshotTest is Test {
     /// quietly wrong about — an encoder that wrote nothing at all would look
     /// correct against this repo's own committed snapshots forever.
     ///
-    /// Compared as `abi.encode` of the whole list because an entry carries a
-    /// `bytes` and forge-std has no assertion for an array of those.
+    /// Compared as `abi.encode` of the whole list because forge-std has no
+    /// assertion for an array of structs.
     function testWriteSnapshotFreezesTheDependencyList() external {
-        DeployDependency[] memory none = new DeployDependency[](0);
+        NetworkDependency[] memory none = new NetworkDependency[](0);
 
-        DeployDependency[] memory one = new DeployDependency[](1);
-        one[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"});
+        NetworkDependency[] memory one = new NetworkDependency[](1);
+        one[0] = NetworkDependency({
+            networks: onlyOn("arbitrum"),
+            dependency: DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(hex"d0d0")})
+        });
 
-        DeployDependency[] memory three = new DeployDependency[](3);
-        three[0] = DeployDependency({deployedAddress: address(0xdead), runtimeCode: hex"d0d0"});
+        NetworkDependency[] memory three = new NetworkDependency[](3);
+        three[0] = NetworkDependency({
+            networks: onlyOn("arbitrum", "base"),
+            dependency: DeployDependency({deployedAddress: address(0xdead), codeHash: keccak256(hex"d0d0")})
+        });
         // Empty values in the middle: `abi.encode` is not self-delimiting, so a
         // wrong length or offset reads a neighbour rather than failing, and
         // these are the values that would hide it.
-        three[1] = DeployDependency({deployedAddress: address(0), runtimeCode: hex""});
-        three[2] = DeployDependency({deployedAddress: address(0xbeef), runtimeCode: hex"b0b0"});
+        three[1] = NetworkDependency({
+            networks: new string[](0),
+            dependency: DeployDependency({deployedAddress: address(0), codeHash: keccak256(hex"")})
+        });
+        three[2] = NetworkDependency({
+            networks: onlyOn("polygon"),
+            dependency: DeployDependency({deployedAddress: address(0xbeef), codeHash: keccak256(hex"b0b0")})
+        });
 
         // Read while the snapshots are still there, asserted once they are
         // gone: forge-std assertions revert, so undoing afterwards undoes in
@@ -2027,7 +2104,7 @@ contract LibRainDeploySnapshotTest is Test {
                 RAIN_SPDX_LICENSE_IDENTIFIER,
                 RAIN_COPYRIGHT_TEXT,
                 type(MockDeployable).creationCode,
-                new DeployDependency[](0)
+                new NetworkDependency[](0)
             )
         );
 
@@ -2105,13 +2182,13 @@ contract LibRainDeploySnapshotTest is Test {
     /// A frozen snapshot is read by repos that do not have the contract's
     /// source -- that is what a release record is for -- so the file's own
     /// prose is the whole of what a reader is told about four values that all
-    /// look like opaque hex. `DEPENDENCIES` has to say that it is a
+    /// look like opaque hex. `DEPENDENCY_HASHES` has to say that it is a
     /// PRECONDITION of the broadcast rather than a note about one, and why it
     /// is `bytes` and not `DeployDependency[]`, or the next reader tidies the
     /// type and silently retypes an append-only record.
     function testSnapshotConstantsDocumentEveryConstant() external view {
         string memory constants =
-            LibRainDeploySnapshot.snapshotConstants(vm, address(this), hex"00", new DeployDependency[](0));
+            LibRainDeploySnapshot.snapshotConstants(vm, address(this), hex"00", new NetworkDependency[](0));
 
         assertTrue(
             vm.contains(
@@ -2132,12 +2209,14 @@ contract LibRainDeploySnapshotTest is Test {
         assertTrue(
             vm.contains(
                 constants,
-                "/// @dev What MUST already be on a network before this release can be\n"
-                "/// broadcast there: an address, and the runtime code that belongs at it.\n"
-                "/// `abi.encode`d as a `DeployDependency[]` because Solidity has no\n"
-                "/// file-scope constant of dynamic array type.\n" "bytes constant DEPENDENCIES ="
+                "/// @dev What MUST already be on each network before this release can be\n"
+                "/// broadcast there: an address, the hash of the runtime code that belongs at\n"
+                "/// it, and the networks it is required on. `abi.encode`d as parallel\n"
+                "/// `string[][]` networks and `DeployDependency[]` dependencies of the same\n"
+                "/// length, because Solidity has no file-scope constant of dynamic array type.\n"
+                "bytes constant DEPENDENCY_HASHES ="
             ),
-            "DEPENDENCIES is not documented"
+            "DEPENDENCY_HASHES is not documented"
         );
     }
 
@@ -2400,8 +2479,8 @@ contract LibRainDeploySnapshotTest is Test {
         "/// the declaration, and a release missing from the declaration is a release\n"
         "/// every check quietly stops asking about.\n" "library LibReleasedSuites {\n"
         "    /// Every released suite, in the order the build script lists them.\n"
-        "    /// @return The released suites.\n"
-        "    function releasedSuites() internal pure returns (DeploySuite[] memory) {\n";
+        "    /// @param networks The declaration's networks, each release's.\n" "    /// @return The released suites.\n"
+        "    function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {\n";
 
     string constant EXPECTED_AGGREGATE_CONCATENATION = "        return LibDeploySuiteConcat.concat(released);\n";
 
@@ -2464,7 +2543,7 @@ contract LibRainDeploySnapshotTest is Test {
             string.concat(
                 EXPECTED_AGGREGATE_HEADER,
                 "        DeploySuite[][] memory released = new DeploySuite[][](1);\n",
-                "        released[0] = LibAddressRegistryReleased.releasedSuites();\n",
+                "        released[0] = LibAddressRegistryReleased.releasedSuites(networks);\n",
                 EXPECTED_AGGREGATE_CONCATENATION,
                 "    }\n}\n"
             )
@@ -2475,8 +2554,8 @@ contract LibRainDeploySnapshotTest is Test {
             string.concat(
                 EXPECTED_AGGREGATE_HEADER,
                 "        DeploySuite[][] memory released = new DeploySuite[][](2);\n",
-                "        released[0] = LibAddressRegistryReleased.releasedSuites();\n",
-                "        released[1] = LibMigrationRegistryReleased.releasedSuites();\n",
+                "        released[0] = LibAddressRegistryReleased.releasedSuites(networks);\n",
+                "        released[1] = LibMigrationRegistryReleased.releasedSuites(networks);\n",
                 EXPECTED_AGGREGATE_CONCATENATION,
                 "    }\n}\n"
             )
@@ -2487,9 +2566,9 @@ contract LibRainDeploySnapshotTest is Test {
             string.concat(
                 EXPECTED_AGGREGATE_HEADER,
                 "        DeploySuite[][] memory released = new DeploySuite[][](3);\n",
-                "        released[0] = LibAddressRegistryReleased.releasedSuites();\n",
-                "        released[1] = LibMigrationRegistryReleased.releasedSuites();\n",
-                "        released[2] = LibThirdRegistryReleased.releasedSuites();\n",
+                "        released[0] = LibAddressRegistryReleased.releasedSuites(networks);\n",
+                "        released[1] = LibMigrationRegistryReleased.releasedSuites(networks);\n",
+                "        released[2] = LibThirdRegistryReleased.releasedSuites(networks);\n",
                 EXPECTED_AGGREGATE_CONCATENATION,
                 "    }\n}\n"
             )
@@ -3509,7 +3588,7 @@ contract LibRainDeploySnapshotTest is Test {
     /// the release before it holds, other than one `Build` has retired.
     function testNoReleaseDropsAContract() external {
         assertGt(LibRainDeploySnapshot.frozenSnapshotPaths(vm).length, 0);
-        RetiredContract[] memory retiredContracts = new BuildHarness("").externalRetiredContracts();
+        EncodableRetiredContract[] memory retiredContracts = new BuildHarness("").externalRetiredContracts();
         string[] memory retired = new string[](retiredContracts.length);
         for (uint256 i = 0; i < retiredContracts.length; i++) {
             retired[i] = retiredContracts[i].contractName;
@@ -3675,7 +3754,7 @@ contract LibRainDeploySnapshotTest is Test {
                 LibRainDeploySnapshot.CANDIDATE,
                 "MockDeployable",
                 type(MockDeployable).creationCode,
-                new DeployDependency[](0)
+                new NetworkDependency[](0)
             )
         );
         vm.revertToState(undeployed);
@@ -3688,7 +3767,7 @@ contract LibRainDeploySnapshotTest is Test {
                 RAIN_SPDX_LICENSE_IDENTIFIER,
                 RAIN_COPYRIGHT_TEXT,
                 type(MockDeployable).creationCode,
-                new DeployDependency[](0)
+                new NetworkDependency[](0)
             )
         );
 
@@ -3739,15 +3818,15 @@ contract LibRainDeploySnapshotTest is Test {
 
         string memory defaulted = vm.readFile(
             LibRainDeploySnapshot.writeReleasedSuitesLib(
-                vm, libDir, LibRainDeploySnapshot.LIB_FS_ROOT, FIXTURE_CONTRACT, emitterTemplate(), zoltuDeclaration()
+                vm, libDir, ZOLTU_RECORD_ROOT, EMITTED_CONTRACT, emitterTemplate(), zoltuDeclaration()
             )
         );
         string memory explicitly = vm.readFile(
             LibRainDeploySnapshot.writeReleasedSuitesLib(
                 vm,
                 libDir,
-                LibRainDeploySnapshot.LIB_FS_ROOT,
-                FIXTURE_CONTRACT,
+                ZOLTU_RECORD_ROOT,
+                EMITTED_CONTRACT,
                 RAIN_SPDX_LICENSE_IDENTIFIER,
                 RAIN_COPYRIGHT_TEXT,
                 emitterTemplate(),
@@ -3759,6 +3838,24 @@ contract LibRainDeploySnapshotTest is Test {
         vm.removeDir(libDir, true);
 
         assertEq(defaulted, explicitly);
+    }
+
+    /// A contract with no record gets no released lib: nothing is written and the path returned is empty.
+    function testWriteReleasedSuitesLibWritesNothingForAContractWithNoRecord() external {
+        string memory libDir = string.concat(FIXTURE_LIB_ROOT, "/released-recordless");
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.createDir(libDir, true);
+
+        string memory written = LibRainDeploySnapshot.writeReleasedSuitesLib(
+            vm, libDir, ZOLTU_RECORD_ROOT, FIXTURE_CONTRACT, emitterTemplate(), zoltuDeclaration()
+        );
+        uint256 files = vm.readDir(libDir).length;
+
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(libDir, true);
+
+        assertEq(written, "");
+        assertEq(files, 0);
     }
 
     /// As `testWriteSnapshotDefaultsToTheOrgHeader`, for the aggregate. The
@@ -3792,19 +3889,19 @@ contract LibRainDeploySnapshotTest is Test {
         DeploySuite memory suite = DeploySuite({
             networks: new string[](0),
             suite: "zoltu-with-data",
-            creationCode: type(MockDeployable).creationCode,
+            creationCode: LibLazyBytes.inlined(type(MockDeployable).creationCode),
             storedDeployedAddress: LibRainDeploy.zoltuAddress(type(MockDeployable).creationCode),
             storedBytecodeHash: keccak256(type(MockDeployable).runtimeCode),
-            storedRuntimeCode: type(MockDeployable).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockDeployable).runtimeCode),
             artifactPath: "test/concrete/MockDeployable.sol:MockDeployable",
-            dependencies: new DeployDependency[](0),
-            mechanismData: hex"00",
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(hex"00"),
+            describedByMeta: LibLazyBytes.empty()
         });
         vm.expectRevert(abi.encodeWithSelector(UnexpectedMechanismData.selector, suite.suite));
         this.externalZoltuWriteSuiteSnapshot(
             SnapshotFile(ZOLTU_DATA_ROOT, "0_0_1", FIXTURE_CONTRACT, RAIN_SPDX_LICENSE_IDENTIFIER, RAIN_COPYRIGHT_TEXT),
-            suite
+            LibEncodableDeploySuite.encodable(suite)
         );
         assertFalse(vm.exists(LibRainDeploySnapshot.pathForSnapshot(ZOLTU_DATA_ROOT, "0_0_1", FIXTURE_CONTRACT)));
     }
@@ -3901,5 +3998,19 @@ contract LibRainDeploySnapshotTest is Test {
         assertEq(lines.length, 2);
         assertEq(lines[0], "rainix-codegen owns src/generated/candidate/Alpha.sol");
         assertEq(lines[1], "rainix-codegen owns src/generated/LibReleasedSuites.sol");
+    }
+
+    /// A record's lines drop its block comments, and a record without one splits unchanged.
+    function testSplitRecordLinesDropsBlockCommentsOnly() external pure {
+        string[] memory commented = LibRainDeploySnapshot.splitRecordLines(vm, "a/* b\nc */d\ne");
+        assertEq(commented.length, 3);
+        assertEq(commented[0], "a");
+        assertEq(commented[1], "d");
+        assertEq(commented[2], "e");
+        string[] memory plain = LibRainDeploySnapshot.splitRecordLines(vm, "a // b\n\"*/\"\ne");
+        assertEq(plain.length, 3);
+        assertEq(plain[0], "a // b");
+        assertEq(plain[1], "\"*/\"");
+        assertEq(plain[2], "e");
     }
 }
