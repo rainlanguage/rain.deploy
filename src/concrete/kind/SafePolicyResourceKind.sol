@@ -11,6 +11,12 @@ import {
     PlannedCall,
     Resource
 } from "../../interface/IResourceKind.sol";
+import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
+import {ModuleManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/ModuleManager.sol";
+import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/GuardManager.sol";
+import {FallbackManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/FallbackManager.sol";
+import {StorageAccessible} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/StorageAccessible.sol";
+import {LibSafe} from "../../lib/LibSafe.sol";
 
 struct SafePolicyDeclaration {
     address payable safe;
@@ -18,32 +24,14 @@ struct SafePolicyDeclaration {
     uint256 threshold;
     address[] modules;
     address guard;
-}
-
-/// Safe 1.4.1 functions this kind calls; `abi.encodeCall` cannot take them via the `Safe` contract type (solc 9582).
-interface ISafePolicy {
-    function getOwners() external view returns (address[] memory);
-    function getThreshold() external view returns (uint256);
-    function getStorageAt(uint256 offset, uint256 length) external view returns (bytes memory);
-    function addOwnerWithThreshold(address owner, uint256 threshold) external;
-    function removeOwner(address prevOwner, address owner, uint256 threshold) external;
-    function changeThreshold(uint256 threshold) external;
-    function enableModule(address module) external;
-    function disableModule(address prevModule, address module) external;
-    function getModulesPaginated(address start, uint256 pageSize) external view returns (address[] memory, address);
-    function setGuard(address guard) external;
+    address fallbackHandler;
 }
 
 /// Every planned call is a Safe self-call: target is the Safe itself.
 contract SafePolicyResourceKind is IResourceKind {
-    /// Mirrors Safe 1.4.1 `OwnerManager.SENTINEL_OWNERS` and `ModuleManager.SENTINEL_MODULES`.
-    address internal constant SENTINEL = address(0x1);
     /// One page larger than any declaration this kind accepts, so a full page
     /// proves undeclared modules exist beyond the declared ones.
     uint256 internal constant MODULE_PAGE_SIZE = 64;
-    /// Mirrors Safe 1.4.1 `GuardManager.GUARD_STORAGE_SLOT`.
-    bytes32 internal constant GUARD_STORAGE_SLOT = keccak256("guard_manager.guard.address");
-
     error TooManyModules(address safe);
 
     function resource(string memory label, SafePolicyDeclaration memory declaration)
@@ -64,14 +52,18 @@ contract SafePolicyResourceKind is IResourceKind {
 
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         address safe = decode(data).safe;
-        Observation[] memory observations = new Observation[](4);
-        observations[0] = Observation({target: safe, data: abi.encodeCall(ISafePolicy.getOwners, ())});
-        observations[1] = Observation({target: safe, data: abi.encodeCall(ISafePolicy.getThreshold, ())});
+        Observation[] memory observations = new Observation[](5);
+        observations[0] = Observation({target: safe, data: abi.encodeCall(OwnerManager.getOwners, ())});
+        observations[1] = Observation({target: safe, data: abi.encodeCall(OwnerManager.getThreshold, ())});
         observations[2] = Observation({
-            target: safe, data: abi.encodeCall(ISafePolicy.getModulesPaginated, (SENTINEL, MODULE_PAGE_SIZE))
+            target: safe, data: abi.encodeCall(ModuleManager.getModulesPaginated, (LibSafe.SAFE_MODULES_SENTINEL, MODULE_PAGE_SIZE))
         });
         observations[3] = Observation({
-            target: safe, data: abi.encodeCall(ISafePolicy.getStorageAt, (uint256(GUARD_STORAGE_SLOT), 1))
+            target: safe, data: abi.encodeCall(StorageAccessible.getStorageAt, (uint256(LibSafe.SAFE_GUARD_STORAGE_SLOT), 1))
+        });
+        observations[4] = Observation({
+            target: safe,
+            data: abi.encodeCall(StorageAccessible.getStorageAt, (uint256(LibSafe.SAFE_FALLBACK_HANDLER_STORAGE_SLOT), 1))
         });
         return observations;
     }
@@ -87,16 +79,16 @@ contract SafePolicyResourceKind is IResourceKind {
         if (declaration.modules.length >= MODULE_PAGE_SIZE) {
             return "too many modules";
         }
-        string memory reason = checkList(declaration.owners, "owner");
+        string memory reason = checkList(declaration.owners, "owner", LibSafe.SAFE_OWNERS_SENTINEL);
         if (bytes(reason).length != 0) {
             return reason;
         }
-        return checkList(declaration.modules, "module");
+        return checkList(declaration.modules, "module", LibSafe.SAFE_MODULES_SENTINEL);
     }
 
-    function checkList(address[] memory list, string memory what) internal pure returns (string memory) {
+    function checkList(address[] memory list, string memory what, address sentinel) internal pure returns (string memory) {
         for (uint256 i = 0; i < list.length; i++) {
-            if (list[i] == address(0) || list[i] == SENTINEL) {
+            if (list[i] == address(0) || list[i] == sentinel) {
                 return string.concat("invalid ", what);
             }
             for (uint256 j = 0; j < i; j++) {
@@ -129,13 +121,14 @@ contract SafePolicyResourceKind is IResourceKind {
         address[] memory owners = abi.decode(results[0].returnData, (address[]));
         uint256 threshold = abi.decode(results[1].returnData, (uint256));
         (address[] memory modules, address next) = abi.decode(results[2].returnData, (address[], address));
-        if (next != SENTINEL) {
+        if (next != LibSafe.SAFE_MODULES_SENTINEL) {
             revert TooManyModules(declaration.safe);
         }
         address guard = abi.decode(abi.decode(results[3].returnData, (bytes)), (address));
+        address fallbackHandler = abi.decode(abi.decode(results[4].returnData, (bytes)), (address));
 
         PlannedCall[] memory calls = new PlannedCall[](
-            2 * (declaration.owners.length + owners.length + declaration.modules.length + modules.length) + 2
+            2 * (declaration.owners.length + owners.length + declaration.modules.length + modules.length) + 3
         );
         uint256 cursor = planOwnersAndThreshold(calls, 0, label, declaration, owners, threshold);
         cursor = planModules(calls, cursor, label, declaration, modules);
@@ -143,8 +136,18 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Bind,
                 declaration.safe,
-                abi.encodeCall(ISafePolicy.setGuard, (declaration.guard)),
+                abi.encodeCall(GuardManager.setGuard, (declaration.guard)),
                 string.concat("set guard of ", label, " to ", Strings.toHexString(declaration.guard))
+            );
+        }
+        if (fallbackHandler != declaration.fallbackHandler) {
+            calls[cursor++] = selfCall(
+                CallOrdering.Bind,
+                declaration.safe,
+                abi.encodeCall(FallbackManager.setFallbackHandler, (declaration.fallbackHandler)),
+                string.concat(
+                    "set fallback handler of ", label, " to ", Strings.toHexString(declaration.fallbackHandler)
+                )
             );
         }
         assembly ("memory-safe") {
@@ -167,7 +170,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Revoke,
                 declaration.safe,
-                abi.encodeCall(ISafePolicy.changeThreshold, (declaration.threshold)),
+                abi.encodeCall(OwnerManager.changeThreshold, (declaration.threshold)),
                 string.concat("set threshold of ", label, " to ", Strings.toString(declaration.threshold))
             );
         }
@@ -193,7 +196,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Grant,
                 declaration.safe,
-                abi.encodeCall(ISafePolicy.addOwnerWithThreshold, (owner, threshold)),
+                abi.encodeCall(OwnerManager.addOwnerWithThreshold, (owner, threshold)),
                 string.concat("add owner ", Strings.toHexString(owner), " to ", label)
             );
         }
@@ -216,7 +219,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Revoke,
                 declaration.safe,
-                abi.encodeCall(ISafePolicy.removeOwner, (index == 0 ? SENTINEL : list[index - 1], owner, threshold)),
+                abi.encodeCall(OwnerManager.removeOwner, (index == 0 ? LibSafe.SAFE_OWNERS_SENTINEL : list[index - 1], owner, threshold)),
                 string.concat("remove owner ", Strings.toHexString(owner), " from ", label)
             );
             for (uint256 j = index; j + 1 < length; j++) {
@@ -244,7 +247,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Grant,
                 declaration.safe,
-                abi.encodeCall(ISafePolicy.enableModule, (module)),
+                abi.encodeCall(ModuleManager.enableModule, (module)),
                 string.concat("enable module ", Strings.toHexString(module), " on ", label)
             );
         }
@@ -264,7 +267,7 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Revoke,
                 declaration.safe,
-                abi.encodeCall(ISafePolicy.disableModule, (index == 0 ? SENTINEL : list[index - 1], module)),
+                abi.encodeCall(ModuleManager.disableModule, (index == 0 ? LibSafe.SAFE_MODULES_SENTINEL : list[index - 1], module)),
                 string.concat("disable module ", Strings.toHexString(module), " on ", label)
             );
             for (uint256 j = index; j + 1 < length; j++) {
@@ -295,7 +298,9 @@ contract SafePolicyResourceKind is IResourceKind {
             "], modules [",
             joinAddresses(declaration.modules, false),
             "], guard ",
-            Strings.toHexString(declaration.guard)
+            Strings.toHexString(declaration.guard),
+            ", fallback handler ",
+            Strings.toHexString(declaration.fallbackHandler)
         );
     }
 
@@ -322,6 +327,8 @@ contract SafePolicyResourceKind is IResourceKind {
             joinAddresses(declaration.modules, true),
             "],\"guard\":\"",
             Strings.toChecksumHexString(declaration.guard),
+            "\",\"fallbackHandler\":\"",
+            Strings.toChecksumHexString(declaration.fallbackHandler),
             "\""
         );
     }
