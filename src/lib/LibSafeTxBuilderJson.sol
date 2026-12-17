@@ -84,16 +84,9 @@ library LibSafeTxBuilderJson {
                 transactions,
                 string.concat(
                     i == 0 ? "" : ",",
-                    "{",
-                    field("to", quote(vm.toString(txs[i].to))),
-                    ",",
-                    field("value", quote(vm.toString(txs[i].value))),
-                    ",",
-                    field("data", quote(vm.toString(txs[i].data))),
-                    descriptions.length == 0
-                        ? ""
-                        : string.concat(",", field("description", quote(Strings.escapeJSON(descriptions[i])))),
-                    "}"
+                    transactionJson(
+                        vm, txs[i], descriptions.length != 0, descriptions.length == 0 ? "" : descriptions[i]
+                    )
                 )
             );
         }
@@ -117,6 +110,25 @@ library LibSafeTxBuilderJson {
             field("meta", meta),
             ",",
             field("transactions", string.concat(LibStringList.join(transactions), "]")),
+            "}"
+        );
+    }
+
+    /// One transaction as a Transaction Builder JSON object, with `description`
+    /// written only when `hasDescription`.
+    function transactionJson(Vm vm, SafeTx memory txn, bool hasDescription, string memory description)
+        internal
+        pure
+        returns (string memory)
+    {
+        return string.concat(
+            "{",
+            field("to", quote(vm.toString(txn.to))),
+            ",",
+            field("value", quote(vm.toString(txn.value))),
+            ",",
+            field("data", quote(vm.toString(txn.data))),
+            hasDescription ? string.concat(",", field("description", quote(Strings.escapeJSON(description)))) : "",
             "}"
         );
     }
