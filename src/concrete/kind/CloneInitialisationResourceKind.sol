@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
+import {Initializable} from "@openzeppelin-contracts-5.7.0/proxy/utils/Initializable.sol";
 import {
     CallOrdering,
     IResourceKind,
@@ -12,15 +13,12 @@ import {
     Resource
 } from "../../interface/IResourceKind.sol";
 
-/// `initialisedResult` is `abi.encode(bool success, bytes returnData)` of
-/// `probeCall` on an initialised target.
 struct CloneInitialisationDeclaration {
     address target;
     bytes initializeCall;
-    bytes probeCall;
-    bytes initialisedResult;
 }
 
+/// A staticcall to `initializeCall` reverts empty on an uninitialised clone, as its writes are forbidden.
 contract CloneInitialisationResourceKind is IResourceKind {
     function resource(string memory label, CloneInitialisationDeclaration memory declaration)
         external
@@ -41,7 +39,7 @@ contract CloneInitialisationResourceKind is IResourceKind {
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         CloneInitialisationDeclaration memory declaration = decode(data);
         Observation[] memory observations = new Observation[](1);
-        observations[0] = Observation({target: declaration.target, data: declaration.probeCall});
+        observations[0] = Observation({target: declaration.target, data: declaration.initializeCall});
         return observations;
     }
 
@@ -53,9 +51,6 @@ contract CloneInitialisationResourceKind is IResourceKind {
         if (declaration.initializeCall.length < 4) {
             return "no initialize call";
         }
-        if (declaration.probeCall.length < 4) {
-            return "no probe call";
-        }
         return "";
     }
 
@@ -65,20 +60,27 @@ contract CloneInitialisationResourceKind is IResourceKind {
         returns (PlannedCall[] memory)
     {
         CloneInitialisationDeclaration memory declaration = decode(data);
-        if (
-            keccak256(abi.encode(results[0].success, results[0].returnData)) == keccak256(declaration.initialisedResult)
-        ) {
-            return new PlannedCall[](0);
+        ObservationResult memory result = results[0];
+        if (!result.success) {
+            if (
+                keccak256(result.returnData)
+                    == keccak256(abi.encodeWithSelector(Initializable.InvalidInitialization.selector))
+            ) {
+                return new PlannedCall[](0);
+            }
+            if (result.returnData.length == 0) {
+                PlannedCall[] memory calls = new PlannedCall[](1);
+                calls[0] = PlannedCall({
+                    ordering: CallOrdering.Init,
+                    timelock: address(0),
+                    target: declaration.target,
+                    data: declaration.initializeCall,
+                    description: describeInit(label, declaration)
+                });
+                return calls;
+            }
         }
-        PlannedCall[] memory calls = new PlannedCall[](1);
-        calls[0] = PlannedCall({
-            ordering: CallOrdering.Init,
-            timelock: address(0),
-            target: declaration.target,
-            data: declaration.initializeCall,
-            description: describeInit(label, declaration)
-        });
-        return calls;
+        revert ObservationReverted(result.target, result.data, result.returnData);
     }
 
     function describe(string memory label, bytes memory data) external pure returns (string memory) {
@@ -100,10 +102,6 @@ contract CloneInitialisationResourceKind is IResourceKind {
             Strings.toChecksumHexString(declaration.target),
             "\",\"initializeCall\":\"",
             Strings.toHexString(declaration.initializeCall),
-            "\",\"probeCall\":\"",
-            Strings.toHexString(declaration.probeCall),
-            "\",\"initialisedResult\":\"",
-            Strings.toHexString(declaration.initialisedResult),
             "\""
         );
     }
