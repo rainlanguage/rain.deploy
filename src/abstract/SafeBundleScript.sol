@@ -114,6 +114,13 @@ abstract contract SafeBundleScript is Script {
         return bundleSafeTxHash;
     }
 
+    /// The bundle's transactions after `preflight`, as `run()` executes them.
+    /// @return The transactions, in execution order.
+    function bundle() external view returns (SafeTx[] memory) {
+        preflight();
+        return authorBundle();
+    }
+
     /// Re-derives the bundle from live state and refuses an artifact that
     /// differs from it in its transactions, its chain or its Safe, then logs
     /// and returns the hash at the live nonce.
