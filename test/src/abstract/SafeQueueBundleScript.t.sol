@@ -11,9 +11,23 @@ import {
     SafeQueueMalformed,
     SafeQueueNonceMismatch
 } from "../../../src/abstract/SafeQueueBundleScript.sol";
+import {Resource} from "../../../src/interface/IResourceKind.sol";
+import {
+    IMigrationRegistryV5,
+    MIGRATION_HEAD_GENESIS,
+    Prerequisite
+} from "../../../src/interface/IMigrationRegistryV5.sol";
+import {MigrationRegistry} from "../../../src/concrete/MigrationRegistry.sol";
+import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
+import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
+import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
+import {ExampleDeclaredStateBundleScript} from "../../concrete/ExampleDeclaredStateBundleScript.sol";
+import {MockOwnable} from "../../concrete/MockOwnable.sol";
 import {LibSafe} from "../../../src/lib/LibSafe.sol";
 import {LibSafeFork} from "../../../src/lib/LibSafeFork.sol";
-import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
+import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {ExampleSafeQueueBundleScript} from "../../concrete/ExampleSafeQueueBundleScript.sol";
 import {MockCallRecorder} from "../../concrete/MockCallRecorder.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
@@ -89,6 +103,7 @@ contract SafeQueueBundleScriptTest is Test {
         checkNonceMismatchReverts();
         checkHashMismatchReverts();
         checkRunAuthorsOnTheQueue();
+        checkDeclaredStateRunAuthorsOnTheQueue();
 
         vm.setEnv("SAFE_QUEUE", "");
     }
@@ -252,6 +267,80 @@ contract SafeQueueBundleScriptTest is Test {
         assertEq(sRecorder.callCount(), 2, "queued then bundle");
         assertEq(sRecorder.calls(0).data, bytes("queued"), "queued call first");
         assertEq(sRecorder.calls(1).data, bytes("bundle"), "bundle call second");
+    }
+
+    /// A `DeclaredStateBundleScript` replays the queue on its root Safe, then
+    /// authors at the nonce after it, its registry record on top of the
+    /// migration the queue applied.
+    function checkDeclaredStateRunAuthorsOnTheQueue() internal {
+        vm.revertToState(sAtSetUp);
+        uint256 live = sSafe.nonce();
+        IMigrationRegistryV5 registry =
+            IMigrationRegistryV5(LibRainDeploy.etchAndDeployZoltu(vm, type(MigrationRegistry).creationCode));
+        ExampleDeclaredStateBundleScript script = new ExampleDeclaredStateBundleScript(sSafe);
+        if (LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.code.length == 0) {
+            LibRainDeploy.etchAndDeployZoltu(vm, type(PreStateChecker).creationCode);
+        }
+        assertEq(
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.codehash,
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_CODEHASH,
+            "declared: checker"
+        );
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = new OwnerResourceKind()
+            .resource("vault", OwnerDeclaration({target: address(owned), owner: makeAddr("next")}));
+        script.setResources(resources);
+        vm.createDir(script.BUNDLE_DIR(), true);
+        bytes32 queuedMigration = keccak256("queued migration");
+        QueueEntry[] memory entries = new QueueEntry[](1);
+        entries[0] = entry(
+            SafeTx({
+                to: address(registry),
+                value: 0,
+                data: applyMigrationData(script.NAMESPACE(), queuedMigration, MIGRATION_HEAD_GENESIS),
+                operation: Enum.Operation.Call
+            }),
+            live
+        );
+
+        vm.setEnv("SAFE_QUEUE", writeQueue("declared-state", queueFile(entries)));
+        script.setUp();
+        assertEq(sSafe.nonce(), live + 1, "declared: queued tx executed");
+        assertEq(registry.headV5(address(sSafe), script.NAMESPACE()), queuedMigration, "declared: queued head");
+
+        SafeTx[] memory txs = script.bundle();
+        bytes32 migration = declaredMigration(resources);
+        assertEq(txs.length, 3, "declared: bundle length");
+        assertEq(txs[0].to, LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS, "declared: guard");
+        assertEq(
+            txs[2].data,
+            applyMigrationData(script.NAMESPACE(), migration, queuedMigration),
+            "declared: registry record on the queued head"
+        );
+
+        assertEq(script.run(), LibSafeTx.bundleSafeTxHash(sSafe, txs, live + 1), "declared: authored at the next nonce");
+        assertEq(sSafe.nonce(), live + 2, "declared: bundle executed on top");
+        assertEq(owned.owner(), makeAddr("next"), "declared: owner");
+        assertEq(registry.headV5(address(sSafe), script.NAMESPACE()), migration, "declared: head");
+    }
+
+    function applyMigrationData(bytes32 namespace, bytes32 migration, bytes32 head)
+        internal
+        view
+        returns (bytes memory)
+    {
+        Prerequisite[] memory prerequisites = new Prerequisite[](1);
+        prerequisites[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: head});
+        return abi.encodeCall(
+            IMigrationRegistryV5.applyMigrationV5, (address(sSafe), namespace, migration, prerequisites, "")
+        );
+    }
+
+    function declaredMigration(Resource[] memory resources) internal view returns (bytes32) {
+        DeclaredState memory state =
+            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
     }
 
     function transferTx() internal view returns (SafeTx memory) {

@@ -28,6 +28,7 @@ contract ExampleSafeBundleScript is SafeBundleScript {
     bool internal sFirstCallOnly;
     bytes internal sSecondCallData;
     uint256 internal sSecondCallValue;
+    bool internal sEmpty;
 
     /// @param bundleSafe The Safe the bundle is for.
     /// @param recorder The call target.
@@ -60,6 +61,11 @@ contract ExampleSafeBundleScript is SafeBundleScript {
         sSecondCallValue = value;
     }
 
+    /// @param empty Whether the bundle has no transactions.
+    function setEmpty(bool empty) external {
+        sEmpty = empty;
+    }
+
     /// @param bundleSafe The Safe the script now targets.
     function setSafe(Safe bundleSafe) external {
         sSafe = bundleSafe;
@@ -79,6 +85,7 @@ contract ExampleSafeBundleScript is SafeBundleScript {
     /// @dev Reverts `BundleUnderivable` in the state `preflight` refuses.
     function authorBundle() internal view override returns (SafeTx[] memory) {
         if (sRefusePreflight) revert BundleUnderivable();
+        if (sEmpty) return new SafeTx[](0);
         SafeTx[] memory txs = new SafeTx[](sFirstCallOnly ? 1 : 2);
         txs[0] = SafeTx({to: address(sRecorder), value: 0, data: "first", operation: Enum.Operation.Call});
         if (sFirstCallOnly) return txs;

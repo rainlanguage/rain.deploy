@@ -17,6 +17,16 @@ contract LibSafeTxBuilderJsonTest is Test {
         return LibSafeTxBuilderJson.toJson(vm, safe, chainId, name, txs);
     }
 
+    function externalToJsonDescribed(
+        address safe,
+        uint256 chainId,
+        string memory name,
+        SafeTx[] memory txs,
+        string[] memory descriptions
+    ) external view returns (string memory) {
+        return LibSafeTxBuilderJson.toJson(vm, safe, chainId, name, txs, descriptions);
+    }
+
     function externalFromJson(string memory json) external view returns (uint256, address, SafeTx[] memory) {
         return LibSafeTxBuilderJson.fromJson(vm, json);
     }
@@ -237,5 +247,69 @@ contract LibSafeTxBuilderJsonTest is Test {
         expected = twoTxs();
         expected[1].data = hex"00";
         expectMismatch(json, address(3), expected, "data");
+    }
+
+    function twoDescriptions(string memory first, string memory second) internal pure returns (string[] memory) {
+        string[] memory descriptions = new string[](2);
+        descriptions[0] = first;
+        descriptions[1] = second;
+        return descriptions;
+    }
+
+    function testToJsonWithDescriptionsExact() external {
+        vm.warp(1700000000);
+        string memory json = LibSafeTxBuilderJson.toJson(
+            vm,
+            address(0x3333333333333333333333333333333333333333),
+            8453,
+            "bundle",
+            twoTxs(),
+            twoDescriptions("guard", "record")
+        );
+        assertEq(
+            json,
+            string.concat(
+                '{"version":"1.0","chainId":"8453","createdAt":1700000000000,',
+                '"meta":{"name":"bundle","txBuilderVersion":"1.16.5",',
+                '"createdFromSafeAddress":"0x3333333333333333333333333333333333333333"},',
+                '"transactions":[',
+                '{"to":"0x1111111111111111111111111111111111111111","value":"12","data":"0xaabb","description":"guard"},',
+                '{"to":"0x2222222222222222222222222222222222222222","value":"0","data":"0x","description":"record"}',
+                "]}"
+            )
+        );
+    }
+
+    function testToJsonEscapesDescriptions() external view {
+        string memory raw = "say \"hi\" \\ tab\t line\n";
+        string memory json = this.externalToJsonDescribed(address(3), 1, "x", twoTxs(), twoDescriptions(raw, ""));
+        assertEq(vm.parseJsonString(json, ".transactions[0].description"), raw);
+        assertEq(vm.parseJsonString(json, ".transactions[1].description"), "");
+        (,, SafeTx[] memory parsed) = LibSafeTxBuilderJson.fromJson(vm, json);
+        assertEq(parsed.length, 2);
+        assertEq(parsed[0].data, hex"aabb");
+        assertEq(parsed[1].to, address(0x2222222222222222222222222222222222222222));
+    }
+
+    function testToJsonDescriptionsLengthMismatchReverts() external {
+        string[] memory one = new string[](1);
+        vm.expectRevert(abi.encodeWithSelector(LibSafeTxBuilderJson.DescriptionsLengthMismatch.selector, 2, 1));
+        this.externalToJsonDescribed(address(3), 1, "x", twoTxs(), one);
+        string[] memory three = new string[](3);
+        vm.expectRevert(abi.encodeWithSelector(LibSafeTxBuilderJson.DescriptionsLengthMismatch.selector, 2, 3));
+        this.externalToJsonDescribed(address(3), 1, "x", twoTxs(), three);
+    }
+
+    function testToJsonEmptyDescriptionsIsUndescribedOutput(address safe, uint256 chainId, uint256 timestamp) external {
+        vm.warp(bound(timestamp, 0, type(uint64).max / 1000));
+        assertEq(
+            this.externalToJsonDescribed(safe, chainId, "bundle", twoTxs(), new string[](0)),
+            this.externalToJson(safe, chainId, "bundle", twoTxs())
+        );
+    }
+
+    function testToJsonDescribedRejectsNoTransactions() external {
+        vm.expectRevert(LibSafeTxBuilderJson.NoTransactions.selector);
+        this.externalToJsonDescribed(address(1), 1, "x", new SafeTx[](0), new string[](0));
     }
 }
