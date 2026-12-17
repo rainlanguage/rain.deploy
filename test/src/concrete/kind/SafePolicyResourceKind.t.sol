@@ -327,7 +327,7 @@ contract SafePolicyResourceKindTest is Test {
         assertConverges(declaration(list(A), 1, list(), address(0)));
     }
 
-    function testPlanClampsThenRaisesThresholdAfterRemoves() external {
+    function testPlanClampsThresholdToDeclaredWhileRemoving() external {
         safe = deploySafe(list(A, B, C), 3);
         PlannedCall[] memory calls = planObserved(data(list(D, B), 2, list(), address(0)));
         assertEq(calls.length, 3);
