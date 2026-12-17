@@ -92,8 +92,7 @@ abstract contract SafeBundleScript is Script {
     function run() external returns (bytes32) {
         string memory path = artifactPath();
         if (vm.exists(path)) vm.removeFile(path);
-        preflight();
-        SafeTx[] memory txs = authorBundle();
+        SafeTx[] memory txs = bundle();
         Safe bundleSafe = safe();
         uint256 nonce = bundleSafe.nonce();
         bytes32 bundleSafeTxHash = LibSafeTx.bundleSafeTxHash(bundleSafe, txs, nonce);
@@ -114,14 +113,20 @@ abstract contract SafeBundleScript is Script {
         return bundleSafeTxHash;
     }
 
+    /// The bundle's transactions after `preflight`, as `run()` executes them.
+    /// @return The transactions, in execution order.
+    function bundle() public view returns (SafeTx[] memory) {
+        preflight();
+        return authorBundle();
+    }
+
     /// Re-derives the bundle from live state and refuses an artifact that
     /// differs from it in its transactions, its chain or its Safe, then logs
     /// and returns the hash at the live nonce.
     /// @param jsonPath The artifact to check.
     /// @return The bundle's `safeTxHash` at the live nonce.
     function verify(string calldata jsonPath) external view returns (bytes32) {
-        preflight();
-        SafeTx[] memory expected = authorBundle();
+        SafeTx[] memory expected = bundle();
         Safe bundleSafe = safe();
         LibSafeTxBuilderJson.requireMatches(vm, vm.readFile(jsonPath), address(bundleSafe), expected);
         bytes32 bundleSafeTxHash = LibSafeTx.bundleSafeTxHash(bundleSafe, expected, bundleSafe.nonce());
