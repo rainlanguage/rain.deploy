@@ -13,6 +13,7 @@ import {LibSafeFork} from "../../../src/lib/LibSafeFork.sol";
 import {LibSafeTxBuilderJson} from "../../../src/lib/LibSafeTxBuilderJson.sol";
 import {ExampleSafeBundleScript} from "../../concrete/ExampleSafeBundleScript.sol";
 import {IrreversibleExampleSafeBundleScript} from "../../concrete/IrreversibleExampleSafeBundleScript.sol";
+import {RecordingExampleSafeBundleScript} from "../../concrete/RecordingExampleSafeBundleScript.sol";
 import {MockCallRecorder} from "../../concrete/MockCallRecorder.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 
@@ -332,5 +333,98 @@ contract SafeBundleScriptTest is Test {
         vm.writeFile(sPath, "not an artifact");
 
         sScript.verify(copy);
+    }
+
+    /// `setUpFork`, and the recording script writing to `name`'s artifact
+    /// and record paths, with no record at its path.
+    /// @param name The artifact's file name.
+    /// @return The record path.
+    function setUpRecordingScript(string memory name) internal returns (string memory) {
+        setUpFork(name);
+        string memory record = string.concat(ARTIFACT_ROOT, "/", name, ".record.json");
+        if (vm.exists(record)) vm.removeFile(record);
+        sScript = new RecordingExampleSafeBundleScript(sSafe, sRecorder, sPath, record);
+        return record;
+    }
+
+    /// The default hooks write no descriptions and no record: the run's own
+    /// directory holds only the artifact.
+    function testRunDefaultWritesNoDescriptionsAndNoRecord() external {
+        setUpFork("undescribed");
+        string memory dir = string.concat(ARTIFACT_ROOT, "/undescribed-dir");
+        if (vm.exists(dir)) vm.removeDir(dir, true);
+        vm.createDir(dir, true);
+        sPath = string.concat(dir, "/bundle.json");
+        sScript = new ExampleSafeBundleScript(sSafe, sRecorder, sPath);
+
+        sScript.run();
+
+        assertEq(vm.readDir(dir).length, 1);
+        string memory json = vm.readFile(sPath);
+        assertFalse(vm.keyExistsJson(json, ".transactions[0].description"));
+        assertFalse(vm.keyExistsJson(json, ".transactions[1].description"));
+    }
+
+    /// `bundleDescriptions` is written as each transaction's description,
+    /// read before the bundle executes, and the artifact still verifies.
+    function testRunWritesDescriptions() external {
+        setUpRecordingScript("described");
+        uint256 nonce = sSafe.nonce();
+
+        sScript.run();
+
+        string memory json = vm.readFile(sPath);
+        assertEq(vm.parseJsonString(json, ".transactions[0].description"), "first after 0 calls");
+        assertEq(vm.parseJsonString(json, ".transactions[1].description"), "second \"quoted\"");
+        assertEq(sRecorder.callCount(), 2);
+        assertEq(sScript.verify(sPath), expectedBundleHash(nonce + 1));
+    }
+
+    /// `bundleRecord` is written to `recordPath`, replacing a stale record,
+    /// with the bundle's hash and the nonce it consumes, read before the
+    /// bundle executes.
+    function testRunWritesRecord() external {
+        string memory record = setUpRecordingScript("recorded");
+        vm.writeFile(record, "stale record");
+        uint256 nonce = sSafe.nonce();
+
+        bytes32 authored = sScript.run();
+
+        string memory json = vm.readFile(record);
+        assertEq(vm.parseJsonBytes32(json, ".hash"), authored);
+        assertEq(authored, expectedBundleHash(nonce));
+        assertEq(vm.parseJsonUint(json, ".nonce"), nonce);
+        assertEq(vm.parseJsonUint(json, ".calls"), 0);
+    }
+
+    /// A refused `run()` removes a stale record along with a stale artifact.
+    function testRunRefusalRemovesStaleRecord() external {
+        string memory record = setUpRecordingScript("stale-record");
+        vm.writeFile(sPath, "stale artifact");
+        vm.writeFile(record, "stale record");
+        sScript.setRefusePreflight(true);
+
+        vm.expectRevert(ExampleSafeBundleScript.NotAuthorable.selector);
+        sScript.run();
+        assertFalse(vm.exists(sPath));
+        assertFalse(vm.exists(record));
+    }
+
+    /// An empty bundle executes nothing, consumes no nonce, returns zero and
+    /// leaves neither artifact nor record, stale ones removed.
+    function testRunEmptyBundleIsNoOp() external {
+        string memory record = setUpRecordingScript("empty");
+        vm.writeFile(sPath, "stale artifact");
+        vm.writeFile(record, "stale record");
+        sScript.setEmpty(true);
+        uint256 nonce = sSafe.nonce();
+
+        assertEq(sScript.bundle().length, 0);
+        assertEq(sScript.run(), bytes32(0));
+
+        assertEq(sSafe.nonce(), nonce);
+        assertEq(sRecorder.callCount(), 0);
+        assertFalse(vm.exists(sPath));
+        assertFalse(vm.exists(record));
     }
 }
