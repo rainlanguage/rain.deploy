@@ -22,6 +22,7 @@ import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {ExampleDeclaredStateBundleScript} from "../../concrete/ExampleDeclaredStateBundleScript.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
 import {LibSafe} from "../../../src/lib/LibSafe.sol";
@@ -276,8 +277,15 @@ contract SafeQueueBundleScriptTest is Test {
         uint256 live = sSafe.nonce();
         IMigrationRegistryV5 registry =
             IMigrationRegistryV5(LibRainDeploy.etchAndDeployZoltu(vm, type(MigrationRegistry).creationCode));
-        ExampleDeclaredStateBundleScript script =
-            new ExampleDeclaredStateBundleScript(sSafe, address(new PreStateChecker()));
+        ExampleDeclaredStateBundleScript script = new ExampleDeclaredStateBundleScript(sSafe);
+        if (LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.code.length == 0) {
+            LibRainDeploy.etchAndDeployZoltu(vm, type(PreStateChecker).creationCode);
+        }
+        assertEq(
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.codehash,
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_CODEHASH,
+            "declared: checker"
+        );
         MockOwnable owned = new MockOwnable(address(sSafe));
         Resource[] memory resources = new Resource[](1);
         resources[0] = new OwnerResourceKind()
@@ -304,6 +312,7 @@ contract SafeQueueBundleScriptTest is Test {
         SafeTx[] memory txs = script.bundle();
         bytes32 migration = declaredMigration(resources);
         assertEq(txs.length, 3, "declared: bundle length");
+        assertEq(txs[0].to, LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS, "declared: guard");
         assertEq(
             txs[2].data,
             applyMigrationData(script.NAMESPACE(), migration, queuedMigration),

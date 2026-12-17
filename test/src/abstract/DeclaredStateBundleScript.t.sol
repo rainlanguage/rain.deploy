@@ -20,9 +20,11 @@ import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/Ow
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
+import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "../../../src/lib/LibSafeTxBuilderJson.sol";
+import {ConventionDeclaredStateBundleScript} from "../../concrete/ConventionDeclaredStateBundleScript.sol";
 import {ExampleDeclaredStateBundleScript} from "../../concrete/ExampleDeclaredStateBundleScript.sol";
 import {MockCallRecorder} from "../../concrete/MockCallRecorder.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
@@ -33,7 +35,6 @@ import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 /// Base fork.
 contract DeclaredStateBundleScriptTest is Test {
     Safe internal sSafe;
-    PreStateChecker internal sChecker;
     IMigrationRegistryV5 internal sRegistry;
     OwnerResourceKind internal sOwnerKind;
     ExampleDeclaredStateBundleScript internal sScript;
@@ -46,13 +47,19 @@ contract DeclaredStateBundleScriptTest is Test {
         owners[0] = makeAddr("owner0");
         owners[1] = makeAddr("owner1");
         sSafe = LibForkSafe.deploy(owners, 2);
-        sChecker = new PreStateChecker();
+        if (LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.code.length == 0) {
+            LibRainDeploy.etchAndDeployZoltu(vm, type(PreStateChecker).creationCode);
+        }
+        assertEq(
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.codehash,
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_CODEHASH
+        );
         if (LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS.code.length == 0) {
             LibRainDeploy.etchAndDeployZoltu(vm, type(MigrationRegistry).creationCode);
         }
         sRegistry = IMigrationRegistryV5(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
         sOwnerKind = new OwnerResourceKind();
-        sScript = new ExampleDeclaredStateBundleScript(sSafe, address(sChecker));
+        sScript = new ExampleDeclaredStateBundleScript(sSafe);
     }
 
     /// Tests share the filesystem and run in parallel; a distinct chain id
@@ -107,7 +114,7 @@ contract DeclaredStateBundleScriptTest is Test {
             Prerequisite({writer: address(sSafe), namespace: sScript.NAMESPACE(), migration: MIGRATION_HEAD_GENESIS});
         SafeTx[] memory expected = new SafeTx[](3);
         expected[0] = SafeTx({
-            to: address(sChecker),
+            to: LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
             value: 0,
             data: abi.encodeCall(IPreStateChecker.check, (checks)),
             operation: Enum.Operation.Call
@@ -249,5 +256,50 @@ contract DeclaredStateBundleScriptTest is Test {
 
         vm.expectRevert(abi.encodeWithSelector(LibSafeTxBuilderJson.ArtifactMismatch.selector, "txCount"));
         sScript.verify(sBundlePath);
+    }
+
+    function testConventionPathsAndName() external {
+        vm.chainId(84530);
+        ConventionDeclaredStateBundleScript script = new ConventionDeclaredStateBundleScript(sSafe);
+        assertEq(script.exposedArtifactPath(), "out/84530-declared-state.json");
+        assertEq(script.exposedRecordPath(), "out/84530-declared-state.record.json");
+        assertEq(script.exposedBundleName(), "declared-state");
+    }
+
+    function testConventionNamespaceInRegistryRecordAndPrerequisite() external {
+        vm.chainId(84529);
+        bytes32 namespace = keccak256("rain.deploy.declared-state");
+        ConventionDeclaredStateBundleScript script = new ConventionDeclaredStateBundleScript(sSafe);
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        Resource[] memory resources = ownerResource(owned, makeAddr("next"));
+        script.setResources(resources);
+
+        bytes32 prior = keccak256("prior");
+        Prerequisite[] memory genesis = new Prerequisite[](1);
+        genesis[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: MIGRATION_HEAD_GENESIS});
+        vm.prank(address(sSafe));
+        sRegistry.applyMigrationV5(address(sSafe), namespace, prior, genesis, "");
+
+        DeclaredState memory state =
+            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        bytes32 migration =
+            keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
+        Prerequisite[] memory prerequisites = new Prerequisite[](1);
+        prerequisites[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: prior});
+
+        SafeTx[] memory txs = script.bundle();
+        assertEq(txs.length, 3);
+        assertEq(txs[2].to, address(sRegistry));
+        assertEq(
+            txs[2].data,
+            abi.encodeCall(
+                IMigrationRegistryV5.applyMigrationV5, (address(sSafe), namespace, migration, prerequisites, "")
+            )
+        );
+
+        vm.prank(address(sSafe));
+        (bool success,) = txs[2].to.call(txs[2].data);
+        assertTrue(success);
+        assertEq(sRegistry.headV5(address(sSafe), namespace), migration);
     }
 }
