@@ -132,11 +132,11 @@ contract RoleSetResourceKind is IResourceKind {
         return calls;
     }
 
-    function planPresence(string memory label, RoleSetDeclaration memory declaration, ObservationResult[] memory results)
-        internal
-        pure
-        returns (PlannedCall[] memory)
-    {
+    function planPresence(
+        string memory label,
+        RoleSetDeclaration memory declaration,
+        ObservationResult[] memory results
+    ) internal pure returns (PlannedCall[] memory) {
         PlannedCall[] memory calls = new PlannedCall[](declaration.members.length);
         uint256 cursor = 0;
         for (uint256 i = 0; i < declaration.members.length; i++) {
