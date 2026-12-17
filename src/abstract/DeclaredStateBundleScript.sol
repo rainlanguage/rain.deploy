@@ -6,6 +6,7 @@ import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../lib/LibDeclaredState.sol";
 import {DeclaredStateBundle, LibDeclaredStateBundle} from "../lib/LibDeclaredStateBundle.sol";
 import {SafeTx} from "../lib/LibSafeTx.sol";
+import {LibPreStateCheckerDeploy} from "../generated/LibPreStateCheckerDeploy.sol";
 import {SafeQueueBundleScript} from "./SafeQueueBundleScript.sol";
 
 abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
@@ -13,14 +14,17 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
 
     function declaredState() internal view virtual returns (DeclaredState memory);
 
-    /// The deployed PreStateChecker on this chain.
-    function preStateChecker() internal view virtual returns (address);
+    function migrationNamespace() internal pure virtual returns (bytes32) {
+        return keccak256("rain.deploy.declared-state");
+    }
 
-    function migrationNamespace() internal pure virtual returns (bytes32);
+    function bundleDir() internal pure virtual returns (string memory) {
+        return "out";
+    }
 
-    function bundleDir() internal pure virtual returns (string memory);
-
-    function round() internal pure virtual returns (string memory);
+    function round() internal pure virtual returns (string memory) {
+        return "declared-state";
+    }
 
     function safe() internal view override returns (Safe) {
         return Safe(payable(declaredState().rootSafe));
@@ -66,7 +70,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         DeclaredState memory state = declaredState();
         return LibDeclaredStateBundle.build(
             LibDeclaredState.plan(state),
-            preStateChecker(),
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
             state.rootSafe,
             migrationNamespace(),
             keccak256(bytes(LibDeclaredState.expectedStateJson(state))),
