@@ -132,14 +132,34 @@ contract SafePolicyResourceKind is IResourceKind {
         if (next != LibSafe.SAFE_MODULES_SENTINEL) {
             revert TooManyModules(declaration.safe);
         }
-        address guard = abi.decode(abi.decode(results[3].returnData, (bytes)), (address));
-        address fallbackHandler = abi.decode(abi.decode(results[4].returnData, (bytes)), (address));
 
         PlannedCall[] memory calls = new PlannedCall[](
             2 * (declaration.owners.length + owners.length + declaration.modules.length + modules.length) + 3
         );
         uint256 cursor = planOwnersAndThreshold(calls, 0, label, declaration, owners, threshold);
         cursor = planModules(calls, cursor, label, declaration, modules);
+        cursor = planBinds(
+            calls,
+            cursor,
+            label,
+            declaration,
+            abi.decode(abi.decode(results[3].returnData, (bytes)), (address)),
+            abi.decode(abi.decode(results[4].returnData, (bytes)), (address))
+        );
+        assembly ("memory-safe") {
+            mstore(calls, cursor)
+        }
+        return calls;
+    }
+
+    function planBinds(
+        PlannedCall[] memory calls,
+        uint256 cursor,
+        string memory label,
+        SafePolicyDeclaration memory declaration,
+        address guard,
+        address fallbackHandler
+    ) internal pure returns (uint256) {
         if (guard != declaration.guard) {
             calls[cursor++] = selfCall(
                 CallOrdering.Bind,
@@ -158,10 +178,7 @@ contract SafePolicyResourceKind is IResourceKind {
                 )
             );
         }
-        assembly ("memory-safe") {
-            mstore(calls, cursor)
-        }
-        return calls;
+        return cursor;
     }
 
     function planOwnersAndThreshold(
