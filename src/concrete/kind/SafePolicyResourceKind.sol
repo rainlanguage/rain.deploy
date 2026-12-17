@@ -56,14 +56,18 @@ contract SafePolicyResourceKind is IResourceKind {
         observations[0] = Observation({target: safe, data: abi.encodeCall(OwnerManager.getOwners, ())});
         observations[1] = Observation({target: safe, data: abi.encodeCall(OwnerManager.getThreshold, ())});
         observations[2] = Observation({
-            target: safe, data: abi.encodeCall(ModuleManager.getModulesPaginated, (LibSafe.SAFE_MODULES_SENTINEL, MODULE_PAGE_SIZE))
+            target: safe,
+            data: abi.encodeCall(ModuleManager.getModulesPaginated, (LibSafe.SAFE_MODULES_SENTINEL, MODULE_PAGE_SIZE))
         });
         observations[3] = Observation({
-            target: safe, data: abi.encodeCall(StorageAccessible.getStorageAt, (uint256(LibSafe.SAFE_GUARD_STORAGE_SLOT), 1))
+            target: safe,
+            data: abi.encodeCall(StorageAccessible.getStorageAt, (uint256(LibSafe.SAFE_GUARD_STORAGE_SLOT), 1))
         });
         observations[4] = Observation({
             target: safe,
-            data: abi.encodeCall(StorageAccessible.getStorageAt, (uint256(LibSafe.SAFE_FALLBACK_HANDLER_STORAGE_SLOT), 1))
+            data: abi.encodeCall(
+                StorageAccessible.getStorageAt, (uint256(LibSafe.SAFE_FALLBACK_HANDLER_STORAGE_SLOT), 1)
+            )
         });
         return observations;
     }
@@ -86,7 +90,11 @@ contract SafePolicyResourceKind is IResourceKind {
         return checkList(declaration.modules, "module", LibSafe.SAFE_MODULES_SENTINEL);
     }
 
-    function checkList(address[] memory list, string memory what, address sentinel) internal pure returns (string memory) {
+    function checkList(address[] memory list, string memory what, address sentinel)
+        internal
+        pure
+        returns (string memory)
+    {
         for (uint256 i = 0; i < list.length; i++) {
             if (list[i] == address(0) || list[i] == sentinel) {
                 return string.concat("invalid ", what);
@@ -219,7 +227,10 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Revoke,
                 declaration.safe,
-                abi.encodeCall(OwnerManager.removeOwner, (index == 0 ? LibSafe.SAFE_OWNERS_SENTINEL : list[index - 1], owner, threshold)),
+                abi.encodeCall(
+                    OwnerManager.removeOwner,
+                    (index == 0 ? LibSafe.SAFE_OWNERS_SENTINEL : list[index - 1], owner, threshold)
+                ),
                 string.concat("remove owner ", Strings.toHexString(owner), " from ", label)
             );
             for (uint256 j = index; j + 1 < length; j++) {
@@ -267,7 +278,9 @@ contract SafePolicyResourceKind is IResourceKind {
             calls[cursor++] = selfCall(
                 CallOrdering.Revoke,
                 declaration.safe,
-                abi.encodeCall(ModuleManager.disableModule, (index == 0 ? LibSafe.SAFE_MODULES_SENTINEL : list[index - 1], module)),
+                abi.encodeCall(
+                    ModuleManager.disableModule, (index == 0 ? LibSafe.SAFE_MODULES_SENTINEL : list[index - 1], module)
+                ),
                 string.concat("disable module ", Strings.toHexString(module), " on ", label)
             );
             for (uint256 j = index; j + 1 < length; j++) {
