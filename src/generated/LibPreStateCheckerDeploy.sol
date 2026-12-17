@@ -7,7 +7,7 @@ pragma solidity ^0.8.25;
 import {
     DEPLOYED_ADDRESS as PRE_STATE_CHECKER_ADDR,
     BYTECODE_HASH as PRE_STATE_CHECKER_HASH
-} from "./0_1_61/PreStateChecker.sol";
+} from "./0_1_62/PreStateChecker.sol";
 
 /// @title LibPreStateCheckerDeploy
 /// @notice The deterministic Zoltu deploy address and code hash of
