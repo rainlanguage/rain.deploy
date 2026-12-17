@@ -3,6 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtrospectBytecode.sol";
 import {
     DeployDeclaration,
     DeployMechanismHandler,
@@ -13,7 +14,7 @@ import {
     ZoltuDerivationMismatch
 } from "../abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "./LibRainDeploy.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "./LibRainDeployDeclaration.sol";
+import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "./LibRainDeployDeclaration.sol";
 import {LibRainDeploySnapshot} from "./LibRainDeploySnapshot.sol";
 
 /// @dev The Zoltu mechanism's id.
@@ -34,6 +35,7 @@ library LibRainDeployZoltuMechanism {
             deployedAddress: deployedAddress,
             recordedAddress: recordedAddress,
             deployStepData: deployStepData,
+            references: references,
             deployStep: deployStep,
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
@@ -64,8 +66,8 @@ library LibRainDeployZoltuMechanism {
         return abi.encode(ZOLTU_MECHANISM_ID);
     }
 
-    function checkMechanismData(DeploySuite memory suite) internal pure {
-        if (keccak256(suite.mechanismData) != keccak256(mechanismData())) {
+    function checkMechanismData(DeploySuite memory suite) internal view {
+        if (suite.mechanismData.hash() != keccak256(mechanismData())) {
             revert UnexpectedMechanismData(suite.suite);
         }
     }
@@ -73,18 +75,18 @@ library LibRainDeployZoltuMechanism {
     /// @return The Zoltu address of its creation code, on every network.
     function deployedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
-        pure
+        view
         returns (address)
     {
         checkMechanismData(suite);
-        return LibRainDeploy.zoltuAddress(suite.creationCode);
+        return LibRainDeploy.zoltuAddressOfCodeHash(suite.creationCode.hash());
     }
 
     /// @return Recorded, on every network.
     /// @return Its recorded address, on every network.
     function recordedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
-        pure
+        view
         returns (bool, address)
     {
         checkMechanismData(suite);
@@ -95,16 +97,32 @@ library LibRainDeployZoltuMechanism {
     /// @return Its creation code, on every network.
     function deployStepData(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
-        pure
+        view
         returns (bytes memory)
     {
         checkMechanismData(suite);
-        return suite.creationCode;
+        return suite.creationCode.get();
+    }
+
+    /// @return The constants reachable in its creation code, the same on each of `chainIds`. A data contract's payload
+    /// is not reachable.
+    function references(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
+        internal
+        view
+        returns (uint256[][] memory)
+    {
+        checkMechanismData(suite);
+        uint256[] memory values = LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode.get());
+        uint256[][] memory perChain = new uint256[][](chainIds.length);
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            perChain[i] = values;
+        }
+        return perChain;
     }
 
     function deployStep(DeployDeclaration memory, DeploySuite memory suite)
         internal
-        pure
+        view
         returns (function(Vm, string memory, address, bytes memory) internal returns (address))
     {
         checkMechanismData(suite);
@@ -113,7 +131,7 @@ library LibRainDeployZoltuMechanism {
 
     function deployStepLocally(DeployDeclaration memory, DeploySuite memory suite)
         internal
-        pure
+        view
         returns (function(Vm, address, bytes memory) internal returns (address))
     {
         checkMechanismData(suite);
@@ -127,57 +145,45 @@ library LibRainDeployZoltuMechanism {
 
     /// Deploys through the etched Zoltu factory with its dependency closure etched, refusing
     /// `ZoltuDerivationMismatch` where the factory and `LibRainDeploy.zoltuAddress` disagree.
-    /// @return Its one address, once per each of its `networks`.
-    function deployLocally(DeployDeclaration memory d, DeploySuiteIndex memory index, Vm vm, DeploySuite memory suite)
-        internal
-        returns (address[] memory)
-    {
-        address expected = deployedAddress(d, suite, 0);
+    /// @return Its one address.
+    function deployLocally(LocalDeployContext memory ctx, DeploySuite memory suite) internal returns (address) {
+        address expected = deployedAddress(ctx.d, suite, 0);
         address[] memory own = new address[](1);
         own[0] = expected;
-        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
-        vm.etch(expected, hex"");
-        vm.resetNonce(expected);
-        address zoltuAddress = LibRainDeploy.etchAndDeployZoltu(vm, suite.creationCode);
+        LibRainDeployDeclaration.etchDependencyClosure(ctx, suite, own);
+        ctx.vm.etch(expected, hex"");
+        ctx.vm.resetNonce(expected);
+        address zoltuAddress = LibRainDeploy.etchAndDeployZoltu(ctx.vm, suite.creationCode.get());
         if (zoltuAddress != expected) {
             revert ZoltuDerivationMismatch(suite.suite, expected, zoltuAddress);
         }
-        address[] memory deployed = new address[](suite.networks.length);
-        for (uint256 i = 0; i < deployed.length; i++) {
-            deployed[i] = expected;
-        }
-        return deployed;
+        return expected;
     }
 
-    function deployLocallyOnChain(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite
-    ) internal {
-        deployLocally(d, index, vm, suite);
+    function deployLocallyOnChain(LocalDeployContext memory ctx, DeploySuite memory suite) internal {
+        deployLocally(ctx, suite);
     }
 
     /// A Zoltu release records no networks beyond its declared ones.
-    function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal pure {
+    function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal view {
         checkMechanismData(suite);
     }
 
     function checkNetworkFrozen(DeployDeclaration memory, DeploySuite memory frozen, string memory, uint256, address)
         internal
-        pure
+        view
     {
         checkMechanismData(frozen);
     }
 
     function checkOnChain(DeployDeclaration memory, DeploySuite memory suite, string memory, uint256, address)
         internal
-        pure
+        view
     {
         checkMechanismData(suite);
     }
 
-    function checkBroadcastSeat(DeployDeclaration memory, DeploySuite memory suite, uint256, address) internal pure {
+    function checkBroadcastSeat(DeployDeclaration memory, DeploySuite memory suite, uint256, address) internal view {
         checkMechanismData(suite);
     }
 
@@ -191,7 +197,7 @@ library LibRainDeployZoltuMechanism {
         string[] memory networks,
         DeploySuite memory suite,
         address[] memory deployed
-    ) internal pure {
+    ) internal view {
         checkMechanismData(suite);
         LibRainDeploy.logVerifyCommands(vm, networks, deployed[0], suite.artifactPath);
     }
@@ -211,9 +217,9 @@ library LibRainDeployZoltuMechanism {
             file.contractName,
             file.spdxLicenseIdentifier,
             file.copyrightText,
-            suite.creationCode,
-            suite.dependencies,
-            suite.describedByMeta
+            suite.creationCode.get(),
+            suite.dependencies.get(),
+            suite.describedByMeta.get()
         );
     }
 

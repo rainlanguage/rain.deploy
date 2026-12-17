@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DuplicateConstantPrefix,
@@ -13,7 +15,12 @@ import {
     RetiredContract,
     UnqualifiedGeneratedArtifactPath
 } from "../../../src/abstract/BuildScript.sol";
-import {DeployDependency, DeploySuite, DuplicateDeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {
+    DeployDependency,
+    DeploySuite,
+    DuplicateDeploySuite,
+    NetworkDependency
+} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployConfig} from "../../../src/lib/LibRainDeployConfig.sol";
 import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
@@ -37,7 +44,7 @@ contract BuildScriptGeneratedContractsTest is Test {
             constantPrefix: "",
             suite: key,
             artifactPath: string.concat("test/concrete/", name, ".sol:", name),
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: ""
         });
@@ -49,7 +56,7 @@ contract BuildScriptGeneratedContractsTest is Test {
             constantPrefix: "",
             suite: key,
             artifactPath: UNRESOLVED_ARTIFACT,
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: "shared artifact"
         });
@@ -78,15 +85,15 @@ contract BuildScriptGeneratedContractsTest is Test {
             contractName: name,
             template: DeploySuite({
                 networks: LibRainDeploy.supportedNetworks(),
-                describedByMeta: "",
+                describedByMeta: LibLazyBytes.empty(),
                 suite: string.concat("retired-", name),
-                creationCode: "",
+                creationCode: LibLazyBytes.empty(),
                 storedDeployedAddress: address(0),
                 storedBytecodeHash: bytes32(0),
-                storedRuntimeCode: "",
+                storedRuntimeCode: LibLazyBytes.empty(),
                 artifactPath: "src/R.sol:R",
-                dependencies: new DeployDependency[](0),
-                mechanismData: LibRainDeployZoltuMechanism.mechanismData()
+                dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+                mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData())
             })
         });
     }
@@ -126,7 +133,7 @@ contract BuildScriptGeneratedContractsTest is Test {
         RetiredContract[] memory retiredList
     ) internal returns (GeneratedContractsBuildScriptHarness) {
         GeneratedContractsBuildScriptHarness harness = new GeneratedContractsBuildScriptHarness(root, dir);
-        harness.declare(abi.encode(generatedList), abi.encode(retiredList));
+        harness.declare(abi.encode(generatedList), abi.encode(LibEncodableDeploySuite.encodable(retiredList)));
         return harness;
     }
 
@@ -311,7 +318,7 @@ contract BuildScriptGeneratedContractsTest is Test {
         vm.removeDir(dir, true);
 
         assertFalse(aliasExists);
-        assertTrue(released);
+        assertFalse(released);
     }
 
     /// A released contract's alias lib points at its newest frozen release.
@@ -349,14 +356,58 @@ contract BuildScriptGeneratedContractsTest is Test {
         }
     }
 
+    /// A record root holding one release of each of `names`.
+    function recordRootReleasing(string memory root, string[] memory names) internal {
+        freshDir(string.concat(root, "/0_0_1"));
+        for (uint256 i = 0; i < names.length; i++) {
+            //forge-lint: disable-next-line(unsafe-cheatcode)
+            vm.copyFile(
+                string.concat(ZOLTU_RECORD_ROOT, "/0_0_1/AddressRegistry.sol"),
+                string.concat(root, "/0_0_1/", names[i], ".sol")
+            );
+        }
+    }
+
+    /// A contract with no frozen record gets no released lib and no aggregate entry.
+    function testRegenerateLibsWritesNoReleasedLibOrAggregateEntryForARecordlessContract() external {
+        string memory dir = "fixture-lib/buildscript-generated-contracts-recordless";
+        freshDir(dir);
+        GeneratedContractsBuildScriptHarness harness = harnessGeneratingAt(
+            ZOLTU_RECORD_ROOT,
+            dir,
+            two(unanchorable("address-registry", "AddressRegistry"), anchored("a", "MockDeployable")),
+            noRetired()
+        );
+        harness.externalRegenerateLibs();
+
+        bool releasedRecorded = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibAddressRegistryReleased"));
+        bool releasedRecordless = vm.exists(LibRainDeploySnapshot.pathForLib(dir, "LibMockDeployableReleased"));
+        string memory aggregate =
+            vm.readFile(LibRainDeploySnapshot.pathForLib(dir, LibRainDeploySnapshot.RELEASED_SUITES_LIBRARY));
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(dir, true);
+
+        assertTrue(releasedRecorded);
+        assertFalse(releasedRecordless);
+        assertTrue(vm.contains(aggregate, "new DeploySuite[][](1)"));
+        assertTrue(vm.contains(aggregate, "released[0] = LibAddressRegistryReleased.releasedSuites(networks);"));
+        assertFalse(vm.contains(aggregate, "LibMockDeployableReleased"));
+    }
+
     /// The aggregate lists the retired contracts before the generated ones.
     function testRegenerateLibsAggregatesRetiredBeforeGenerated() external {
         string memory dir = "fixture-lib/buildscript-generated-contracts-libs";
+        string memory root = "fixture-lib/buildscript-generated-contracts-libs-record";
         freshDir(dir);
+        string[] memory names = new string[](3);
+        names[0] = "R";
+        names[1] = "MockDeployable";
+        names[2] = "MockDeployableV2";
+        recordRootReleasing(root, names);
         RetiredContract[] memory retiredList = new RetiredContract[](1);
         retiredList[0] = retired("R");
         GeneratedContractsBuildScriptHarness harness = harnessGeneratingAt(
-            ROOT, dir, two(anchored("a", "MockDeployable"), anchored("b", "MockDeployableV2")), retiredList
+            root, dir, two(anchored("a", "MockDeployable"), anchored("b", "MockDeployableV2")), retiredList
         );
         harness.externalRegenerateLibs();
 
@@ -365,12 +416,14 @@ contract BuildScriptGeneratedContractsTest is Test {
             vm.readFile(LibRainDeploySnapshot.pathForLib(dir, LibRainDeploySnapshot.RELEASED_SUITES_LIBRARY));
         //forge-lint: disable-next-line(unsafe-cheatcode)
         vm.removeDir(dir, true);
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(root, true);
 
         assertTrue(releasedR);
         assertTrue(vm.contains(aggregate, "new DeploySuite[][](3)"));
-        assertTrue(vm.contains(aggregate, "released[0] = LibRReleased.releasedSuites();"));
-        assertTrue(vm.contains(aggregate, "released[1] = LibMockDeployableReleased.releasedSuites();"));
-        assertTrue(vm.contains(aggregate, "released[2] = LibMockDeployableV2Released.releasedSuites();"));
+        assertTrue(vm.contains(aggregate, "released[0] = LibRReleased.releasedSuites(networks);"));
+        assertTrue(vm.contains(aggregate, "released[1] = LibMockDeployableReleased.releasedSuites(networks);"));
+        assertTrue(vm.contains(aggregate, "released[2] = LibMockDeployableV2Released.releasedSuites(networks);"));
     }
 
     function testGeneratedPathsEndWithTheRepoOwnPaths() external {

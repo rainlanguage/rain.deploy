@@ -2,13 +2,14 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
 import {
     DeployDeclaration,
     DeploySuite,
     RainDeploySuitesBase,
     SnapshotFile
 } from "../../src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
+import {LibRainDeployDeclaration, LocalDeployContext} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 
@@ -22,8 +23,8 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 /// wrapper a fixture forgot to carry is a reader nothing checks that fixture
 /// through.
 abstract contract ExternalDeploySuites is RainDeploySuitesBase {
-    function externalReleased() external view returns (DeploySuite[] memory) {
-        return declaration().released;
+    function externalReleased() external view returns (EncodableDeploySuite[] memory) {
+        return LibEncodableDeploySuite.encodable(declaration().released);
     }
 
     /// @return The id of each of the declaration's mechanisms, in order.
@@ -36,24 +37,24 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         return ids;
     }
 
-    function externalAllSuites() external view returns (DeploySuite[] memory) {
-        return allSuites(declaration());
+    function externalAllSuites() external view returns (EncodableDeploySuite[] memory) {
+        return LibEncodableDeploySuite.encodable(allSuites(declaration()));
     }
 
-    function externalSuiteByName(string memory requested) external view returns (DeploySuite memory) {
-        return suiteByName(declaration(), requested);
+    function externalSuiteByName(string memory requested) external view returns (EncodableDeploySuite memory) {
+        return LibEncodableDeploySuite.encodable(suiteByName(declaration(), requested));
     }
 
     function externalSuiteIndex(string memory requested) external view returns (uint256) {
         return suiteIndex(allSuites(declaration()), requested);
     }
 
-    function externalSuiteIndexIn(DeploySuite[] memory suites, string memory requested)
+    function externalSuiteIndexIn(EncodableDeploySuite[] memory suites, string memory requested)
         external
         pure
         returns (uint256)
     {
-        return suiteIndex(suites, requested);
+        return suiteIndex(LibEncodableDeploySuite.lazy(suites), requested);
     }
 
     function externalSuiteNames() external view returns (string memory) {
@@ -68,90 +69,142 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         checkSuiteKey(index, suite);
     }
 
-    /// @return The id of the mechanism `mechanismOf` resolves for `suite`.
-    function externalMechanismOf(DeploySuite memory suite) external view returns (bytes32) {
-        return mechanismOf(declaration(), suite).id;
+    /// @return The id of the mechanism `mechanismIndexOf` resolves for `suite`.
+    function externalMechanismOf(EncodableDeploySuite memory encodedSuite) external view returns (bytes32) {
+        DeploySuite memory suite = encodedSuite.lazy();
+        DeployDeclaration memory d = declaration();
+        return d.mechanisms[mechanismIndexOf(d, suite)].id;
     }
 
-    function externalDeployedAddress(DeploySuite memory suite, uint256 chainId) external view returns (address) {
+    function externalDeployedAddress(EncodableDeploySuite memory encodedSuite, uint256 chainId)
+        external
+        view
+        returns (address)
+    {
+        DeploySuite memory suite = encodedSuite.lazy();
         return deployedAddress(declaration(), suite, chainId);
     }
 
-    function externalDeployedAddresses(DeploySuite memory suite) external view returns (address[] memory) {
+    function externalDeployedAddresses(EncodableDeploySuite memory encodedSuite)
+        external
+        view
+        returns (address[] memory)
+    {
+        DeploySuite memory suite = encodedSuite.lazy();
         return deployedAddresses(declaration(), suite);
     }
 
-    function externalRecordedAddress(DeploySuite memory suite, uint256 chainId) external view returns (address) {
+    function externalRecordedAddress(EncodableDeploySuite memory encodedSuite, uint256 chainId)
+        external
+        view
+        returns (address)
+    {
+        DeploySuite memory suite = encodedSuite.lazy();
         return recordedAddress(declaration(), suite, chainId);
     }
 
-    function externalRecordedAddresses(DeploySuite memory suite)
+    function externalRecordedAddresses(EncodableDeploySuite memory encodedSuite)
         external
         view
         returns (bool[] memory, address[] memory)
     {
+        DeploySuite memory suite = encodedSuite.lazy();
         return recordedAddresses(declaration(), suite);
     }
 
-    function externalDeployStepData(DeploySuite memory suite, uint256 chainId) external view returns (bytes memory) {
+    function externalDeployStepData(EncodableDeploySuite memory encodedSuite, uint256 chainId)
+        external
+        view
+        returns (bytes memory)
+    {
+        DeploySuite memory suite = encodedSuite.lazy();
         return deployStepData(declaration(), suite, chainId);
     }
 
     function externalRunDeployStep(
         Vm stepVm,
-        DeploySuite memory suite,
+        EncodableDeploySuite memory encodedSuite,
         string memory network,
         address deployer,
         bytes memory data
     ) external returns (address) {
+        DeploySuite memory suite = encodedSuite.lazy();
         return deployStep(declaration(), suite)(stepVm, network, deployer, data);
     }
 
-    function externalDeployLocally(Vm localVm, DeploySuite memory suite) external returns (address[] memory) {
-        DeployDeclaration memory d = declaration();
-        return deployLocally(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite);
+    function externalDeployLocally(Vm localVm, EncodableDeploySuite memory encodedSuite, string memory network)
+        external
+        returns (address)
+    {
+        DeploySuite memory suite = encodedSuite.lazy();
+        return deployLocally(
+            LocalDeployContext({
+                d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: localVm, network: network
+            }),
+            suite
+        );
     }
 
-    function externalDeployLocallyOnChain(Vm localVm, DeploySuite memory suite) external {
-        DeployDeclaration memory d = declaration();
-        deployLocallyOnChain(d, LibRainDeployDeclaration.emptyIndex(), localVm, suite);
+    function externalDeployLocallyOnChain(Vm localVm, EncodableDeploySuite memory encodedSuite, string memory network)
+        external
+    {
+        DeploySuite memory suite = encodedSuite.lazy();
+        deployLocallyOnChain(
+            LocalDeployContext({
+                d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: localVm, network: network
+            }),
+            suite
+        );
     }
 
     /// @return `suite` as `addRecordedNetworks` leaves it.
-    function externalAddRecordedNetworks(DeploySuite memory suite) external view returns (DeploySuite memory) {
+    function externalAddRecordedNetworks(EncodableDeploySuite memory encodedSuite)
+        external
+        view
+        returns (EncodableDeploySuite memory)
+    {
+        DeploySuite memory suite = encodedSuite.lazy();
         addRecordedNetworks(declaration(), suite);
-        return suite;
+        return LibEncodableDeploySuite.encodable(suite);
     }
 
     function externalCheckNetworkFrozen(
-        DeploySuite memory frozen,
+        EncodableDeploySuite memory encodedFrozen,
         string memory network,
         uint256 chainId,
         address where
     ) external view {
+        DeploySuite memory frozen = encodedFrozen.lazy();
         checkNetworkFrozen(declaration(), frozen, network, chainId, where);
     }
 
     function externalCheckNetworksFrozen(
-        DeploySuite memory frozen,
-        DeploySuite memory onNetworks,
+        EncodableDeploySuite memory encodedFrozen,
+        EncodableDeploySuite memory encodedOnNetworks,
         string[] memory networks
     ) external view {
+        DeploySuite memory frozen = encodedFrozen.lazy();
+        DeploySuite memory onNetworks = encodedOnNetworks.lazy();
         checkNetworksFrozen(declaration(), frozen, onNetworks, networks);
     }
 
-    function externalCheckOnChain(DeploySuite memory suite, string memory network, uint256 chainId, address deployed)
-        external
-    {
+    function externalCheckOnChain(
+        EncodableDeploySuite memory encodedSuite,
+        string memory network,
+        uint256 chainId,
+        address deployed
+    ) external {
+        DeploySuite memory suite = encodedSuite.lazy();
         checkOnChain(declaration(), suite, network, chainId, deployed);
     }
 
     function externalLogVerification(
         Vm logVm,
         string[] memory networks,
-        DeploySuite memory suite,
+        EncodableDeploySuite memory encodedSuite,
         address[] memory deployed
     ) external {
+        DeploySuite memory suite = encodedSuite.lazy();
         logVerification(declaration(), logVm, networks, suite, deployed);
     }
 
@@ -162,8 +215,9 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         string memory contractName,
         string memory spdxLicenseIdentifier,
         string memory copyrightText,
-        DeploySuite memory suite
+        EncodableDeploySuite memory encodedSuite
     ) external returns (string memory) {
+        DeploySuite memory suite = encodedSuite.lazy();
         return writeSuiteSnapshot(
             declaration(),
             LibRainDeployDeclaration.emptyIndex(),
@@ -181,8 +235,9 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
     {
         DeployDeclaration memory d = declaration();
         (bool mechanismData,) = LibRainDeploySnapshot.recordedMechanismShape(fileVm, path);
-        return LibRainDeployDeclaration.mechanismById(
-                d, LibRainDeploySnapshot.recordedMechanismId(d, fileVm, path), path
-            ).releasedMechanismData(d, fileVm, path, mechanismData, prefix);
+        uint256 mechanism = LibRainDeployDeclaration.mechanismIndexById(
+            d, LibRainDeploySnapshot.recordedMechanismId(d, fileVm, path), path
+        );
+        return d.mechanisms[mechanism].releasedMechanismData(d, fileVm, path, mechanismData, prefix);
     }
 }

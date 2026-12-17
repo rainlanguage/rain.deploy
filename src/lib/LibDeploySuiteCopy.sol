@@ -3,23 +3,14 @@
 pragma solidity ^0.8.25;
 
 import {DeploySuite} from "../abstract/RainDeploySuitesBase.sol";
-import {DeployDependency} from "./LibRainDeploy.sol";
 
 /// @title LibDeploySuiteCopy
-/// @notice Copies of suites that a caller can mutate without reaching the original. Every struct and
-/// array is new; every `bytes` and `string` is shared, because nothing writes into one in place. Sharing the code is
-/// what keeps a declaration's memory linear in its distinct code rather than in its suites: an `abi` round trip copies
-/// every dependency's runtime code into every suite that names it.
+/// @notice Copies of suites that a caller can mutate without reaching the original. The suite and its
+/// `networks` array are new; every `string` and lazy field is shared, because nothing writes into one in place.
 library LibDeploySuiteCopy {
     /// @param suite The suite.
     /// @return A copy of `suite`.
     function copy(DeploySuite memory suite) internal pure returns (DeploySuite memory) {
-        DeployDependency[] memory dependencies = new DeployDependency[](suite.dependencies.length);
-        for (uint256 i = 0; i < dependencies.length; i++) {
-            dependencies[i] = DeployDependency({
-                deployedAddress: suite.dependencies[i].deployedAddress, runtimeCode: suite.dependencies[i].runtimeCode
-            });
-        }
         string[] memory networks = new string[](suite.networks.length);
         for (uint256 i = 0; i < networks.length; i++) {
             networks[i] = suite.networks[i];
@@ -31,7 +22,7 @@ library LibDeploySuiteCopy {
             storedBytecodeHash: suite.storedBytecodeHash,
             storedRuntimeCode: suite.storedRuntimeCode,
             artifactPath: suite.artifactPath,
-            dependencies: dependencies,
+            dependencies: suite.dependencies,
             mechanismData: suite.mechanismData,
             networks: networks,
             describedByMeta: suite.describedByMeta

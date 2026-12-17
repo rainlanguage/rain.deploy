@@ -41,9 +41,21 @@ struct DeployDependency {
     /// The address that MUST already have code on a network before the suite
     /// declaring it is broadcast there.
     address deployedAddress;
-    /// The runtime code that MUST be at `deployedAddress`, etched by local deploys and held against each forked
-    /// chain before a broadcast.
+    /// The hash of the runtime code that MUST be at `deployedAddress` on each forked chain before a broadcast. A local
+    /// deploy places the code declared at `deployedAddress`: the suite recorded there or the external deployment.
+    bytes32 codeHash;
+}
+
+/// A dependency as a record's `DEPENDENCIES` constant, the format before `DEPENDENCY_HASHES`, encodes it.
+struct EncodedDeployDependency {
+    address deployedAddress;
     bytes runtimeCode;
+}
+
+/// A `DeployDependency` required only on the `[rpc_endpoints]` aliases `networks`.
+struct NetworkDependency {
+    string[] networks;
+    DeployDependency dependency;
 }
 
 /// What `LibRainDeploy.deployStepsToNetworks` deploys on each network, per row.
@@ -139,6 +151,15 @@ library LibRainDeploy {
     /// @param networksLength How many networks were named.
     /// @param forkIdsLength How many fork ids were given.
     error ForkIdsLengthMismatch(uint256 networksLength, uint256 forkIdsLength);
+
+    /// Thrown when a `DEPENDENCIES` or `DEPENDENCY_HASHES` encoding's networks and dependencies do not pair up.
+    /// @param networksLength How many network lists were encoded.
+    /// @param dependenciesLength How many dependencies were encoded.
+    error DependenciesLengthMismatch(uint256 networksLength, uint256 dependenciesLength);
+
+    /// Thrown when a `DEPENDENCIES` or `DEPENDENCY_HASHES` encoding points outside itself or holds an address wider
+    /// than 160 bits.
+    error DependenciesMalformed();
 
     /// Thrown when the per-network step data, expected addresses or derived addresses handed to
     /// `deployStepToNetworks` do not pair up with its networks.
@@ -318,10 +339,14 @@ library LibRainDeploy {
     /// @param creationCode The creation code to derive the address for.
     /// @return The address the creation code deploys to.
     function zoltuAddress(bytes memory creationCode) internal pure returns (address) {
+        return zoltuAddressOfCodeHash(keccak256(creationCode));
+    }
+
+    /// @param creationCodeHash `keccak256` of the creation code.
+    /// @return The address the Zoltu factory deploys that creation code to.
+    function zoltuAddressOfCodeHash(bytes32 creationCodeHash) internal pure returns (address) {
         return address(
-            uint160(
-                uint256(keccak256(abi.encodePacked(bytes1(0xff), ZOLTU_FACTORY, bytes32(0), keccak256(creationCode))))
-            )
+            uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), ZOLTU_FACTORY, bytes32(0), creationCodeHash))))
         );
     }
 
@@ -866,11 +891,200 @@ library LibRainDeploy {
             if (dependency.code.length == 0) {
                 revert MissingDependency(network, dependency);
             }
-            bytes32 expectedDependencyCodeHash = keccak256(dependencies[j].runtimeCode);
+            bytes32 expectedDependencyCodeHash = dependencies[j].codeHash;
             if (dependency.codehash != expectedDependencyCodeHash) {
                 revert DependencyChanged(network, dependency, expectedDependencyCodeHash, dependency.codehash);
             }
         }
+    }
+
+    /// Checks each of `dependencies` required on `network`, and none other.
+    /// @param network The network being checked.
+    /// @param dependencies Each dependency with the networks it is required on.
+    function checkNetworkDependencies(string memory network, NetworkDependency[] memory dependencies) internal view {
+        for (uint256 j = 0; j < dependencies.length; j++) {
+            if (requiredOn(dependencies[j], network)) {
+                DeployDependency[] memory one = new DeployDependency[](1);
+                one[0] = dependencies[j].dependency;
+                checkDeclaredDependencies(network, one);
+            }
+        }
+    }
+
+    /// @param dependency The dependency.
+    /// @param network The `[rpc_endpoints]` alias.
+    /// @return Whether `dependency` is required on `network`.
+    function requiredOn(NetworkDependency memory dependency, string memory network) internal pure returns (bool) {
+        bytes32 needle = keccak256(bytes(network));
+        for (uint256 i = 0; i < dependency.networks.length; i++) {
+            if (keccak256(bytes(dependency.networks[i])) == needle) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Each of `dependencies` required on all of `networks`.
+    /// @param dependencies The frozen record's dependencies.
+    /// @param networks The networks the frozen record was released on.
+    /// @return The dependencies, one entry each.
+    function onNetworks(DeployDependency[] memory dependencies, string[] memory networks)
+        internal
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        NetworkDependency[] memory out = new NetworkDependency[](dependencies.length);
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            out[i] = NetworkDependency(networks, dependencies[i]);
+        }
+        return out;
+    }
+
+    /// A record's `DEPENDENCY_HASHES` constant, decoded with each network name a view into `encoded`.
+    /// @param encoded The `abi.encode`d networks and dependencies, as `encodedDependencyHashes` writes them.
+    /// @return The dependencies.
+    function decodedDependencyHashes(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
+        uint256 base;
+        assembly ("memory-safe") {
+            base := add(encoded, 0x20)
+        }
+        uint256 end = base + encoded.length;
+        uint256 networksAt = encodedOffset(base, base, end);
+        uint256 dependenciesAt = encodedOffset(base, base + 0x20, end);
+        uint256 count = encodedWord(networksAt, end);
+        if (count != encodedWord(dependenciesAt, end)) {
+            revert DependenciesLengthMismatch(count, encodedWord(dependenciesAt, end));
+        }
+        if (count > (end - networksAt) / 0x20 || count > (end - dependenciesAt) / 0x40) {
+            revert DependenciesMalformed();
+        }
+        NetworkDependency[] memory out = new NetworkDependency[](count);
+        for (uint256 i = 0; i < count; i++) {
+            uint256 tuple = dependenciesAt + 0x20 + 0x40 * i;
+            uint256 word = encodedWord(tuple, end);
+            if (word > type(uint160).max) {
+                revert DependenciesMalformed();
+            }
+            address deployedAddress;
+            assembly ("memory-safe") {
+                deployedAddress := word
+            }
+            out[i] = NetworkDependency(
+                decodedNetworks(encodedOffset(networksAt + 0x20, networksAt + 0x20 * (i + 1), end), end),
+                DeployDependency(deployedAddress, bytes32(encodedWord(tuple + 0x20, end)))
+            );
+        }
+        return out;
+    }
+
+    /// A record's `DEPENDENCIES` constant, the format before `DEPENDENCY_HASHES`, decoded in place: each network name
+    /// and runtime code is a view into `encoded` rather than a copy, and each code is hashed there.
+    /// @param encoded The `abi.encode`d networks and `EncodedDeployDependency[]` dependencies.
+    /// @return The dependencies.
+    function decodedDependencies(bytes memory encoded) internal pure returns (NetworkDependency[] memory) {
+        uint256 base;
+        assembly ("memory-safe") {
+            base := add(encoded, 0x20)
+        }
+        uint256 end = base + encoded.length;
+        return decodedPairs(encodedOffset(base, base, end), encodedOffset(base, base + 0x20, end), end);
+    }
+
+    /// @return The network lists encoded at `networksAt` paired by index with the dependencies at `dependenciesAt`.
+    function decodedPairs(uint256 networksAt, uint256 dependenciesAt, uint256 end)
+        private
+        pure
+        returns (NetworkDependency[] memory)
+    {
+        uint256 count = encodedWord(networksAt, end);
+        if (count != encodedWord(dependenciesAt, end)) {
+            revert DependenciesLengthMismatch(count, encodedWord(dependenciesAt, end));
+        }
+        if (count > (end - networksAt) / 0x20) {
+            revert DependenciesMalformed();
+        }
+        NetworkDependency[] memory out = new NetworkDependency[](count);
+        for (uint256 i = 0; i < count; i++) {
+            out[i] = NetworkDependency(
+                decodedNetworks(encodedOffset(networksAt + 0x20, networksAt + 0x20 * (i + 1), end), end),
+                decodedDependency(encodedOffset(dependenciesAt + 0x20, dependenciesAt + 0x20 * (i + 1), end), end)
+            );
+        }
+        return out;
+    }
+
+    /// @return The `string[]` encoded at `list`, each name in place.
+    function decodedNetworks(uint256 list, uint256 end) private pure returns (string[] memory) {
+        uint256 names = encodedWord(list, end);
+        if (names > (end - list) / 0x20) {
+            revert DependenciesMalformed();
+        }
+        string[] memory networks = new string[](names);
+        for (uint256 j = 0; j < names; j++) {
+            networks[j] = string(encodedBytes(encodedOffset(list + 0x20, list + 0x20 * (j + 1), end), end));
+        }
+        return networks;
+    }
+
+    /// @return The `DeployDependency` encoded at `tuple`, its runtime code in place.
+    function decodedDependency(uint256 tuple, uint256 end) private pure returns (DeployDependency memory) {
+        uint256 word = encodedWord(tuple, end);
+        if (word > type(uint160).max) {
+            revert DependenciesMalformed();
+        }
+        address deployedAddress;
+        assembly ("memory-safe") {
+            deployedAddress := word
+        }
+        return DeployDependency(deployedAddress, keccak256(encodedBytes(encodedOffset(tuple, tuple + 0x20, end), end)));
+    }
+
+    /// @return The word at `at`, refusing `DependenciesMalformed` unless it lies before `end`.
+    function encodedWord(uint256 at, uint256 end) private pure returns (uint256) {
+        if (at + 0x20 > end) {
+            revert DependenciesMalformed();
+        }
+        uint256 word;
+        assembly ("memory-safe") {
+            word := mload(at)
+        }
+        return word;
+    }
+
+    /// @return `origin` plus the offset held at `at`, refusing `DependenciesMalformed` unless it lies by `end`.
+    function encodedOffset(uint256 origin, uint256 at, uint256 end) private pure returns (uint256) {
+        uint256 offset = encodedWord(at, end);
+        if (offset > end - origin) {
+            revert DependenciesMalformed();
+        }
+        return origin + offset;
+    }
+
+    /// @return The length-prefixed bytes at `at`, in place, refusing `DependenciesMalformed` unless they end by `end`.
+    function encodedBytes(uint256 at, uint256 end) private pure returns (bytes memory) {
+        uint256 length = encodedWord(at, end);
+        if (length > end - at - 0x20) {
+            revert DependenciesMalformed();
+        }
+        bytes memory slice;
+        assembly ("memory-safe") {
+            slice := at
+        }
+        return slice;
+    }
+
+    /// The `DEPENDENCY_HASHES` encoding of `dependencies`: `abi.encode`d parallel `string[][]` networks and
+    /// `DeployDependency[]`.
+    /// @param dependencies The dependencies.
+    /// @return The encoding.
+    function encodedDependencyHashes(NetworkDependency[] memory dependencies) internal pure returns (bytes memory) {
+        string[][] memory networks = new string[][](dependencies.length);
+        DeployDependency[] memory deps = new DeployDependency[](dependencies.length);
+        for (uint256 i = 0; i < dependencies.length; i++) {
+            networks[i] = dependencies[i].networks;
+            deps[i] = dependencies[i].dependency;
+        }
+        return abi.encode(networks, deps);
     }
 
     /// The ZOLTU mechanism as a `deployStepToNetworks` step.
@@ -922,18 +1136,37 @@ library LibRainDeploy {
     /// @param vm The Vm instance to select the fork with.
     /// @param network The network, as a catalogue entry.
     /// @param forkId Its fork.
-    /// @param dependencies Checked whether the step deploys or not.
+    /// @param dependencies Those required on `network` checked whether the step deploys or not.
+    function selectCheckedFork(
+        Vm vm,
+        SupportedNetwork memory network,
+        uint256 forkId,
+        NetworkDependency[] memory dependencies
+    ) internal {
+        selectNetworkFork(vm, network, forkId);
+        checkNetworkDependencies(network.name, dependencies);
+    }
+
+    /// Selects `forkId` and refuses it unless it is `network`'s chain with every one of its own dependencies in place.
+    /// @param vm The Vm instance to select the fork with.
+    /// @param network The network, as a catalogue entry.
+    /// @param forkId Its fork.
+    /// @param dependencies `network`'s own dependencies, checked whether the step deploys or not.
     function selectCheckedFork(
         Vm vm,
         SupportedNetwork memory network,
         uint256 forkId,
         DeployDependency[] memory dependencies
     ) internal {
+        selectNetworkFork(vm, network, forkId);
+        checkDeclaredDependencies(network.name, dependencies);
+    }
+
+    function selectNetworkFork(Vm vm, SupportedNetwork memory network, uint256 forkId) private {
         vm.selectFork(forkId);
         console2.log("Deploying to network:", network.name);
         console2.log("Block number:", block.number);
         checkNetworkChainId(network);
-        checkDeclaredDependencies(network.name, dependencies);
     }
 
     /// On the selected fork, runs `deployStep` unless code is already at `expectedAddress`, then refuses any code
@@ -973,7 +1206,7 @@ library LibRainDeploy {
     /// @param deployStep Puts code at the expected address on the selected fork.
     /// @param deploys The per-network step data, expected and derived addresses.
     /// @param expectedCodeHash The code hash expected on every network.
-    /// @param dependencies Checked on every network, deployed or not.
+    /// @param dependencies Each checked only on the networks it is required on, deployed or not.
     /// @return The fork of each network.
     function deployStepToNetworks(
         Vm vm,
@@ -982,7 +1215,7 @@ library LibRainDeploy {
         function(Vm, string memory, address, bytes memory) internal returns (address) deployStep,
         NetworkDeploys memory deploys,
         bytes32 expectedCodeHash,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (uint256[] memory) {
         DeployStepRow[] memory rows = new DeployStepRow[](1);
         rows[0] = DeployStepRow({deploys: deploys, expectedCodeHash: expectedCodeHash});
@@ -996,7 +1229,7 @@ library LibRainDeploy {
     /// @param deployer The address to broadcast as.
     /// @param deployStep Puts code at the expected address on the selected fork.
     /// @param rows The steps, in deploy order.
-    /// @param dependencies Checked on every network, deployed or not.
+    /// @param dependencies Each checked only on the networks it is required on, deployed or not.
     /// @return The fork of each network.
     function deployStepsToNetworks(
         Vm vm,
@@ -1004,7 +1237,7 @@ library LibRainDeploy {
         address deployer,
         function(Vm, string memory, address, bytes memory) internal returns (address) deployStep,
         DeployStepRow[] memory rows,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (uint256[] memory) {
         if (networks.length == 0) {
             revert NoNetworks();
@@ -1068,7 +1301,7 @@ library LibRainDeploy {
     /// @param contractPath The contract path the verify commands name.
     /// @param expectedAddress The expected address on every network.
     /// @param expectedCodeHash The expected code hash.
-    /// @param dependencies Checked before deploying on each network.
+    /// @param dependencies Each checked before deploying on each network it is required on.
     /// @return The deployed address.
     /// @return The fork of each network.
     function deployToNetworks(
@@ -1079,7 +1312,7 @@ library LibRainDeploy {
         string memory contractPath,
         address expectedAddress,
         bytes32 expectedCodeHash,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (address, uint256[] memory) {
         if (networks.length == 0) {
             revert NoNetworks();
@@ -1140,8 +1373,7 @@ library LibRainDeploy {
     /// @param expectedAddress The expected deterministic address, which MUST be
     /// the address the Zoltu factory derives for `creationCode`.
     /// @param expectedCodeHash The expected code hash of the deployed contract.
-    /// @param dependencies The dependencies to check, each an address and the
-    /// runtime code that must be at it.
+    /// @param dependencies The dependencies to check, each on the networks it is required on.
     /// @return The address of the deployed contract.
     /// @return The fork each network was deployed on, as
     /// `deployToNetworks` returns them.
@@ -1153,7 +1385,7 @@ library LibRainDeploy {
         string memory contractPath,
         address expectedAddress,
         bytes32 expectedCodeHash,
-        DeployDependency[] memory dependencies
+        NetworkDependency[] memory dependencies
     ) internal returns (address, uint256[] memory) {
         if (networks.length == 0) {
             revert NoNetworks();

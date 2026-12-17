@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployZoltuMechanism} from "../../src/lib/LibRainDeployZoltuMechanism.sol";
 import {
-    DeployDependency,
+    NetworkDependency,
     DeployDeclaration,
     DeploySuite,
     RainDeploySuitesBase
@@ -38,14 +39,14 @@ contract DuplicateDeploySuites is ExternalDeploySuites {
         return DeploySuite({
             networks: new string[](0),
             suite: "collides",
-            creationCode: CONFIG_REGISTRY_CREATION_CODE,
+            creationCode: LibLazyBytes.inlined(CONFIG_REGISTRY_CREATION_CODE),
             storedDeployedAddress: CONFIG_REGISTRY_DEPLOYED_ADDRESS,
             storedBytecodeHash: CONFIG_REGISTRY_BYTECODE_HASH,
-            storedRuntimeCode: CONFIG_REGISTRY_RUNTIME_CODE,
+            storedRuntimeCode: LibLazyBytes.inlined(CONFIG_REGISTRY_RUNTIME_CODE),
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: new DeployDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 

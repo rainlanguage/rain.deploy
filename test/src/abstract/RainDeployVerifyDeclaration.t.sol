@@ -145,6 +145,21 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         this.externalCheckDependenciesAreNonZeroAndUnique();
     }
 
+    /// One address declared twice on disjoint networks, with different code on each, is not a repeat.
+    function testSameDependencyOnDisjointNetworksPasses() external {
+        sDefect = DeclarationDefect.DisjointNetworksRepeatedDependency;
+        this.externalCheckDependenciesAreNonZeroAndUnique();
+    }
+
+    /// One address declared twice whose networks share one network is a repeat, whatever the code.
+    function testSameDependencyOnOverlappingNetworksReverts() external {
+        sDefect = DeclarationDefect.OverlappingNetworksRepeatedDependency;
+        vm.expectRevert(
+            abi.encodeWithSelector(RepeatedDependency.selector, "mock-reaching-deployable", MOCK_DEPLOYABLE_ADDRESS)
+        );
+        this.externalCheckDependenciesAreNonZeroAndUnique();
+    }
+
     function testUndeclaredSibling() external {
         sDefect = DeclarationDefect.UndeclaredSibling;
         vm.expectRevert(
@@ -227,17 +242,6 @@ contract RainDeployVerifyDeclarationTest is ReachingDeploySuites, RainDeployVeri
         assertTrue(isInert("      "));
         assertTrue(isInert("          # Frozen releases."));
         assertFalse(isInert("          - mock-deployable"));
-    }
-
-    function testContainsAddressFindsTheStrippedPushImmediate() external pure {
-        bytes memory stripped = hex"c0ffee0000000000000000000000000000c0de";
-        assertTrue(containsAddress(stripped, MOCK_EXTERNAL_ADDRESS));
-        assertTrue(containsAddress(abi.encodePacked(hex"5f72", stripped), MOCK_EXTERNAL_ADDRESS));
-        assertTrue(containsAddress(abi.encodePacked(hex"72", stripped, hex"5f"), MOCK_EXTERNAL_ADDRESS));
-        assertFalse(containsAddress(hex"c0ffee0000000000000000000000000000c0", MOCK_EXTERNAL_ADDRESS));
-        assertFalse(containsAddress(hex"c0ffee0000000000000000000000000000c0df", MOCK_EXTERNAL_ADDRESS));
-        assertFalse(containsAddress(abi.encodePacked(MOCK_EXTERNAL_ADDRESS), address(0)));
-        assertFalse(containsAddress("", MOCK_EXTERNAL_ADDRESS));
     }
 
     function testEveryEntryPointRunsItsCheck() external {

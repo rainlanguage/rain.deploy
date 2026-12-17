@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStringList.sol";
+
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {CallOrdering, Observation, ObservationResult, PlannedCall, Resource} from "../interface/IResourceKind.sol";
 import {PreStateCheck} from "../interface/IPreStateChecker.sol";
@@ -111,17 +113,19 @@ library LibDeclaredState {
     }
 
     function expectedStateJson(DeclaredState memory state) internal pure returns (string memory) {
-        string memory resources = "";
+        StringList resources = StringList.wrap(0);
         for (uint256 i = 0; i < state.resources.length; i++) {
-            resources = string.concat(
+            resources = LibStringList.append(
                 resources,
-                i == 0 ? "{\"label\":\"" : ",{\"label\":\"",
-                Strings.escapeJSON(state.resources[i].label),
-                "\",\"kind\":\"",
-                Strings.escapeJSON(state.resources[i].kind.name()),
-                "\",",
-                state.resources[i].kind.emitJson(state.resources[i].data),
-                "}"
+                string.concat(
+                    i == 0 ? "{\"label\":\"" : ",{\"label\":\"",
+                    Strings.escapeJSON(state.resources[i].label),
+                    "\",\"kind\":\"",
+                    Strings.escapeJSON(state.resources[i].kind.name()),
+                    "\",",
+                    state.resources[i].kind.emitJson(state.resources[i].data),
+                    "}"
+                )
             );
         }
         return string.concat(
@@ -130,7 +134,7 @@ library LibDeclaredState {
             ",\"rootSafe\":\"",
             Strings.toChecksumHexString(state.rootSafe),
             "\",\"resources\":[",
-            resources,
+            LibStringList.join(resources),
             "]}"
         );
     }
@@ -139,23 +143,25 @@ library LibDeclaredState {
         if (calls.length == 0) {
             return "no changes";
         }
-        string memory out = "";
+        StringList out = StringList.wrap(0);
         for (uint256 i = 0; i < calls.length; i++) {
-            out = string.concat(
+            out = LibStringList.append(
                 out,
-                Strings.toString(i + 1),
-                ". [",
-                orderingName(calls[i].ordering),
-                calls[i].timelock == address(0)
-                    ? ""
-                    : string.concat(", timelock ", Strings.toChecksumHexString(calls[i].timelock)),
-                "] ",
-                calls[i].description,
-                " (",
-                Strings.toChecksumHexString(calls[i].target),
-                ")\n"
+                string.concat(
+                    Strings.toString(i + 1),
+                    ". [",
+                    orderingName(calls[i].ordering),
+                    calls[i].timelock == address(0)
+                        ? ""
+                        : string.concat(", timelock ", Strings.toChecksumHexString(calls[i].timelock)),
+                    "] ",
+                    calls[i].description,
+                    " (",
+                    Strings.toChecksumHexString(calls[i].target),
+                    ")\n"
+                )
             );
         }
-        return out;
+        return LibStringList.join(out);
     }
 }

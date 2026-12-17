@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {LibAffix} from "rain-string-0.3.11/src/lib/affix/LibAffix.sol";
+import {LibAffix} from "rain-string-0.3.12/src/lib/affix/LibAffix.sol";
 import {DerivedDeploy, RainDeployVerifyBase} from "./RainDeployVerifyBase.sol";
 import {DeployDeclaration, DeploySuite, DerivationSnapshotRevertFailed} from "./RainDeploySuitesBase.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../lib/LibRainDeployDeclaration.sol";
+import {DeploySuiteIndex, LibRainDeployDeclaration, LocalDeployContext} from "../lib/LibRainDeployDeclaration.sol";
 import {LibRainDeployDescribedByMeta} from "../lib/LibRainDeployDescribedByMeta.sol";
 import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
+import {LibRainDeployMemory} from "../lib/LibRainDeployMemory.sol";
 
 /// Thrown when the deploy address recorded for a version is not the address its own mechanism
 /// derives.
@@ -81,6 +82,8 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         DeploySuiteIndex memory index,
         DeploySuite memory suite
     ) internal {
+        LibRainDeployDeclaration.buildIndex(d, index);
+        uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
         DerivedDeploy memory derived = deriveDeployment(d, index, suite);
 
         (bool[] memory isRecorded, address[] memory recorded) = recordedAddresses(d, suite);
@@ -100,12 +103,13 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
             }
         }
 
-        bytes32 runtimeCodeHash = keccak256(suite.storedRuntimeCode);
+        bytes32 runtimeCodeHash = suite.storedRuntimeCode.hash();
         if (suite.storedBytecodeHash != runtimeCodeHash) {
             revert StoredRuntimeCodeHashMismatch(suite.suite, suite.storedBytecodeHash, runtimeCodeHash);
         }
 
         checkDescribedByMeta(d, index, suite);
+        LibRainDeployMemory.reclaim(pointer);
     }
 
     /// A suite carrying a described-by meta MUST name a `metaBoard()`, and every nonzero address its local deployment
@@ -116,18 +120,24 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         internal
     {
         checkedMetaBoard(d, suite);
-        if (suite.describedByMeta.length == 0) {
+        if (suite.describedByMeta.length() == 0) {
             return;
         }
-        uint256 snapshotId = vm.snapshotState();
-        address[] memory deployed = deployLocally(d, index, vm, suite);
-        for (uint256 i = 0; i < deployed.length; i++) {
-            if (deployed[i] != address(0)) {
-                LibRainDeployDescribedByMeta.checkDescribes(suite.suite, deployed[i], suite.describedByMeta);
+        LibRainDeployDeclaration.buildIndex(d, index);
+        LocalDeployContext memory ctx = LocalDeployContext({d: d, index: index, vm: vm, network: ""});
+        bytes memory describedByMeta = suite.describedByMeta.get();
+        for (uint256 i = 0; i < suite.networks.length; i++) {
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+            uint256 snapshotId = vm.snapshotState();
+            ctx.network = suite.networks[i];
+            address deployed = deployLocally(ctx, suite);
+            if (deployed != address(0)) {
+                LibRainDeployDescribedByMeta.checkDescribes(suite.suite, deployed, describedByMeta);
             }
-        }
-        if (!vm.revertToState(snapshotId)) {
-            revert DerivationSnapshotRevertFailed(suite.suite, snapshotId);
+            if (!vm.revertToState(snapshotId)) {
+                revert DerivationSnapshotRevertFailed(suite.suite, snapshotId);
+            }
+            LibRainDeployMemory.reclaim(pointer);
         }
     }
 
@@ -149,11 +159,18 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         address[][] memory releasedAddresses = new address[][](released.length);
         for (uint256 j = 0; j < released.length; j++) {
             releasedChainIds[j] = suiteChainIds(released[j]);
-            releasedAddresses[j] = deployedAddresses(d, released[j]);
+            releasedAddresses[j] = new address[](releasedChainIds[j].length);
+            for (uint256 n = 0; n < releasedChainIds[j].length; n++) {
+                uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
+                address deployment = deployedAddress(d, released[j], releasedChainIds[j][n]);
+                LibRainDeployMemory.reclaim(pointer);
+                releasedAddresses[j][n] = deployment;
+            }
         }
 
         bytes32[] memory recorded = new bytes32[](paths.length);
         for (uint256 i = 0; i < paths.length; i++) {
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             (uint256[] memory chainIds, address[] memory addresses) =
                 LibRainDeploySnapshot.recordedDeployedAddresses(vm, paths[i], vm.readFile(paths[i]));
             recorded[i] = keccak256(abi.encode(chainIds, addresses));
@@ -179,6 +196,7 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
             if (records > declarations) {
                 revert FrozenSnapshotsOutnumberReleases(paths[i], addresses, records, declarations);
             }
+            LibRainDeployMemory.reclaim(pointer);
         }
     }
 
@@ -392,8 +410,12 @@ abstract contract RainDeployVerifySnapshotBase is RainDeployVerifyBase {
         DeployDeclaration memory d = declaration();
         DeploySuite[] memory suites = allSuites(d);
         DeploySuiteIndex memory index = LibRainDeployDeclaration.emptyIndex();
+        // Built before the loop, which reclaims what each suite allocates.
+        LibRainDeployDeclaration.buildIndex(d, index);
         for (uint256 i = 0; i < suites.length; i++) {
+            uint256 pointer = LibRainDeployMemory.freeMemoryPointer();
             checkInternallyConsistent(d, index, suites[i]);
+            LibRainDeployMemory.reclaim(pointer);
         }
     }
 

@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
     DeployDeclaration,
@@ -45,16 +47,16 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
     }
 
     function create2Suite() internal view returns (DeploySuite memory) {
-        return sDeploy.externalSuiteByName("mock-create-two");
+        return sDeploy.externalSuiteByName("mock-create-two").lazy();
     }
 
     function saltSuite() internal view returns (DeploySuite memory) {
-        return sDeploy.externalSuiteByName("mock-salt");
+        return sDeploy.externalSuiteByName("mock-salt").lazy();
     }
 
     function zoltuSuite() internal view returns (DeploySuite memory) {
         DeploySuite memory zoltu = saltSuite();
-        zoltu.mechanismData = LibRainDeployZoltuMechanism.mechanismData();
+        zoltu.mechanismData = LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData());
         return zoltu;
     }
 
@@ -80,7 +82,7 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
         handlers[2] = duplicate ? LibMockSaltMechanism.handler() : LibMockCreate2Mechanism.handler();
         DeployDeclaration memory d;
         d.mechanisms = handlers;
-        return LibRainDeployDeclaration.mechanismById(d, id, "subject").id;
+        return d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, id, "subject")].id;
     }
 
     function extendSaltTwice() external pure {
@@ -94,56 +96,68 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
     function dispatched(ExternalDeploySuites deploy, DeploySuite memory suite) internal view returns (bytes32) {
         return keccak256(
             abi.encode(
-                deploy.externalMechanismOf(suite),
-                deploy.externalDeployedAddress(suite, 42161),
-                deploy.externalDeployedAddress(suite, 137),
-                deploy.externalRecordedAddress(suite, 42161),
-                deploy.externalRecordedAddress(suite, 137),
-                deploy.externalDeployStepData(suite, 137)
+                deploy.externalMechanismOf(LibEncodableDeploySuite.encodable(suite)),
+                deploy.externalDeployedAddress(LibEncodableDeploySuite.encodable(suite), 42161),
+                deploy.externalDeployedAddress(LibEncodableDeploySuite.encodable(suite), 137),
+                deploy.externalRecordedAddress(LibEncodableDeploySuite.encodable(suite), 42161),
+                deploy.externalRecordedAddress(LibEncodableDeploySuite.encodable(suite), 137),
+                deploy.externalDeployStepData(LibEncodableDeploySuite.encodable(suite), 137)
             )
         );
     }
 
     function testEachSuiteResolvesItsOwnMechanismById() external view {
-        assertEq(sDeploy.externalMechanismOf(create2Suite()), MOCK_CREATE2_MECHANISM_ID);
-        assertEq(sDeploy.externalMechanismOf(saltSuite()), MOCK_SALT_MECHANISM_ID);
-        assertEq(sDeploy.externalMechanismOf(zoltuSuite()), ZOLTU_MECHANISM_ID);
-        assertEq(sDeploy.externalDeployedAddress(create2Suite(), 42161), networkAddress(42161));
-        assertEq(sDeploy.externalDeployedAddress(create2Suite(), 137), networkAddress(137));
-        assertEq(sDeploy.externalDeployedAddress(saltSuite(), 42161), saltAddress());
-        assertEq(sDeploy.externalRecordedAddress(saltSuite(), 42161), saltAddress());
         assertEq(
-            sDeploy.externalDeployedAddress(zoltuSuite(), 42161), LibRainDeploy.zoltuAddress(zoltuSuite().creationCode)
+            sDeploy.externalMechanismOf(LibEncodableDeploySuite.encodable(create2Suite())), MOCK_CREATE2_MECHANISM_ID
+        );
+        assertEq(sDeploy.externalMechanismOf(LibEncodableDeploySuite.encodable(saltSuite())), MOCK_SALT_MECHANISM_ID);
+        assertEq(sDeploy.externalMechanismOf(LibEncodableDeploySuite.encodable(zoltuSuite())), ZOLTU_MECHANISM_ID);
+        assertEq(
+            sDeploy.externalDeployedAddress(LibEncodableDeploySuite.encodable(create2Suite()), 42161),
+            networkAddress(42161)
+        );
+        assertEq(
+            sDeploy.externalDeployedAddress(LibEncodableDeploySuite.encodable(create2Suite()), 137), networkAddress(137)
+        );
+        assertEq(sDeploy.externalDeployedAddress(LibEncodableDeploySuite.encodable(saltSuite()), 42161), saltAddress());
+        assertEq(sDeploy.externalRecordedAddress(LibEncodableDeploySuite.encodable(saltSuite()), 42161), saltAddress());
+        assertEq(
+            sDeploy.externalDeployedAddress(LibEncodableDeploySuite.encodable(zoltuSuite()), 42161),
+            LibRainDeploy.zoltuAddress(zoltuSuite().creationCode.get())
         );
     }
 
     function testEachSuiteDeploysAndLogsThroughItsOwnMechanism() external {
-        address[] memory deployed = sDeploy.externalDeployLocally(vm, saltSuite());
-        assertEq(deployed.length, saltSuite().networks.length);
+        address[] memory deployed = new address[](1);
+        deployed[0] = sDeploy.externalDeployLocally(
+            vm, LibEncodableDeploySuite.encodable(saltSuite()), LibRainDeploy.ARBITRUM_ONE
+        );
         assertEq(deployed[0], saltAddress());
         assertEq(deployed[0].code, type(MockDeployableV2).runtimeCode);
         string[] memory networks = new string[](1);
         networks[0] = LibRainDeploy.ARBITRUM_ONE;
         vm.expectEmit(address(sDeploy));
         emit MockSaltVerification("mock-salt", deployed[0]);
-        sDeploy.externalLogVerification(vm, networks, saltSuite(), deployed);
+        sDeploy.externalLogVerification(vm, networks, LibEncodableDeploySuite.encodable(saltSuite()), deployed);
         address[] memory create2Deployed = new address[](1);
         create2Deployed[0] = networkAddress(42161);
         vm.expectEmit(address(sDeploy));
         emit MockCreate2Verification(networks, "mock-create-two", create2Deployed);
-        sDeploy.externalLogVerification(vm, networks, create2Suite(), create2Deployed);
+        sDeploy.externalLogVerification(
+            vm, networks, LibEncodableDeploySuite.encodable(create2Suite()), create2Deployed
+        );
     }
 
     /// The salt suite's 64-byte data is longer than one word, the shape of create2 data, and create2 is listed
     /// before salt; the id alone picks salt.
     function testOverlappingDataResolvesById() external {
         ReversedMechanismsDeploy reversed = new ReversedMechanismsDeploy();
-        assertEq(saltSuite().mechanismData.length, 0x40);
+        assertEq(saltSuite().mechanismData.length(), 0x40);
         bytes32[] memory ids = reversed.externalMechanismIds();
         assertEq(ids[1], MOCK_CREATE2_MECHANISM_ID);
         assertEq(ids[2], MOCK_SALT_MECHANISM_ID);
-        assertEq(reversed.externalMechanismOf(saltSuite()), MOCK_SALT_MECHANISM_ID);
-        assertEq(reversed.externalDeployedAddress(saltSuite(), 137), saltAddress());
+        assertEq(reversed.externalMechanismOf(LibEncodableDeploySuite.encodable(saltSuite())), MOCK_SALT_MECHANISM_ID);
+        assertEq(reversed.externalDeployedAddress(LibEncodableDeploySuite.encodable(saltSuite()), 137), saltAddress());
     }
 
     function testDispatchIsInvariantUnderMechanismOrder() external {
@@ -164,10 +178,16 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
         ReversedSuitesDeploy reversed = new ReversedSuitesDeploy();
         assertEq(reversed.externalReleased()[0].suite, "mock-salt");
         assertEq(sDeploy.externalReleased()[0].suite, "mock-create-two");
-        DeploySuite memory create2 = reversed.externalSuiteByName("mock-create-two");
-        DeploySuite memory salt = reversed.externalSuiteByName("mock-salt");
-        assertEq(keccak256(abi.encode(create2)), keccak256(abi.encode(create2Suite())));
-        assertEq(keccak256(abi.encode(salt)), keccak256(abi.encode(saltSuite())));
+        DeploySuite memory create2 = LibEncodableDeploySuite.lazy(reversed.externalSuiteByName("mock-create-two"));
+        DeploySuite memory salt = LibEncodableDeploySuite.lazy(reversed.externalSuiteByName("mock-salt"));
+        assertEq(
+            keccak256(abi.encode(LibEncodableDeploySuite.encodable(create2))),
+            keccak256(abi.encode(LibEncodableDeploySuite.encodable(create2Suite())))
+        );
+        assertEq(
+            keccak256(abi.encode(LibEncodableDeploySuite.encodable(salt))),
+            keccak256(abi.encode(LibEncodableDeploySuite.encodable(saltSuite())))
+        );
         assertEq(dispatched(sDeploy, create2Suite()), dispatched(reversed, create2));
         assertEq(dispatched(sDeploy, saltSuite()), dispatched(reversed, salt));
     }
@@ -175,17 +195,27 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
     function testTwoNonZoltuMechanismsInOneDeclaration() external {
         NoZoltuDeploy noZoltu = new NoZoltuDeploy();
         assertEq(noZoltu.externalMechanismIds().length, 2);
-        assertEq(noZoltu.externalMechanismOf(create2Suite()), MOCK_CREATE2_MECHANISM_ID);
-        assertEq(noZoltu.externalMechanismOf(saltSuite()), MOCK_SALT_MECHANISM_ID);
-        assertEq(noZoltu.externalDeployedAddress(create2Suite(), 137), networkAddress(137));
-        assertEq(noZoltu.externalDeployedAddress(saltSuite(), 137), saltAddress());
-        address[] memory salt = noZoltu.externalDeployLocally(vm, saltSuite());
-        address[] memory create2 = noZoltu.externalDeployLocally(vm, create2Suite());
-        assertEq(salt[0].code, type(MockDeployableV2).runtimeCode);
-        assertEq(create2.length, 2);
-        assertEq(create2[0], networkAddress(42161));
-        assertEq(create2[1], networkAddress(137));
-        assertEq(create2[1].code, type(MockDeployable).runtimeCode);
+        assertEq(
+            noZoltu.externalMechanismOf(LibEncodableDeploySuite.encodable(create2Suite())), MOCK_CREATE2_MECHANISM_ID
+        );
+        assertEq(noZoltu.externalMechanismOf(LibEncodableDeploySuite.encodable(saltSuite())), MOCK_SALT_MECHANISM_ID);
+        assertEq(
+            noZoltu.externalDeployedAddress(LibEncodableDeploySuite.encodable(create2Suite()), 137), networkAddress(137)
+        );
+        assertEq(noZoltu.externalDeployedAddress(LibEncodableDeploySuite.encodable(saltSuite()), 137), saltAddress());
+        address salt =
+            noZoltu.externalDeployLocally(vm, LibEncodableDeploySuite.encodable(saltSuite()), LibRainDeploy.POLYGON);
+        address create2 =
+            noZoltu.externalDeployLocally(vm, LibEncodableDeploySuite.encodable(create2Suite()), LibRainDeploy.POLYGON);
+        assertEq(salt.code, type(MockDeployableV2).runtimeCode);
+        assertEq(create2, networkAddress(137));
+        assertEq(create2.code, type(MockDeployable).runtimeCode);
+        assertEq(
+            noZoltu.externalDeployLocally(
+                vm, LibEncodableDeploySuite.encodable(create2Suite()), LibRainDeploy.ARBITRUM_ONE
+            ),
+            networkAddress(42161)
+        );
     }
 
     function testDuplicateMechanismIsRefusedByAddMechanism() external {
@@ -209,25 +239,25 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
     function testUnknownIdIsUnclaimed(bytes32 id, bytes memory payload) external {
         vm.assume(id != ZOLTU_MECHANISM_ID && id != MOCK_CREATE2_MECHANISM_ID && id != MOCK_SALT_MECHANISM_ID);
         DeploySuite memory unclaimed = saltSuite();
-        unclaimed.mechanismData = bytes.concat(id, payload);
+        unclaimed.mechanismData = LibLazyBytes.inlined(bytes.concat(id, payload));
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, "mock-salt"));
-        sDeploy.externalDeployedAddress(unclaimed, 42161);
+        sDeploy.externalDeployedAddress(LibEncodableDeploySuite.encodable(unclaimed), 42161);
     }
 
     /// @param data Mechanism data shorter than an id.
     function testDataShorterThanAnIdIsUnclaimed(bytes memory data) external {
         vm.assume(data.length < 0x20);
         DeploySuite memory unclaimed = saltSuite();
-        unclaimed.mechanismData = data;
+        unclaimed.mechanismData = LibLazyBytes.inlined(data);
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, "mock-salt"));
-        sDeploy.externalDeployedAddress(unclaimed, 42161);
+        sDeploy.externalDeployedAddress(LibEncodableDeploySuite.encodable(unclaimed), 42161);
     }
 
     function testZoltuIdIsUnclaimedWithoutZoltu() external {
         NoZoltuDeploy noZoltu = new NoZoltuDeploy();
         DeploySuite memory suite = zoltuSuite();
         vm.expectRevert(abi.encodeWithSelector(MechanismUnclaimed.selector, "mock-salt"));
-        noZoltu.externalDeployedAddress(suite, 42161);
+        noZoltu.externalDeployedAddress(LibEncodableDeploySuite.encodable(suite), 42161);
     }
 
     /// A record declaring `MECHANISM_DATA` resolves by its leading word; one without resolves to Zoltu, and without
@@ -236,10 +266,22 @@ contract RainDeploySuitesBaseMechanismsTest is Test {
         //forge-lint: disable-next-line(unsafe-cheatcode)
         try vm.removeDir(ROOT, true) {} catch {}
         string memory create2Path = sDeploy.externalWriteSuiteSnapshot(
-            vm, ROOT, "0_0_1", "MockDeployable", "LicenseRef-DCL-1.0", "Copyright", create2Suite()
+            vm,
+            ROOT,
+            "0_0_1",
+            "MockDeployable",
+            "LicenseRef-DCL-1.0",
+            "Copyright",
+            LibEncodableDeploySuite.encodable(create2Suite())
         );
         string memory zoltuPath = sDeploy.externalWriteSuiteSnapshot(
-            vm, ROOT, "0_0_2", "MockDeployableV2", "LicenseRef-DCL-1.0", "Copyright", zoltuSuite()
+            vm,
+            ROOT,
+            "0_0_2",
+            "MockDeployableV2",
+            "LicenseRef-DCL-1.0",
+            "Copyright",
+            LibEncodableDeploySuite.encodable(zoltuSuite())
         );
         string memory create2Expression = sDeploy.externalReleasedMechanismData(vm, create2Path, "V0_0_1");
         string memory zoltuExpression = sDeploy.externalReleasedMechanismData(vm, zoltuPath, "V0_0_2");

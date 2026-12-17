@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStringList.sol";
+
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {LibSafeTx, SafeTx} from "./LibSafeTx.sol";
@@ -75,22 +77,24 @@ library LibSafeTxBuilderJson {
             revert DescriptionsLengthMismatch(txs.length, descriptions.length);
         }
         requireUnescaped(name);
-        string memory transactions = "[";
+        StringList transactions = LibStringList.append(StringList.wrap(0), "[");
         for (uint256 i = 0; i < txs.length; i++) {
             LibSafeTx.requireCall(i, txs[i].operation);
-            transactions = string.concat(
+            transactions = LibStringList.append(
                 transactions,
-                i == 0 ? "" : ",",
-                "{",
-                field("to", quote(vm.toString(txs[i].to))),
-                ",",
-                field("value", quote(vm.toString(txs[i].value))),
-                ",",
-                field("data", quote(vm.toString(txs[i].data))),
-                descriptions.length == 0
-                    ? ""
-                    : string.concat(",", field("description", quote(Strings.escapeJSON(descriptions[i])))),
-                "}"
+                string.concat(
+                    i == 0 ? "" : ",",
+                    "{",
+                    field("to", quote(vm.toString(txs[i].to))),
+                    ",",
+                    field("value", quote(vm.toString(txs[i].value))),
+                    ",",
+                    field("data", quote(vm.toString(txs[i].data))),
+                    descriptions.length == 0
+                        ? ""
+                        : string.concat(",", field("description", quote(Strings.escapeJSON(descriptions[i])))),
+                    "}"
+                )
             );
         }
         string memory meta = string.concat(
@@ -112,7 +116,7 @@ library LibSafeTxBuilderJson {
             ",",
             field("meta", meta),
             ",",
-            field("transactions", string.concat(transactions, "]")),
+            field("transactions", string.concat(LibStringList.join(transactions), "]")),
             "}"
         );
     }

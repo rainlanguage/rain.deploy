@@ -2,8 +2,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {StdConstants} from "forge-std-1.17.0/src/StdConstants.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtrospectBytecode.sol";
 import {
     DeployDeclaration,
     DeployMechanismHandler,
@@ -11,7 +13,11 @@ import {
     SnapshotFile
 } from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "../../src/lib/LibRainDeploy.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
+import {
+    DeploySuiteIndex,
+    LibRainDeployDeclaration,
+    LocalDeployContext
+} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
 import {MockCreate2Factory} from "../concrete/MockCreate2Factory.sol";
 import {LibMockMechanismProbe} from "./LibMockMechanismProbe.sol";
@@ -55,6 +61,7 @@ library LibMockCreate2Mechanism {
             deployedAddress: deployedAddress,
             recordedAddress: recordedAddress,
             deployStepData: deployStepData,
+            references: references,
             deployStep: deployStep,
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
@@ -98,8 +105,9 @@ library LibMockCreate2Mechanism {
         return abi.encode(MOCK_CREATE2_MECHANISM_ID, mechanism);
     }
 
-    function decode(DeploySuite memory suite) internal pure returns (MockCreate2Mechanism memory) {
-        (, MockCreate2Mechanism memory mechanism) = abi.decode(suite.mechanismData, (bytes32, MockCreate2Mechanism));
+    function decode(DeploySuite memory suite) internal view returns (MockCreate2Mechanism memory) {
+        (, MockCreate2Mechanism memory mechanism) =
+            abi.decode(suite.mechanismData.get(), (bytes32, MockCreate2Mechanism));
         return mechanism;
     }
 
@@ -148,7 +156,7 @@ library LibMockCreate2Mechanism {
         return (found, found ? i : 0);
     }
 
-    function salt(DeploySuite memory suite, uint256 chainId) internal pure returns (bytes32) {
+    function salt(DeploySuite memory suite, uint256 chainId) internal view returns (bytes32) {
         MockCreate2Mechanism memory mechanism = decode(suite);
         if (!mechanism.perNetwork) {
             return mechanism.salt;
@@ -179,34 +187,28 @@ library LibMockCreate2Mechanism {
     function deployAt(Vm vm, DeploySuite memory suite, bytes32 atSalt, address derived) internal {
         vm.etch(derived, hex"");
         vm.resetNonce(derived);
-        address deployed = MockCreate2Factory(decode(suite).factory).deploy(atSalt, suite.creationCode);
+        address deployed = MockCreate2Factory(decode(suite).factory).deploy(atSalt, suite.creationCode.get());
         if (deployed != derived) {
             revert MockCreate2DerivationMismatch(suite.suite, derived, deployed);
         }
     }
 
-    function etchFactory(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite,
-        address[] memory own
-    ) internal {
-        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
-        vm.etch(decode(suite).factory, type(MockCreate2Factory).runtimeCode);
+    function etchFactory(LocalDeployContext memory ctx, DeploySuite memory suite, address[] memory own) internal {
+        LibRainDeployDeclaration.etchDependencyClosure(ctx, suite, own);
+        ctx.vm.etch(decode(suite).factory, type(MockCreate2Factory).runtimeCode);
     }
 
     function deployedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         returns (address)
     {
-        return create2Address(decode(suite).factory, salt(suite, chainId), suite.creationCode);
+        return create2Address(decode(suite).factory, salt(suite, chainId), suite.creationCode.get());
     }
 
     function recordedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         returns (bool, address)
     {
         MockCreate2Mechanism memory mechanism = decode(suite);
@@ -220,10 +222,40 @@ library LibMockCreate2Mechanism {
 
     function deployStepData(DeployDeclaration memory, DeploySuite memory suite, uint256 chainId)
         internal
-        pure
+        view
         returns (bytes memory)
     {
-        return abi.encode(decode(suite).factory, salt(suite, chainId), suite.creationCode);
+        return abi.encode(decode(suite).factory, salt(suite, chainId), suite.creationCode.get());
+    }
+
+    /// @return Per chain id: the constants reachable in its creation code, then its factory, then, per network, each
+    /// word of its data on that chain.
+    function references(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
+        internal
+        view
+        returns (uint256[][] memory)
+    {
+        MockCreate2Mechanism memory mechanism = decode(suite);
+        uint256[] memory factory = new uint256[](1);
+        factory[0] = uint256(uint160(mechanism.factory));
+        uint256[] memory values = LibRainDeployDeclaration.concatValues(
+            LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode.get()), factory
+        );
+        uint256[][] memory perChain = new uint256[][](chainIds.length);
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            if (!mechanism.perNetwork) {
+                perChain[i] = values;
+                continue;
+            }
+            (bool found, uint256 index) = networkIndex(mechanism, chainIds[i]);
+            if (!found) {
+                revert MockCreate2NetworkUndeclared(suite.suite, chainIds[i]);
+            }
+            perChain[i] = LibRainDeployDeclaration.concatValues(
+                values, LibRainDeployDeclaration.words(mechanism.networks[index].data)
+            );
+        }
+        return perChain;
     }
 
     function deployStep(DeployDeclaration memory, DeploySuite memory)
@@ -242,61 +274,31 @@ library LibMockCreate2Mechanism {
         return create2DeployStepLocally;
     }
 
-    /// @return One address per each of its `networks`; a single-address suite is deployed once. A per-network suite
-    /// returns `address(0)` for, and deploys nothing on, a network its payload records nothing on.
-    function deployLocally(DeployDeclaration memory d, DeploySuiteIndex memory index, Vm vm, DeploySuite memory suite)
-        internal
-        returns (address[] memory)
-    {
-        uint256[] memory chainIds = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks));
-        address[] memory deployed = new address[](chainIds.length);
+    /// @return Its address on `ctx.network`. A per-network suite returns `address(0)` for, and deploys nothing on, a
+    /// network its payload records nothing on.
+    function deployLocally(LocalDeployContext memory ctx, DeploySuite memory suite) internal returns (address) {
+        string[] memory one = new string[](1);
+        one[0] = ctx.network;
+        uint256 chainId = LibRainDeploy.declaredNetworkConfigs(one)[0].chainId;
         MockCreate2Mechanism memory mechanism = decode(suite);
-        bool perNetwork = mechanism.perNetwork;
-        for (uint256 i = 0; i < deployed.length; i++) {
-            if (perNetwork) {
-                (bool recorded,) = networkIndex(mechanism, chainIds[i]);
-                if (!recorded) {
-                    continue;
-                }
-            }
-            deployed[i] = deployedAddress(d, suite, chainIds[i]);
-        }
-        etchFactory(d, index, vm, suite, nonzero(deployed));
-        for (uint256 i = 0; i < deployed.length; i++) {
-            if (deployed[i] != address(0) && (perNetwork || i == 0)) {
-                deployAt(vm, suite, salt(suite, chainIds[i]), deployed[i]);
+        if (mechanism.perNetwork) {
+            (bool recorded,) = networkIndex(mechanism, chainId);
+            if (!recorded) {
+                return address(0);
             }
         }
-        return deployed;
-    }
-
-    function nonzero(address[] memory addresses) internal pure returns (address[] memory) {
-        uint256 count = 0;
-        for (uint256 i = 0; i < addresses.length; i++) {
-            if (addresses[i] != address(0)) {
-                count++;
-            }
-        }
-        address[] memory kept = new address[](count);
-        count = 0;
-        for (uint256 i = 0; i < addresses.length; i++) {
-            if (addresses[i] != address(0)) {
-                kept[count++] = addresses[i];
-            }
-        }
-        return kept;
-    }
-
-    function deployLocallyOnChain(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite
-    ) internal {
         address[] memory own = new address[](1);
-        own[0] = deployedAddress(d, suite, block.chainid);
-        etchFactory(d, index, vm, suite, own);
-        deployAt(vm, suite, salt(suite, block.chainid), own[0]);
+        own[0] = deployedAddress(ctx.d, suite, chainId);
+        etchFactory(ctx, suite, own);
+        deployAt(ctx.vm, suite, salt(suite, chainId), own[0]);
+        return own[0];
+    }
+
+    function deployLocallyOnChain(LocalDeployContext memory ctx, DeploySuite memory suite) internal {
+        address[] memory own = new address[](1);
+        own[0] = deployedAddress(ctx.d, suite, block.chainid);
+        etchFactory(ctx, suite, own);
+        deployAt(ctx.vm, suite, salt(suite, block.chainid), own[0]);
     }
 
     /// Probes, then per-network adds to `suite` the networks recorded for it under its `root`.
@@ -334,7 +336,7 @@ library LibMockCreate2Mechanism {
         }
         mechanism.networks = networks;
         suite.networks = names;
-        suite.mechanismData = encode(mechanism);
+        suite.mechanismData = LibLazyBytes.inlined(encode(mechanism));
     }
 
     function checkNetworkFrozen(
@@ -343,7 +345,7 @@ library LibMockCreate2Mechanism {
         string memory frozenNetwork,
         uint256 chainId,
         address where
-    ) internal pure {
+    ) internal view {
         MockCreate2Mechanism memory mechanism = decode(frozen);
         if (!mechanism.perNetwork) {
             return;
@@ -398,13 +400,15 @@ library LibMockCreate2Mechanism {
             file.contractName,
             file.spdxLicenseIdentifier,
             file.copyrightText,
-            suite.creationCode,
-            suite.dependencies
+            suite.creationCode.get(),
+            suite.dependencies.get()
         );
         vm.writeLine(
             path,
             string.concat(
-                "bytes constant MECHANISM_DATA = hex\"", vm.replace(vm.toString(suite.mechanismData), "0x", ""), "\";"
+                "bytes constant MECHANISM_DATA = hex\"",
+                vm.replace(vm.toString(suite.mechanismData.get()), "0x", ""),
+                "\";"
             )
         );
         return path;

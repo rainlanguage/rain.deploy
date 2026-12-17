@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeployDeclaration, DeploySuite, RainDeploySuitesBase} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {MetaBoardUndeclared} from "../../../src/lib/LibRainDeployDescribedByMeta.sol";
@@ -18,14 +19,14 @@ contract RainDeploySuitesBaseCheckedMetaBoardTest is RainDeploySuitesBase, Test 
 
     function externalCheckedMetaBoard(address metaBoard, string memory key, bytes memory meta)
         external
-        pure
+        view
         returns (address)
     {
         DeployDeclaration memory d = declaration();
         d.metaBoard = metaBoard;
         DeploySuite memory suite;
         suite.suite = key;
-        suite.describedByMeta = meta;
+        suite.describedByMeta = LibLazyBytes.inlined(meta);
         return checkedMetaBoard(d, suite);
     }
 

@@ -257,6 +257,37 @@ contract SafeBundleScriptTest is Test {
         sScript.run();
     }
 
+    /// `bundle()` returns exactly the transactions `run()` executes through the
+    /// Safe: same target, value, data and operation, in order.
+    function testBundleIsWhatRunExecutes() external {
+        setUpScript("bundle");
+        vm.deal(address(sSafe), 1 ether);
+        sScript.setSecondCallValue(0.25 ether);
+
+        SafeTx[] memory txs = sScript.bundle();
+        sScript.run();
+
+        assertEq(txs.length, sRecorder.callCount());
+        for (uint256 i = 0; i < txs.length; i++) {
+            MockCallRecorder.Call memory executed = sRecorder.calls(i);
+            assertEq(txs[i].to, address(sRecorder));
+            assertEq(executed.caller, address(sSafe));
+            assertEq(txs[i].value, executed.value);
+            assertEq(txs[i].data, executed.data);
+            assertEq(uint8(txs[i].operation), uint8(Enum.Operation.Call));
+        }
+    }
+
+    /// `bundle()` refuses when `preflight` refuses, before deriving the
+    /// bundle.
+    function testBundleRefusesUnauthorableState() external {
+        setUpScript("preflight-bundle");
+        sScript.setRefusePreflight(true);
+
+        vm.expectRevert(ExampleSafeBundleScript.NotAuthorable.selector);
+        sScript.bundle();
+    }
+
     /// `verify()` refuses an artifact whose transactions differ from the
     /// bundle re-derived from live state.
     function testVerifyRefusesChangedBundle() external {

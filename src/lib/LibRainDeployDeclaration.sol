@@ -3,6 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {Arrays} from "@openzeppelin-contracts-5.7.0/utils/Arrays.sol";
 
 import {
     DependencyCycle,
@@ -18,14 +19,43 @@ import {
     UnknownDependency,
     UnrecordedOnNetwork
 } from "../abstract/RainDeploySuitesBase.sol";
-import {DeployDependency, LibRainDeploy} from "./LibRainDeploy.sol";
+import {DeployDependency, LibRainDeploy, NetworkDependency} from "./LibRainDeploy.sol";
 import {LibDeploySuiteCopy} from "./LibDeploySuiteCopy.sol";
+import {LibRainDeployMemory} from "./LibRainDeployMemory.sol";
 
-/// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, once `built`.
+/// @dev The at sign (0x40) between a suite key's name and its tag.
+uint256 constant SUITE_TAG_SEPARATOR = 0x40;
+
+/// @dev Bit `c` set for each byte `c` a suite key's name may hold, `a-z` (0x61-0x7a) and `-` (0x2d): one shift
+/// tests a byte.
+uint256 constant SUITE_NAME_ALPHABET = ((uint256(1) << 0x7b) - (uint256(1) << 0x61)) | (uint256(1) << 0x2d);
+
+/// @dev The name alphabet plus `0-9` (0x30-0x39) and `_` (0x5f), the bytes a suite key's tag may hold.
+uint256 constant SUITE_TAG_ALPHABET =
+    SUITE_NAME_ALPHABET | ((uint256(1) << 0x3a) - (uint256(1) << 0x30)) | (uint256(1) << 0x5f);
+
+/// A dependency closure under construction: `entries[0..count)` with who declared each.
+struct Closure {
+    DeployDependency[] entries;
+    string[] declarers;
+    uint256 count;
+}
+
+/// A declaration's suites, snapshots by reference, with each suite's `recordedOnly` in the same order, those addresses
+/// as `recordedByAddress` sorts them, once `built`.
 struct DeploySuiteIndex {
     bool built;
     DeploySuite[] suites;
     address[][] recorded;
+    uint256[] byAddress;
+}
+
+/// What a local deploy simulating `network` threads through every suite and dependency it places.
+struct LocalDeployContext {
+    DeployDeclaration d;
+    DeploySuiteIndex index;
+    Vm vm;
+    string network;
 }
 
 /// @title LibRainDeployDeclaration
@@ -83,7 +113,7 @@ library LibRainDeployDeclaration {
         for (uint256 i = 0; i < suites.length; i++) {
             DeploySuite memory suite = LibDeploySuiteCopy.copy(suites[i]);
             fillNetworks(suite, d);
-            mechanismOf(d, suite).addRecordedNetworks(d, suite);
+            d.mechanisms[mechanismIndexOf(d, suite)].addRecordedNetworks(d, suite);
             released[d.released.length + i] = suite;
         }
         d.released = released;
@@ -95,16 +125,16 @@ library LibRainDeployDeclaration {
         }
     }
 
-    /// The one of `d.mechanisms` whose id is `id`, refusing `DuplicateMechanism` for a list repeating an id and
-    /// `MechanismUnclaimed` for none.
+    /// The index in `d.mechanisms` of the one whose id is `id`, refusing `DuplicateMechanism` for a list repeating
+    /// an id and `MechanismUnclaimed` for none.
     /// @param d The declaration.
     /// @param id The mechanism id.
     /// @param subject The suite key or record file `MechanismUnclaimed` names.
-    /// @return A copy of its handler.
-    function mechanismById(DeployDeclaration memory d, bytes32 id, string memory subject)
+    /// @return Its index.
+    function mechanismIndexById(DeployDeclaration memory d, bytes32 id, string memory subject)
         internal
         pure
-        returns (DeployMechanismHandler memory)
+        returns (uint256)
     {
         DeployMechanismHandler[] memory handlers = d.mechanisms;
         uint256 found = handlers.length;
@@ -121,7 +151,7 @@ library LibRainDeployDeclaration {
         if (found == handlers.length) {
             revert MechanismUnclaimed(subject);
         }
-        return copyHandler(handlers[found]);
+        return found;
     }
 
     /// @param h The handler.
@@ -133,6 +163,7 @@ library LibRainDeployDeclaration {
             h.deployedAddress,
             h.recordedAddress,
             h.deployStepData,
+            h.references,
             h.deployStep,
             h.deployStepLocally,
             h.deployLocally,
@@ -190,55 +221,49 @@ library LibRainDeployDeclaration {
     /// shorter than a word.
     /// @param suite The suite.
     /// @return The id.
-    function mechanismIdOf(DeploySuite memory suite) internal pure returns (bytes32) {
-        bytes memory data = suite.mechanismData;
-        if (data.length < 0x20) {
+    function mechanismIdOf(DeploySuite memory suite) internal view returns (bytes32) {
+        (bool full, bytes32 id) = suite.mechanismData.firstWord();
+        if (!full) {
             revert MechanismUnclaimed(suite.suite);
-        }
-        bytes32 id;
-        assembly ("memory-safe") {
-            id := mload(add(data, 0x20))
         }
         return id;
     }
 
     /// @param d The declaration.
     /// @param suite The suite.
-    /// @return The handler of the mechanism its data declares.
-    function mechanismOf(DeployDeclaration memory d, DeploySuite memory suite)
-        internal
-        pure
-        returns (DeployMechanismHandler memory)
-    {
-        return mechanismById(d, mechanismIdOf(suite), suite.suite);
+    /// @return The index in `d.mechanisms` of the mechanism its data declares.
+    function mechanismIndexOf(DeployDeclaration memory d, DeploySuite memory suite) internal view returns (uint256) {
+        return mechanismIndexById(d, mechanismIdOf(suite), suite.suite);
     }
 
     /// Refuses `InvalidDeploySuiteKey` for a key outside the registry's alphabet.
     function checkSuiteKey(uint256 index, string memory suite) internal pure {
         bytes memory key = bytes(suite);
+        uint256 length = key.length;
+        uint256 alphabet = SUITE_NAME_ALPHABET;
         // Where the tag starts, and zero until an `@` is seen. Zero is not a
         // position a tag can start at, because an `@` opening the key leaves
         // the name half empty and is refused below.
         uint256 tagStart = 0;
 
-        for (uint256 i = 0; i < key.length; i++) {
-            bytes1 char = key[i];
-            if (char == "@") {
+        for (uint256 i = 0; i < length; i++) {
+            uint256 char;
+            assembly ("memory-safe") {
+                char := byte(0, mload(add(add(key, 0x20), i)))
+            }
+            if (char == SUITE_TAG_SEPARATOR) {
                 if (i == 0 || tagStart != 0) {
                     revert InvalidDeploySuiteKey(index, suite);
                 }
                 tagStart = i + 1;
-            } else {
-                bool nameAlphabet = (char >= "a" && char <= "z") || char == "-";
-                bool tagAlphabet = (char >= "0" && char <= "9") || char == "_";
-                if (!(nameAlphabet || (tagStart != 0 && tagAlphabet))) {
-                    revert InvalidDeploySuiteKey(index, suite);
-                }
+                alphabet = SUITE_TAG_ALPHABET;
+            } else if ((alphabet >> char) & 1 == 0) {
+                revert InvalidDeploySuiteKey(index, suite);
             }
         }
 
         // The empty key and a trailing at sign: the loop only refuses bytes that are there.
-        if (tagStart == key.length) {
+        if (tagStart == length) {
             revert InvalidDeploySuiteKey(index, suite);
         }
     }
@@ -247,11 +272,19 @@ library LibRainDeployDeclaration {
     function allSuites(DeployDeclaration memory d) internal pure returns (DeploySuite[] memory) {
         DeploySuite[] memory suites = releasedSuites(d);
 
+        uint256[] memory keys = new uint256[](suites.length);
         for (uint256 i = 0; i < suites.length; i++) {
             checkSuiteKey(i, suites[i].suite);
-            for (uint256 j = i + 1; j < suites.length; j++) {
-                if (keccak256(bytes(suites[i].suite)) == keccak256(bytes(suites[j].suite))) {
-                    revert DuplicateDeploySuite(suites[i].suite);
+            keys[i] = uint256(keccak256(bytes(suites[i].suite)));
+        }
+        // Sorted, a repeated key sits beside itself.
+        keys = Arrays.sort(keys);
+        for (uint256 i = 1; i < keys.length; i++) {
+            if (keys[i] == keys[i - 1]) {
+                for (uint256 j = 0; j < suites.length; j++) {
+                    if (uint256(keccak256(bytes(suites[j].suite))) == keys[i]) {
+                        revert DuplicateDeploySuite(suites[j].suite);
+                    }
                 }
             }
         }
@@ -278,7 +311,7 @@ library LibRainDeployDeclaration {
         returns (bool[] memory, address[] memory)
     {
         uint256[] memory chainIds = LibRainDeploy.networkChainIds(LibRainDeploy.declaredNetworkConfigs(suite.networks));
-        DeployMechanismHandler memory mechanism = mechanismOf(d, suite);
+        DeployMechanismHandler memory mechanism = d.mechanisms[mechanismIndexOf(d, suite)];
         bool[] memory recorded = new bool[](chainIds.length);
         address[] memory addresses = new address[](chainIds.length);
         for (uint256 i = 0; i < chainIds.length; i++) {
@@ -323,11 +356,42 @@ library LibRainDeployDeclaration {
         view
         returns (address)
     {
-        (bool recorded, address recordedAt) = mechanismOf(d, suite).recordedAddress(d, suite, chainId);
+        uint256 mechanism = mechanismIndexOf(d, suite);
+        (bool recorded, address recordedAt) = d.mechanisms[mechanism].recordedAddress(d, suite, chainId);
         if (!recorded) {
             revert UnrecordedOnNetwork(suite.suite, chainId);
         }
         return recordedAt;
+    }
+
+    /// @param data The data.
+    /// @return Each 32-byte word of `data`, a trailing partial word zero-padded on the right.
+    function words(bytes memory data) internal pure returns (uint256[] memory) {
+        uint256[] memory values = new uint256[]((data.length + 31) / 32);
+        for (uint256 i = 0; i < values.length; i++) {
+            uint256 value;
+            assembly ("memory-safe") {
+                value := mload(add(add(data, 0x20), mul(i, 0x20)))
+            }
+            values[i] = value;
+        }
+        uint256 tail = data.length % 32;
+        if (tail != 0) {
+            values[values.length - 1] &= type(uint256).max << (256 - tail * 8);
+        }
+        return values;
+    }
+
+    /// @return `a` followed by `b`, in a new array.
+    function concatValues(uint256[] memory a, uint256[] memory b) internal pure returns (uint256[] memory) {
+        uint256[] memory values = new uint256[](a.length + b.length);
+        for (uint256 i = 0; i < a.length; i++) {
+            values[i] = a[i];
+        }
+        for (uint256 i = 0; i < b.length; i++) {
+            values[a.length + i] = b[i];
+        }
+        return values;
     }
 
     /// @param addresses The addresses.
@@ -344,18 +408,24 @@ library LibRainDeployDeclaration {
 
     /// The indexes of every suite recording `dependency` on one of its networks and of every external deployment at
     /// it, refusing `UnknownDependency` naming `declaring` where there is neither.
-    /// @param recorded Each suite's `recordedOnly`.
+    /// @param byAddress Each suite's `recordedOnly`, as `recordedByAddress` sorts them.
     function resolveDependency(
-        address[][] memory recorded,
+        uint256[] memory byAddress,
         ExternalDeployment[] memory externals,
         string memory declaring,
         address dependency
     ) internal pure returns (uint256[] memory, uint256[] memory) {
-        uint256[] memory suiteIndexes = new uint256[](recorded.length);
+        uint256 first = Arrays.lowerBoundMemory(byAddress, uint256(uint160(dependency)) << 96);
+        uint256 end = first;
+        while (end < byAddress.length && byAddress[end] >> 96 == uint256(uint160(dependency))) {
+            end++;
+        }
+        uint256[] memory suiteIndexes = new uint256[](end - first);
         uint256 suiteCount = 0;
-        for (uint256 i = 0; i < recorded.length; i++) {
-            if (holds(recorded[i], dependency)) {
-                suiteIndexes[suiteCount++] = i;
+        for (uint256 i = first; i < end; i++) {
+            // A suite recording `dependency` on several networks appears once per network, adjacent.
+            if (i == first || byAddress[i] != byAddress[i - 1]) {
+                suiteIndexes[suiteCount++] = uint256(uint96(byAddress[i]));
             }
         }
         uint256[] memory externalIndexes = new uint256[](externals.length);
@@ -375,13 +445,33 @@ library LibRainDeployDeclaration {
         return (suiteIndexes, externalIndexes);
     }
 
+    /// @param recorded Each suite's `recordedOnly`.
+    /// @return Each address in `recorded` above the index of the suite recording it, ascending, so every suite
+    /// recording an address sits in one run in suite order.
+    function recordedByAddress(address[][] memory recorded) internal pure returns (uint256[] memory) {
+        uint256 count = 0;
+        for (uint256 i = 0; i < recorded.length; i++) {
+            count += recorded[i].length;
+        }
+        uint256[] memory keys = new uint256[](count);
+        count = 0;
+        for (uint256 i = 0; i < recorded.length; i++) {
+            for (uint256 j = 0; j < recorded[i].length; j++) {
+                keys[count++] = (uint256(uint160(recorded[i][j])) << 96) | i;
+            }
+        }
+        return Arrays.sort(keys);
+    }
+
     /// An unbuilt index, built from `d` by the first closure over it that needs one.
     function emptyIndex() internal pure returns (DeploySuiteIndex memory) {
-        return DeploySuiteIndex({built: false, suites: new DeploySuite[](0), recorded: new address[][](0)});
+        return DeploySuiteIndex({
+            built: false, suites: new DeploySuite[](0), recorded: new address[][](0), byAddress: new uint256[](0)
+        });
     }
 
     /// Builds `index` from `d` unless it is already built.
-    function buildIndex(DeployDeclaration memory d, DeploySuiteIndex memory index) private view {
+    function buildIndex(DeployDeclaration memory d, DeploySuiteIndex memory index) internal view {
         if (index.built) {
             return;
         }
@@ -393,100 +483,114 @@ library LibRainDeployDeclaration {
         }
         index.suites = suites;
         index.recorded = recorded;
+        index.byAddress = recordedByAddress(recorded);
         index.built = true;
     }
 
-    /// `suite`'s dependencies then every suite dependency's own, transitively and first entry winning per address,
-    /// refusing `DependencyCycle` where they reach one of `own`.
-    /// @param index MUST be `emptyIndex()` or built from `d` as it is now.
+    /// `suite`'s dependencies on `ctx.network` then every suite dependency's own there, transitively and first entry
+    /// winning per address, refusing `DependencyCycle` where they reach one of `own`.
+    /// @param ctx `ctx.index` MUST be `emptyIndex()` or built from `ctx.d` as it is now.
     /// @param own Every address `suite` occupies on the networks it is deployed to.
-    function dependencyClosure(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        DeploySuite memory suite,
-        address[] memory own
-    ) internal view returns (DeployDependency[] memory) {
-        if (suite.dependencies.length == 0) {
+    function dependencyClosure(LocalDeployContext memory ctx, DeploySuite memory suite, address[] memory own)
+        internal
+        view
+        returns (DeployDependency[] memory)
+    {
+        NetworkDependency[] memory deps = suite.dependencies.get();
+        if (deps.length == 0) {
             return new DeployDependency[](0);
         }
-        buildIndex(d, index);
-        DeploySuite[] memory suites = index.suites;
-        address[][] memory recorded = index.recorded;
-        ExternalDeployment[] memory externals = d.externalDeployments;
-        uint256 bound = suite.dependencies.length;
-        for (uint256 i = 0; i < suites.length; i++) {
-            bound += suites[i].dependencies.length;
-        }
-        DeployDependency[] memory closure = new DeployDependency[](bound);
-        string[] memory declarers = new string[](bound);
-        uint256 count = appendNew(closure, declarers, 0, suite.dependencies, suite.suite);
-        for (uint256 i = 0; i < count; i++) {
-            if (holds(own, closure[i].deployedAddress)) {
+        buildIndex(ctx.d, ctx.index);
+        Closure memory c = Closure({entries: new DeployDependency[](0), declarers: new string[](0), count: 0});
+        appendNew(c, deps, ctx.network, suite.suite);
+        for (uint256 i = 0; i < c.count; i++) {
+            if (holds(own, c.entries[i].deployedAddress)) {
                 revert DependencyCycle(suite.suite);
             }
-            (uint256[] memory suiteIndexes,) =
-                resolveDependency(recorded, externals, declarers[i], closure[i].deployedAddress);
+            (uint256[] memory suiteIndexes,) = resolveDependency(
+                ctx.index.byAddress, ctx.d.externalDeployments, c.declarers[i], c.entries[i].deployedAddress
+            );
             for (uint256 j = 0; j < suiteIndexes.length; j++) {
-                DeploySuite memory reached = suites[suiteIndexes[j]];
-                count = appendNew(closure, declarers, count, reached.dependencies, reached.suite);
+                DeploySuite memory reached = ctx.index.suites[suiteIndexes[j]];
+                appendNew(c, reached.dependencies.get(), ctx.network, reached.suite);
             }
         }
+        DeployDependency[] memory closure = c.entries;
+        uint256 count = c.count;
         assembly ("memory-safe") {
             mstore(closure, count)
-            mstore(declarers, count)
         }
         return closure;
     }
 
-    function appendNew(
-        DeployDependency[] memory closure,
-        string[] memory declarers,
-        uint256 count,
-        DeployDependency[] memory deps,
-        string memory declarer
-    ) private pure returns (uint256) {
+    // Grown by doubling, so a closure costs memory in proportion to what it reaches, not to the declaration.
+    function appendNew(Closure memory c, NetworkDependency[] memory deps, string memory network, string memory declarer)
+        private
+        pure
+    {
         for (uint256 i = 0; i < deps.length; i++) {
+            if (!LibRainDeploy.requiredOn(deps[i], network)) {
+                continue;
+            }
             uint256 j = 0;
-            while (j < count && closure[j].deployedAddress != deps[i].deployedAddress) {
+            while (j < c.count && c.entries[j].deployedAddress != deps[i].dependency.deployedAddress) {
                 j++;
             }
-            if (j == count) {
-                closure[count] = deps[i];
-                declarers[count] = declarer;
-                count++;
+            if (j == c.count) {
+                if (c.count == c.entries.length) {
+                    grow(c);
+                }
+                c.entries[c.count] = deps[i].dependency;
+                c.declarers[c.count] = declarer;
+                c.count++;
             }
         }
-        return count;
     }
 
-    /// Places each dependency in `suite`'s dependency closure at its address: one of `d`'s suites by that suite's own
-    /// local deploy, so it carries its constructed state, refusing `DependencyRuntimeCodeMismatch` unless the result
-    /// is its declared runtime code; anything else by etching its runtime code.
-    /// @param index MUST be `emptyIndex()` or built from `d` as it is now.
-    /// @param own Every address `suite` occupies on the networks it is deployed to.
-    function etchDependencyClosure(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite,
-        address[] memory own
-    ) internal {
-        DeployDependency[] memory closure = dependencyClosure(d, index, suite, own);
+    function grow(Closure memory c) private pure {
+        uint256 capacity = c.entries.length == 0 ? 4 : c.entries.length * 2;
+        DeployDependency[] memory entries = new DeployDependency[](capacity);
+        string[] memory declarers = new string[](capacity);
+        for (uint256 i = 0; i < c.count; i++) {
+            entries[i] = c.entries[i];
+            declarers[i] = c.declarers[i];
+        }
+        c.entries = entries;
+        c.declarers = declarers;
+    }
+
+    /// Places each dependency in `suite`'s dependency closure at its address: one of `ctx.d`'s suites by that suite's
+    /// own local deploy, so it carries its constructed state; anything else by etching its runtime code. Refuses
+    /// `DependencyRuntimeCodeMismatch` unless the code placed is its declared runtime code.
+    /// @param ctx `ctx.index` MUST be `emptyIndex()` or built from `ctx.d` as it is now.
+    /// @param own Every address `suite` occupies on `ctx.network`.
+    function etchDependencyClosure(LocalDeployContext memory ctx, DeploySuite memory suite, address[] memory own)
+        internal
+    {
+        DeployDependency[] memory closure = dependencyClosure(ctx, suite, own);
         for (uint256 i = 0; i < closure.length; i++) {
             DeployDependency memory dependency = closure[i];
             // Already placed: a second local deploy would collide with what its constructor created.
-            if (dependency.deployedAddress.codehash == keccak256(dependency.runtimeCode)) {
+            if (dependency.deployedAddress.codehash == dependency.codeHash) {
                 continue;
             }
-            (uint256[] memory suiteIndexes,) =
-                resolveDependency(index.recorded, d.externalDeployments, suite.suite, dependency.deployedAddress);
+            (uint256[] memory suiteIndexes, uint256[] memory externalIndexes) = resolveDependency(
+                ctx.index.byAddress, ctx.d.externalDeployments, suite.suite, dependency.deployedAddress
+            );
             if (suiteIndexes.length == 0) {
-                vm.etch(dependency.deployedAddress, dependency.runtimeCode);
+                bytes memory runtimeCode = ctx.d.externalDeployments[externalIndexes[0]].runtimeCode.get();
+                bytes32 runtimeCodeHash = keccak256(runtimeCode);
+                if (runtimeCodeHash != dependency.codeHash) {
+                    revert DependencyRuntimeCodeMismatch(
+                        suite.suite, dependency.deployedAddress, dependency.codeHash, runtimeCodeHash
+                    );
+                }
+                ctx.vm.etch(dependency.deployedAddress, runtimeCode);
                 continue;
             }
-            DeploySuite memory placing = index.suites[suiteIndexes[0]];
-            mechanismOf(d, placing).deployLocally(d, index, vm, placing);
-            bytes32 expectedCodeHash = keccak256(dependency.runtimeCode);
+            DeploySuite memory placing = ctx.index.suites[suiteIndexes[0]];
+            ctx.d.mechanisms[mechanismIndexOf(ctx.d, placing)].deployLocally(ctx, placing);
+            bytes32 expectedCodeHash = dependency.codeHash;
             bytes32 actualCodeHash = keccak256(dependency.deployedAddress.code);
             if (actualCodeHash != expectedCodeHash) {
                 revert DependencyRuntimeCodeMismatch(

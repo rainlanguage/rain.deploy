@@ -2,15 +2,23 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {LibDeploySuiteConcat} from "../../../src/lib/LibDeploySuiteConcat.sol";
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
+import {NetworkDependency} from "../../../src/lib/LibRainDeploy.sol";
 
 contract LibDeploySuiteConcatTest is Test {
     function suiteAt(uint256 i, uint256 j) internal pure returns (DeploySuite memory) {
         DeploySuite memory suite;
         suite.suite = string.concat(vm.toString(i), "-", vm.toString(j));
         suite.storedDeployedAddress = address(uint160(uint256(keccak256(abi.encode(i, j)))));
+        suite.creationCode = LibLazyBytes.empty();
+        suite.storedRuntimeCode = LibLazyBytes.empty();
+        suite.dependencies = LibLazyBytes.inlined(new NetworkDependency[](0));
+        suite.mechanismData = LibLazyBytes.empty();
+        suite.describedByMeta = LibLazyBytes.empty();
         return suite;
     }
 
@@ -25,13 +33,16 @@ contract LibDeploySuiteConcatTest is Test {
         return suites;
     }
 
-    function assertFlattened(uint256[] memory lengths) internal pure {
+    function assertFlattened(uint256[] memory lengths) internal view {
         DeploySuite[] memory flat = LibDeploySuiteConcat.concat(shaped(lengths));
 
         uint256 k = 0;
         for (uint256 i = 0; i < lengths.length; i++) {
             for (uint256 j = 0; j < lengths[i]; j++) {
-                assertEq(abi.encode(flat[k]), abi.encode(suiteAt(i, j)));
+                assertEq(
+                    abi.encode(LibEncodableDeploySuite.encodable(flat[k])),
+                    abi.encode(LibEncodableDeploySuite.encodable(suiteAt(i, j)))
+                );
                 k++;
             }
         }
@@ -46,7 +57,7 @@ contract LibDeploySuiteConcatTest is Test {
         assertEq(LibDeploySuiteConcat.concat(new DeploySuite[][](3)).length, 0);
     }
 
-    function testConcatEmptyInnerAmongNonEmpty() external pure {
+    function testConcatEmptyInnerAmongNonEmpty() external view {
         uint256[] memory lengths = new uint256[](5);
         lengths[0] = 0;
         lengths[1] = 2;
@@ -70,7 +81,7 @@ contract LibDeploySuiteConcatTest is Test {
         }
     }
 
-    function testConcatShapes(uint8[] memory rawLengths) external pure {
+    function testConcatShapes(uint8[] memory rawLengths) external view {
         uint256 outer = bound(rawLengths.length, 0, 8);
         uint256[] memory lengths = new uint256[](outer);
         for (uint256 i = 0; i < outer; i++) {

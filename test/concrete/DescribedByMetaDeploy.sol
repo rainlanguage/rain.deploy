@@ -2,9 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {
     DeployDeclaration,
-    DeployDependency,
+    NetworkDependency,
     DeploySuite,
     DescribedByMetaEmission
 } from "../../src/abstract/RainDeploySuitesBase.sol";
@@ -41,37 +43,63 @@ contract DescribedByMetaDeploy is ExternalDeployBroadcast {
         return networks;
     }
 
-    function describedSuite(string memory suite, bytes memory meta) public pure returns (DeploySuite memory) {
+    function externalDescribedSuite(string memory suite, bytes memory meta)
+        external
+        view
+        returns (EncodableDeploySuite memory)
+    {
+        return LibEncodableDeploySuite.encodable(describedSuite(suite, meta));
+    }
+
+    function externalPerNetworkDescribedSuite(string memory suite, bytes memory meta)
+        external
+        view
+        returns (EncodableDeploySuite memory)
+    {
+        return LibEncodableDeploySuite.encodable(perNetworkDescribedSuite(suite, meta));
+    }
+
+    function describedSuite(string memory suite, bytes memory meta) internal pure returns (DeploySuite memory) {
         bytes memory creationCode =
             abi.encodePacked(type(MockDescribedByMeta).creationCode, abi.encode(keccak256(meta)));
         return DeploySuite({
             networks: arbitrumAndPolygon(),
             suite: suite,
-            creationCode: creationCode,
+            creationCode: LibLazyBytes.inlined(creationCode),
             storedDeployedAddress: LibRainDeploy.zoltuAddress(creationCode),
             storedBytecodeHash: keccak256(type(MockDescribedByMeta).runtimeCode),
-            storedRuntimeCode: type(MockDescribedByMeta).runtimeCode,
+            storedRuntimeCode: LibLazyBytes.inlined(type(MockDescribedByMeta).runtimeCode),
             artifactPath: "test/concrete/MockDescribedByMeta.sol:MockDescribedByMeta",
-            dependencies: new DeployDependency[](0),
-            mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
-            describedByMeta: meta
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.inlined(LibRainDeployZoltuMechanism.mechanismData()),
+            describedByMeta: LibLazyBytes.inlined(meta)
         });
     }
 
-    function perNetworkDescribedSuite(string memory suite, bytes memory meta) public pure returns (DeploySuite memory) {
+    function perNetworkDescribedSuite(string memory suite, bytes memory meta)
+        internal
+        view
+        returns (DeploySuite memory)
+    {
         DeploySuite memory described = describedSuite(suite, meta);
         MockNetworkDeploy[] memory networks = new MockNetworkDeploy[](2);
         networks[0] = LibMockCreate2Mechanism.network(
-            MOCK_CREATE2_FACTORY, MOCK_CREATE2_SALT, described.creationCode, 42161, abi.encode(uint256(42161))
+            MOCK_CREATE2_FACTORY, MOCK_CREATE2_SALT, described.creationCode.get(), 42161, abi.encode(uint256(42161))
         );
         networks[1] = LibMockCreate2Mechanism.network(
-            MOCK_CREATE2_FACTORY, MOCK_CREATE2_SALT, described.creationCode, 137, abi.encode(uint256(137))
+            MOCK_CREATE2_FACTORY, MOCK_CREATE2_SALT, described.creationCode.get(), 137, abi.encode(uint256(137))
         );
         described.storedDeployedAddress = address(0);
-        described.mechanismData = LibMockCreate2Mechanism.encode(
-            MockCreate2Mechanism({
-                factory: MOCK_CREATE2_FACTORY, salt: MOCK_CREATE2_SALT, perNetwork: true, networks: networks, root: ""
-            })
+        described.mechanismData = LibLazyBytes.inlined(
+            LibMockCreate2Mechanism.encode(
+                MockCreate2Mechanism({
+                    factory: MOCK_CREATE2_FACTORY,
+                    salt: MOCK_CREATE2_SALT,
+                    perNetwork: true,
+                    networks: networks,
+                    root: ""
+                })
+            )
         );
         return described;
     }
