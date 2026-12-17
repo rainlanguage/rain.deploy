@@ -279,24 +279,18 @@ contract SafeQueueBundleScriptTest is Test {
         ExampleDeclaredStateBundleScript script =
             new ExampleDeclaredStateBundleScript(sSafe, address(new PreStateChecker()));
         MockOwnable owned = new MockOwnable(address(sSafe));
-        address next = makeAddr("next");
         Resource[] memory resources = new Resource[](1);
-        resources[0] =
-            new OwnerResourceKind().resource("vault", OwnerDeclaration({target: address(owned), owner: next}));
+        resources[0] = new OwnerResourceKind()
+            .resource("vault", OwnerDeclaration({target: address(owned), owner: makeAddr("next")}));
         script.setResources(resources);
         vm.createDir(script.BUNDLE_DIR(), true);
-        bytes32 namespace = script.NAMESPACE();
         bytes32 queuedMigration = keccak256("queued migration");
-        Prerequisite[] memory genesis = new Prerequisite[](1);
-        genesis[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: MIGRATION_HEAD_GENESIS});
         QueueEntry[] memory entries = new QueueEntry[](1);
         entries[0] = entry(
             SafeTx({
                 to: address(registry),
                 value: 0,
-                data: abi.encodeCall(
-                    IMigrationRegistryV5.applyMigrationV5, (address(sSafe), namespace, queuedMigration, genesis, "")
-                ),
+                data: applyMigrationData(script.NAMESPACE(), queuedMigration, MIGRATION_HEAD_GENESIS),
                 operation: Enum.Operation.Call
             }),
             live
@@ -305,36 +299,39 @@ contract SafeQueueBundleScriptTest is Test {
         vm.setEnv("SAFE_QUEUE", writeQueue("declared-state", queueFile(entries)));
         script.setUp();
         assertEq(sSafe.nonce(), live + 1, "declared: queued tx executed");
-        assertEq(registry.headV5(address(sSafe), namespace), queuedMigration, "declared: queued head");
+        assertEq(registry.headV5(address(sSafe), script.NAMESPACE()), queuedMigration, "declared: queued head");
 
         SafeTx[] memory txs = script.bundle();
-        bytes32 migration = keccak256(
-            abi.encode(
-                keccak256(
-                    bytes(
-                        LibDeclaredState.expectedStateJson(
-                            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources})
-                        )
-                    )
-                ),
-                block.number
-            )
-        );
-        Prerequisite[] memory onQueued = new Prerequisite[](1);
-        onQueued[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: queuedMigration});
+        bytes32 migration = declaredMigration(resources);
         assertEq(txs.length, 3, "declared: bundle length");
         assertEq(
             txs[2].data,
-            abi.encodeCall(IMigrationRegistryV5.applyMigrationV5, (address(sSafe), namespace, migration, onQueued, "")),
+            applyMigrationData(script.NAMESPACE(), migration, queuedMigration),
             "declared: registry record on the queued head"
         );
 
-        bytes32 authored = script.run();
-
-        assertEq(authored, LibSafeTx.bundleSafeTxHash(sSafe, txs, live + 1), "declared: authored at the next nonce");
+        assertEq(script.run(), LibSafeTx.bundleSafeTxHash(sSafe, txs, live + 1), "declared: authored at the next nonce");
         assertEq(sSafe.nonce(), live + 2, "declared: bundle executed on top");
-        assertEq(owned.owner(), next, "declared: owner");
-        assertEq(registry.headV5(address(sSafe), namespace), migration, "declared: head");
+        assertEq(owned.owner(), makeAddr("next"), "declared: owner");
+        assertEq(registry.headV5(address(sSafe), script.NAMESPACE()), migration, "declared: head");
+    }
+
+    function applyMigrationData(bytes32 namespace, bytes32 migration, bytes32 head)
+        internal
+        view
+        returns (bytes memory)
+    {
+        Prerequisite[] memory prerequisites = new Prerequisite[](1);
+        prerequisites[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: head});
+        return abi.encodeCall(
+            IMigrationRegistryV5.applyMigrationV5, (address(sSafe), namespace, migration, prerequisites, "")
+        );
+    }
+
+    function declaredMigration(Resource[] memory resources) internal view returns (bytes32) {
+        DeclaredState memory state =
+            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
     }
 
     function transferTx() internal view returns (SafeTx memory) {
