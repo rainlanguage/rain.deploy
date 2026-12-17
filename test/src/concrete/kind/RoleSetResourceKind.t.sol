@@ -3,7 +3,10 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {IERC165} from "@openzeppelin-contracts-5.7.0/utils/introspection/IERC165.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
+import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/IAccessControlEnumerable.sol";
+import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {
     CallOrdering,
     IResourceKind,
@@ -15,6 +18,7 @@ import {
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {MockAccessControl} from "../../../concrete/MockAccessControl.sol";
+import {MockAccessControlEnumerable} from "../../../concrete/MockAccessControlEnumerable.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract RoleSetResourceKindTest is Test {
@@ -24,14 +28,23 @@ contract RoleSetResourceKindTest is Test {
     address internal constant A = address(0xA1);
     address internal constant B = address(0xB2);
     address internal constant C = address(0xC3);
+    address internal constant D = address(0xD4);
     bytes32 internal constant ROLE = keccak256("MINTER");
 
     RoleSetResourceKind internal kind;
     MockAccessControl internal target;
+    MockAccessControlEnumerable internal enumerable;
 
     function setUp() public {
         kind = new RoleSetResourceKind();
         target = new MockAccessControl(ADMIN);
+        enumerable = new MockAccessControlEnumerable(ADMIN);
+    }
+
+    function members(address first) internal pure returns (address[] memory) {
+        address[] memory list = new address[](1);
+        list[0] = first;
+        return list;
     }
 
     function members(address first, address second, address third) internal pure returns (address[] memory) {
@@ -59,6 +72,19 @@ contract RoleSetResourceKindTest is Test {
         target.grantRole(ROLE, member);
     }
 
+    function grantEnumerable(address member) internal {
+        vm.prank(ADMIN);
+        enumerable.grantRole(ROLE, member);
+    }
+
+    function applyCalls(PlannedCall[] memory calls) internal {
+        for (uint256 i = 0; i < calls.length; i++) {
+            vm.prank(ADMIN);
+            (bool success,) = calls[i].target.call(calls[i].data);
+            assertTrue(success);
+        }
+    }
+
     function testResourceWrapsDeclarationUnderThisKind() external view {
         Resource memory resource = kind.resource("token", declaration(address(target), members(A, B, C)));
         assertEq(address(resource.kind), address(kind));
@@ -74,18 +100,31 @@ contract RoleSetResourceKindTest is Test {
         return kind.plan(ROOT_SAFE, label, declared, LibDeclaredState.observe(kind.observe(declared)));
     }
 
-    function testObserveIsOneHasRolePerMemberInDeclarationOrder() external view {
+    function testObserveIsEnumerabilityThenMembersThenOneHasRolePerMemberInDeclarationOrder() external view {
         Observation[] memory observations = kind.observe(data(address(target), members(C, A, B)));
         address[] memory expected = members(C, A, B);
-        assertEq(observations.length, 3);
-        for (uint256 i = 0; i < 3; i++) {
+        assertEq(observations.length, 5);
+        for (uint256 i = 0; i < 5; i++) {
             assertEq(observations[i].target, address(target));
-            assertEq(observations[i].data, abi.encodeCall(IAccessControl.hasRole, (ROLE, expected[i])));
+        }
+        assertEq(
+            observations[0].data,
+            abi.encodeCall(IERC165.supportsInterface, (type(IAccessControlEnumerable).interfaceId))
+        );
+        assertEq(observations[1].data, abi.encodeCall(AccessControlEnumerable.getRoleMembers, (ROLE)));
+        for (uint256 i = 0; i < 3; i++) {
+            assertEq(observations[i + 2].data, abi.encodeCall(IAccessControl.hasRole, (ROLE, expected[i])));
         }
     }
 
-    function testObserveNoMembersIsNoReads() external view {
-        assertEq(kind.observe(data(address(target), new address[](0))).length, 0);
+    function testObserveNoMembersIsEnumerabilityAndMembersReadsOnly() external view {
+        Observation[] memory observations = kind.observe(data(address(target), new address[](0)));
+        assertEq(observations.length, 2);
+        assertEq(
+            observations[0].data,
+            abi.encodeCall(IERC165.supportsInterface, (type(IAccessControlEnumerable).interfaceId))
+        );
+        assertEq(observations[1].data, abi.encodeCall(AccessControlEnumerable.getRoleMembers, (ROLE)));
     }
 
     function testPlanRevertingHasRoleRaisesObservationRevertedForFirstMember() external {
@@ -104,10 +143,12 @@ contract RoleSetResourceKindTest is Test {
         kind.plan(ROOT_SAFE, "token", declared, results);
     }
 
-    function testPlanObservationRevertedCarriesTheRevertingResult() external {
+    function testPlanPresenceObservationRevertedCarriesTheRevertingHasRoleResult(uint256 index) external {
+        index = bound(index, 0, 2);
         bytes memory declared = data(address(target), members(A, B, C));
         ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
-        results[1] = ObservationResult({target: address(0xBAD), data: hex"0102", success: false, returnData: hex"0304"});
+        results[index + 2] =
+            ObservationResult({target: address(0xBAD), data: hex"0102", success: false, returnData: hex"0304"});
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(0xBAD), hex"0102", hex"0304")
         );
@@ -141,21 +182,177 @@ contract RoleSetResourceKindTest is Test {
         assertEq(calls[1].description, "grant MINTER on token to 0x00000000000000000000000000000000000000a1");
     }
 
-    function testPlanNeverRevokesUndeclaredHolder() external {
+    function testPlanPlainAccessControlKeepsUndeclaredHolder() external {
         grant(C);
-        PlannedCall[] memory calls = planObserved("token", data(address(target), new address[](0)));
-        assertEq(calls.length, 0);
+        assertEq(planObserved("token", data(address(target), new address[](0))).length, 0);
+        assertEq(planObserved("token", data(address(target), members(A))).length, 1);
+    }
+
+    function testPlanEnumerableRevokesUndeclaredHolder() external {
+        grantEnumerable(C);
+        PlannedCall[] memory calls = planObserved("token", data(address(enumerable), new address[](0)));
+        assertEq(calls.length, 1);
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Revoke));
+        assertEq(calls[0].timelock, address(0));
+        assertEq(calls[0].target, address(enumerable));
+        assertEq(calls[0].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, C)));
+        assertEq(calls[0].description, "revoke MINTER on token from 0x00000000000000000000000000000000000000c3");
     }
 
     function testPlannedGrantsConvergeToNoCalls() external {
         PlannedCall[] memory calls = planObserved("token", data(address(target), members(A, B, C)));
         assertEq(calls.length, 3);
-        for (uint256 i = 0; i < calls.length; i++) {
-            vm.prank(ADMIN);
-            (bool success,) = calls[i].target.call(calls[i].data);
-            assertTrue(success);
-        }
+        applyCalls(calls);
         assertEq(planObserved("token", data(address(target), members(A, B, C))).length, 0);
+    }
+
+    function testPlanEnumerableHeldExactlyPlansNoCalls() external {
+        grantEnumerable(A);
+        grantEnumerable(B);
+        assertEq(planObserved("token", data(address(enumerable), members(B, A, C))).length, 1);
+        grantEnumerable(C);
+        assertEq(planObserved("token", data(address(enumerable), members(B, A, C))).length, 0);
+    }
+
+    function testPlanEnumerableEmptyRoleGrantsEveryMemberInDeclarationOrder() external view {
+        PlannedCall[] memory calls = planObserved("token", data(address(enumerable), members(C, A, B)));
+        assertEq(calls.length, 3);
+        assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, C)));
+        assertEq(calls[1].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, A)));
+        assertEq(calls[2].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, B)));
+    }
+
+    function testPlanEnumerableGrantsMissingThenRevokesUndeclared() external {
+        grantEnumerable(A);
+        grantEnumerable(B);
+        PlannedCall[] memory calls = planObserved("token", data(address(enumerable), members(B, C, D)));
+        assertEq(calls.length, 3);
+
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Grant));
+        assertEq(calls[0].timelock, address(0));
+        assertEq(calls[0].target, address(enumerable));
+        assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, C)));
+        assertEq(calls[0].description, "grant MINTER on token to 0x00000000000000000000000000000000000000c3");
+
+        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.Grant));
+        assertEq(calls[1].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, D)));
+
+        assertEq(uint256(calls[2].ordering), uint256(CallOrdering.Revoke));
+        assertEq(calls[2].timelock, address(0));
+        assertEq(calls[2].target, address(enumerable));
+        assertEq(calls[2].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, A)));
+        assertEq(calls[2].description, "revoke MINTER on token from 0x00000000000000000000000000000000000000a1");
+    }
+
+    function testPlanEnumerableRevokesInGetRoleMembersOrder() external {
+        grantEnumerable(C);
+        grantEnumerable(A);
+        grantEnumerable(B);
+        PlannedCall[] memory calls = planObserved("token", data(address(enumerable), members(A)));
+        assertEq(calls.length, 2);
+        assertEq(calls[0].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, C)));
+        assertEq(calls[1].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, B)));
+    }
+
+    function testPlanEnumerableEmptyDeclarationRevokesEveryHolder() external {
+        grantEnumerable(A);
+        grantEnumerable(B);
+        PlannedCall[] memory calls = planObserved("token", data(address(enumerable), new address[](0)));
+        assertEq(calls.length, 2);
+        assertEq(calls[0].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, A)));
+        assertEq(calls[1].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, B)));
+    }
+
+    function testPlanEnumerableGrantsAndRevokesConvergeToNoCalls() external {
+        grantEnumerable(A);
+        grantEnumerable(B);
+        applyCalls(planObserved("token", data(address(enumerable), members(B, C, D))));
+        address[] memory held = enumerable.getRoleMembers(ROLE);
+        assertEq(held.length, 3);
+        assertTrue(enumerable.hasRole(ROLE, B));
+        assertTrue(enumerable.hasRole(ROLE, C));
+        assertTrue(enumerable.hasRole(ROLE, D));
+        assertFalse(enumerable.hasRole(ROLE, A));
+        assertEq(planObserved("token", data(address(enumerable), members(B, C, D))).length, 0);
+    }
+
+    function testPlanEnumerableRevertingGetRoleMembersRaisesObservationReverted(
+        address resultTarget,
+        bytes memory resultData,
+        bytes memory returnData
+    ) external {
+        bytes memory declared = data(address(enumerable), members(A, B, C));
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        results[1] = ObservationResult({target: resultTarget, data: resultData, success: false, returnData: returnData});
+        vm.expectRevert(
+            abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
+        );
+        kind.plan(ROOT_SAFE, "token", declared, results);
+    }
+
+    function testPlanEnumerableIgnoresHasRoleReads() external {
+        grantEnumerable(A);
+        bytes memory declared = data(address(enumerable), members(A, B, C));
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        for (uint256 i = 2; i < results.length; i++) {
+            results[i] = ObservationResult({target: address(0xBAD), data: "", success: false, returnData: ""});
+        }
+        PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, results);
+        assertEq(calls.length, 2);
+        assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, B)));
+        assertEq(calls[1].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, C)));
+    }
+
+    function testPlanAnyNonZeroEnumerabilityWordIsEnumerable(uint256 word, bytes memory tail) external {
+        vm.assume(word != 0);
+        grantEnumerable(C);
+        bytes memory declared = data(address(enumerable), new address[](0));
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        results[0].returnData = abi.encodePacked(word, tail);
+        assertEq(kind.plan(ROOT_SAFE, "token", declared, results).length, 1);
+    }
+
+    function assertPresenceOnlyWhenEnumerabilityIs(bool success, bytes memory returnData) internal {
+        grantEnumerable(C);
+        bytes memory declared = data(address(enumerable), members(A));
+        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        results[0].success = success;
+        results[0].returnData = returnData;
+        results[1] = ObservationResult({target: address(0xBAD), data: "", success: false, returnData: ""});
+        PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, results);
+        assertEq(calls.length, 1);
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Grant));
+        assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, A)));
+    }
+
+    function testPlanRevertingSupportsInterfaceIsPresenceOnly(bytes memory returnData) external {
+        assertPresenceOnlyWhenEnumerabilityIs(false, returnData);
+    }
+
+    function testPlanFalseSupportsInterfaceIsPresenceOnly() external {
+        assertPresenceOnlyWhenEnumerabilityIs(true, abi.encode(false));
+    }
+
+    function testPlanShortSupportsInterfaceReturnIsPresenceOnly(bytes memory returnData) external {
+        vm.assume(returnData.length < 32);
+        assertPresenceOnlyWhenEnumerabilityIs(true, returnData);
+    }
+
+    function testPlanTargetAnsweringFalseToEveryReadIsPresenceOnly() external {
+        MockScriptedAnswer answersFalse = new MockScriptedAnswer();
+        answersFalse.setAnswer(false, abi.encode(false));
+        assertEq(planObserved("token", data(address(answersFalse), new address[](0))).length, 0);
+        PlannedCall[] memory calls = planObserved("token", data(address(answersFalse), members(A)));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, A)));
+    }
+
+    function testPlanPlainAccessControlReportsNotEnumerable() external view {
+        Observation[] memory observations = kind.observe(data(address(target), new address[](0)));
+        ObservationResult[] memory results = LibDeclaredState.observe(observations);
+        assertTrue(results[0].success);
+        assertEq(results[0].returnData, abi.encode(false));
+        assertFalse(results[1].success);
     }
 
     function testDescribeListsRoleAndMembers() external view {
@@ -168,6 +365,41 @@ contract RoleSetResourceKindTest is Test {
 
     function testDescribeNoMembersIsEmptyList() external view {
         assertEq(kind.describe("token", data(address(target), new address[](0))), "MINTER on token held by []");
+    }
+
+    function testEmitJsonEscapesRoleNameAndChecksumsAddresses() external view {
+        bytes memory declared = abi.encode(
+            RoleSetDeclaration({target: address(target), roleName: "a\"b", role: ROLE, members: members(A, B, C)})
+        );
+        assertEq(
+            kind.emitJson(declared),
+            string.concat(
+                "\"target\":\"",
+                vm.toString(address(target)),
+                "\",\"role\":\"a\\\"b\",\"roleHash\":\"",
+                vm.toString(ROLE),
+                "\",\"members\":[\"",
+                vm.toString(A),
+                "\",\"",
+                vm.toString(B),
+                "\",\"",
+                vm.toString(C),
+                "\"]"
+            )
+        );
+    }
+
+    function testEmitJsonEmptyMembersIsEmptyArray() external view {
+        assertEq(
+            kind.emitJson(data(address(target), new address[](0))),
+            string.concat(
+                "\"target\":\"",
+                vm.toString(address(target)),
+                "\",\"role\":\"MINTER\",\"roleHash\":\"",
+                vm.toString(ROLE),
+                "\",\"members\":[]"
+            )
+        );
     }
 
     function testCheckRefusesZeroTarget() external view {
