@@ -381,43 +381,18 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sScript.run();
     }
 
-    function testWaitingWithDirectDriftReportsAndWritesNothing() external {
-        useRound("waiting-direct-drift");
+    function testDirectCallsWhileScheduledRevert() external {
+        useRound("direct-while-scheduled");
         governanceAndVault();
         scheduleThroughScript();
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
         vm.prank(sNext);
         sOwned.transferOwnership(address(sSafe));
-        vm.writeFile(sBundlePath, "stale");
-        vm.writeFile(sRecordPath, "stale");
-        uint256 nonce = sSafe.nonce();
 
-        assertEq(sScript.run(), bytes32(0));
-
-        assertNoFiles();
-        assertEq(sSafe.nonce(), nonce);
-        assertTrue(sTimelockOne.isOperationPending(id));
-        assertFalse(sTimelockOne.isOperationReady(id));
-        assertEq(sOwned.owner(), address(sSafe));
-    }
-
-    function testReadyWithDirectDriftExecutesThenRefusesTheNonEmptyReplan() external {
-        useRound("ready-direct-drift");
-        governanceAndVault();
-        scheduleThroughScript();
-        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
-        vm.prank(sNext);
-        sOwned.transferOwnership(address(sSafe));
-        vm.warp(sTimelockOne.getTimestamp(id));
-
-        vm.expectRevert(abi.encodeWithSelector(DeclaredStateBundleScript.ReplanNotEmpty.selector, 1));
+        vm.expectRevert(
+            abi.encodeWithSelector(DeclaredStateBundleScript.DirectCallsWhileOperationScheduled.selector, id, 1)
+        );
         sScript.run();
-
-        string memory executes = vm.readFile(sExecutePath);
-        assertEq(vm.parseJsonAddress(executes, ".to"), address(sTimelockOne));
-        assertEq(vm.parseJsonBytes32(executes, ".operationId"), id);
-        assertFalse(vm.exists(sBundlePath));
-        assertFalse(vm.exists(sRecordPath));
     }
 
     function testPlanSpanningTwoTimelocksRevertsAndLeavesNoFiles() external {
