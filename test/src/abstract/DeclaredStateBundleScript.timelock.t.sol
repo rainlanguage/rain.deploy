@@ -192,6 +192,12 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         return out;
     }
 
+    /// The batch's guard sees the whole declaration with the direct calls
+    /// already applied.
+    function governanceAndVaultBatchChecks() internal view returns (PreStateCheck[] memory) {
+        return concat(governanceChecks(sTimelockOne, DELAY_ONE), single(vaultCheck(sNext)));
+    }
+
     struct ExpectedBatch {
         address[] targets;
         uint256[] values;
@@ -273,7 +279,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     function testUnsetWritesBundleWithScheduleAndSimulatedExecuteConverges() external {
         useRound("unset");
         bytes32 stateHash = governanceAndVault();
-        ExpectedBatch memory batch = expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash);
+        ExpectedBatch memory batch = expectedBatch(sTimelockOne, governanceAndVaultBatchChecks(), stateHash);
         SafeTx[] memory expected = new SafeTx[](4);
         expected[0] = callTx(
             address(sChecker),
@@ -310,7 +316,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         bytes32 stateHash = governanceAndVault();
         scheduleThroughScript();
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
-        assertEq(id, expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash).id);
+        assertEq(id, expectedBatch(sTimelockOne, governanceAndVaultBatchChecks(), stateHash).id);
         assertTrue(sTimelockOne.isOperationPending(id));
         assertFalse(sTimelockOne.isOperationReady(id));
         vm.writeFile(sBundlePath, "stale");
