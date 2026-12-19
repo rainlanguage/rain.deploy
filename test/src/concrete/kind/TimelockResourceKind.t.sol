@@ -13,8 +13,6 @@ import {
     PlannedCall,
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
-import {IERC165} from "@openzeppelin-contracts-5.7.0/utils/introspection/IERC165.sol";
-import {ITimelockResourceKind} from "../../../../src/interface/ITimelockResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../../src/concrete/kind/TimelockResourceKind.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
@@ -81,39 +79,6 @@ contract TimelockResourceKindTest is Test {
         assertEq(address(resource.kind), address(kind));
         assertEq(resource.label, "governance");
         assertEq(resource.data, abi.encode(declared));
-    }
-
-    function testSupportsTimelockKindAndErc165Interfaces() external view {
-        assertTrue(kind.supportsInterface(type(ITimelockResourceKind).interfaceId));
-        assertTrue(kind.supportsInterface(type(IERC165).interfaceId));
-        assertFalse(kind.supportsInterface(type(IResourceKind).interfaceId));
-        assertFalse(kind.supportsInterface(0xffffffff));
-    }
-
-    function testDeclaredExecutorsForTheDeclaredTimelockAreTheDeclarationsInOrder() external view {
-        (bool declared, address[] memory executors) = kind.declaredExecutors(
-            abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(B, A), one(SAFE))), address(timelock)
-        );
-        assertTrue(declared);
-        assertEq(executors.length, 2);
-        assertEq(executors[0], B);
-        assertEq(executors[1], A);
-    }
-
-    function testDeclaredExecutorsEmptyRoleSetIsDeclaredAndEmpty() external view {
-        (bool declared, address[] memory executors) = kind.declaredExecutors(
-            abi.encode(declaration(address(timelock), DELAY, one(SAFE), new address[](0), one(SAFE))), address(timelock)
-        );
-        assertTrue(declared);
-        assertEq(executors.length, 0);
-    }
-
-    function testDeclaredExecutorsForAnotherTimelockIsUndeclaredAndEmpty() external view {
-        (bool declared, address[] memory executors) = kind.declaredExecutors(
-            abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(B, A), one(SAFE))), address(0x7117)
-        );
-        assertFalse(declared);
-        assertEq(executors.length, 0);
     }
 
     function testNameIsTimelock() external view {
@@ -268,14 +233,14 @@ contract TimelockResourceKindTest is Test {
 
     function testCheckRefusesZeroProposer() external view {
         assertEq(
-            kind.check(abi.encode(declaration(address(timelock), DELAY, one(address(0)), one(A), one(SAFE)))),
+            kind.check(abi.encode(declaration(address(timelock), DELAY, one(address(0)), one(address(0)), one(SAFE)))),
             "zero address outside executors"
         );
     }
 
     function testCheckRefusesZeroCanceller() external view {
         assertEq(
-            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), one(A), one(address(0))))),
+            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), one(address(0)), one(address(0))))),
             "zero address outside executors"
         );
     }
@@ -284,23 +249,40 @@ contract TimelockResourceKindTest is Test {
         assertEq(kind.check(inState()), "");
     }
 
+    function testCheckRefusesExecutorsWithoutZero() external view {
+        assertEq(
+            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(A, B), one(SAFE)))),
+            "executor not open"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), new address[](0), one(SAFE)))),
+            "executor not open"
+        );
+    }
+
+    function testCheckRefusesZeroTimelockBeforeClosedExecutors() external view {
+        assertEq(kind.check(abi.encode(declaration(address(0), DELAY, one(SAFE), one(A), one(SAFE)))), "zero timelock");
+    }
+
     function testCheckRefusesDuplicateWithinRole() external view {
         assertEq(
             kind.check(abi.encode(declaration(address(timelock), DELAY, two(A, A), one(address(0)), one(SAFE)))),
             "duplicate member"
         );
         assertEq(
-            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(B, B), one(SAFE)))),
+            kind.check(
+                abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(address(0), address(0)), one(SAFE)))
+            ),
             "duplicate member"
         );
         assertEq(
-            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), one(A), two(SAFE, SAFE)))),
+            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), one(address(0)), two(SAFE, SAFE)))),
             "duplicate member"
         );
     }
 
     function testCheckAcceptsSameAccountAcrossRoles() external view {
-        assertEq(kind.check(abi.encode(declaration(address(timelock), DELAY, one(A), one(A), one(A)))), "");
+        assertEq(kind.check(abi.encode(declaration(address(timelock), DELAY, one(A), two(A, address(0)), one(A)))), "");
     }
 
     function testCheckRefusesZeroTimelockBeforeMembers() external view {

@@ -5,20 +5,15 @@ pragma solidity =0.8.25;
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {ConventionDeclaredStateBundleScript} from "./ConventionDeclaredStateBundleScript.sol";
 
-/// A `DeclaredStateBundleScript` over whatever resources, known operations and
-/// round the test sets.
+/// A `DeclaredStateBundleScript` over whatever resources and round the test
+/// sets.
 contract ExampleTimelockBundleScript is ConventionDeclaredStateBundleScript {
     string public constant BUNDLE_DIR = "fixture-lib/timelock-bundle-script";
     bytes32 public constant NAMESPACE = keccak256("example-timelock-bundle");
 
-    bytes32[] internal sKnownOperations;
     string internal sRound = "round-1";
 
     constructor(Safe bundleSafe) ConventionDeclaredStateBundleScript(bundleSafe) {}
-
-    function setKnownOperations(bytes32[] memory operations) external {
-        sKnownOperations = operations;
-    }
 
     function setRound(string memory roundName_) external {
         sRound = roundName_;
@@ -44,9 +39,5 @@ contract ExampleTimelockBundleScript is ConventionDeclaredStateBundleScript {
             asPure := stored
         }
         return asPure();
-    }
-
-    function knownOperations() internal view override returns (bytes32[] memory) {
-        return sKnownOperations;
     }
 }
