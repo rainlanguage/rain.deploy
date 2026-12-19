@@ -7,6 +7,7 @@ import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStri
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {LibSafeTx, SafeTx} from "./LibSafeTx.sol";
+import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 
 /// @title LibSafeTxBuilderJson
 /// @notice Writes a bundle as the JSON the Safe Transaction Builder imports,
@@ -26,6 +27,8 @@ library LibSafeTxBuilderJson {
 
     /// The bundle has no transactions.
     error NoTransactions();
+
+    error DescriptionsLengthMismatch(uint256 transactions, uint256 descriptions);
 
     /// A string written into the JSON contains `"`, `\` or a control
     /// character, which would have to be escaped.
@@ -56,7 +59,23 @@ library LibSafeTxBuilderJson {
         view
         returns (string memory)
     {
+        return toJson(vm, safe, chainId, name, txs, new string[](0));
+    }
+
+    /// As `toJson` above, with `descriptions[i]` written as transaction `i`'s
+    /// `description`. Empty `descriptions` writes none.
+    function toJson(
+        Vm vm,
+        address safe,
+        uint256 chainId,
+        string memory name,
+        SafeTx[] memory txs,
+        string[] memory descriptions
+    ) internal view returns (string memory) {
         if (txs.length == 0) revert NoTransactions();
+        if (descriptions.length != 0 && descriptions.length != txs.length) {
+            revert DescriptionsLengthMismatch(txs.length, descriptions.length);
+        }
         requireUnescaped(name);
         StringList transactions = LibStringList.append(StringList.wrap(0), "[");
         for (uint256 i = 0; i < txs.length; i++) {
@@ -65,13 +84,9 @@ library LibSafeTxBuilderJson {
                 transactions,
                 string.concat(
                     i == 0 ? "" : ",",
-                    "{",
-                    field("to", quote(vm.toString(txs[i].to))),
-                    ",",
-                    field("value", quote(vm.toString(txs[i].value))),
-                    ",",
-                    field("data", quote(vm.toString(txs[i].data))),
-                    "}"
+                    transactionJson(
+                        vm, txs[i], descriptions.length != 0, descriptions.length == 0 ? "" : descriptions[i]
+                    )
                 )
             );
         }
@@ -95,6 +110,25 @@ library LibSafeTxBuilderJson {
             field("meta", meta),
             ",",
             field("transactions", string.concat(LibStringList.join(transactions), "]")),
+            "}"
+        );
+    }
+
+    /// One transaction as a Transaction Builder JSON object, with `description`
+    /// written only when `hasDescription`.
+    function transactionJson(Vm vm, SafeTx memory txn, bool hasDescription, string memory description)
+        internal
+        pure
+        returns (string memory)
+    {
+        return string.concat(
+            "{",
+            field("to", quote(vm.toString(txn.to))),
+            ",",
+            field("value", quote(vm.toString(txn.value))),
+            ",",
+            field("data", quote(vm.toString(txn.data))),
+            hasDescription ? string.concat(",", field("description", quote(Strings.escapeJSON(description)))) : "",
             "}"
         );
     }

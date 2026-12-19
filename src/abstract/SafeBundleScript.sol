@@ -76,6 +76,27 @@ abstract contract SafeBundleScript is Script {
     /// @return The name.
     function bundleName() internal pure virtual returns (string memory);
 
+    /// Per-transaction descriptions written to the JSON, one per transaction
+    /// of `authorBundle()`, read before the bundle executes. Empty writes none.
+    /// @return The descriptions.
+    function bundleDescriptions() internal view virtual returns (string[] memory) {
+        return new string[](0);
+    }
+
+    /// Where `run()` writes `bundleRecord`. Empty writes no record.
+    /// @return The path.
+    function recordPath() internal view virtual returns (string memory) {
+        return "";
+    }
+
+    /// The record `run()` writes to `recordPath()`, read before the bundle
+    /// executes.
+    /// The record takes the bundle's `safeTxHash` and the nonce it consumes.
+    /// @return The record.
+    function bundleRecord(bytes32, uint256) internal view virtual returns (string memory) {
+        return "";
+    }
+
     /// Authors the bundle on the selected fork, executes it through the Safe as
     /// its owners would, requires its post-state, proves it reversible,
     /// writes the artifact and logs its hash.
@@ -86,21 +107,37 @@ abstract contract SafeBundleScript is Script {
     /// exact bytes produce. The fork's nonce moves; the logged hash is at the
     /// nonce the signers will sign at.
     ///
-    /// Any artifact already at `artifactPath()` is removed first, so a run that
+    /// Any file already at `artifactPath()` or `recordPath()` is removed first, so a run that
     /// refuses leaves nothing behind for a signer to load.
-    /// @return The bundle's `safeTxHash` at the nonce before execution.
+    /// An empty bundle executes and writes nothing.
+    /// @return The bundle's `safeTxHash` at the nonce before execution, or
+    /// zero for an empty bundle.
     function run() external returns (bytes32) {
         string memory path = artifactPath();
         if (vm.exists(path)) vm.removeFile(path);
+        string memory record = recordPath();
+        bool hasRecord = bytes(record).length != 0;
+        if (hasRecord && vm.exists(record)) vm.removeFile(record);
         SafeTx[] memory txs = bundle();
+        if (txs.length == 0) {
+            console2.log("Bundle is empty: nothing to do.");
+            return bytes32(0);
+        }
         Safe bundleSafe = safe();
         uint256 nonce = bundleSafe.nonce();
         bytes32 bundleSafeTxHash = LibSafeTx.bundleSafeTxHash(bundleSafe, txs, nonce);
+        string[] memory descriptions = bundleDescriptions();
+        string memory recordJson = hasRecord ? bundleRecord(bundleSafeTxHash, nonce) : "";
         LibSafeFork.executeBundle(vm, bundleSafe, txs);
         assertPostState();
         assertReversible();
-        string memory json = LibSafeTxBuilderJson.toJson(vm, address(bundleSafe), block.chainid, bundleName(), txs);
+        string memory json =
+            LibSafeTxBuilderJson.toJson(vm, address(bundleSafe), block.chainid, bundleName(), txs, descriptions);
         vm.writeFile(path, json);
+        if (hasRecord) {
+            vm.writeFile(record, recordJson);
+            console2.log("Record:", record);
+        }
         console2.log("==== TX BUILDER JSON BEGIN ====");
         console2.log(json);
         console2.log("==== TX BUILDER JSON END ====");
