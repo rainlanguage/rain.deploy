@@ -4,8 +4,16 @@ pragma solidity ^0.8.25;
 
 import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStringList.sol";
 
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {CallOrdering, Observation, ObservationResult, PlannedCall, Resource} from "../interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    Observation,
+    ObservationForm,
+    ObservationResult,
+    PlannedCall,
+    Resource
+} from "../interface/IResourceKind.sol";
 import {PreStateCheck} from "../interface/IPreStateChecker.sol";
 
 struct DeclaredState {
@@ -24,19 +32,31 @@ library LibDeclaredState {
     error ResourceCheckFailed(string label, string reason);
     error ZeroRootSafe();
 
-    function observe(Observation[] memory observations) internal view returns (ObservationResult[] memory) {
+    function observe(Vm vm, Observation[] memory observations) internal view returns (ObservationResult[] memory) {
         ObservationResult[] memory results = new ObservationResult[](observations.length);
         for (uint256 i = 0; i < observations.length; i++) {
-            // slither-disable-next-line calls-loop,low-level-calls
-            (bool success, bytes memory returnData) = observations[i].target.staticcall(observations[i].data);
+            Observation memory observation = observations[i];
+            bool success;
+            bytes memory returnData;
+            if (observation.form == ObservationForm.StorageRead) {
+                success = true;
+                returnData = abi.encode(vm.load(observation.target, abi.decode(observation.data, (bytes32))));
+            } else {
+                // slither-disable-next-line calls-loop,low-level-calls
+                (success, returnData) = observation.target.staticcall(observation.data);
+            }
             results[i] = ObservationResult({
-                target: observations[i].target, data: observations[i].data, success: success, returnData: returnData
+                form: observation.form,
+                target: observation.target,
+                data: observation.data,
+                success: success,
+                returnData: returnData
             });
         }
         return results;
     }
 
-    function plan(DeclaredState memory state) internal view returns (DeclaredStatePlan memory) {
+    function plan(Vm vm, DeclaredState memory state) internal view returns (DeclaredStatePlan memory) {
         if (state.chainId != block.chainid) {
             revert DeclaredStateWrongChain(state.chainId, block.chainid);
         }
@@ -50,10 +70,14 @@ library LibDeclaredState {
         for (uint256 i = 0; i < state.resources.length; i++) {
             check(state.resources[i]);
             Resource memory resource = state.resources[i];
-            observed[i] = observe(resource.kind.observe(resource.data));
+            observed[i] = observe(vm, resource.kind.observe(resource.data));
             perResource[i] = resource.kind.plan(state.rootSafe, resource.label, resource.data, observed[i]);
             total += perResource[i].length;
-            totalObserved += observed[i].length;
+            for (uint256 j = 0; j < observed[i].length; j++) {
+                if (observed[i][j].form == ObservationForm.StaticCall) {
+                    totalObserved++;
+                }
+            }
         }
         return DeclaredStatePlan({calls: orderCalls(perResource, total), checks: toChecks(observed, totalObserved)});
     }
@@ -67,6 +91,9 @@ library LibDeclaredState {
         uint256 cursor = 0;
         for (uint256 i = 0; i < observed.length; i++) {
             for (uint256 j = 0; j < observed[i].length; j++) {
+                if (observed[i][j].form == ObservationForm.StorageRead) {
+                    continue;
+                }
                 checks[cursor++] = PreStateCheck({
                     target: observed[i][j].target,
                     data: observed[i][j].data,

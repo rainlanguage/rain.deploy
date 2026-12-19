@@ -3,11 +3,11 @@
 pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {Initializable} from "@openzeppelin-contracts-5.7.0/proxy/utils/Initializable.sol";
 import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -18,7 +18,9 @@ struct CloneInitialisationDeclaration {
     bytes initializeCall;
 }
 
-/// A staticcall to `initializeCall` reverts empty on an uninitialised clone, as its writes are forbidden.
+/// OZ Initializable's ERC-7201 slot; `_initialized` is its low uint64.
+bytes32 constant INITIALIZABLE_STORAGE = 0xf0c57e16840df040f15088dc2f81fe391c3923bec73e23a9662efc9c229c6a00;
+
 contract CloneInitialisationResourceKind is IResourceKind {
     function resource(string memory label, CloneInitialisationDeclaration memory declaration)
         external
@@ -39,7 +41,9 @@ contract CloneInitialisationResourceKind is IResourceKind {
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         CloneInitialisationDeclaration memory declaration = decode(data);
         Observation[] memory observations = new Observation[](1);
-        observations[0] = Observation({target: declaration.target, data: declaration.initializeCall});
+        observations[0] = Observation({
+            form: ObservationForm.StorageRead, target: declaration.target, data: abi.encode(INITIALIZABLE_STORAGE)
+        });
         return observations;
     }
 
@@ -60,27 +64,18 @@ contract CloneInitialisationResourceKind is IResourceKind {
         returns (PlannedCall[] memory)
     {
         CloneInitialisationDeclaration memory declaration = decode(data);
-        ObservationResult memory result = results[0];
-        if (!result.success) {
-            if (
-                keccak256(result.returnData)
-                    == keccak256(abi.encodeWithSelector(Initializable.InvalidInitialization.selector))
-            ) {
-                return new PlannedCall[](0);
-            }
-            if (result.returnData.length == 0) {
-                PlannedCall[] memory calls = new PlannedCall[](1);
-                calls[0] = PlannedCall({
-                    ordering: CallOrdering.Init,
-                    timelock: address(0),
-                    target: declaration.target,
-                    data: declaration.initializeCall,
-                    description: describeInit(label, declaration)
-                });
-                return calls;
-            }
+        if (uint64(uint256(abi.decode(results[0].returnData, (bytes32)))) != 0) {
+            return new PlannedCall[](0);
         }
-        revert ObservationReverted(result.target, result.data, result.returnData);
+        PlannedCall[] memory calls = new PlannedCall[](1);
+        calls[0] = PlannedCall({
+            ordering: CallOrdering.Init,
+            timelock: address(0),
+            target: declaration.target,
+            data: declaration.initializeCall,
+            description: describeInit(label, declaration)
+        });
+        return calls;
     }
 
     function describe(string memory label, bytes memory data) external pure returns (string memory) {

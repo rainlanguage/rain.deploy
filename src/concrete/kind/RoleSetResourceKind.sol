@@ -11,6 +11,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -45,14 +46,18 @@ contract RoleSetResourceKind is IResourceKind {
         RoleSetDeclaration memory declaration = decode(data);
         Observation[] memory observations = new Observation[](declaration.members.length + 2);
         observations[0] = Observation({
+            form: ObservationForm.StaticCall,
             target: declaration.target,
             data: abi.encodeCall(IERC165.supportsInterface, (type(IAccessControlEnumerable).interfaceId))
         });
         observations[1] = Observation({
-            target: declaration.target, data: abi.encodeCall(AccessControlEnumerable.getRoleMembers, (declaration.role))
+            form: ObservationForm.StaticCall,
+            target: declaration.target,
+            data: abi.encodeCall(AccessControlEnumerable.getRoleMembers, (declaration.role))
         });
         for (uint256 i = 0; i < declaration.members.length; i++) {
             observations[i + 2] = Observation({
+                form: ObservationForm.StaticCall,
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.hasRole, (declaration.role, declaration.members[i]))
             });

@@ -7,6 +7,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -53,17 +54,24 @@ contract SafePolicyResourceKind is IResourceKind {
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         address safe = decode(data).safe;
         Observation[] memory observations = new Observation[](5);
-        observations[0] = Observation({target: safe, data: abi.encodeCall(OwnerManager.getOwners, ())});
-        observations[1] = Observation({target: safe, data: abi.encodeCall(OwnerManager.getThreshold, ())});
+        observations[0] = Observation({
+            form: ObservationForm.StaticCall, target: safe, data: abi.encodeCall(OwnerManager.getOwners, ())
+        });
+        observations[1] = Observation({
+            form: ObservationForm.StaticCall, target: safe, data: abi.encodeCall(OwnerManager.getThreshold, ())
+        });
         observations[2] = Observation({
+            form: ObservationForm.StaticCall,
             target: safe,
             data: abi.encodeCall(ModuleManager.getModulesPaginated, (LibSafe.SAFE_MODULES_SENTINEL, MODULE_PAGE_SIZE))
         });
         observations[3] = Observation({
+            form: ObservationForm.StaticCall,
             target: safe,
             data: abi.encodeCall(StorageAccessible.getStorageAt, (uint256(LibSafe.SAFE_GUARD_STORAGE_SLOT), 1))
         });
         observations[4] = Observation({
+            form: ObservationForm.StaticCall,
             target: safe,
             data: abi.encodeCall(
                 StorageAccessible.getStorageAt, (uint256(LibSafe.SAFE_FALLBACK_HANDLER_STORAGE_SLOT), 1)
