@@ -105,11 +105,14 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function testObservingAnUninitialisedCloneReadsZeroAndWritesNothing() external {
+        Observation[] memory observations = kind.observe(data(address(clone)));
+        vm.record();
         vm.expectCall(address(clone), "", 0);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(data(address(clone))));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, observations);
+        (, bytes32[] memory writes) = vm.accesses(address(clone));
+        assertEq(writes.length, 0);
         assertTrue(results[0].success);
         assertEq(results[0].returnData, abi.encode(bytes32(0)));
-        assertEq(clone.value(), 0);
     }
 
     function testObservingAnInitialisedCloneReadsVersionOne() external {
