@@ -19,7 +19,7 @@ import {AllResourceKindsFixture} from "../../abstract/AllResourceKindsFixture.so
 
 contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(state);
+        return LibDeclaredState.plan(vm, state);
     }
 
     function testPlanDriftedKindsOrdersUpgradeBindGrantTransfer() external view {

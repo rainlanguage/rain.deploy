@@ -11,6 +11,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -97,7 +98,7 @@ contract RoleSetResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declared) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT_SAFE, label, declared, LibDeclaredState.observe(kind.observe(declared)));
+        return kind.plan(ROOT_SAFE, label, declared, LibDeclaredState.observe(vm, kind.observe(declared)));
     }
 
     function testObserveIsEnumerabilityThenMembersThenOneHasRolePerMemberInDeclarationOrder() external view {
@@ -106,6 +107,7 @@ contract RoleSetResourceKindTest is Test {
         assertEq(observations.length, 5);
         for (uint256 i = 0; i < 5; i++) {
             assertEq(observations[i].target, address(target));
+            assertEq(uint256(observations[i].form), uint256(ObservationForm.StaticCall));
         }
         assertEq(
             observations[0].data,
@@ -120,6 +122,8 @@ contract RoleSetResourceKindTest is Test {
     function testObserveNoMembersIsEnumerabilityAndMembersReadsOnly() external view {
         Observation[] memory observations = kind.observe(data(address(target), new address[](0)));
         assertEq(observations.length, 2);
+        assertEq(uint256(observations[0].form), uint256(ObservationForm.StaticCall));
+        assertEq(uint256(observations[1].form), uint256(ObservationForm.StaticCall));
         assertEq(
             observations[0].data,
             abi.encodeCall(IERC165.supportsInterface, (type(IAccessControlEnumerable).interfaceId))
@@ -131,7 +135,7 @@ contract RoleSetResourceKindTest is Test {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declared = data(address(reverting), members(A, B, C));
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -146,9 +150,9 @@ contract RoleSetResourceKindTest is Test {
     function testPlanPresenceObservationRevertedCarriesTheRevertingHasRoleResult(uint256 index) external {
         index = bound(index, 0, 2);
         bytes memory declared = data(address(target), members(A, B, C));
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
         results[index + 2] =
-            ObservationResult({target: address(0xBAD), data: hex"0102", success: false, returnData: hex"0304"});
+            ObservationResult({form: ObservationForm.StaticCall, target: address(0xBAD), data: hex"0102", success: false, returnData: hex"0304"});
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(0xBAD), hex"0102", hex"0304")
         );
@@ -282,8 +286,8 @@ contract RoleSetResourceKindTest is Test {
         bytes memory returnData
     ) external {
         bytes memory declared = data(address(enumerable), members(A, B, C));
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
-        results[1] = ObservationResult({target: resultTarget, data: resultData, success: false, returnData: returnData});
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
+        results[1] = ObservationResult({form: ObservationForm.StaticCall, target: resultTarget, data: resultData, success: false, returnData: returnData});
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
@@ -293,9 +297,9 @@ contract RoleSetResourceKindTest is Test {
     function testPlanEnumerableIgnoresHasRoleReads() external {
         grantEnumerable(A);
         bytes memory declared = data(address(enumerable), members(A, B, C));
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
         for (uint256 i = 2; i < results.length; i++) {
-            results[i] = ObservationResult({target: address(0xBAD), data: "", success: false, returnData: ""});
+            results[i] = ObservationResult({form: ObservationForm.StaticCall, target: address(0xBAD), data: "", success: false, returnData: ""});
         }
         PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, results);
         assertEq(calls.length, 2);
@@ -307,7 +311,7 @@ contract RoleSetResourceKindTest is Test {
         vm.assume(word != 0);
         grantEnumerable(C);
         bytes memory declared = data(address(enumerable), new address[](0));
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
         results[0].returnData = abi.encodePacked(word, tail);
         assertEq(kind.plan(ROOT_SAFE, "token", declared, results).length, 1);
     }
@@ -315,10 +319,10 @@ contract RoleSetResourceKindTest is Test {
     function assertPresenceOnlyWhenEnumerabilityIs(bool success, bytes memory returnData) internal {
         grantEnumerable(C);
         bytes memory declared = data(address(enumerable), members(A));
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
         results[0].success = success;
         results[0].returnData = returnData;
-        results[1] = ObservationResult({target: address(0xBAD), data: "", success: false, returnData: ""});
+        results[1] = ObservationResult({form: ObservationForm.StaticCall, target: address(0xBAD), data: "", success: false, returnData: ""});
         PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, results);
         assertEq(calls.length, 1);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Grant));
@@ -349,7 +353,7 @@ contract RoleSetResourceKindTest is Test {
 
     function testPlanPlainAccessControlReportsNotEnumerable() external view {
         Observation[] memory observations = kind.observe(data(address(target), new address[](0)));
-        ObservationResult[] memory results = LibDeclaredState.observe(observations);
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, observations);
         assertTrue(results[0].success);
         assertEq(results[0].returnData, abi.encode(false));
         assertFalse(results[1].success);

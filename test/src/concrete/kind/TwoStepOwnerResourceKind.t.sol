@@ -9,6 +9,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -41,7 +42,7 @@ contract TwoStepOwnerResourceKindTest is Test {
 
     function planObserved(address rootSafe, address owner) internal view returns (PlannedCall[] memory) {
         bytes memory declaration = data(address(target), owner);
-        return kind.plan(rootSafe, "beacon", declaration, LibDeclaredState.observe(kind.observe(declaration)));
+        return kind.plan(rootSafe, "beacon", declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
     }
 
     function execute(address caller, PlannedCall memory call) internal {
@@ -65,6 +66,8 @@ contract TwoStepOwnerResourceKindTest is Test {
     function testObserveReadsOwnerThenPendingOwnerOnTarget() external view {
         Observation[] memory observations = kind.observe(data(address(target), DECLARED));
         assertEq(observations.length, 2);
+        assertEq(uint256(observations[0].form), uint256(ObservationForm.StaticCall));
+        assertEq(uint256(observations[1].form), uint256(ObservationForm.StaticCall));
         assertEq(observations[0].target, address(target));
         assertEq(observations[0].data, abi.encodeCall(Ownable.owner, ()));
         assertEq(observations[1].target, address(target));
@@ -158,7 +161,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         vm.prank(OTHER);
         target.acceptOwnership();
         bytes memory declaration = data(address(target), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(TwoStepOwnerResourceKind.OwnerOutOfReach.selector, address(target), OTHER)
         );
@@ -173,7 +176,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         vm.prank(OTHER);
         target.transferOwnership(ROOT);
         bytes memory declaration = data(address(target), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(TwoStepOwnerResourceKind.OwnerOutOfReach.selector, address(target), OTHER)
         );
@@ -184,7 +187,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declaration = data(address(reverting), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -202,13 +205,13 @@ contract TwoStepOwnerResourceKindTest is Test {
         bytes memory returnData
     ) external {
         ObservationResult[] memory results = new ObservationResult[](2);
-        results[0] = ObservationResult({
+        results[0] = ObservationResult({form: ObservationForm.StaticCall, 
             target: address(target),
             data: abi.encodeCall(Ownable.owner, ()),
             success: true,
             returnData: abi.encode(ROOT)
         });
-        results[1] = ObservationResult({target: resultTarget, data: resultData, success: false, returnData: returnData});
+        results[1] = ObservationResult({form: ObservationForm.StaticCall, target: resultTarget, data: resultData, success: false, returnData: returnData});
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );

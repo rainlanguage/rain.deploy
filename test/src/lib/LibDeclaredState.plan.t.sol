@@ -17,7 +17,7 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function externalPlan(DeclaredState memory declared) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(declared);
+        return LibDeclaredState.plan(vm, declared);
     }
 
     function call(CallOrdering ordering, uint160 id) internal pure returns (PlannedCall memory) {

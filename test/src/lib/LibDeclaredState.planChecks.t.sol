@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {CallOrdering, Observation, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {CallOrdering, Observation, ObservationForm, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {IPreStateChecker} from "../../../src/interface/IPreStateChecker.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
@@ -29,15 +29,15 @@ contract LibDeclaredStatePlanChecksTest is Test {
     }
 
     function externalPlan(DeclaredState memory declared) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(declared);
+        return LibDeclaredState.plan(vm, declared);
     }
 
     function declaredState() internal view returns (DeclaredState memory) {
         Observation[] memory firstObservations = new Observation[](2);
-        firstObservations[0] = Observation({target: address(returning), data: hex"01"});
-        firstObservations[1] = Observation({target: address(reverting), data: hex"02"});
+        firstObservations[0] = Observation({form: ObservationForm.StaticCall, target: address(returning), data: hex"01"});
+        firstObservations[1] = Observation({form: ObservationForm.StaticCall, target: address(reverting), data: hex"02"});
         Observation[] memory lastObservations = new Observation[](1);
-        lastObservations[0] = Observation({target: address(reverting), data: hex"03"});
+        lastObservations[0] = Observation({form: ObservationForm.StaticCall, target: address(reverting), data: hex"03"});
         PlannedCall[] memory transfer = new PlannedCall[](1);
         transfer[0] = PlannedCall({
             ordering: CallOrdering.Transfer, timelock: address(0), target: address(0xE), data: hex"", description: "t"
@@ -115,5 +115,49 @@ contract LibDeclaredStatePlanChecksTest is Test {
             (address passed,,,) = abi.decode(planned.calls[i].data, (address, bytes, bool, bytes));
             assertEq(passed, rootSafe);
         }
+    }
+    function testPlanChecksExcludeStorageReads(bytes32 slot, bytes32 value) external {
+        vm.store(address(returning), slot, value);
+        Observation[] memory observations = new Observation[](3);
+        observations[0] = Observation({form: ObservationForm.StaticCall, target: address(returning), data: hex"01"});
+        observations[1] =
+            Observation({form: ObservationForm.StorageRead, target: address(returning), data: abi.encode(slot)});
+        observations[2] = Observation({form: ObservationForm.StaticCall, target: address(reverting), data: hex"03"});
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = echoKind.resource("mixed", observations);
+
+        DeclaredStatePlan memory planned =
+            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+
+        assertEq(planned.checks.length, 2);
+        assertEq(planned.checks[0].target, address(returning));
+        assertEq(planned.checks[0].data, hex"01");
+        assertEq(planned.checks[1].target, address(reverting));
+        assertEq(planned.checks[1].data, hex"03");
+        assertEq(planned.checks[1].expectedResultHash, keccak256(abi.encode(false, hex"bb")));
+
+        assertEq(planned.calls.length, 3);
+        (, bytes memory data, bool success, bytes memory returnData) =
+            abi.decode(planned.calls[1].data, (address, bytes, bool, bytes));
+        assertEq(planned.calls[1].target, address(returning));
+        assertEq(data, abi.encode(slot));
+        assertTrue(success);
+        assertEq(returnData, abi.encode(value));
+    }
+
+    function testPlanOnlyStorageReadsIsNoChecks() external view {
+        Observation[] memory observations = new Observation[](2);
+        observations[0] =
+            Observation({form: ObservationForm.StorageRead, target: address(returning), data: abi.encode(bytes32(0))});
+        observations[1] =
+            Observation({form: ObservationForm.StorageRead, target: address(reverting), data: abi.encode(bytes32(0))});
+        Resource[] memory resources = new Resource[](2);
+        resources[0] = echoKind.resource("reads", observations);
+        resources[1] = echoKind.resource("more reads", observations);
+
+        DeclaredStatePlan memory planned =
+            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+        assertEq(planned.calls.length, 4);
+        assertEq(planned.checks.length, 0);
     }
 }

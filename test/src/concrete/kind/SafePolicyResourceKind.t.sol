@@ -14,6 +14,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -121,13 +122,13 @@ contract SafePolicyResourceKindTest is Test {
     }
 
     function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
-        return kind.plan(address(safe), "root", encoded, LibDeclaredState.observe(kind.observe(encoded)));
+        return kind.plan(address(safe), "root", encoded, LibDeclaredState.observe(vm, kind.observe(encoded)));
     }
 
     function bundlePlan(bytes memory encoded) internal view returns (PlannedCall[] memory) {
         Resource[] memory resources = new Resource[](1);
         resources[0] = Resource({kind: kind, label: "root", data: encoded});
-        return LibDeclaredState.plan(
+        return LibDeclaredState.plan(vm, 
             DeclaredState({chainId: block.chainid, rootSafe: address(safe), resources: resources})
         )
         .calls;
@@ -204,6 +205,7 @@ contract SafePolicyResourceKindTest is Test {
         assertEq(observations.length, 5);
         for (uint256 i = 0; i < 5; i++) {
             assertEq(observations[i].target, address(safe));
+            assertEq(uint256(observations[i].form), uint256(ObservationForm.StaticCall));
         }
         assertEq(observations[0].data, abi.encodeCall(OwnerManager.getOwners, ()));
         assertEq(observations[1].data, abi.encodeCall(OwnerManager.getThreshold, ()));
@@ -483,7 +485,7 @@ contract SafePolicyResourceKindTest is Test {
         }
         enableModules(modules);
         bytes memory encoded = data(list(A, B), 1, list(), address(0));
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(encoded));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(encoded));
         vm.expectRevert(abi.encodeWithSelector(SafePolicyResourceKind.TooManyModules.selector, address(safe)));
         kind.plan(address(safe), "root", encoded, results);
     }
@@ -494,7 +496,7 @@ contract SafePolicyResourceKindTest is Test {
         SafePolicyDeclaration memory d = declaration(list(A), 1, list(), address(0));
         d.safe = payable(address(reverting));
         bytes memory encoded = abi.encode(d);
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(encoded));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(encoded));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -512,7 +514,7 @@ contract SafePolicyResourceKindTest is Test {
         bytes memory returnData
     ) external {
         bytes memory encoded = data(list(A, B), 1, list(), address(0));
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(encoded));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(encoded));
         uint256 index = bound(failedIndex, 0, 4);
         results[index].data = resultData;
         results[index].success = false;
