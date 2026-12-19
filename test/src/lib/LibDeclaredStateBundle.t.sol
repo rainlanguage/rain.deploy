@@ -32,11 +32,12 @@ contract LibDeclaredStateBundleTest is Test {
         );
         root = makeAddr("root");
     }
-
     function externalBuild(DeclaredStatePlan memory planned) external view returns (DeclaredStateBundle memory) {
+        TimelockBatch memory noBatch;
         return LibDeclaredStateBundle.build(
-            planned, CHECKER, root, NAMESPACE, STATE_HASH, PINNED_BLOCK, new TimelockBatch[](0), new bytes32[][](0)
+            planned, CHECKER, root, NAMESPACE, STATE_HASH, PINNED_BLOCK, noBatch, new bytes32[](0)
         );
+    }
     }
 
     function plannedCall(address target, bytes memory data, string memory description)
@@ -150,7 +151,7 @@ contract LibDeclaredStateBundleTest is Test {
                 vm.toString(STATE_HASH),
                 "\",\"migration\":\"",
                 vm.toString(keccak256(abi.encode(STATE_HASH, PINNED_BLOCK))),
-                "\",\"operations\":[],\"descriptions\":[\"pre-state guard\",\"quote \\\" backslash \\\\ newline \\n\",",
+                "\",\"operation\":null,\"descriptions\":[\"pre-state guard\",\"quote \\\" backslash \\\\ newline \\n\",",
                 "\"second call\",\"migration registry record\"]}"
             )
         );

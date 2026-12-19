@@ -19,6 +19,7 @@ import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/Ow
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
@@ -212,7 +213,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         payloads[0] = abi.encodeCall(IPreStateChecker.check, (checks));
         payloads[1] = abi.encodeCall(IAccessControl.grantRole, (PROPOSER_ROLE, sNewProposer));
         uint256[] memory values = new uint256[](2);
-        bytes32 salt = keccak256(abi.encode(stateHash, address(timelock)));
+        bytes32 salt = stateHash;
         return ExpectedBatch({
             targets: targets,
             values: values,
@@ -292,10 +293,10 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         LibSafeTxBuilderJson.requireMatches(vm, vm.readFile(sBundlePath), address(sSafe), expected);
         string memory record = vm.readFile(sRecordPath);
         assertEq(vm.parseJsonBytes32(record, ".bundleHash"), expectedHash);
-        assertEq(vm.parseJsonAddress(record, ".operations[0].timelock"), address(sTimelockOne));
-        assertEq(vm.parseJsonBytes32(record, ".operations[0].salt"), batch.salt);
-        assertEq(vm.parseJsonBytes32(record, ".operations[0].operationId"), batch.id);
-        assertFalse(vm.keyExistsJson(record, ".operations[1]"));
+        assertEq(vm.parseJsonAddress(record, ".operation.timelock"), address(sTimelockOne));
+        assertEq(vm.parseJsonBytes32(record, ".operation.salt"), batch.salt);
+        assertEq(vm.parseJsonBytes32(record, ".operation.operationId"), batch.id);
+        assertEq(vm.parseJsonKeys(record, ".operation").length, 3);
         assertFalse(vm.exists(sExecutePath));
 
         assertEq(sSafe.nonce(), nonce + 1);
@@ -308,7 +309,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         useRound("waiting");
         bytes32 stateHash = governanceAndVault();
         scheduleThroughScript();
-        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
         assertEq(id, expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash).id);
         assertTrue(sTimelockOne.isOperationPending(id));
         assertFalse(sTimelockOne.isOperationReady(id));
@@ -328,7 +329,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         useRound("ready");
         governanceAndVault();
         scheduleThroughScript();
-        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
         vm.warp(sTimelockOne.getTimestamp(id));
         vm.writeFile(sBundlePath, "stale");
         vm.writeFile(sRecordPath, "stale");
@@ -338,11 +339,11 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         assertFalse(vm.exists(sBundlePath));
         assertFalse(vm.exists(sRecordPath));
         string memory executes = vm.readFile(sExecutePath);
-        assertEq(vm.parseJsonUint(executes, "$[0].chainId"), block.chainid);
-        assertEq(vm.parseJsonAddress(executes, "$[0].to"), address(sTimelockOne));
-        assertEq(vm.parseJsonString(executes, "$[0].value"), "0");
-        assertEq(vm.parseJsonBytes32(executes, "$[0].operationId"), id);
-        assertFalse(vm.keyExistsJson(executes, "$[1]"));
+        assertEq(vm.parseJsonUint(executes, ".chainId"), block.chainid);
+        assertEq(vm.parseJsonAddress(executes, ".to"), address(sTimelockOne));
+        assertEq(vm.parseJsonString(executes, ".value"), "0");
+        assertEq(vm.parseJsonBytes32(executes, ".operationId"), id);
+        assertEq(vm.parseJsonKeys(executes, "$").length, 6);
         assertTrue(sTimelockOne.isOperationDone(id));
         assertTrue(sTimelockOne.hasRole(PROPOSER_ROLE, sNewProposer));
     }
@@ -351,12 +352,12 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         useRound("execute-data");
         governanceAndVault();
         scheduleThroughScript();
-        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
         vm.warp(sTimelockOne.getTimestamp(id));
         uint256 snapshot = vm.snapshotState();
         sScript.run();
         vm.revertToState(snapshot);
-        bytes memory data = vm.parseJsonBytes(vm.readFile(sExecutePath), "$[0].data");
+        bytes memory data = vm.parseJsonBytes(vm.readFile(sExecutePath), ".data");
 
         vm.prank(makeAddr("anyone"));
         (bool success, bytes memory reason) = address(sTimelockOne).call(data);
@@ -370,7 +371,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         useRound("done-drift");
         governanceAndVault();
         scheduleThroughScript();
-        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
         vm.warp(sTimelockOne.getTimestamp(id));
         sScript.run();
         vm.prank(address(sTimelockOne));
@@ -380,109 +381,64 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sScript.run();
     }
 
-    function testDirectCallsWhileScheduledRevert() external {
-        useRound("direct-while-scheduled");
+    function testWaitingWithDirectDriftReportsAndWritesNothing() external {
+        useRound("waiting-direct-drift");
         governanceAndVault();
         scheduleThroughScript();
-        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
         vm.prank(sNext);
         sOwned.transferOwnership(address(sSafe));
+        vm.writeFile(sBundlePath, "stale");
+        vm.writeFile(sRecordPath, "stale");
+        uint256 nonce = sSafe.nonce();
 
-        vm.expectRevert(
-            abi.encodeWithSelector(DeclaredStateBundleScript.DirectCallsWhileOperationScheduled.selector, id, 1)
-        );
-        sScript.run();
+        assertEq(sScript.run(), bytes32(0));
+
+        assertNoFiles();
+        assertEq(sSafe.nonce(), nonce);
+        assertTrue(sTimelockOne.isOperationPending(id));
+        assertFalse(sTimelockOne.isOperationReady(id));
+        assertEq(sOwned.owner(), address(sSafe));
     }
 
-    function testTwoTimelocksGiveTwoBatchesWithTheirOwnIds() external {
+    function testReadyWithDirectDriftExecutesThenRefusesTheNonEmptyReplan() external {
+        useRound("ready-direct-drift");
+        governanceAndVault();
+        scheduleThroughScript();
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
+        vm.prank(sNext);
+        sOwned.transferOwnership(address(sSafe));
+        vm.warp(sTimelockOne.getTimestamp(id));
+
+        vm.expectRevert(abi.encodeWithSelector(DeclaredStateBundleScript.ReplanNotEmpty.selector, 1));
+        sScript.run();
+
+        string memory executes = vm.readFile(sExecutePath);
+        assertEq(vm.parseJsonAddress(executes, ".to"), address(sTimelockOne));
+        assertEq(vm.parseJsonBytes32(executes, ".operationId"), id);
+        assertFalse(vm.exists(sBundlePath));
+        assertFalse(vm.exists(sRecordPath));
+    }
+
+    function testPlanSpanningTwoTimelocksRevertsAndLeavesNoFiles() external {
         useRound("two-timelocks");
         Resource[] memory resources = new Resource[](3);
         resources[0] = governance("governance-one", sTimelockOne, DELAY_ONE);
         resources[1] = governance("governance-two", sTimelockTwo, DELAY_TWO);
         resources[2] = vault();
-        bytes32 stateHash = declare(resources);
-        ExpectedBatch memory batchOne =
-            expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash);
-        ExpectedBatch memory batchTwo =
-            expectedBatch(sTimelockTwo, governanceChecks(sTimelockTwo, DELAY_TWO), stateHash);
-        assertTrue(batchOne.id != batchTwo.id);
-        assertTrue(batchOne.salt != batchTwo.salt);
-        SafeTx[] memory expected = new SafeTx[](5);
-        expected[0] = callTx(
-            address(sChecker),
-            abi.encodeCall(
-                IPreStateChecker.check,
-                (concat(
-                        concat(governanceChecks(sTimelockOne, DELAY_ONE), governanceChecks(sTimelockTwo, DELAY_TWO)),
-                        single(vaultCheck(address(sSafe)))
-                    ))
-            )
-        );
-        expected[1] = callTx(address(sOwned), abi.encodeCall(Ownable.transferOwnership, (sNext)));
-        expected[2] = scheduleTx(sTimelockOne, batchOne, DELAY_ONE);
-        expected[3] = scheduleTx(sTimelockTwo, batchTwo, DELAY_TWO);
-        expected[4] = recordTx(stateHash);
-
-        sScript.run();
-
-        LibSafeTxBuilderJson.requireMatches(vm, vm.readFile(sBundlePath), address(sSafe), expected);
-        string memory record = vm.readFile(sRecordPath);
-        assertEq(vm.parseJsonAddress(record, ".operations[0].timelock"), address(sTimelockOne));
-        assertEq(vm.parseJsonBytes32(record, ".operations[0].salt"), batchOne.salt);
-        assertEq(vm.parseJsonBytes32(record, ".operations[0].operationId"), batchOne.id);
-        assertEq(vm.parseJsonAddress(record, ".operations[1].timelock"), address(sTimelockTwo));
-        assertEq(vm.parseJsonBytes32(record, ".operations[1].salt"), batchTwo.salt);
-        assertEq(vm.parseJsonBytes32(record, ".operations[1].operationId"), batchTwo.id);
-        assertFalse(vm.keyExistsJson(record, ".operations[2]"));
-        assertTrue(sTimelockOne.isOperationDone(batchOne.id));
-        assertTrue(sTimelockTwo.isOperationDone(batchTwo.id));
-        assertTrue(sTimelockOne.hasRole(PROPOSER_ROLE, sNewProposer));
-        assertTrue(sTimelockTwo.hasRole(PROPOSER_ROLE, sNewProposer));
-    }
-
-    function testTwoTimelocksReadyAtDifferentTimesExecuteSeparately() external {
-        useRound("two-timelocks-ready");
-        Resource[] memory resources = new Resource[](2);
-        resources[0] = governance("governance-one", sTimelockOne, DELAY_ONE);
-        resources[1] = governance("governance-two", sTimelockTwo, DELAY_TWO);
         declare(resources);
-        scheduleThroughScript();
-        string memory record = vm.readFile(sRecordPath);
-        bytes32 idOne = vm.parseJsonBytes32(record, ".operations[0].operationId");
-        bytes32 idTwo = vm.parseJsonBytes32(record, ".operations[1].operationId");
-        vm.warp(sTimelockOne.getTimestamp(idOne));
-        vm.roll(block.number + 1);
-
-        assertEq(sScript.run(), idOne);
-
-        string memory executes = vm.readFile(sExecutePath);
-        assertEq(vm.parseJsonBytes32(executes, "$[0].operationId"), idOne);
-        assertFalse(vm.keyExistsJson(executes, "$[1]"));
-        assertTrue(sTimelockOne.isOperationDone(idOne));
-        assertTrue(sTimelockTwo.isOperationPending(idTwo));
-
-        vm.warp(sTimelockTwo.getTimestamp(idTwo));
-        assertEq(sScript.run(), idTwo);
-        assertTrue(sTimelockTwo.isOperationDone(idTwo));
-    }
-
-    function testPartlyScheduledReverts() external {
-        useRound("partly-scheduled");
-        Resource[] memory resources = new Resource[](2);
-        resources[0] = governance("governance-one", sTimelockOne, DELAY_ONE);
-        resources[1] = governance("governance-two", sTimelockTwo, DELAY_TWO);
-        declare(resources);
-        scheduleThroughScript();
-        string memory record = vm.readFile(sRecordPath);
-        bytes32 idOne = vm.parseJsonBytes32(record, ".operations[0].operationId");
-        bytes32 idTwo = vm.parseJsonBytes32(record, ".operations[1].operationId");
-        vm.prank(address(sSafe));
-        sTimelockTwo.cancel(idTwo);
+        uint256 nonce = sSafe.nonce();
 
         vm.expectRevert(
-            abi.encodeWithSelector(DeclaredStateBundleScript.OperationsPartlyScheduled.selector, idOne, idTwo)
+            abi.encodeWithSelector(
+                LibDeclaredStateBundle.PlanSpansTwoTimelocks.selector, address(sTimelockOne), address(sTimelockTwo)
+            )
         );
         sScript.run();
+
+        assertNoFiles();
+        assertEq(sSafe.nonce(), nonce);
+        assertEq(sOwned.owner(), address(sSafe));
     }
 
     function testSafeNotProposerIsRefusedAtTheSchedule() external {
@@ -546,7 +502,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
             payloads[i + 1] = calls[i];
         }
         uint256[] memory values = new uint256[](batchTargets.length);
-        bytes32 salt = keccak256(abi.encode(stateHash, address(timelock)));
+        bytes32 salt = stateHash;
         return ExpectedBatch({
             targets: batchTargets,
             values: values,
@@ -602,41 +558,35 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         assertEq(recorder.calls(1).data, "again");
     }
 
-    function testDependentResourceJoinsTheFirstTimelockThatCanMakeItsCalls() external {
+    function testDependentResourceJoinsTheBatchAfterTheTimelockedCalls() external {
         useRound("dependent-resource");
         MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
-        MockSenderGatedRecorder recorderOne = new MockSenderGatedRecorder(address(sTimelockOne));
-        MockSenderGatedRecorder recorderTwo = new MockSenderGatedRecorder(address(sTimelockTwo));
-        Resource[] memory resources = new Resource[](3);
-        resources[0] = mockResource(kind, "dependent", mockCall(address(0), address(recorderTwo), "dependent"));
-        resources[1] = mockResource(kind, "one", mockCall(address(sTimelockOne), address(recorderOne), "one"));
-        resources[2] = mockResource(kind, "two", mockCall(address(sTimelockTwo), address(recorderTwo), "two"));
+        MockSenderGatedRecorder recorder = new MockSenderGatedRecorder(address(sTimelockOne));
+        Resource[] memory resources = new Resource[](2);
+        resources[0] = mockResource(kind, "dependent", mockCall(address(0), address(recorder), "dependent"));
+        resources[1] = mockResource(kind, "one", mockCall(address(sTimelockOne), address(recorder), "one"));
         bytes32 stateHash = declare(resources);
-        bytes[] memory onePayloads = new bytes[](1);
-        onePayloads[0] = "one";
-        ExpectedBatch memory batchOne = mockBatch(sTimelockOne, one(address(recorderOne)), onePayloads, stateHash);
-        bytes[] memory twoPayloads = new bytes[](2);
-        twoPayloads[0] = "two";
-        twoPayloads[1] = "dependent";
-        ExpectedBatch memory batchTwo =
-            mockBatch(sTimelockTwo, twoAccounts(address(recorderTwo), address(recorderTwo)), twoPayloads, stateHash);
-        SafeTx[] memory expected = new SafeTx[](4);
+        bytes[] memory payloads = new bytes[](2);
+        payloads[0] = "one";
+        payloads[1] = "dependent";
+        ExpectedBatch memory batch =
+            mockBatch(sTimelockOne, twoAccounts(address(recorder), address(recorder)), payloads, stateHash);
+        SafeTx[] memory expected = new SafeTx[](3);
         expected[0] = callTx(address(sChecker), emptyGuard());
-        expected[1] = scheduleTx(sTimelockOne, batchOne, DELAY_ONE);
-        expected[2] = scheduleTx(sTimelockTwo, batchTwo, DELAY_TWO);
-        expected[3] = recordTx(stateHash);
+        expected[1] = scheduleTx(sTimelockOne, batch, DELAY_ONE);
+        expected[2] = recordTx(stateHash);
 
         SafeTx[] memory txs = sScript.bundle();
 
         assertTxs(txs, expected);
         LibSafeFork.executeBundle(vm, sSafe, txs);
-        executeBatch(sTimelockTwo, batchTwo);
-        assertEq(recorderTwo.callCount(), 2);
-        assertEq(recorderTwo.calls(0).data, "two");
-        assertEq(recorderTwo.calls(1).data, "dependent");
+        executeBatch(sTimelockOne, batch);
+        assertEq(recorder.callCount(), 2);
+        assertEq(recorder.calls(0).data, "one");
+        assertEq(recorder.calls(1).data, "dependent");
     }
 
-    function testDependentCallNoTimelockCanMakeReverts() external {
+    function testDependentCallTheTimelockCannotMakeFailsTheSimulatedExecute() external {
         useRound("dependent-unauthorised");
         MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
         MockSenderGatedRecorder gated = new MockSenderGatedRecorder(address(sTimelockOne));
@@ -644,36 +594,18 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         Resource[] memory resources = new Resource[](2);
         resources[0] = mockResource(kind, "one", mockCall(address(sTimelockOne), address(gated), "one"));
         resources[1] = mockResource(kind, "orphan", mockCall(address(0), address(stranger), "orphan"));
-        declare(resources);
+        bytes32 stateHash = declare(resources);
+        bytes[] memory payloads = new bytes[](2);
+        payloads[0] = "one";
+        payloads[1] = "orphan";
+        ExpectedBatch memory batch =
+            mockBatch(sTimelockOne, twoAccounts(address(gated), address(stranger)), payloads, stateHash);
 
         vm.expectRevert(
             abi.encodeWithSelector(
-                DeclaredStateBundleScript.CallNotAuthorisedByAnyTimelock.selector,
-                "orphan",
-                address(stranger),
-                bytes("orphan")
-            )
-        );
-        sScript.run();
-        assertNoFiles();
-    }
-
-    function testResourceGatedByTwoTimelocksReverts() external {
-        useRound("two-gates");
-        MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
-        PlannedCall[] memory calls = new PlannedCall[](2);
-        calls[0] = mockCall(address(sTimelockOne), address(sTimelockOne), "one");
-        calls[1] = mockCall(address(sTimelockTwo), address(sTimelockTwo), "two");
-        Resource[] memory resources = new Resource[](1);
-        resources[0] = kind.resource("split", "", calls);
-        declare(resources);
-
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                DeclaredStateBundleScript.ResourceGatedByTwoTimelocks.selector,
-                "split",
-                address(sTimelockOne),
-                address(sTimelockTwo)
+                DeclaredStateBundleScript.TimelockExecuteFailed.selector,
+                batch.id,
+                abi.encodeWithSelector(MockSenderGatedRecorder.SenderRefused.selector, address(sTimelockOne))
             )
         );
         sScript.run();
@@ -717,7 +649,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
 
         sScript.run();
 
-        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operations[0].operationId");
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
         assertTrue(sTimelockOne.isOperationDone(id));
         assertTrue(sTimelockOne.hasRole(EXECUTOR_ROLE, pending));
     }
