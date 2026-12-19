@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
@@ -399,6 +400,69 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
             abi.encodeWithSelector(DeclaredStateBundleScript.DirectCallsWhileOperationScheduled.selector, id, 1)
         );
         sScript.run();
+    }
+
+    function scheduledLogs(Vm.Log[] memory recorded, address timelock)
+        internal
+        pure
+        returns (VmSafe.EthGetLogs[] memory)
+    {
+        VmSafe.EthGetLogs[] memory logs = new VmSafe.EthGetLogs[](recorded.length);
+        uint256 count = 0;
+        for (uint256 i = 0; i < recorded.length; i++) {
+            if (recorded[i].emitter != timelock || recorded[i].topics[0] != TimelockController.CallScheduled.selector) {
+                continue;
+            }
+            logs[count].emitter = recorded[i].emitter;
+            logs[count].topics = recorded[i].topics;
+            logs[count].data = recorded[i].data;
+            count++;
+        }
+        assembly ("memory-safe") {
+            mstore(logs, count)
+        }
+        return logs;
+    }
+
+    function assertTxEq(SafeTx memory actual, SafeTx memory expected) internal pure {
+        assertEq(actual.to, expected.to);
+        assertEq(actual.value, expected.value);
+        assertEq(actual.data, expected.data);
+        assertEq(uint8(actual.operation), uint8(expected.operation));
+    }
+
+    /// The declaration changes while the generator's operation is waiting: the
+    /// bundle cancels it before scheduling the new batch.
+    function testChangedDeclarationCancelsTheStaleOperationBeforeTheSchedule() external {
+        useRound("stale-cancel");
+        governanceAndVault();
+        vm.recordLogs();
+        scheduleThroughScript();
+        VmSafe.EthGetLogs[] memory logs = scheduledLogs(vm.getRecordedLogs(), address(sTimelockOne));
+        bytes32 staleId = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
+        assertTrue(sTimelockOne.isOperationPending(staleId));
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = governance("governance", sTimelockOne, DELAY_ONE);
+        bytes32 stateHash = declare(resources);
+        ExpectedBatch memory batch = expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash);
+        assertTrue(batch.id != staleId);
+        SafeTx[] memory fetched = sScript.bundle();
+
+        SafeTx[] memory txs = sScript.declaredBundleTxsWithLogs(logs);
+
+        assertEq(fetched.length, 3);
+        assertEq(txs.length, 4);
+        assertTxEq(txs[0], fetched[0]);
+        assertEq(txs[0].to, address(sChecker));
+        assertTxEq(txs[1], callTx(address(sTimelockOne), abi.encodeCall(TimelockController.cancel, (staleId))));
+        assertTxEq(txs[2], fetched[1]);
+        assertTxEq(txs[2], scheduleTx(sTimelockOne, batch, DELAY_ONE));
+        assertTxEq(txs[3], fetched[2]);
+
+        LibSafeFork.executeBundle(vm, sSafe, txs);
+
+        assertFalse(sTimelockOne.isOperation(staleId));
+        assertTrue(sTimelockOne.isOperationPending(batch.id));
     }
 
     function testPlanSpanningTwoTimelocksRevertsAndLeavesNoFiles() external {
