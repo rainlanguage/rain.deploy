@@ -51,7 +51,8 @@ contract ExampleTimelockBundleScript is ConventionDeclaredStateBundleScript {
             block.number,
             batch,
             staleOperationsIn(batch, logs)
-        ).txs;
+        )
+        .txs;
     }
 
     function migrationNamespace() internal pure override returns (bytes32) {
