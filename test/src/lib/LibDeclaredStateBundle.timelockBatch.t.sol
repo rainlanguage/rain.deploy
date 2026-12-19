@@ -220,20 +220,38 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         this.externalTimelockBatch(address(timelockOne), planned);
     }
 
-    function testTimelockBatchRefusesDirectCall() external {
-        DeclaredStatePlan memory planned = gatedPlan(address(timelockOne));
-        planned.calls[0].timelock = address(0);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                LibDeclaredStateBundle.CallGatedByOtherTimelock.selector,
-                0,
-                address(timelockOne),
-                address(0),
-                address(0xA1),
-                hex"aa01"
-            )
+    function testTimelockBatchPutsUntaggedCallsAfterItsOwnInPlanOrder() external view {
+        PlannedCall[] memory calls = new PlannedCall[](4);
+        calls[0] = call(address(0), address(0xD1), hex"dd01", "first untagged");
+        calls[1] = call(address(timelockOne), address(0xA1), hex"aa01", "first gated");
+        calls[2] = call(address(0), address(0xD2), hex"dd02", "second untagged");
+        calls[3] = call(address(timelockOne), address(0xA2), hex"aa02", "second gated");
+        DeclaredStatePlan memory planned = DeclaredStatePlan({calls: calls, checks: checks()});
+
+        TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), planned);
+
+        assertEq(batch.targets.length, 5);
+        assertEq(batch.payloads.length, 5);
+        assertEq(batch.values.length, 5);
+        assertEq(batch.descriptions.length, 5);
+        assertEq(batch.targets[0], CHECKER);
+        assertEq(batch.payloads[0], abi.encodeCall(IPreStateChecker.check, (planned.checks)));
+        assertEq(batch.targets[1], address(0xA1));
+        assertEq(batch.payloads[1], hex"aa01");
+        assertEq(batch.descriptions[1], "first gated");
+        assertEq(batch.targets[2], address(0xA2));
+        assertEq(batch.payloads[2], hex"aa02");
+        assertEq(batch.descriptions[2], "second gated");
+        assertEq(batch.targets[3], address(0xD1));
+        assertEq(batch.payloads[3], hex"dd01");
+        assertEq(batch.descriptions[3], "first untagged");
+        assertEq(batch.targets[4], address(0xD2));
+        assertEq(batch.payloads[4], hex"dd02");
+        assertEq(batch.descriptions[4], "second untagged");
+        assertEq(
+            batch.id,
+            timelockOne.hashOperationBatch(batch.targets, batch.values, batch.payloads, bytes32(0), batch.salt)
         );
-        this.externalTimelockBatch(address(timelockOne), planned);
     }
 
     function testBuildOrdersGuardDirectCallsCancelsSchedulesThenRecord() external view {
