@@ -19,13 +19,22 @@ struct PlannedCall {
     string description;
 }
 
+/// `StorageRead` reads the slot `abi.decode(data, (bytes32))` off-chain and is not guarded on chain.
+enum ObservationForm {
+    StaticCall,
+    StorageRead
+}
+
 struct Observation {
+    ObservationForm form;
     address target;
     bytes data;
 }
 
-/// A reverting staticcall is an observed state, not an error.
+/// A reverting staticcall is an observed state, not an error. A storage read
+/// succeeds with `abi.encode(value)`.
 struct ObservationResult {
+    ObservationForm form;
     address target;
     bytes data;
     bool success;
@@ -48,7 +57,7 @@ interface IResourceKind {
 
     function observe(bytes memory data) external view returns (Observation[] memory);
 
-    /// `results` are the outcomes of `observe(data)`'s staticcalls, in order.
+    /// `results` are the outcomes of `observe(data)`'s observations, in order.
     /// `rootSafe` is the chain's root Safe the bundle runs as.
     function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
         external

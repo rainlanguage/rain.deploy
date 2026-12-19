@@ -33,7 +33,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     function preflight() internal view override {}
 
     function authorBundle() internal view override returns (SafeTx[] memory) {
-        if (LibDeclaredState.plan(declaredState()).calls.length == 0) return new SafeTx[](0);
+        if (LibDeclaredState.plan(vm, declaredState()).calls.length == 0) return new SafeTx[](0);
         return declaredBundle().txs;
     }
 
@@ -46,7 +46,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     }
 
     function assertPostState() internal view override {
-        DeclaredStatePlan memory replanned = LibDeclaredState.plan(declaredState());
+        DeclaredStatePlan memory replanned = LibDeclaredState.plan(vm, declaredState());
         if (replanned.calls.length != 0) revert ReplanNotEmpty(replanned.calls.length);
     }
 
@@ -69,7 +69,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     function declaredBundle() internal view returns (DeclaredStateBundle memory) {
         DeclaredState memory state = declaredState();
         return LibDeclaredStateBundle.build(
-            LibDeclaredState.plan(state),
+            LibDeclaredState.plan(vm, state),
             LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
             state.rootSafe,
             migrationNamespace(),

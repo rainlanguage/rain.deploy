@@ -10,6 +10,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -37,6 +38,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         RegistryBindingDeclaration memory declaration = decode(data);
         Observation[] memory observations = new Observation[](1);
         observations[0] = Observation({
+            form: ObservationForm.StaticCall,
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
             data: abi.encodeCall(
                 IConfigRegistryV5.getV5,

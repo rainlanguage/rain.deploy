@@ -3,11 +3,15 @@
 pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
+import {IERC165} from "@openzeppelin-contracts-5.7.0/utils/introspection/IERC165.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
+import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/IAccessControlEnumerable.sol";
+import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -20,6 +24,7 @@ struct RoleSetDeclaration {
     address[] members;
 }
 
+/// Enumerable targets are read whole, so undeclared holders are revoked.
 contract RoleSetResourceKind is IResourceKind {
     function resource(string memory label, RoleSetDeclaration memory declaration)
         external
@@ -39,9 +44,20 @@ contract RoleSetResourceKind is IResourceKind {
 
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        Observation[] memory observations = new Observation[](declaration.members.length);
+        Observation[] memory observations = new Observation[](declaration.members.length + 2);
+        observations[0] = Observation({
+            form: ObservationForm.StaticCall,
+            target: declaration.target,
+            data: abi.encodeCall(IERC165.supportsInterface, (type(IAccessControlEnumerable).interfaceId))
+        });
+        observations[1] = Observation({
+            form: ObservationForm.StaticCall,
+            target: declaration.target,
+            data: abi.encodeCall(AccessControlEnumerable.getRoleMembers, (declaration.role))
+        });
         for (uint256 i = 0; i < declaration.members.length; i++) {
-            observations[i] = Observation({
+            observations[i + 2] = Observation({
+                form: ObservationForm.StaticCall,
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.hasRole, (declaration.role, declaration.members[i]))
             });
@@ -64,36 +80,98 @@ contract RoleSetResourceKind is IResourceKind {
         return "";
     }
 
+    function isEnumerable(ObservationResult memory result) internal pure returns (bool) {
+        return result.success && result.returnData.length >= 32 && abi.decode(result.returnData, (uint256)) != 0;
+    }
+
+    function contains(address[] memory set, address account) internal pure returns (bool) {
+        for (uint256 i = 0; i < set.length; i++) {
+            if (set[i] == account) return true;
+        }
+        return false;
+    }
+
     function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
     {
         RoleSetDeclaration memory declaration = decode(data);
-        bool[] memory held = new bool[](results.length);
-        uint256 missing = 0;
-        for (uint256 i = 0; i < results.length; i++) {
-            if (!results[i].success) {
-                revert ObservationReverted(results[i].target, results[i].data, results[i].returnData);
-            }
-            held[i] = abi.decode(results[i].returnData, (bool));
+        if (isEnumerable(results[0])) {
+            return planWholeSet(label, declaration, results[1]);
         }
-        for (uint256 i = 0; i < held.length; i++) {
-            if (!held[i]) missing++;
+        return planPresence(label, declaration, results);
+    }
+
+    function planWholeSet(string memory label, RoleSetDeclaration memory declaration, ObservationResult memory result)
+        internal
+        pure
+        returns (PlannedCall[] memory)
+    {
+        if (!result.success) {
+            revert ObservationReverted(result.target, result.data, result.returnData);
         }
-        PlannedCall[] memory calls = new PlannedCall[](missing);
+        address[] memory held = abi.decode(result.returnData, (address[]));
+        PlannedCall[] memory calls = new PlannedCall[](declaration.members.length + held.length);
         uint256 cursor = 0;
+        for (uint256 i = 0; i < declaration.members.length; i++) {
+            if (contains(held, declaration.members[i])) continue;
+            calls[cursor++] = grant(label, declaration, declaration.members[i]);
+        }
         for (uint256 i = 0; i < held.length; i++) {
-            if (held[i]) continue;
+            address holder = held[i];
+            if (contains(declaration.members, holder)) continue;
             calls[cursor++] = PlannedCall({
-                ordering: CallOrdering.Grant,
+                ordering: CallOrdering.Revoke,
                 timelock: address(0),
                 target: declaration.target,
-                data: abi.encodeCall(IAccessControl.grantRole, (declaration.role, declaration.members[i])),
-                description: describeGrant(label, declaration, declaration.members[i])
+                data: abi.encodeCall(IAccessControl.revokeRole, (declaration.role, holder)),
+                description: string.concat(
+                    "revoke ", declaration.roleName, " on ", label, " from ", Strings.toHexString(holder)
+                )
             });
         }
+        assembly ("memory-safe") {
+            mstore(calls, cursor)
+        }
         return calls;
+    }
+
+    function planPresence(
+        string memory label,
+        RoleSetDeclaration memory declaration,
+        ObservationResult[] memory results
+    ) internal pure returns (PlannedCall[] memory) {
+        PlannedCall[] memory calls = new PlannedCall[](declaration.members.length);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < declaration.members.length; i++) {
+            ObservationResult memory result = results[i + 2];
+            if (!result.success) {
+                revert ObservationReverted(result.target, result.data, result.returnData);
+            }
+            if (abi.decode(result.returnData, (bool))) continue;
+            calls[cursor++] = grant(label, declaration, declaration.members[i]);
+        }
+        assembly ("memory-safe") {
+            mstore(calls, cursor)
+        }
+        return calls;
+    }
+
+    function grant(string memory label, RoleSetDeclaration memory declaration, address member)
+        internal
+        pure
+        returns (PlannedCall memory)
+    {
+        return PlannedCall({
+            ordering: CallOrdering.Grant,
+            timelock: address(0),
+            target: declaration.target,
+            data: abi.encodeCall(IAccessControl.grantRole, (declaration.role, member)),
+            description: string.concat(
+                "grant ", declaration.roleName, " on ", label, " to ", Strings.toHexString(member)
+            )
+        });
     }
 
     function describe(string memory label, bytes memory data) external pure returns (string memory) {
@@ -103,14 +181,6 @@ contract RoleSetResourceKind is IResourceKind {
             members = string.concat(members, i == 0 ? "" : ", ", Strings.toHexString(declaration.members[i]));
         }
         return string.concat(declaration.roleName, " on ", label, " held by [", members, "]");
-    }
-
-    function describeGrant(string memory label, RoleSetDeclaration memory declaration, address member)
-        internal
-        pure
-        returns (string memory)
-    {
-        return string.concat("grant ", declaration.roleName, " on ", label, " to ", Strings.toHexString(member));
     }
 
     function emitJson(bytes memory data) external pure returns (string memory) {

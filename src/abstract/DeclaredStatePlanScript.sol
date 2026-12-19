@@ -18,7 +18,7 @@ abstract contract DeclaredStatePlanScript is Script {
             string.concat(expectedStateDir(), "/", vm.toString(state.chainId), ".json"),
             LibDeclaredState.expectedStateJson(state)
         );
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(state);
+        DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, state);
         console2.log(LibDeclaredState.describePlan(planned.calls));
         console2.log("pre-state guard:");
         console2.logBytes(abi.encodeCall(IPreStateChecker.check, (planned.checks)));
