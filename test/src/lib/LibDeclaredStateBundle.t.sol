@@ -4,7 +4,6 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {CallOrdering, PlannedCall} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
@@ -17,8 +16,6 @@ import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../../
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
-import {MockCallRecorder} from "../../concrete/MockCallRecorder.sol";
-import {MockOwnable} from "../../concrete/MockOwnable.sol";
 
 contract LibDeclaredStateBundleTest is Test {
     address constant CHECKER = address(0xC0FFEE);
@@ -40,10 +37,6 @@ contract LibDeclaredStateBundleTest is Test {
         return LibDeclaredStateBundle.build(
             planned, CHECKER, root, NAMESPACE, STATE_HASH, PINNED_BLOCK, new TimelockBatch[](0), new bytes32[][](0)
         );
-    }
-
-    function externalRequireAuthorised(SafeTx[] memory txs) external {
-        LibDeclaredStateBundle.requireAuthorised(vm, root, txs);
     }
 
     function plannedCall(address target, bytes memory data, string memory description)
@@ -141,48 +134,6 @@ contract LibDeclaredStateBundleTest is Test {
         assertEq(bundle.txs.length, 2);
         assertTx(bundle.txs[0], CHECKER, abi.encodeCall(IPreStateChecker.check, (planned.checks)));
         assertTx(bundle.txs[1], address(registry), expectedRegistryData(MIGRATION_HEAD_GENESIS));
-    }
-
-    function testRequireAuthorisedRejectsWithIndexAndReason() external {
-        MockCallRecorder recorder = new MockCallRecorder();
-        address other = makeAddr("other");
-        MockOwnable owned = new MockOwnable(other);
-        SafeTx[] memory txs = new SafeTx[](2);
-        txs[0] = SafeTx({to: address(recorder), value: 0, data: "first", operation: Enum.Operation.Call});
-        bytes memory data = abi.encodeCall(Ownable.transferOwnership, (root));
-        txs[1] = SafeTx({to: address(owned), value: 0, data: data, operation: Enum.Operation.Call});
-
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                LibDeclaredStateBundle.CallNotAuthorisedByRootSafe.selector,
-                1,
-                address(owned),
-                data,
-                abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, root)
-            )
-        );
-        this.externalRequireAuthorised(txs);
-        assertEq(recorder.callCount(), 0);
-        assertEq(owned.owner(), other);
-    }
-
-    function testRequireAuthorisedCallsFromRootAndLeavesStateUnchanged() external {
-        MockCallRecorder recorder = new MockCallRecorder();
-        MockOwnable owned = new MockOwnable(root);
-        address next = makeAddr("next");
-        SafeTx[] memory txs = new SafeTx[](2);
-        txs[0] = SafeTx({to: address(recorder), value: 0, data: "first", operation: Enum.Operation.Call});
-        txs[1] = SafeTx({
-            to: address(owned),
-            value: 0,
-            data: abi.encodeCall(Ownable.transferOwnership, (next)),
-            operation: Enum.Operation.Call
-        });
-
-        vm.expectCall(address(owned), abi.encodeCall(Ownable.transferOwnership, (next)));
-        this.externalRequireAuthorised(txs);
-        assertEq(recorder.callCount(), 0);
-        assertEq(owned.owner(), root);
     }
 
     function testRecordJsonShape() external view {

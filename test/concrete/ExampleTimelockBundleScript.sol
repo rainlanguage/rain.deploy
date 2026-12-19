@@ -14,14 +14,12 @@ contract ExampleTimelockBundleScript is DeclaredStateBundleScript {
     bytes32 public constant NAMESPACE = keccak256("example-timelock-bundle");
 
     Safe internal sSafe;
-    address internal sChecker;
     bytes internal sResources;
     bytes32[] internal sKnownOperations;
     string internal sRound = "round-1";
 
-    constructor(Safe bundleSafe, address checker) {
+    constructor(Safe bundleSafe) {
         sSafe = bundleSafe;
-        sChecker = checker;
         sResources = abi.encode(new Resource[](0));
     }
 
@@ -45,10 +43,6 @@ contract ExampleTimelockBundleScript is DeclaredStateBundleScript {
         return DeclaredState({
             chainId: block.chainid, rootSafe: address(sSafe), resources: abi.decode(sResources, (Resource[]))
         });
-    }
-
-    function preStateChecker() internal view override returns (address) {
-        return sChecker;
     }
 
     function migrationNamespace() internal pure override returns (bytes32) {

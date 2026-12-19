@@ -24,7 +24,7 @@ contract PerNetworkBeaconDeploy is MockCreate2Deploy {
     }
 
     function beaconBoundCreationCode(DeploySuite memory suite, uint256 chainId) internal view returns (bytes memory) {
-        return abi.encodePacked(suite.creationCode, abi.encode(sBeacons[chainId]));
+        return abi.encodePacked(suite.creationCode.get(), abi.encode(sBeacons[chainId]));
     }
 
     function deployStepData(DeployDeclaration memory d, DeploySuite memory suite, uint256 chainId)

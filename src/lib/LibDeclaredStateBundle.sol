@@ -3,7 +3,6 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {ITimelockOperations} from "../interface/ITimelockOperations.sol";
@@ -11,7 +10,7 @@ import {PlannedCall} from "../interface/IResourceKind.sol";
 import {IPreStateChecker} from "../interface/IPreStateChecker.sol";
 import {IMigrationRegistryV5, Prerequisite} from "../interface/IMigrationRegistryV5.sol";
 import {DeclaredStatePlan} from "./LibDeclaredState.sol";
-import {LibSafeTx, SafeTx} from "./LibSafeTx.sol";
+import {SafeTx} from "./LibSafeTx.sol";
 import {LibMigrationRegistryDeploy} from "../generated/LibMigrationRegistryDeploy.sol";
 
 struct DeclaredStateBundle {
@@ -259,21 +258,6 @@ library LibDeclaredStateBundle {
             out = string.concat(out, i == 0 ? "" : ",", "\"", Strings.escapeJSON(items[i]), "\"");
         }
         return string.concat(out, "]");
-    }
-
-    function requireAuthorised(Vm vm, address rootSafe, SafeTx[] memory txs) internal {
-        uint256 snapshot = vm.snapshotState();
-        for (uint256 i = 0; i < txs.length; i++) {
-            vm.prank(rootSafe);
-            // slither-disable-next-line calls-loop,low-level-calls
-            (bool success, bytes memory reason) = txs[i].to.call{value: txs[i].value}(txs[i].data);
-            if (!success) revert CallNotAuthorisedByRootSafe(i, txs[i].to, txs[i].data, reason);
-        }
-        vm.revertToStateAndDelete(snapshot);
-    }
-
-    function bundleHash(Safe rootSafe, DeclaredStateBundle memory bundle) internal view returns (bytes32) {
-        return LibSafeTx.bundleSafeTxHash(rootSafe, bundle.txs, rootSafe.nonce());
     }
 
     function recordJson(Vm vm, DeclaredStateBundle memory bundle, bytes32 hash, uint256 nonce)

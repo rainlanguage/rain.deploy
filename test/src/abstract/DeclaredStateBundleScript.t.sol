@@ -18,11 +18,12 @@ import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
-import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
+import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "../../../src/lib/LibSafeTxBuilderJson.sol";
+import {ConventionDeclaredStateBundleScript} from "../../concrete/ConventionDeclaredStateBundleScript.sol";
 import {ExampleDeclaredStateBundleScript} from "../../concrete/ExampleDeclaredStateBundleScript.sol";
 import {MockCallRecorder} from "../../concrete/MockCallRecorder.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
@@ -33,7 +34,6 @@ import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 /// Base fork.
 contract DeclaredStateBundleScriptTest is Test {
     Safe internal sSafe;
-    PreStateChecker internal sChecker;
     IMigrationRegistryV5 internal sRegistry;
     OwnerResourceKind internal sOwnerKind;
     ExampleDeclaredStateBundleScript internal sScript;
@@ -46,14 +46,25 @@ contract DeclaredStateBundleScriptTest is Test {
         owners[0] = makeAddr("owner0");
         owners[1] = makeAddr("owner1");
         sSafe = LibForkSafe.deploy(owners, 2);
-        sChecker = new PreStateChecker();
+        if (LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.code.length == 0) {
+            LibRainDeploy.etchAndDeployZoltu(vm, type(PreStateChecker).creationCode);
+        }
+        assertEq(
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.codehash,
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_CODEHASH
+        );
         if (LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS.code.length == 0) {
             LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"));
         }
         sRegistry = IMigrationRegistryV5(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
         sOwnerKind = new OwnerResourceKind();
-        sScript = new ExampleDeclaredStateBundleScript(sSafe, address(sChecker));
+        sScript = new ExampleDeclaredStateBundleScript(sSafe);
+    }
 
+    /// Tests share the filesystem and run in parallel; a distinct chain id
+    /// gives each its own bundle and record paths.
+    function useChain(uint256 chainId) internal {
+        vm.chainId(chainId);
         string memory dir = sScript.BUNDLE_DIR();
         vm.createDir(dir, true);
         string memory base = string.concat(dir, "/", vm.toString(block.chainid), "-", sScript.ROUND());
@@ -80,6 +91,7 @@ contract DeclaredStateBundleScriptTest is Test {
     }
 
     function testRunExecutesWritesBothFilesAndRecordsMigration() external {
+        useChain(84537);
         MockOwnable owned = new MockOwnable(address(sSafe));
         address next = makeAddr("next");
         Resource[] memory resources = ownerResource(owned, next);
@@ -101,7 +113,7 @@ contract DeclaredStateBundleScriptTest is Test {
             Prerequisite({writer: address(sSafe), namespace: sScript.NAMESPACE(), migration: MIGRATION_HEAD_GENESIS});
         SafeTx[] memory expected = new SafeTx[](3);
         expected[0] = SafeTx({
-            to: address(sChecker),
+            to: LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
             value: 0,
             data: abi.encodeCall(IPreStateChecker.check, (checks)),
             operation: Enum.Operation.Call
@@ -152,6 +164,7 @@ contract DeclaredStateBundleScriptTest is Test {
     }
 
     function testRunReplanNotEmptyWritesNothing() external {
+        useChain(84536);
         MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
         MockCallRecorder recorder = new MockCallRecorder();
         PlannedCall[] memory calls = new PlannedCall[](1);
@@ -173,11 +186,13 @@ contract DeclaredStateBundleScriptTest is Test {
     }
 
     function testRunEmptyPlanReturnsZeroAndWritesNothing() external {
+        useChain(84535);
         MockOwnable owned = new MockOwnable(address(sSafe));
         sScript.setResources(ownerResource(owned, address(sSafe)));
         writeStaleFiles();
         uint256 nonce = sSafe.nonce();
 
+        assertEq(sScript.bundle().length, 0);
         assertEq(sScript.run(), bytes32(0));
         assertNoFiles();
         assertEq(sSafe.nonce(), nonce);
@@ -185,24 +200,105 @@ contract DeclaredStateBundleScriptTest is Test {
     }
 
     function testRunUnauthorisedCallRefusesAndWritesNothing() external {
+        useChain(84534);
         address other = makeAddr("other");
         MockOwnable owned = new MockOwnable(other);
         address next = makeAddr("next");
         sScript.setResources(ownerResource(owned, next));
         writeStaleFiles();
+        uint256 nonce = sSafe.nonce();
 
-        bytes memory data = abi.encodeCall(Ownable.transferOwnership, (next));
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                LibDeclaredStateBundle.CallNotAuthorisedByRootSafe.selector,
-                1,
-                address(owned),
-                data,
-                abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(sSafe))
-            )
-        );
+        vm.expectRevert(bytes("GS013"));
         sScript.run();
         assertNoFiles();
         assertEq(owned.owner(), other);
+        assertEq(sSafe.nonce(), nonce);
+    }
+
+    function testQueueSafeIsRootSafe() external view {
+        assertEq(sScript.queueSafe(), address(sSafe));
+    }
+
+    function testVerifyAcceptsRunArtifactAtLiveState() external {
+        useChain(84533);
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        sScript.setResources(ownerResource(owned, makeAddr("next")));
+        uint256 beforeRun = vm.snapshotState();
+
+        bytes32 authored = sScript.run();
+        assertNotEq(authored, bytes32(0));
+        vm.revertToState(beforeRun);
+
+        assertEq(sScript.verify(sBundlePath), authored);
+    }
+
+    function testVerifyRefusesChangedDeclaration() external {
+        useChain(84532);
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        sScript.setResources(ownerResource(owned, makeAddr("next")));
+        uint256 beforeRun = vm.snapshotState();
+
+        sScript.run();
+        vm.revertToState(beforeRun);
+        sScript.setResources(ownerResource(owned, makeAddr("other")));
+
+        vm.expectRevert(abi.encodeWithSelector(LibSafeTxBuilderJson.ArtifactMismatch.selector, "data"));
+        sScript.verify(sBundlePath);
+    }
+
+    function testVerifyRefusesArtifactOnceApplied() external {
+        useChain(84531);
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        sScript.setResources(ownerResource(owned, makeAddr("next")));
+
+        sScript.run();
+
+        vm.expectRevert(abi.encodeWithSelector(LibSafeTxBuilderJson.ArtifactMismatch.selector, "txCount"));
+        sScript.verify(sBundlePath);
+    }
+
+    function testConventionPathsAndName() external {
+        vm.chainId(84530);
+        ConventionDeclaredStateBundleScript script = new ConventionDeclaredStateBundleScript(sSafe);
+        assertEq(script.exposedArtifactPath(), "out/84530-declared-state.json");
+        assertEq(script.exposedRecordPath(), "out/84530-declared-state.record.json");
+        assertEq(script.exposedBundleName(), "declared-state");
+    }
+
+    function testConventionNamespaceInRegistryRecordAndPrerequisite() external {
+        vm.chainId(84529);
+        bytes32 namespace = keccak256("rain.deploy.declared-state");
+        ConventionDeclaredStateBundleScript script = new ConventionDeclaredStateBundleScript(sSafe);
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        Resource[] memory resources = ownerResource(owned, makeAddr("next"));
+        script.setResources(resources);
+
+        bytes32 prior = keccak256("prior");
+        Prerequisite[] memory genesis = new Prerequisite[](1);
+        genesis[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: MIGRATION_HEAD_GENESIS});
+        vm.prank(address(sSafe));
+        sRegistry.applyMigrationV5(address(sSafe), namespace, prior, genesis, "");
+
+        DeclaredState memory state =
+            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        bytes32 migration =
+            keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
+        Prerequisite[] memory prerequisites = new Prerequisite[](1);
+        prerequisites[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: prior});
+
+        SafeTx[] memory txs = script.bundle();
+        assertEq(txs.length, 3);
+        assertEq(txs[2].to, address(sRegistry));
+        assertEq(
+            txs[2].data,
+            abi.encodeCall(
+                IMigrationRegistryV5.applyMigrationV5, (address(sSafe), namespace, migration, prerequisites, "")
+            )
+        );
+
+        vm.prank(address(sSafe));
+        (bool success,) = txs[2].to.call(txs[2].data);
+        assertTrue(success);
+        assertEq(sRegistry.headV5(address(sSafe), namespace), migration);
     }
 }

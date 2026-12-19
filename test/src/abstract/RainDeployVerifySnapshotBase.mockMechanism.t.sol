@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
+import {EncodableDeploySuite, LibEncodableDeploySuite} from "../../lib/LibEncodableDeploySuite.sol";
 import {DeployDeclaration, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {
     RainDeployVerifySnapshotBase,
@@ -65,10 +67,11 @@ contract RainDeployVerifySnapshotBaseMockMechanismTest is MockCreate2DeploySuite
                 StoredAddressMismatch.selector, release.suite, address(0xdead), mockNetwork(42161).deployedAddress
             )
         );
-        this.externalCheckInternallyConsistent(release);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(release));
     }
 
-    function externalCheckInternallyConsistent(DeploySuite memory suite) external {
+    function externalCheckInternallyConsistent(EncodableDeploySuite memory encodedSuite) external {
+        DeploySuite memory suite = encodedSuite.lazy();
         DeployDeclaration memory d = declaration();
         checkInternallyConsistent(d, LibRainDeployDeclaration.emptyIndex(), suite);
     }
@@ -77,12 +80,12 @@ contract RainDeployVerifySnapshotBaseMockMechanismTest is MockCreate2DeploySuite
         DeploySuite memory release = mockRelease();
         MockCreate2Mechanism memory mechanism = LibMockCreate2Mechanism.decode(release);
         mechanism.networks[index].deployedAddress = recorded;
-        release.mechanismData = LibMockCreate2Mechanism.encode(mechanism);
+        release.mechanismData = LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(mechanism));
         return release;
     }
 
     function testAcceptsEveryNetworkAtItsDerivedAddress() external {
-        this.externalCheckInternallyConsistent(mockRelease());
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(mockRelease()));
     }
 
     function testRefusesAStaleFirstNetwork() external {
@@ -92,7 +95,7 @@ contract RainDeployVerifySnapshotBaseMockMechanismTest is MockCreate2DeploySuite
                 StoredAddressMismatch.selector, release.suite, address(0xdead), mockNetwork(42161).deployedAddress
             )
         );
-        this.externalCheckInternallyConsistent(release);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(release));
     }
 
     function testRefusesAStaleSecondNetwork() external {
@@ -102,7 +105,7 @@ contract RainDeployVerifySnapshotBaseMockMechanismTest is MockCreate2DeploySuite
                 StoredAddressMismatch.selector, release.suite, address(0xdead), mockNetwork(137).deployedAddress
             )
         );
-        this.externalCheckInternallyConsistent(release);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(release));
     }
 
     function testRefusesASecondNetworkRecordingTheFirstsAddress() external {
@@ -115,7 +118,7 @@ contract RainDeployVerifySnapshotBaseMockMechanismTest is MockCreate2DeploySuite
                 mockNetwork(137).deployedAddress
             )
         );
-        this.externalCheckInternallyConsistent(release);
+        this.externalCheckInternallyConsistent(LibEncodableDeploySuite.encodable(release));
     }
 
     /// `checkDeclaration` runs once per declared mechanism.

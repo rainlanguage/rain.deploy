@@ -2,18 +2,21 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {
     DeployDeclaration,
     DeployDependency,
     DeploySuite,
+    NetworkDependency,
     NoExpectedBytecodeHash
 } from "../../../src/abstract/RainDeploySuitesBase.sol";
 import {
     DependencyRuntimeCodeMismatch,
     RainDeployDeclarationChecks
 } from "../../../src/abstract/RainDeployDeclarationChecks.sol";
+import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibRainDeployDeclaration} from "../../../src/lib/LibRainDeployDeclaration.sol";
-import {LibMockCreate2Mechanism} from "../../lib/LibMockCreate2Mechanism.sol";
+import {LibMockCreate2Mechanism, MockCreate2Mechanism} from "../../lib/LibMockCreate2Mechanism.sol";
 import {MockImmutableBeaconBound} from "../../concrete/MockImmutableBeaconBound.sol";
 import {PER_CHAIN_CODE_SUITE, PerChainCodeDeploySuites} from "../../abstract/PerChainCodeDeploySuites.sol";
 
@@ -32,14 +35,24 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
     }
 
     function declarationWith(DeployDependency[] memory dependencies) internal view returns (DeployDeclaration memory) {
+        return declarationWith(
+            perChainCodeSuite(perChainCodeChainIds()), LibRainDeploy.onNetworks(dependencies, perChainCodeNetworks())
+        );
+    }
+
+    function declarationWith(DeploySuite memory sibling, NetworkDependency[] memory dependencies)
+        internal
+        view
+        returns (DeployDeclaration memory)
+    {
         DeployDeclaration memory d;
         LibRainDeployDeclaration.extend(d);
         LibRainDeployDeclaration.setNetworks(d, perChainCodeNetworks());
         LibMockCreate2Mechanism.extend(d);
         DeploySuite memory dependent = mockSingleSuite(DEPENDENT_SUITE);
-        dependent.dependencies = dependencies;
+        dependent.dependencies = LibLazyBytes.inlined(dependencies);
         DeploySuite[] memory released = new DeploySuite[](2);
-        released[0] = perChainCodeSuite(perChainCodeChainIds());
+        released[0] = sibling;
         released[1] = dependent;
         LibRainDeployDeclaration.addReleased(d, released);
         return d;
@@ -58,7 +71,7 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
 
     function externalCheckDependingOn(address dependency, bytes memory runtimeCode) external view {
         DeployDependency[] memory dependencies = new DeployDependency[](1);
-        dependencies[0] = DeployDependency({deployedAddress: dependency, runtimeCode: runtimeCode});
+        dependencies[0] = DeployDependency({deployedAddress: dependency, codeHash: keccak256(runtimeCode)});
         checkDependencyRuntimeCodeIsKnown(declarationWith(dependencies));
     }
 
@@ -112,7 +125,7 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
         uint256[] memory chainIds = perChainCodeChainIds();
         a = bound(a, 0, chainIds.length - 1);
         address dependency = landing(chainIds[a]);
-        bytes memory stored = perChainCodeSuite(chainIds).storedRuntimeCode;
+        bytes memory stored = perChainCodeSuite(chainIds).storedRuntimeCode.get();
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -152,5 +165,55 @@ contract RainDeployDeclarationChecksPerChainCodeTest is PerChainCodeDeploySuites
         this.setExpectedBytecodeHash(chainIds[b], bytes32(0));
 
         this.externalCheckDependingOn(landing(chainIds[a]), code);
+    }
+
+    /// `PER_CHAIN_CODE_SUITE` recorded at the first chain's landing on the first two chains, each expecting its own
+    /// code there.
+    function sharingTheFirstLanding() internal view returns (DeploySuite memory) {
+        DeploySuite memory suite = perChainCodeSuite(perChainCodeChainIds());
+        MockCreate2Mechanism memory mechanism = LibMockCreate2Mechanism.decode(suite);
+        mechanism.networks[1].deployedAddress = mechanism.networks[0].deployedAddress;
+        suite.mechanismData = LibLazyBytes.inlined(LibMockCreate2Mechanism.encode(mechanism));
+        return suite;
+    }
+
+    function externalCheckSharedLandingDependingOn(uint256 network, bytes memory runtimeCode) external view {
+        string[] memory networks = new string[](1);
+        networks[0] = perChainCodeNetworks()[network];
+        NetworkDependency[] memory dependencies = new NetworkDependency[](1);
+        dependencies[0] = NetworkDependency({
+            networks: networks,
+            dependency: DeployDependency({
+                deployedAddress: landing(perChainCodeChainIds()[0]), codeHash: keccak256(runtimeCode)
+            })
+        });
+        checkDependencyRuntimeCodeIsKnown(declarationWith(sharingTheFirstLanding(), dependencies));
+    }
+
+    function testAcceptsADependencyOnOneNetworkDeclaringThatNetworksCodeAtASharedAddress() external {
+        uint256[] memory chainIds = perChainCodeChainIds();
+        bytes memory first = newCode(chainIds[0]);
+        bytes memory second = newCode(chainIds[1]);
+        assertNotEq(keccak256(first), keccak256(second));
+
+        this.externalCheckSharedLandingDependingOn(0, first);
+        this.externalCheckSharedLandingDependingOn(1, second);
+    }
+
+    function testRefusesADependencyOnOneNetworkDeclaringAnotherNetworksCodeAtASharedAddress() external {
+        uint256[] memory chainIds = perChainCodeChainIds();
+        bytes memory first = newCode(chainIds[0]);
+        bytes memory second = newCode(chainIds[1]);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DependencyRuntimeCodeMismatch.selector,
+                DEPENDENT_SUITE,
+                landing(chainIds[0]),
+                keccak256(second),
+                keccak256(first)
+            )
+        );
+        this.externalCheckSharedLandingDependingOn(0, second);
     }
 }

@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
+import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStringList.sol";
+
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {SupportedNetwork} from "./LibRainDeploy.sol";
 
@@ -134,11 +136,13 @@ library LibRainDeployConfig {
         if (networks.length == 0) {
             revert EmptyRoster();
         }
-        string memory section = "[rpc_endpoints]\n";
+        StringList section = LibStringList.append(StringList.wrap(0), "[rpc_endpoints]\n");
         for (uint256 i = 0; i < networks.length; i++) {
-            section = string.concat(section, networks[i].name, ' = "${', rpcUrlVar(vm, networks[i].name), '}"', "\n");
+            section = LibStringList.append(
+                section, string.concat(networks[i].name, ' = "${', rpcUrlVar(vm, networks[i].name), '}"', "\n")
+            );
         }
-        return section;
+        return LibStringList.join(section);
     }
 
     /// The `[etherscan]` section, header and all.
@@ -158,7 +162,7 @@ library LibRainDeployConfig {
         if (networks.length == 0) {
             revert EmptyRoster();
         }
-        string memory section = "[etherscan]\n";
+        StringList section = LibStringList.append(StringList.wrap(0), "[etherscan]\n");
         for (uint256 i = 0; i < networks.length; i++) {
             if (networks[i].chainId == 0) {
                 revert NoChainId(networks[i].name);
@@ -173,9 +177,9 @@ library LibRainDeployConfig {
             if (bytes(networks[i].explorerUrl).length > 0) {
                 entry = string.concat(entry, ', url = "', networks[i].explorerUrl, '"');
             }
-            section = string.concat(section, entry, " }\n");
+            section = LibStringList.append(section, string.concat(entry, " }\n"));
         }
-        return section;
+        return LibStringList.join(section);
     }
 
     /// The `<NAME>_RPC_URL` lines of `.env.example`.
@@ -186,11 +190,13 @@ library LibRainDeployConfig {
         if (networks.length == 0) {
             revert EmptyRoster();
         }
-        string memory section = "";
+        StringList section = StringList.wrap(0);
         for (uint256 i = 0; i < networks.length; i++) {
-            section = string.concat(section, rpcUrlVar(vm, networks[i].name), "=", networks[i].defaultRpcUrl, "\n");
+            section = LibStringList.append(
+                section, string.concat(rpcUrlVar(vm, networks[i].name), "=", networks[i].defaultRpcUrl, "\n")
+            );
         }
-        return section;
+        return LibStringList.join(section);
     }
 
     /// Replaces whatever sits between a block's markers with `body`, leaving

@@ -2,19 +2,19 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-import {Script} from "forge-std-1.17.0/src/Script.sol";
 import {console2} from "forge-std-1.17.0/src/console2.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {ERC165Checker} from "@openzeppelin-contracts-5.7.0/utils/introspection/ERC165Checker.sol";
 import {ITimelockOperations} from "../interface/ITimelockOperations.sol";
+import {ITimelockResourceKind} from "../interface/ITimelockResourceKind.sol";
 import {PlannedCall, Resource} from "../interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../lib/LibDeclaredState.sol";
 import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../lib/LibDeclaredStateBundle.sol";
-import {LibSafeFork} from "../lib/LibSafeFork.sol";
-import {LibSafeTxBuilderJson} from "../lib/LibSafeTxBuilderJson.sol";
-import {ERC165Checker} from "@openzeppelin-contracts-5.7.0/utils/introspection/ERC165Checker.sol";
-import {ITimelockResourceKind} from "../interface/ITimelockResourceKind.sol";
+import {SafeTx} from "../lib/LibSafeTx.sol";
+import {LibPreStateCheckerDeploy} from "../generated/LibPreStateCheckerDeploy.sol";
+import {SafeQueueBundleScript} from "./SafeQueueBundleScript.sol";
 
-abstract contract DeclaredStateBundleScript is Script {
+abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     error ReplanNotEmpty(uint256 calls);
     error DirectCallAfterDirectCalls(string label, address target, bytes data);
     error ResourceGatedByTwoTimelocks(string label, address first, address second);
@@ -24,16 +24,19 @@ abstract contract DeclaredStateBundleScript is Script {
     error TimelockExecuteFailed(bytes32 id, bytes reason);
     error TimelockExecutorsNotDeclared(address timelock);
 
-    function declaredState() internal virtual returns (DeclaredState memory);
+    function declaredState() internal view virtual returns (DeclaredState memory);
 
-    /// The deployed PreStateChecker on this chain.
-    function preStateChecker() internal view virtual returns (address);
+    function migrationNamespace() internal pure virtual returns (bytes32) {
+        return keccak256("rain.deploy.declared-state");
+    }
 
-    function migrationNamespace() internal pure virtual returns (bytes32);
+    function bundleDir() internal pure virtual returns (string memory) {
+        return "out";
+    }
 
-    function bundleDir() internal pure virtual returns (string memory);
-
-    function round() internal pure virtual returns (string memory);
+    function round() internal pure virtual returns (string memory) {
+        return "declared-state";
+    }
 
     /// Operation ids that may still be pending on a planned call's timelock; any
     /// pending one that is not that timelock's operation is cancelled beside the
@@ -42,49 +45,52 @@ abstract contract DeclaredStateBundleScript is Script {
         return new bytes32[](0);
     }
 
-    function run() external returns (bytes32) {
-        DeclaredState memory state = declaredState();
-        string memory base = string.concat(bundleDir(), "/", vm.toString(state.chainId), "-", round());
-        string memory bundlePath = string.concat(base, ".json");
-        string memory recordPath = string.concat(base, ".record.json");
-        string memory executePath = string.concat(base, ".execute.json");
-        if (vm.exists(bundlePath)) vm.removeFile(bundlePath);
-        if (vm.exists(recordPath)) vm.removeFile(recordPath);
+    function safe() internal view override returns (Safe) {
+        return Safe(payable(declaredState().rootSafe));
+    }
+
+    /// Every batch already scheduled: executes the ready ones instead of
+    /// authoring a bundle.
+    function run() public override returns (bytes32) {
+        string memory executePath = string.concat(pathBase(), ".execute.json");
         if (vm.exists(executePath)) vm.removeFile(executePath);
-
-        Safe safe = Safe(payable(state.rootSafe));
+        DeclaredState memory state = declaredState();
         DeclaredStatePlan memory planned = LibDeclaredState.plan(state);
-        if (planned.calls.length == 0) {
-            console2.log("Plan is empty: chain matches the declaration.");
-            return bytes32(0);
-        }
-        bytes32 expectedStateHash = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
-
-        TimelockBatch[] memory batches = new TimelockBatch[](0);
         uint256 direct = directCount(planned);
         if (direct != planned.calls.length) {
-            batches = timelockBatches(state, safe, planned, expectedStateHash);
+            TimelockBatch[] memory batches =
+                timelockBatches(state, planned, keccak256(bytes(LibDeclaredState.expectedStateJson(state))));
             if (scheduledOperations(batches, direct)) {
+                if (vm.exists(artifactPath())) vm.removeFile(artifactPath());
+                if (vm.exists(recordPath())) vm.removeFile(recordPath());
                 return executeReady(state, batches, executePath);
             }
         }
+        return super.run();
+    }
 
-        DeclaredStateBundle memory bundle = LibDeclaredStateBundle.build(
-            planned,
-            preStateChecker(),
-            address(safe),
-            migrationNamespace(),
-            expectedStateHash,
-            block.number,
-            batches,
-            staleOperations(batches)
-        );
-        LibDeclaredStateBundle.requireAuthorised(vm, address(safe), bundle.txs);
+    function preflight() internal view override {}
 
-        uint256 nonce = safe.nonce();
-        bytes32 hash = LibDeclaredStateBundle.bundleHash(safe, bundle);
-        LibSafeFork.executeBundle(vm, safe, bundle.txs);
-        if (batches.length != 0) {
+    function authorBundle() internal override returns (SafeTx[] memory) {
+        if (LibDeclaredState.plan(declaredState()).calls.length == 0) return new SafeTx[](0);
+        return declaredBundle().txs;
+    }
+
+    function bundleDescriptions() internal override returns (string[] memory) {
+        return declaredBundle().descriptions;
+    }
+
+    function bundleRecord(bytes32 bundleSafeTxHash, uint256 nonce) internal override returns (string memory) {
+        return LibDeclaredStateBundle.recordJson(vm, declaredBundle(), bundleSafeTxHash, nonce);
+    }
+
+    /// The scheduled batches execute once the longest delay has passed.
+    function assertPostState() internal override {
+        DeclaredState memory state = declaredState();
+        DeclaredStatePlan memory planned = LibDeclaredState.plan(state);
+        if (planned.calls.length != 0 && directCount(planned) == 0) {
+            TimelockBatch[] memory batches =
+                timelockBatches(state, planned, keccak256(bytes(LibDeclaredState.expectedStateJson(state))));
             uint256 readyAt = 0;
             for (uint256 i = 0; i < batches.length; i++) {
                 uint256 timestamp = ITimelockOperations(batches[i].timelock).getTimestamp(batches[i].id);
@@ -93,23 +99,45 @@ abstract contract DeclaredStateBundleScript is Script {
             vm.warp(readyAt);
             for (uint256 i = 0; i < batches.length; i++) {
                 execute(state, batches[i]);
+                console2.log("Timelock:", vm.toString(batches[i].timelock));
+                console2.log("Timelock operation:", vm.toString(batches[i].id));
             }
         }
         requireEmptyReplan(state);
+    }
 
-        vm.writeFile(
-            bundlePath,
-            LibSafeTxBuilderJson.toJson(vm, address(safe), block.chainid, round(), bundle.txs, bundle.descriptions)
+    function artifactPath() internal view override returns (string memory) {
+        return string.concat(pathBase(), ".json");
+    }
+
+    function recordPath() internal view override returns (string memory) {
+        return string.concat(pathBase(), ".record.json");
+    }
+
+    function bundleName() internal pure override returns (string memory) {
+        return round();
+    }
+
+    function pathBase() internal view returns (string memory) {
+        return string.concat(bundleDir(), "/", vm.toString(declaredState().chainId), "-", round());
+    }
+
+    function declaredBundle() internal returns (DeclaredStateBundle memory) {
+        DeclaredState memory state = declaredState();
+        DeclaredStatePlan memory planned = LibDeclaredState.plan(state);
+        bytes32 stateHash = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
+        TimelockBatch[] memory batches = new TimelockBatch[](0);
+        if (directCount(planned) != planned.calls.length) batches = timelockBatches(state, planned, stateHash);
+        return LibDeclaredStateBundle.build(
+            planned,
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
+            state.rootSafe,
+            migrationNamespace(),
+            stateHash,
+            block.number,
+            batches,
+            staleOperations(batches)
         );
-        vm.writeFile(recordPath, LibDeclaredStateBundle.recordJson(vm, bundle, hash, nonce));
-        console2.log("Bundle:", bundlePath);
-        console2.log("Record:", recordPath);
-        console2.log("Bundle SafeTxHash:", vm.toString(hash));
-        for (uint256 i = 0; i < batches.length; i++) {
-            console2.log("Timelock:", vm.toString(batches[i].timelock));
-            console2.log("Timelock operation:", vm.toString(batches[i].id));
-        }
-        return hash;
     }
 
     function directCount(DeclaredStatePlan memory planned) internal pure returns (uint256) {
@@ -184,16 +212,14 @@ abstract contract DeclaredStateBundleScript is Script {
     /// execution: the plan's direct calls already applied. A batch's guard
     /// covers only the resources it changes, so its id does not move when
     /// another batch executes first.
-    function timelockBatches(
-        DeclaredState memory state,
-        Safe safe,
-        DeclaredStatePlan memory planned,
-        bytes32 expectedStateHash
-    ) internal returns (TimelockBatch[] memory) {
+    function timelockBatches(DeclaredState memory state, DeclaredStatePlan memory planned, bytes32 expectedStateHash)
+        internal
+        returns (TimelockBatch[] memory)
+    {
         uint256 snapshot = vm.snapshotState();
         for (uint256 i = 0; i < planned.calls.length; i++) {
             if (planned.calls[i].timelock != address(0)) continue;
-            vm.prank(address(safe));
+            vm.prank(state.rootSafe);
             // slither-disable-next-line calls-loop,low-level-calls
             (bool success, bytes memory reason) = planned.calls[i].target.call(planned.calls[i].data);
             if (!success) {
@@ -207,7 +233,7 @@ abstract contract DeclaredStateBundleScript is Script {
         for (uint256 t = 0; t < timelocks.length; t++) {
             batches[t] = LibDeclaredStateBundle.timelockBatch(
                 timelocks[t],
-                preStateChecker(),
+                LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
                 LibDeclaredState.plan(gatedState(state, gates, timelocks[t])),
                 expectedStateHash
             );

@@ -3,17 +3,19 @@
 pragma solidity ^0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
+import {FrozenDependenciesCanonicaliser} from "./FrozenDependenciesCanonicaliser.sol";
 import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {
     DeployDeclaration,
-    DeployDependency,
     DeploySuite,
     DuplicateDeploySuite,
+    NetworkDependency,
     RainDeploySuitesBase
 } from "./RainDeploySuitesBase.sol";
+import {LibLazyBytes} from "../lib/LibLazyBytes.sol";
 import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 import {LibRainDeployConfig} from "../lib/LibRainDeployConfig.sol";
-import {LibRainDeploySnapshot} from "../lib/LibRainDeploySnapshot.sol";
+import {LibRainDeploySnapshot, ReleasedLibConfig} from "../lib/LibRainDeploySnapshot.sol";
 
 /// One contract a deploy repo builds into `candidate/`: build-only input, carrying no code.
 struct GeneratedContract {
@@ -26,8 +28,9 @@ struct GeneratedContract {
     string suite;
     /// `<path>:<Name>`, the artifact the build compiles.
     string artifactPath;
-    /// What its code reaches, each address with the runtime code that MUST be at it.
-    DeployDependency[] dependencies;
+    /// What its code reaches: each address once, the runtime code that MUST be at it, and the networks it is
+    /// required on.
+    NetworkDependency[] dependencies;
     /// What its mechanism needs.
     bytes mechanismData;
     /// Why no compiler produces its source. Empty for an ordinary contract.
@@ -216,15 +219,15 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
     function releaseTemplate(GeneratedContract memory generated) internal pure returns (DeploySuite memory) {
         return DeploySuite({
             suite: generated.suite,
-            creationCode: "",
+            creationCode: LibLazyBytes.empty(),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: generated.artifactPath,
-            dependencies: generated.dependencies,
-            mechanismData: generated.mechanismData,
+            dependencies: LibLazyBytes.inlined(generated.dependencies),
+            mechanismData: LibLazyBytes.inlined(generated.mechanismData),
             networks: new string[](0),
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
@@ -241,19 +244,26 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
     }
 
     /// Every contract with a released-suites lib, in the order the aggregate
-    /// lists them: `retiredContracts()`, then `generated`.
+    /// lists them: `retiredContracts()`, then `generated`, skipping any with no record.
     /// @param generated `checkedGeneratedContracts(d)`.
     /// @return The contract names.
     function releasedContractNames(GeneratedContract[] memory generated) internal view returns (string[] memory) {
         RetiredContract[] memory retired = retiredContracts();
         string[] memory names = new string[](retired.length + generated.length);
-        for (uint256 i = 0; i < retired.length; i++) {
-            names[i] = retired[i].contractName;
+        uint256 count = 0;
+        for (uint256 i = 0; i < names.length; i++) {
+            string memory name =
+                i < retired.length ? retired[i].contractName : generated[i - retired.length].contractName;
+            if (LibRainDeploySnapshot.recordPathsForContract(vm, recordRoot(), name).length > 0) {
+                names[count] = name;
+                count++;
+            }
         }
-        for (uint256 i = 0; i < generated.length; i++) {
-            names[retired.length + i] = generated[i].contractName;
+        string[] memory released = new string[](count);
+        for (uint256 i = 0; i < count; i++) {
+            released[i] = names[i];
         }
-        return names;
+        return released;
     }
 
     /// Rewrite every generated lib under `libDir()`: each retired contract's
@@ -269,17 +279,11 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         string memory dir = libDir();
         string memory spdxLicenseIdentifier = libSpdxLicenseIdentifier();
         string memory copyrightText = libCopyrightText();
+        string[] memory contractNames = new string[](retired.length + generated.length);
+        DeploySuite[] memory templates = new DeploySuite[](contractNames.length);
         for (uint256 i = 0; i < retired.length; i++) {
-            LibRainDeploySnapshot.writeReleasedSuitesLib(
-                vm,
-                dir,
-                recordRoot(),
-                retired[i].contractName,
-                spdxLicenseIdentifier,
-                copyrightText,
-                retired[i].template,
-                d
-            );
+            contractNames[i] = retired[i].contractName;
+            templates[i] = retired[i].template;
         }
         for (uint256 i = 0; i < generated.length; i++) {
             if (hasAliasLib(generated[i])) {
@@ -293,17 +297,22 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
                     copyrightText
                 );
             }
-            LibRainDeploySnapshot.writeReleasedSuitesLib(
-                vm,
-                dir,
-                recordRoot(),
-                generated[i].contractName,
-                spdxLicenseIdentifier,
-                copyrightText,
-                releaseTemplate(generated[i]),
-                d
-            );
+            contractNames[retired.length + i] = generated[i].contractName;
+            templates[retired.length + i] = releaseTemplate(generated[i]);
         }
+        LibRainDeploySnapshot.writeReleasedSuitesLibs(
+            vm,
+            ReleasedLibConfig({
+                libDir: dir,
+                spdxLicenseIdentifier: spdxLicenseIdentifier,
+                copyrightText: copyrightText,
+                d: d,
+                suitesImportPath: LibRainDeploySnapshot.derivedSuitesImportPath(vm)
+            }),
+            recordRoot(),
+            contractNames,
+            templates
+        );
         LibRainDeploySnapshot.writeReleasedSuitesAggregate(
             vm, dir, spdxLicenseIdentifier, copyrightText, releasedContractNames(generated)
         );
@@ -452,6 +461,12 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         LibRainDeploySnapshot.declareGenerated(generatedPaths(d, generated));
     }
 
+    /// Rewrites every frozen record's dependency declaration in canonical form, in its own call frame.
+    /// @param d The declaration whose networks a pre-0.1.57 record's dependencies apply on.
+    function canonicaliseFrozenDependencies(DeployDeclaration memory d) internal {
+        new FrozenDependenciesCanonicaliser().canonicalise(recordRoot(), d.networks);
+    }
+
     /// @notice Regenerate everything this repo generates. Freezes nothing.
     function run() external {
         DeployDeclaration memory d = declaration();
@@ -459,6 +474,7 @@ abstract contract BuildScript is RainDeploySuitesBase, Script {
         declareGeneratedPaths(d, generated);
         regenerateConfig(d);
         regenerateSnapshots();
+        canonicaliseFrozenDependencies(d);
         regenerateLibs(d, generated);
     }
 

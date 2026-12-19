@@ -2,8 +2,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {EncodableRetiredContract, LibEncodableDeploySuite} from "../lib/LibEncodableDeploySuite.sol";
+import {LibLazyBytes} from "../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {GeneratedContract, RetiredContract} from "../../src/abstract/BuildScript.sol";
+import {GeneratedContract} from "../../src/abstract/BuildScript.sol";
 import {DeploySuite} from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibCodeGen} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
@@ -31,16 +33,22 @@ contract BuildTest is Test {
     function template(GeneratedContract memory generated) internal pure returns (DeploySuite memory) {
         return DeploySuite({
             suite: generated.suite,
-            creationCode: "",
+            creationCode: LibLazyBytes.empty(),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: generated.artifactPath,
-            dependencies: generated.dependencies,
-            mechanismData: generated.mechanismData,
+            dependencies: LibLazyBytes.inlined(generated.dependencies),
+            mechanismData: LibLazyBytes.inlined(generated.mechanismData),
             networks: new string[](0),
-            describedByMeta: ""
+            describedByMeta: LibLazyBytes.empty()
         });
+    }
+
+    /// Whether `contractName` has a frozen release in this repo's record.
+    function isRecorded(string memory contractName) internal view returns (bool) {
+        return
+            LibRainDeploySnapshot.recordPathsForContract(vm, LibRainDeploySnapshot.LIB_FS_ROOT, contractName).length > 0;
     }
 
     /// Whether `generated` has an alias lib: a constant prefix and at least one
@@ -55,22 +63,31 @@ contract BuildTest is Test {
 
     /// Every path `run()` must declare, derived from `generatedContracts()`,
     /// the parameterised and retired contracts and the frozen record: each
-    /// candidate snapshot, each released-suites lib, the aggregate, an alias
+    /// candidate snapshot, each recorded contract's released-suites lib, the aggregate, an alias
     /// lib per contract with a release, then the staged config.
     function expectedGeneratedPaths(string memory libDir) internal view returns (string[] memory) {
         GeneratedContract[] memory generated = sBuild.externalGeneratedContracts();
         string[] memory parameterised = sBuild.externalParameterisedContractNames();
-        RetiredContract[] memory retired = sBuild.externalRetiredContracts();
+        EncodableRetiredContract[] memory retired = sBuild.externalRetiredContracts();
 
         uint256 aliasCount = 0;
+        uint256 recordedCount = 0;
         for (uint256 i = 0; i < generated.length; i++) {
             if (hasRelease(generated[i])) {
                 aliasCount++;
             }
+            if (isRecorded(generated[i].contractName)) {
+                recordedCount++;
+            }
+        }
+        for (uint256 i = 0; i < retired.length; i++) {
+            if (isRecorded(retired[i].contractName)) {
+                recordedCount++;
+            }
         }
 
         string[] memory paths =
-            new string[](generated.length * 2 + parameterised.length + retired.length + 1 + aliasCount + 2);
+            new string[](generated.length + parameterised.length + recordedCount + 1 + aliasCount + 2);
         uint256 offset = 0;
         for (uint256 i = 0; i < generated.length; i++) {
             paths[offset++] = string.concat("src/generated/candidate/", generated[i].contractName, ".sol");
@@ -79,10 +96,14 @@ contract BuildTest is Test {
             paths[offset++] = string.concat("src/generated/candidate/", parameterised[i], ".sol");
         }
         for (uint256 i = 0; i < retired.length; i++) {
-            paths[offset++] = string.concat(libDir, "/Lib", retired[i].contractName, "Released.sol");
+            if (isRecorded(retired[i].contractName)) {
+                paths[offset++] = string.concat(libDir, "/Lib", retired[i].contractName, "Released.sol");
+            }
         }
         for (uint256 i = 0; i < generated.length; i++) {
-            paths[offset++] = string.concat(libDir, "/Lib", generated[i].contractName, "Released.sol");
+            if (isRecorded(generated[i].contractName)) {
+                paths[offset++] = string.concat(libDir, "/Lib", generated[i].contractName, "Released.sol");
+            }
         }
         paths[offset++] = string.concat(libDir, "/LibReleasedSuites.sol");
         for (uint256 i = 0; i < generated.length; i++) {
@@ -164,6 +185,14 @@ contract BuildTest is Test {
                 vm, LibRainDeploySnapshot.LIB_FS_ROOT, generated[i].contractName
             );
 
+            if (paths.length == 0) {
+                assertFalse(
+                    vm.exists(LibRainDeploySnapshot.pathForLib(libraryName)),
+                    string.concat("released lib committed for a contract with no record: ", generated[i].contractName)
+                );
+                continue;
+            }
+
             assertEq(
                 vm.readFile(LibRainDeploySnapshot.pathForLib(libraryName)),
                 string.concat(
@@ -171,7 +200,10 @@ contract BuildTest is Test {
                     "\n",
                     sBuild.externalReleasedImportBlock(paths),
                     sBuild.externalReleasedLibraryBlock(
-                        libraryName, generated[i].contractName, paths, template(generated[i])
+                        libraryName,
+                        generated[i].contractName,
+                        paths,
+                        LibEncodableDeploySuite.encodable(template(generated[i]))
                     )
                 ),
                 string.concat("committed released lib is not what the generator emits: ", generated[i].contractName)
@@ -183,7 +215,7 @@ contract BuildTest is Test {
     /// byte-exactly what the generator emits for it today, so the build that
     /// regenerates it is a no-op.
     function testEveryCommittedRetiredLibIsWhatTheGeneratorEmits() external view {
-        RetiredContract[] memory retired = sBuild.externalRetiredContracts();
+        EncodableRetiredContract[] memory retired = sBuild.externalRetiredContracts();
         assertGt(retired.length, 0, "no retired contracts");
 
         for (uint256 i = 0; i < retired.length; i++) {
@@ -275,24 +307,37 @@ contract BuildTest is Test {
         vm.createDir(LIBS_FIXTURE_DIR, true);
         harness.externalRegenerateLibs();
 
-        RetiredContract[] memory retired = sBuild.externalRetiredContracts();
-        uint256 aliasCount = 0;
-        for (uint256 i = 0; i < generated.length; i++) {
-            if (hasRelease(generated[i])) {
-                aliasCount++;
+        EncodableRetiredContract[] memory retired = sBuild.externalRetiredContracts();
+        uint256 count = 0;
+        for (uint256 i = 0; i < retired.length; i++) {
+            if (isRecorded(retired[i].contractName)) {
+                count++;
             }
         }
-        string[] memory names = new string[](retired.length + generated.length + aliasCount + 1);
+        for (uint256 i = 0; i < generated.length; i++) {
+            if (hasRelease(generated[i])) {
+                count++;
+            }
+            if (isRecorded(generated[i].contractName)) {
+                count++;
+            }
+        }
+        string[] memory names = new string[](count + 1);
         uint256 offset = 0;
         for (uint256 i = 0; i < retired.length; i++) {
-            names[offset++] = string.concat(LibRainDeploySnapshot.releasedLibraryName(retired[i].contractName), ".sol");
+            if (isRecorded(retired[i].contractName)) {
+                names[offset++] =
+                    string.concat(LibRainDeploySnapshot.releasedLibraryName(retired[i].contractName), ".sol");
+            }
         }
         for (uint256 i = 0; i < generated.length; i++) {
             if (hasRelease(generated[i])) {
                 names[offset++] = string.concat("Lib", generated[i].contractName, "Deploy.sol");
             }
-            names[offset++] =
-                string.concat(LibRainDeploySnapshot.releasedLibraryName(generated[i].contractName), ".sol");
+            if (isRecorded(generated[i].contractName)) {
+                names[offset++] =
+                    string.concat(LibRainDeploySnapshot.releasedLibraryName(generated[i].contractName), ".sol");
+            }
         }
         names[offset++] = string.concat(LibRainDeploySnapshot.RELEASED_SUITES_LIBRARY, ".sol");
 

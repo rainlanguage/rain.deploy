@@ -54,11 +54,11 @@ abstract contract SafeBundleScript is Script {
 
     /// The bundle's transactions, every one a CALL, derived from live state.
     /// @return The transactions, in execution order.
-    function authorBundle() internal view virtual returns (SafeTx[] memory);
+    function authorBundle() internal virtual returns (SafeTx[] memory);
 
     /// Reverts unless the selected fork, after the simulated bundle, is in the
     /// state the bundle exists to produce.
-    function assertPostState() internal view virtual;
+    function assertPostState() internal virtual;
 
     /// Reverts unless the executed bundle can be undone by the Safe at its live
     /// threshold, for a bundle whose script proves that (an n+1 reversal, for
@@ -76,6 +76,27 @@ abstract contract SafeBundleScript is Script {
     /// @return The name.
     function bundleName() internal pure virtual returns (string memory);
 
+    /// Per-transaction descriptions written to the JSON, one per transaction
+    /// of `authorBundle()`, read before the bundle executes. Empty writes none.
+    /// @return The descriptions.
+    function bundleDescriptions() internal virtual returns (string[] memory) {
+        return new string[](0);
+    }
+
+    /// Where `run()` writes `bundleRecord`. Empty writes no record.
+    /// @return The path.
+    function recordPath() internal view virtual returns (string memory) {
+        return "";
+    }
+
+    /// The record `run()` writes to `recordPath()`, read before the bundle
+    /// executes.
+    /// The record takes the bundle's `safeTxHash` and the nonce it consumes.
+    /// @return The record.
+    function bundleRecord(bytes32, uint256) internal virtual returns (string memory) {
+        return "";
+    }
+
     /// Authors the bundle on the selected fork, executes it through the Safe as
     /// its owners would, requires its post-state, proves it reversible,
     /// writes the artifact and logs its hash.
@@ -86,22 +107,37 @@ abstract contract SafeBundleScript is Script {
     /// exact bytes produce. The fork's nonce moves; the logged hash is at the
     /// nonce the signers will sign at.
     ///
-    /// Any artifact already at `artifactPath()` is removed first, so a run that
+    /// Any file already at `artifactPath()` or `recordPath()` is removed first, so a run that
     /// refuses leaves nothing behind for a signer to load.
-    /// @return The bundle's `safeTxHash` at the nonce before execution.
-    function run() external returns (bytes32) {
+    /// An empty bundle executes and writes nothing.
+    /// @return The bundle's `safeTxHash` at the nonce before execution, or
+    /// zero for an empty bundle.
+    function run() public virtual returns (bytes32) {
         string memory path = artifactPath();
         if (vm.exists(path)) vm.removeFile(path);
-        preflight();
-        SafeTx[] memory txs = authorBundle();
+        string memory record = recordPath();
+        bool hasRecord = bytes(record).length != 0;
+        if (hasRecord && vm.exists(record)) vm.removeFile(record);
+        SafeTx[] memory txs = bundle();
+        if (txs.length == 0) {
+            console2.log("Bundle is empty: nothing to do.");
+            return bytes32(0);
+        }
         Safe bundleSafe = safe();
         uint256 nonce = bundleSafe.nonce();
         bytes32 bundleSafeTxHash = LibSafeTx.bundleSafeTxHash(bundleSafe, txs, nonce);
+        string[] memory descriptions = bundleDescriptions();
+        string memory recordJson = hasRecord ? bundleRecord(bundleSafeTxHash, nonce) : "";
         LibSafeFork.executeBundle(vm, bundleSafe, txs);
         assertPostState();
         assertReversible();
-        string memory json = LibSafeTxBuilderJson.toJson(vm, address(bundleSafe), block.chainid, bundleName(), txs);
+        string memory json =
+            LibSafeTxBuilderJson.toJson(vm, address(bundleSafe), block.chainid, bundleName(), txs, descriptions);
         vm.writeFile(path, json);
+        if (hasRecord) {
+            vm.writeFile(record, recordJson);
+            console2.log("Record:", record);
+        }
         console2.log("==== TX BUILDER JSON BEGIN ====");
         console2.log(json);
         console2.log("==== TX BUILDER JSON END ====");
@@ -114,14 +150,20 @@ abstract contract SafeBundleScript is Script {
         return bundleSafeTxHash;
     }
 
+    /// The bundle's transactions after `preflight`, as `run()` executes them.
+    /// @return The transactions, in execution order.
+    function bundle() public returns (SafeTx[] memory) {
+        preflight();
+        return authorBundle();
+    }
+
     /// Re-derives the bundle from live state and refuses an artifact that
     /// differs from it in its transactions, its chain or its Safe, then logs
     /// and returns the hash at the live nonce.
     /// @param jsonPath The artifact to check.
     /// @return The bundle's `safeTxHash` at the live nonce.
-    function verify(string calldata jsonPath) external view returns (bytes32) {
-        preflight();
-        SafeTx[] memory expected = authorBundle();
+    function verify(string calldata jsonPath) external returns (bytes32) {
+        SafeTx[] memory expected = bundle();
         Safe bundleSafe = safe();
         LibSafeTxBuilderJson.requireMatches(vm, vm.readFile(jsonPath), address(bundleSafe), expected);
         bytes32 bundleSafeTxHash = LibSafeTx.bundleSafeTxHash(bundleSafe, expected, bundleSafe.nonce());

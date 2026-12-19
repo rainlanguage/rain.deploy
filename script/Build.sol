@@ -3,10 +3,11 @@
 pragma solidity =0.8.25;
 
 import {BuildScript, GeneratedContract, RetiredContract} from "../src/abstract/BuildScript.sol";
-import {DeployDeclaration, DeployDependency, DeploySuite} from "../src/abstract/RainDeploySuitesBase.sol";
+import {DeployDeclaration, DeploySuite, NetworkDependency} from "../src/abstract/RainDeploySuitesBase.sol";
 import {ParameterisedContract, RegistryDeploySuites} from "../src/abstract/RegistryDeploySuites.sol";
 import {LibRainDeploySnapshot} from "../src/lib/LibRainDeploySnapshot.sol";
 import {LibRainDeployZoltuMechanism} from "../src/lib/LibRainDeployZoltuMechanism.sol";
+import {LibLazyBytes} from "../src/lib/LibLazyBytes.sol";
 
 /// @title Build
 /// @notice Generates the deterministic-deploy pins for every contract this repo
@@ -30,7 +31,7 @@ contract Build is BuildScript, RegistryDeploySuites {
             constantPrefix: "CONFIG_REGISTRY",
             suite: "config-registry",
             artifactPath: "src/concrete/ConfigRegistry.sol:ConfigRegistry",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: ""
         });
@@ -39,7 +40,7 @@ contract Build is BuildScript, RegistryDeploySuites {
             constantPrefix: "MIGRATION_REGISTRY",
             suite: "migration-registry",
             artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: ""
         });
@@ -48,7 +49,7 @@ contract Build is BuildScript, RegistryDeploySuites {
             constantPrefix: "PRE_STATE_CHECKER",
             suite: "pre-state-checker",
             artifactPath: "src/concrete/PreStateChecker.sol:PreStateChecker",
-            dependencies: new DeployDependency[](0),
+            dependencies: new NetworkDependency[](0),
             mechanismData: LibRainDeployZoltuMechanism.mechanismData(),
             unanchorableReason: ""
         });
@@ -65,15 +66,15 @@ contract Build is BuildScript, RegistryDeploySuites {
             contractName: "AddressRegistry",
             template: DeploySuite({
                 networks: new string[](0),
-                describedByMeta: "",
+                describedByMeta: LibLazyBytes.empty(),
                 suite: ADDRESS_REGISTRY_SUITE,
-                creationCode: "",
+                creationCode: LibLazyBytes.empty(),
                 storedDeployedAddress: address(0),
                 storedBytecodeHash: bytes32(0),
-                storedRuntimeCode: "",
+                storedRuntimeCode: LibLazyBytes.empty(),
                 artifactPath: "src/concrete/AddressRegistry.sol:AddressRegistry",
-                dependencies: new DeployDependency[](0),
-                mechanismData: ""
+                dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+                mechanismData: LibLazyBytes.empty()
             })
         });
         return retired;

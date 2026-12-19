@@ -2,25 +2,18 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibLazyBytes} from "../../../src/lib/LibLazyBytes.sol";
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeployDeclaration, DeployDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
-import {LibRainDeploySnapshot} from "../../../src/lib/LibRainDeploySnapshot.sol";
+import {DeployDeclaration, NetworkDependency, DeploySuite} from "../../../src/abstract/RainDeploySuitesBase.sol";
+import {LibRainDeploySnapshot, ReleasedLibConfig} from "../../../src/lib/LibRainDeploySnapshot.sol";
+import {RAIN_COPYRIGHT_TEXT, RAIN_SPDX_LICENSE_IDENTIFIER} from "rain-sol-codegen-0.1.39/src/lib/LibCodeGen.sol";
 import {LibRainDeployZoltuMechanism} from "../../../src/lib/LibRainDeployZoltuMechanism.sol";
 
 contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
     string constant ROOT = "fixture-lib/write-released-suites-lib-memory";
-    string constant RECORD_ROOT = "fixture-lib/write-released-suites-lib-memory/record";
-    string constant LIB_DIR = "fixture-lib/write-released-suites-lib-memory/lib";
     string constant CONTRACT = "Record";
     uint256 constant RECORDS = 8;
     uint256 constant CODE_BYTES = 0x8000;
-
-    function setUp() external {
-        if (vm.exists(ROOT)) {
-            //forge-lint: disable-next-line(unsafe-cheatcode)
-            vm.removeDir(ROOT, true);
-        }
-    }
 
     function declaration() internal pure returns (DeployDeclaration memory) {
         DeployDeclaration memory d;
@@ -32,19 +25,31 @@ contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
         return DeploySuite({
             networks: new string[](0),
             suite: "record",
-            creationCode: "",
+            creationCode: LibLazyBytes.empty(),
             storedDeployedAddress: address(0),
             storedBytecodeHash: bytes32(0),
-            storedRuntimeCode: "",
+            storedRuntimeCode: LibLazyBytes.empty(),
             artifactPath: "src/concrete/Record.sol:Record",
-            dependencies: new DeployDependency[](0),
-            mechanismData: "",
-            describedByMeta: ""
+            dependencies: LibLazyBytes.inlined(new NetworkDependency[](0)),
+            mechanismData: LibLazyBytes.empty(),
+            describedByMeta: LibLazyBytes.empty()
         });
     }
 
     /// Records of real size, so the record text dominates what each one allocates.
-    function writeRecords() internal returns (string[] memory) {
+    function recordRoot(string memory root) internal pure returns (string memory) {
+        return string.concat(root, "/record");
+    }
+
+    function libDir(string memory root) internal pure returns (string memory) {
+        return string.concat(root, "/lib");
+    }
+
+    function writeRecords(string memory root) internal returns (string[] memory) {
+        if (vm.exists(root)) {
+            //forge-lint: disable-next-line(unsafe-cheatcode)
+            vm.removeDir(root, true);
+        }
         string memory code = vm.replace(vm.toString(new bytes(CODE_BYTES)), "0x", "");
         string memory text = string.concat(
             "address constant DEPLOYED_ADDRESS = address(",
@@ -55,7 +60,7 @@ contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
         );
         string[] memory paths = new string[](RECORDS);
         for (uint256 i = 0; i < RECORDS; i++) {
-            string memory dir = string.concat(RECORD_ROOT, "/0_0_", vm.toString(i + 1));
+            string memory dir = string.concat(recordRoot(root), "/0_0_", vm.toString(i + 1));
             paths[i] = string.concat(dir, "/", CONTRACT, ".sol");
             //forge-lint: disable-next-line(unsafe-cheatcode)
             vm.createDir(dir, true);
@@ -63,7 +68,7 @@ contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
             vm.writeFile(paths[i], text);
         }
         //forge-lint: disable-next-line(unsafe-cheatcode)
-        vm.createDir(LIB_DIR, true);
+        vm.createDir(libDir(root), true);
         return paths;
     }
 
@@ -75,38 +80,63 @@ contract LibRainDeploySnapshotWriteReleasedSuitesLibMemoryTest is Test {
         return pointer;
     }
 
-    function readEachRecordOnceMemory(string[] memory paths) external view returns (uint256) {
+    function writeReleasedSuitesLibMemory(string memory root) external returns (uint256, uint256) {
+        string memory dir = libDir(root);
+        string memory records = recordRoot(root);
+        DeploySuite memory suite = template();
+        DeployDeclaration memory d = declaration();
+        string memory name = CONTRACT;
+        string memory importPath = LibRainDeploySnapshot.suitesImportPathInThisRepo();
         uint256 start = freeMemoryPointer();
-        for (uint256 i = 0; i < paths.length; i++) {
-            LibRainDeploySnapshot.recordLines(vm, paths[i], vm.readFile(paths[i]));
+        string memory path = LibRainDeploySnapshot.writeReleasedSuitesLib(vm, dir, records, name, suite, d, importPath);
+        return (freeMemoryPointer() - start, bytes(path).length);
+    }
+
+    function writeReleasedSuitesLibGas(string memory root, string[] memory paths) internal returns (uint256) {
+        DeploySuite memory suite = template();
+        string memory name = CONTRACT;
+        ReleasedLibConfig memory config = ReleasedLibConfig({
+            libDir: libDir(root),
+            spdxLicenseIdentifier: RAIN_SPDX_LICENSE_IDENTIFIER,
+            copyrightText: RAIN_COPYRIGHT_TEXT,
+            d: declaration(),
+            suitesImportPath: LibRainDeploySnapshot.suitesImportPathInThisRepo()
+        });
+        uint256 gas = gasleft();
+        LibRainDeploySnapshot.writeReleasedSuitesLib(vm, config, paths, name, suite);
+        return gas - gasleft();
+    }
+
+    function writeReleasedSuitesLibsGas(string memory root, uint256 libs) external returns (uint256, uint256) {
+        string[] memory names = new string[](1);
+        names[0] = CONTRACT;
+        string[] memory paths = LibRainDeploySnapshot.recordPathsForContracts(vm, recordRoot(root), names)[0];
+        uint256 first = writeReleasedSuitesLibGas(root, paths);
+        uint256 last = first;
+        for (uint256 i = 1; i < libs; i++) {
+            last = writeReleasedSuitesLibGas(root, paths);
         }
-        return freeMemoryPointer() - start;
+        return (first, last);
     }
 
-    function writeReleasedSuitesLibMemory() external returns (uint256) {
-        uint256 start = freeMemoryPointer();
-        LibRainDeploySnapshot.writeReleasedSuitesLib(
-            vm,
-            LIB_DIR,
-            RECORD_ROOT,
-            CONTRACT,
-            template(),
-            declaration(),
-            LibRainDeploySnapshot.suitesImportPathInThisRepo()
-        );
-        return freeMemoryPointer() - start;
-    }
-
-    /// Memory gas is quadratic in one frame's allocations, so a second copy of every record compounds across releases.
-    function testWriteReleasedSuitesLibAllocatesOneReadOfEachRecord() external {
-        string[] memory paths = writeRecords();
-        uint256 readOnce = this.readEachRecordOnceMemory(paths);
-        uint256 written = this.writeReleasedSuitesLibMemory();
-        uint256 recordBytes = bytes(vm.readFile(paths[0])).length;
+    /// Memory gas is quadratic in one frame's allocations, so a lib that kept its scratch would charge every later lib for it.
+    function testWriteReleasedSuitesLibAllocatesOnlyItsPath() external {
+        string memory root = string.concat(ROOT, "/alone");
+        writeRecords(root);
+        (uint256 written, uint256 pathLength) = this.writeReleasedSuitesLibMemory(root);
         //forge-lint: disable-next-line(unsafe-cheatcode)
-        vm.removeDir(ROOT, true);
+        vm.removeDir(root, true);
 
-        assertGt(readOnce, RECORDS * recordBytes);
-        assertLt(written, readOnce + RECORDS * recordBytes);
+        assertEq(written, 0x20 + ((pathLength + 0x1f) & ~uint256(0x1f)));
+    }
+
+    function testLaterReleasedSuitesLibCostsNoMoreThanTheFirst() external {
+        string memory root = string.concat(ROOT, "/sequence");
+        writeRecords(root);
+        (uint256 first, uint256 last) = this.writeReleasedSuitesLibsGas(root, 16);
+        //forge-lint: disable-next-line(unsafe-cheatcode)
+        vm.removeDir(root, true);
+
+        assertLe(last, first);
     }
 }

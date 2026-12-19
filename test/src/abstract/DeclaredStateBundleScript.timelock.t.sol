@@ -539,29 +539,13 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
                 cancellers: new address[](0)
             })
         );
-        bytes32 stateHash = declare(resources);
-        PreStateCheck[] memory checks = new PreStateCheck[](3);
-        checks[0] =
-            observed(address(foreign), abi.encodeCall(TimelockController.getMinDelay, ()), abi.encode(DELAY_ONE));
-        checks[1] = observed(
-            address(foreign), abi.encodeCall(IAccessControl.hasRole, (PROPOSER_ROLE, sNewProposer)), abi.encode(false)
-        );
-        checks[2] = observed(
-            address(foreign), abi.encodeCall(IAccessControl.hasRole, (EXECUTOR_ROLE, address(0))), abi.encode(true)
-        );
-        SafeTx memory schedule = scheduleTx(foreign, expectedBatch(foreign, checks, stateHash), DELAY_ONE);
+        declare(resources);
+        uint256 nonce = sSafe.nonce();
 
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                LibDeclaredStateBundle.CallNotAuthorisedByRootSafe.selector,
-                1,
-                address(foreign),
-                schedule.data,
-                abi.encodeWithSelector(
-                    IAccessControl.AccessControlUnauthorizedAccount.selector, address(sSafe), PROPOSER_ROLE
-                )
-            )
-        );
+        vm.expectRevert(bytes("GS013"));
+        sScript.run();
+        assertNoFiles();
+        assertEq(sSafe.nonce(), nonce);
         sScript.run();
         assertFalse(foreign.hasRole(PROPOSER_ROLE, sNewProposer));
     }

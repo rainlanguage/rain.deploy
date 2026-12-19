@@ -3,6 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {LibExtrospectBytecode} from "rain-extrospection-0.1.33/src/lib/LibExtrospectBytecode.sol";
 import {
     DeployDeclaration,
     DeployMechanismHandler,
@@ -10,7 +11,11 @@ import {
     SnapshotFile
 } from "../../src/abstract/RainDeploySuitesBase.sol";
 import {LibRainDeploy, SupportedNetwork} from "../../src/lib/LibRainDeploy.sol";
-import {DeploySuiteIndex, LibRainDeployDeclaration} from "../../src/lib/LibRainDeployDeclaration.sol";
+import {
+    DeploySuiteIndex,
+    LibRainDeployDeclaration,
+    LocalDeployContext
+} from "../../src/lib/LibRainDeployDeclaration.sol";
 import {LibRainDeploySnapshot} from "../../src/lib/LibRainDeploySnapshot.sol";
 import {LibMockCreate2Mechanism, MOCK_CREATE2_FACTORY} from "./LibMockCreate2Mechanism.sol";
 import {LibMockMechanismProbe} from "./LibMockMechanismProbe.sol";
@@ -31,6 +36,7 @@ library LibMockSaltMechanism {
             deployedAddress: deployedAddress,
             recordedAddress: recordedAddress,
             deployStepData: deployStepData,
+            references: references,
             deployStep: deployStep,
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
@@ -60,17 +66,17 @@ library LibMockSaltMechanism {
         return abi.encode(MOCK_SALT_MECHANISM_ID, create2Salt);
     }
 
-    function salt(DeploySuite memory suite) internal pure returns (bytes32) {
-        (, bytes32 create2Salt) = abi.decode(suite.mechanismData, (bytes32, bytes32));
+    function salt(DeploySuite memory suite) internal view returns (bytes32) {
+        (, bytes32 create2Salt) = abi.decode(suite.mechanismData.get(), (bytes32, bytes32));
         return create2Salt;
     }
 
     function deployedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
-        pure
+        view
         returns (address)
     {
-        return LibMockCreate2Mechanism.create2Address(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode);
+        return LibMockCreate2Mechanism.create2Address(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode.get());
     }
 
     function recordedAddress(DeployDeclaration memory, DeploySuite memory suite, uint256)
@@ -84,10 +90,28 @@ library LibMockSaltMechanism {
 
     function deployStepData(DeployDeclaration memory, DeploySuite memory suite, uint256)
         internal
-        pure
+        view
         returns (bytes memory)
     {
-        return abi.encode(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode);
+        return abi.encode(MOCK_CREATE2_FACTORY, salt(suite), suite.creationCode.get());
+    }
+
+    /// @return Per chain id: the constants reachable in its creation code, then its factory.
+    function references(DeployDeclaration memory, DeploySuite memory suite, uint256[] memory chainIds)
+        internal
+        view
+        returns (uint256[][] memory)
+    {
+        uint256[] memory factory = new uint256[](1);
+        factory[0] = uint256(uint160(MOCK_CREATE2_FACTORY));
+        uint256[] memory values = LibRainDeployDeclaration.concatValues(
+            LibExtrospectBytecode.scanConstantsReachableInBytecode(suite.creationCode.get()), factory
+        );
+        uint256[][] memory perChain = new uint256[][](chainIds.length);
+        for (uint256 i = 0; i < chainIds.length; i++) {
+            perChain[i] = values;
+        }
+        return perChain;
     }
 
     function deployStep(DeployDeclaration memory, DeploySuite memory)
@@ -106,30 +130,17 @@ library LibMockSaltMechanism {
         return LibMockCreate2Mechanism.create2DeployStepLocally;
     }
 
-    /// @return Its one address, once per each of its `networks`.
-    function deployLocally(DeployDeclaration memory d, DeploySuiteIndex memory index, Vm vm, DeploySuite memory suite)
-        internal
-        returns (address[] memory)
-    {
+    /// @return Its one address.
+    function deployLocally(LocalDeployContext memory ctx, DeploySuite memory suite) internal returns (address) {
         address[] memory own = new address[](1);
-        own[0] = deployedAddress(d, suite, 0);
-        LibRainDeployDeclaration.etchDependencyClosure(d, index, vm, suite, own);
-        vm.etch(MOCK_CREATE2_FACTORY, type(MockCreate2Factory).runtimeCode);
-        address one = MockCreate2Factory(MOCK_CREATE2_FACTORY).deploy(salt(suite), suite.creationCode);
-        address[] memory deployed = new address[](suite.networks.length);
-        for (uint256 i = 0; i < deployed.length; i++) {
-            deployed[i] = one;
-        }
-        return deployed;
+        own[0] = deployedAddress(ctx.d, suite, 0);
+        LibRainDeployDeclaration.etchDependencyClosure(ctx, suite, own);
+        ctx.vm.etch(MOCK_CREATE2_FACTORY, type(MockCreate2Factory).runtimeCode);
+        return MockCreate2Factory(MOCK_CREATE2_FACTORY).deploy(salt(suite), suite.creationCode.get());
     }
 
-    function deployLocallyOnChain(
-        DeployDeclaration memory d,
-        DeploySuiteIndex memory index,
-        Vm vm,
-        DeploySuite memory suite
-    ) internal {
-        deployLocally(d, index, vm, suite);
+    function deployLocallyOnChain(LocalDeployContext memory ctx, DeploySuite memory suite) internal {
+        deployLocally(ctx, suite);
     }
 
     function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal view {
@@ -160,7 +171,8 @@ library LibMockSaltMechanism {
     function checkNetwork(DeployDeclaration memory d, string memory onNetwork, uint256 chainId) internal view {
         LibMockMechanismProbe.checkNetwork(MOCK_SALT_MECHANISM_ID, onNetwork, chainId);
         LibMockMechanismProbe.declaredConfig(
-            MOCK_SALT_MECHANISM_ID, LibRainDeployDeclaration.mechanismById(d, MOCK_SALT_MECHANISM_ID, onNetwork).config
+            MOCK_SALT_MECHANISM_ID,
+            d.mechanisms[LibRainDeployDeclaration.mechanismIndexById(d, MOCK_SALT_MECHANISM_ID, onNetwork)].config
         );
     }
 
@@ -188,13 +200,15 @@ library LibMockSaltMechanism {
             file.contractName,
             file.spdxLicenseIdentifier,
             file.copyrightText,
-            suite.creationCode,
-            suite.dependencies
+            suite.creationCode.get(),
+            suite.dependencies.get()
         );
         vm.writeLine(
             path,
             string.concat(
-                "bytes constant MECHANISM_DATA = hex\"", vm.replace(vm.toString(suite.mechanismData), "0x", ""), "\";"
+                "bytes constant MECHANISM_DATA = hex\"",
+                vm.replace(vm.toString(suite.mechanismData.get()), "0x", ""),
+                "\";"
             )
         );
         return path;
