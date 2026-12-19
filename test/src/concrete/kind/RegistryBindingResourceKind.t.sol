@@ -16,6 +16,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -103,7 +104,7 @@ contract RegistryBindingResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT_SAFE, label, declaration, LibDeclaredState.observe(kind.observe(declaration)));
+        return kind.plan(ROOT_SAFE, label, declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
     }
 
     function getV5Call() internal pure returns (bytes memory) {
@@ -113,6 +114,7 @@ contract RegistryBindingResourceKindTest is Test {
     function revertedResult(bytes memory returnData) internal pure returns (ObservationResult[] memory) {
         ObservationResult[] memory results = new ObservationResult[](1);
         results[0] = ObservationResult({
+            form: ObservationForm.StaticCall,
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
             data: getV5Call(),
             success: false,
@@ -135,12 +137,13 @@ contract RegistryBindingResourceKindTest is Test {
     function testObserveIsOneGetV5OnRegistry() external view {
         Observation[] memory observations = kind.observe(data(AUTHORITY, declared()));
         assertEq(observations.length, 1);
+        assertEq(uint256(observations[0].form), uint256(ObservationForm.StaticCall));
         assertEq(observations[0].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         assertEq(observations[0].data, getV5Call());
     }
 
     function testObservedUnboundIsNameNotRegisteredRevert() external view {
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(data(AUTHORITY, declared())));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(data(AUTHORITY, declared())));
         assertFalse(results[0].success);
         assertEq(
             results[0].returnData,
@@ -151,7 +154,7 @@ contract RegistryBindingResourceKindTest is Test {
     function testObservedBoundReadsValueMomentAndTypeHash() external {
         vm.warp(1000);
         bind(declared());
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(data(AUTHORITY, declared())));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(data(AUTHORITY, declared())));
         assertTrue(results[0].success);
         assertEq(results[0].returnData, abi.encode(abi.encode(DECLARED_VALUE), uint256(1000), keccak256("address")));
     }
@@ -218,7 +221,7 @@ contract RegistryBindingResourceKindTest is Test {
         vm.etch(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS, address(new MockScriptedAnswer()).code);
         MockScriptedAnswer(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS).setAnswer(true, returnData);
         bytes memory declaration = data(AUTHORITY, declared());
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
         expectObservationReverted(returnData);
         kind.plan(ROOT_SAFE, NAME, declaration, results);
     }
