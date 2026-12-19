@@ -15,6 +15,7 @@ import {SafeQueueBundleScript} from "./SafeQueueBundleScript.sol";
 
 abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     error ReplanNotEmpty(uint256 calls);
+    error DirectCallsWhileOperationScheduled(bytes32 id, uint256 calls);
     error OperationDoneButPlanNotEmpty(bytes32 id);
     error TimelockExecuteFailed(bytes32 id, bytes reason);
 
@@ -51,6 +52,8 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
             ITimelockOperations.OperationState status = ITimelockOperations(timelock).getOperationState(batch.id);
             if (status == ITimelockOperations.OperationState.Done) revert OperationDoneButPlanNotEmpty(batch.id);
             if (status != ITimelockOperations.OperationState.Unset) {
+                uint256 direct = directCount(planned);
+                if (direct != 0) revert DirectCallsWhileOperationScheduled(batch.id, direct);
                 return executeReady(state, batch, executePath);
             }
         }
