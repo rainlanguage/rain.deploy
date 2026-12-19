@@ -4,9 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {ERC165} from "@openzeppelin-contracts-5.7.0/utils/introspection/ERC165.sol";
 import {ITimelockOperations} from "../../interface/ITimelockOperations.sol";
-import {ITimelockResourceKind} from "../../interface/ITimelockResourceKind.sol";
 import {
     CallOrdering,
     IResourceKind,
@@ -16,7 +14,7 @@ import {
     Resource
 } from "../../interface/IResourceKind.sol";
 
-/// `executors` containing `address(0)` opens execution to anyone.
+/// `executors` must contain `address(0)`: execution is open to anyone.
 struct TimelockDeclaration {
     address timelock;
     uint256 minDelay;
@@ -25,7 +23,7 @@ struct TimelockDeclaration {
     address[] cancellers;
 }
 
-contract TimelockResourceKind is IResourceKind, ITimelockResourceKind, ERC165 {
+contract TimelockResourceKind is IResourceKind {
     bytes32 internal constant PROPOSER_ROLE = keccak256("PROPOSER_ROLE");
     bytes32 internal constant EXECUTOR_ROLE = keccak256("EXECUTOR_ROLE");
     bytes32 internal constant CANCELLER_ROLE = keccak256("CANCELLER_ROLE");
@@ -40,16 +38,6 @@ contract TimelockResourceKind is IResourceKind, ITimelockResourceKind, ERC165 {
 
     function name() external pure returns (string memory) {
         return "timelock";
-    }
-
-    function supportsInterface(bytes4 interfaceId) public view override returns (bool) {
-        return interfaceId == type(ITimelockResourceKind).interfaceId || super.supportsInterface(interfaceId);
-    }
-
-    function declaredExecutors(bytes memory data, address timelock) external pure returns (bool, address[] memory) {
-        TimelockDeclaration memory declaration = decode(data);
-        if (declaration.timelock != timelock) return (false, new address[](0));
-        return (true, declaration.executors);
     }
 
     function decode(bytes memory data) internal pure returns (TimelockDeclaration memory) {
@@ -98,6 +86,13 @@ contract TimelockResourceKind is IResourceKind, ITimelockResourceKind, ERC165 {
         TimelockDeclaration memory declaration = decode(data);
         if (declaration.timelock == address(0)) {
             return "zero timelock";
+        }
+        bool open = false;
+        for (uint256 i = 0; i < declaration.executors.length; i++) {
+            if (declaration.executors[i] == address(0)) open = true;
+        }
+        if (!open) {
+            return "executor not open";
         }
         (bytes32[] memory roles, address[] memory accounts) = members(declaration);
         for (uint256 i = 0; i < roles.length; i++) {
