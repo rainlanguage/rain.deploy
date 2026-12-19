@@ -87,9 +87,9 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         vm.createDir(sScript.BUNDLE_DIR(), true);
     }
 
-    function useRound(string memory roundName) internal {
-        sScript.setRound(roundName);
-        string memory base = string.concat(sScript.BUNDLE_DIR(), "/", vm.toString(block.chainid), "-", roundName);
+    function usePathName(string memory pathName) internal {
+        sScript.setPathName(pathName);
+        string memory base = string.concat(sScript.BUNDLE_DIR(), "/", vm.toString(block.chainid), "-", pathName);
         sBundlePath = string.concat(base, ".json");
         sRecordPath = string.concat(base, ".record.json");
         sExecutePath = string.concat(base, ".execute.json");
@@ -278,7 +278,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testUnsetWritesBundleWithScheduleAndSimulatedExecuteConverges() external {
-        useRound("unset");
+        usePathName("unset");
         bytes32 stateHash = governanceAndVault();
         ExpectedBatch memory batch = expectedBatch(sTimelockOne, governanceAndVaultBatchChecks(), stateHash);
         SafeTx[] memory expected = new SafeTx[](4);
@@ -313,7 +313,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testWaitingKeepsTheScheduledIdAndWritesNothing() external {
-        useRound("waiting");
+        usePathName("waiting");
         bytes32 stateHash = governanceAndVault();
         scheduleThroughScript();
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
@@ -333,7 +333,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testReadyExecutesAndWritesPermissionlessExecute() external {
-        useRound("ready");
+        usePathName("ready");
         governanceAndVault();
         scheduleThroughScript();
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
@@ -356,7 +356,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testExecuteJsonDataExecutesTheOperationFromAnyone() external {
-        useRound("execute-data");
+        usePathName("execute-data");
         governanceAndVault();
         scheduleThroughScript();
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
@@ -375,7 +375,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testDoneWithDriftReverts() external {
-        useRound("done-drift");
+        usePathName("done-drift");
         governanceAndVault();
         scheduleThroughScript();
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
@@ -389,7 +389,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testDirectCallsWhileScheduledRevert() external {
-        useRound("direct-while-scheduled");
+        usePathName("direct-while-scheduled");
         governanceAndVault();
         scheduleThroughScript();
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
@@ -434,7 +434,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     /// The declaration changes while the generator's operation is waiting: the
     /// bundle cancels it before scheduling the new batch.
     function testChangedDeclarationCancelsTheStaleOperationBeforeTheSchedule() external {
-        useRound("stale-cancel");
+        usePathName("stale-cancel");
         governanceAndVault();
         vm.recordLogs();
         scheduleThroughScript();
@@ -446,18 +446,16 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         bytes32 stateHash = declare(resources);
         ExpectedBatch memory batch = expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash);
         assertTrue(batch.id != staleId);
-        SafeTx[] memory fetched = sScript.bundle();
+        sScript.setScheduledLogs(logs);
 
-        SafeTx[] memory txs = sScript.declaredBundleTxsWithLogs(logs);
+        SafeTx[] memory txs = sScript.bundle();
 
-        assertEq(fetched.length, 3);
         assertEq(txs.length, 4);
-        assertTxEq(txs[0], fetched[0]);
-        assertEq(txs[0].to, address(sChecker));
+        assertTxEq(txs[0], callTx(address(sChecker), batch.payloads[0]));
         assertTxEq(txs[1], callTx(address(sTimelockOne), abi.encodeCall(TimelockController.cancel, (staleId))));
-        assertTxEq(txs[2], fetched[1]);
         assertTxEq(txs[2], scheduleTx(sTimelockOne, batch, DELAY_ONE));
-        assertTxEq(txs[3], fetched[2]);
+        assertEq(txs[3].to, address(sRegistry));
+        assertEq(bytes4(txs[3].data), IMigrationRegistryV5.applyMigrationV5.selector);
 
         LibSafeFork.executeBundle(vm, sSafe, txs);
 
@@ -466,7 +464,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testPlanSpanningTwoTimelocksRevertsAndLeavesNoFiles() external {
-        useRound("two-timelocks");
+        usePathName("two-timelocks");
         Resource[] memory resources = new Resource[](3);
         resources[0] = governance("governance-one", sTimelockOne, DELAY_ONE);
         resources[1] = governance("governance-two", sTimelockTwo, DELAY_TWO);
@@ -487,7 +485,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testSafeNotProposerIsRefusedAtTheSchedule() external {
-        useRound("not-proposer");
+        usePathName("not-proposer");
         TimelockController foreign =
             new TimelockController(DELAY_ONE, one(makeAddr("stranger")), one(address(0)), address(0));
         address[] memory proposers = one(sNewProposer);
@@ -574,7 +572,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testDependentCallInTheResourceJoinsItsTimelockBatchAfterTheGatedCall() external {
-        useRound("dependent-in-resource");
+        usePathName("dependent-in-resource");
         MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
         MockSenderGatedRecorder recorder = new MockSenderGatedRecorder(address(sTimelockOne));
         PlannedCall[] memory calls = new PlannedCall[](2);
@@ -604,7 +602,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testDependentResourceJoinsTheBatchAfterTheTimelockedCalls() external {
-        useRound("dependent-resource");
+        usePathName("dependent-resource");
         MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
         MockSenderGatedRecorder recorder = new MockSenderGatedRecorder(address(sTimelockOne));
         Resource[] memory resources = new Resource[](2);
@@ -632,7 +630,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testDependentCallTheTimelockCannotMakeFailsTheSimulatedExecute() external {
-        useRound("dependent-unauthorised");
+        usePathName("dependent-unauthorised");
         MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
         MockSenderGatedRecorder gated = new MockSenderGatedRecorder(address(sTimelockOne));
         MockSenderGatedRecorder stranger = new MockSenderGatedRecorder(makeAddr("stranger"));
@@ -688,7 +686,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testOpenExecutorAnywhereInTheDeclarationExecutesFromTheScript() external {
-        useRound("open-executor-second");
+        usePathName("open-executor-second");
         address pending = makeAddr("pending");
         declareOne(declaredTimelock(sTimelockOne, one(address(sSafe)), twoAccounts(pending, address(0))));
 
@@ -700,7 +698,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function testClosedExecutorDeclarationReverts() external {
-        useRound("closed-executor");
+        usePathName("closed-executor");
         declareOne(declaredTimelock(sTimelockOne, one(address(sSafe)), one(makeAddr("executor"))));
 
         vm.expectRevert(

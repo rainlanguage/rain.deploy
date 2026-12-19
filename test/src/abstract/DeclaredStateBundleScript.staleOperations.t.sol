@@ -54,7 +54,7 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
         sNewProposer = makeAddr("newProposer");
         sScript = new ExampleTimelockBundleScript(sSafe);
         vm.createDir(sScript.BUNDLE_DIR(), true);
-        sScript.setRound("stale-operations");
+        sScript.setPathName("stale-operations");
         address[] memory proposers = new address[](2);
         proposers[0] = address(sSafe);
         proposers[1] = sNewProposer;
