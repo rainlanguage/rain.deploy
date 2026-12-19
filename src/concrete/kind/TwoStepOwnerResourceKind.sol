@@ -45,9 +45,8 @@ contract TwoStepOwnerResourceKind is IResourceKind {
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         address target = decode(data).target;
         Observation[] memory observations = new Observation[](2);
-        observations[0] = Observation({
-            form: ObservationForm.StaticCall, target: target, data: abi.encodeCall(Ownable.owner, ())
-        });
+        observations[0] =
+            Observation({form: ObservationForm.StaticCall, target: target, data: abi.encodeCall(Ownable.owner, ())});
         observations[1] = Observation({
             form: ObservationForm.StaticCall, target: target, data: abi.encodeCall(Ownable2Step.pendingOwner, ())
         });
