@@ -22,7 +22,6 @@ import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
-import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibSafeFork} from "../../../src/lib/LibSafeFork.sol";
 import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
@@ -65,7 +64,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         owners[1] = makeAddr("owner1");
         sSafe = LibForkSafe.deploy(owners, 2);
         if (LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.code.length == 0) {
-            LibRainDeploy.etchAndDeployZoltu(vm, type(PreStateChecker).creationCode);
+            LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/PreStateChecker.sol/PreStateChecker.json"));
         }
         assertEq(
             LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.codehash,
