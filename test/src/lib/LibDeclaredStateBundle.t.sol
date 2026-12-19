@@ -31,8 +31,8 @@ contract LibDeclaredStateBundleTest is Test {
             LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"))
         );
         root = makeAddr("root");
-
     }
+
     function externalBuild(DeclaredStatePlan memory planned) external view returns (DeclaredStateBundle memory) {
         TimelockBatch memory noBatch;
         return LibDeclaredStateBundle.build(
