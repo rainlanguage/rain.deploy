@@ -18,7 +18,7 @@ struct CloneInitialisationDeclaration {
     bytes initializeCall;
 }
 
-/// OZ Initializable's ERC-7201 slot; `_initialized` is its low uint64.
+// OZ Initializable's ERC-7201 slot; `_initialized` is its low uint64.
 bytes32 constant INITIALIZABLE_STORAGE = 0xf0c57e16840df040f15088dc2f81fe391c3923bec73e23a9662efc9c229c6a00;
 
 contract CloneInitialisationResourceKind is IResourceKind {
