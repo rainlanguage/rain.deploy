@@ -54,11 +54,11 @@ abstract contract SafeBundleScript is Script {
 
     /// The bundle's transactions, every one a CALL, derived from live state.
     /// @return The transactions, in execution order.
-    function authorBundle() internal view virtual returns (SafeTx[] memory);
+    function authorBundle() internal virtual returns (SafeTx[] memory);
 
     /// Reverts unless the selected fork, after the simulated bundle, is in the
     /// state the bundle exists to produce.
-    function assertPostState() internal view virtual;
+    function assertPostState() internal virtual;
 
     /// Reverts unless the executed bundle can be undone by the Safe at its live
     /// threshold, for a bundle whose script proves that (an n+1 reversal, for
@@ -79,7 +79,7 @@ abstract contract SafeBundleScript is Script {
     /// Per-transaction descriptions written to the JSON, one per transaction
     /// of `authorBundle()`, read before the bundle executes. Empty writes none.
     /// @return The descriptions.
-    function bundleDescriptions() internal view virtual returns (string[] memory) {
+    function bundleDescriptions() internal virtual returns (string[] memory) {
         return new string[](0);
     }
 
@@ -93,7 +93,7 @@ abstract contract SafeBundleScript is Script {
     /// executes.
     /// The record takes the bundle's `safeTxHash` and the nonce it consumes.
     /// @return The record.
-    function bundleRecord(bytes32, uint256) internal view virtual returns (string memory) {
+    function bundleRecord(bytes32, uint256) internal virtual returns (string memory) {
         return "";
     }
 
@@ -112,7 +112,7 @@ abstract contract SafeBundleScript is Script {
     /// An empty bundle executes and writes nothing.
     /// @return The bundle's `safeTxHash` at the nonce before execution, or
     /// zero for an empty bundle.
-    function run() external returns (bytes32) {
+    function run() public virtual returns (bytes32) {
         string memory path = artifactPath();
         if (vm.exists(path)) vm.removeFile(path);
         string memory record = recordPath();
@@ -152,7 +152,7 @@ abstract contract SafeBundleScript is Script {
 
     /// The bundle's transactions after `preflight`, as `run()` executes them.
     /// @return The transactions, in execution order.
-    function bundle() public view returns (SafeTx[] memory) {
+    function bundle() public returns (SafeTx[] memory) {
         preflight();
         return authorBundle();
     }
@@ -162,7 +162,7 @@ abstract contract SafeBundleScript is Script {
     /// and returns the hash at the live nonce.
     /// @param jsonPath The artifact to check.
     /// @return The bundle's `safeTxHash` at the live nonce.
-    function verify(string calldata jsonPath) external view returns (bytes32) {
+    function verify(string calldata jsonPath) external returns (bytes32) {
         SafeTx[] memory expected = bundle();
         Safe bundleSafe = safe();
         LibSafeTxBuilderJson.requireMatches(vm, vm.readFile(jsonPath), address(bundleSafe), expected);
