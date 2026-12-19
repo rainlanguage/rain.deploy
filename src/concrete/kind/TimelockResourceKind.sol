@@ -9,6 +9,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -72,11 +73,16 @@ contract TimelockResourceKind is IResourceKind {
         TimelockDeclaration memory declaration = decode(data);
         (bytes32[] memory roles, address[] memory accounts) = members(declaration);
         Observation[] memory observations = new Observation[](roles.length + 1);
-        observations[0] =
-            Observation({target: declaration.timelock, data: abi.encodeCall(ITimelockOperations.getMinDelay, ())});
+        observations[0] = Observation({
+            form: ObservationForm.StaticCall,
+            target: declaration.timelock,
+            data: abi.encodeCall(ITimelockOperations.getMinDelay, ())
+        });
         for (uint256 i = 0; i < roles.length; i++) {
             observations[i + 1] = Observation({
-                target: declaration.timelock, data: abi.encodeCall(IAccessControl.hasRole, (roles[i], accounts[i]))
+                form: ObservationForm.StaticCall,
+                target: declaration.timelock,
+                data: abi.encodeCall(IAccessControl.hasRole, (roles[i], accounts[i]))
             });
         }
         return observations;

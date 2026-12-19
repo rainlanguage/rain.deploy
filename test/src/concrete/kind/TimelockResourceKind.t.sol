@@ -9,6 +9,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -69,7 +70,7 @@ contract TimelockResourceKindTest is Test {
     }
 
     function planObserved(bytes memory declared) internal view returns (PlannedCall[] memory) {
-        return kind.plan(SAFE, "governance", declared, LibDeclaredState.observe(kind.observe(declared)));
+        return kind.plan(SAFE, "governance", declared, LibDeclaredState.observe(vm, kind.observe(declared)));
     }
 
     function testResourceWrapsDeclarationUnderThisKind() external view {
@@ -202,7 +203,7 @@ contract TimelockResourceKindTest is Test {
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declared =
             abi.encode(declaration(address(reverting), DELAY, one(SAFE), one(address(0)), one(SAFE)));
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -216,8 +217,14 @@ contract TimelockResourceKindTest is Test {
 
     function testPlanObservationRevertedCarriesTheRevertingRoleResult() external {
         bytes memory declared = inState();
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declared));
-        results[2] = ObservationResult({target: address(0xBAD), data: hex"0102", success: false, returnData: hex"0304"});
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
+        results[2] = ObservationResult({
+            form: ObservationForm.StaticCall,
+            target: address(0xBAD),
+            data: hex"0102",
+            success: false,
+            returnData: hex"0304"
+        });
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(0xBAD), hex"0102", hex"0304")
         );

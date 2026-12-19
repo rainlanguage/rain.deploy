@@ -45,7 +45,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         if (vm.exists(artifactPath())) vm.removeFile(artifactPath());
         if (vm.exists(recordPath())) vm.removeFile(recordPath());
         DeclaredState memory state = declaredState();
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(state);
+        DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, state);
         address timelock = LibDeclaredStateBundle.soleTimelock(planned);
         if (timelock != address(0)) {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
@@ -63,7 +63,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     function preflight() internal view override {}
 
     function authorBundle() internal override returns (SafeTx[] memory) {
-        if (LibDeclaredState.plan(declaredState()).calls.length == 0) return new SafeTx[](0);
+        if (LibDeclaredState.plan(vm, declaredState()).calls.length == 0) return new SafeTx[](0);
         return declaredBundle().txs;
     }
 
@@ -77,7 +77,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
 
     function assertPostState() internal override {
         DeclaredState memory state = declaredState();
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(state);
+        DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, state);
         address timelock = LibDeclaredStateBundle.soleTimelock(planned);
         if (timelock != address(0)) {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
@@ -108,7 +108,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
 
     function declaredBundle() internal returns (DeclaredStateBundle memory) {
         DeclaredState memory state = declaredState();
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(state);
+        DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, state);
         address timelock = LibDeclaredStateBundle.soleTimelock(planned);
         TimelockBatch memory batch;
         bytes32[] memory stale = new bytes32[](0);
@@ -182,7 +182,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         TimelockBatch memory batch = LibDeclaredStateBundle.timelockBatch(
             timelock,
             LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
-            LibDeclaredState.plan(state),
+            LibDeclaredState.plan(vm, state),
             expectedStateHash(state)
         );
         vm.revertToStateAndDelete(snapshot);
@@ -243,7 +243,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     }
 
     function requireEmptyReplan(DeclaredState memory state) internal view {
-        DeclaredStatePlan memory replanned = LibDeclaredState.plan(state);
+        DeclaredStatePlan memory replanned = LibDeclaredState.plan(vm, state);
         if (replanned.calls.length != 0) revert ReplanNotEmpty(replanned.calls.length);
     }
 }

@@ -8,6 +8,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -55,12 +56,13 @@ contract BeaconImplementationResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT_SAFE, label, declaration, LibDeclaredState.observe(kind.observe(declaration)));
+        return kind.plan(ROOT_SAFE, label, declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
     }
 
     function testObserveIsOneImplementationReadOnBeacon() external view {
         Observation[] memory observations = kind.observe(data(address(beacon), declared));
         assertEq(observations.length, 1);
+        assertEq(uint256(observations[0].form), uint256(ObservationForm.StaticCall));
         assertEq(observations[0].target, address(beacon));
         assertEq(observations[0].data, abi.encodeCall(UpgradeableBeacon.implementation, ()));
     }
@@ -69,7 +71,7 @@ contract BeaconImplementationResourceKindTest is Test {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declaration = data(address(reverting), declared);
-        ObservationResult[] memory results = LibDeclaredState.observe(kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -87,7 +89,13 @@ contract BeaconImplementationResourceKindTest is Test {
         bytes memory returnData
     ) external {
         ObservationResult[] memory results = new ObservationResult[](1);
-        results[0] = ObservationResult({target: resultTarget, data: resultData, success: false, returnData: returnData});
+        results[0] = ObservationResult({
+            form: ObservationForm.StaticCall,
+            target: resultTarget,
+            data: resultData,
+            success: false,
+            returnData: returnData
+        });
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );

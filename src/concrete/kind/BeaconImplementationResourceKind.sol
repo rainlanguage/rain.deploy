@@ -8,6 +8,7 @@ import {
     CallOrdering,
     IResourceKind,
     Observation,
+    ObservationForm,
     ObservationResult,
     PlannedCall,
     Resource
@@ -37,8 +38,11 @@ contract BeaconImplementationResourceKind is IResourceKind {
 
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         Observation[] memory observations = new Observation[](1);
-        observations[0] =
-            Observation({target: decode(data).beacon, data: abi.encodeCall(UpgradeableBeacon.implementation, ())});
+        observations[0] = Observation({
+            form: ObservationForm.StaticCall,
+            target: decode(data).beacon,
+            data: abi.encodeCall(UpgradeableBeacon.implementation, ())
+        });
         return observations;
     }
 

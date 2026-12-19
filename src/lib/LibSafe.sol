@@ -224,6 +224,9 @@ library LibSafe {
     /// `getModulesPaginated` enumerates.
     address internal constant SAFE_MODULES_SENTINEL = address(0x1);
 
+    /// The head of `OwnerManager`'s owner list.
+    address internal constant SAFE_OWNERS_SENTINEL = address(0x1);
+
     /// Every canonical v1.4.1 contract is on the selected chain with its pinned
     /// code: the proxy factory, both singletons, `SafeToL2Setup`, the
     /// compatibility fallback handler and `MultiSendCallOnly`. Safe's own
