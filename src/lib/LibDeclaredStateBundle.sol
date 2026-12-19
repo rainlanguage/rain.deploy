@@ -19,7 +19,7 @@ struct DeclaredStateBundle {
     bytes32 expectedStateHash;
     uint256 pinnedBlock;
     bytes32 migration;
-    TimelockBatch[] batches;
+    TimelockBatch batch;
 }
 
 struct TimelockBatch {
@@ -36,9 +36,10 @@ library LibDeclaredStateBundle {
     error TimelockedCallWithoutBatch(uint256 index, address timelock, address target, bytes data);
     error CallGatedByOtherTimelock(uint256 index, address timelock, address gatedBy, address target, bytes data);
     error CallNotAuthorisedByRootSafe(uint256 index, address target, bytes data, bytes reason);
+    error PlanSpansTwoTimelocks(address first, address second);
 
-    /// `staleOperations[i]` are cancelled on `batches[i].timelock` before its
-    /// schedule.
+    /// `staleOperations` are cancelled on `batch.timelock` before its schedule;
+    /// a zero `batch.timelock` schedules nothing.
     function build(
         DeclaredStatePlan memory planned,
         address checker,
@@ -46,10 +47,10 @@ library LibDeclaredStateBundle {
         bytes32 namespace,
         bytes32 expectedStateHash,
         uint256 pinnedBlock,
-        TimelockBatch[] memory batches,
-        bytes32[][] memory staleOperations
+        TimelockBatch memory batch,
+        bytes32[] memory staleOperations
     ) internal view returns (DeclaredStateBundle memory) {
-        uint256 length = txCount(planned, batches, staleOperations);
+        uint256 length = txCount(planned, batch.timelock, staleOperations);
         SafeTx[] memory txs = new SafeTx[](length);
         string[] memory descriptions = new string[](length);
         txs[0] = SafeTx({
@@ -67,9 +68,7 @@ library LibDeclaredStateBundle {
                 SafeTx({to: plannedCall.target, value: 0, data: plannedCall.data, operation: Enum.Operation.Call});
             descriptions[cursor++] = plannedCall.description;
         }
-        for (uint256 b = 0; b < batches.length; b++) {
-            cursor = appendBatch(txs, descriptions, cursor, batches[b], staleOperations[b]);
-        }
+        if (batch.timelock != address(0)) appendBatch(txs, descriptions, cursor, batch, staleOperations);
         bytes32 migration = keccak256(abi.encode(expectedStateHash, pinnedBlock));
         txs[length - 1] = registryRecord(rootSafe, namespace, migration);
         descriptions[length - 1] = "migration registry record";
@@ -79,30 +78,40 @@ library LibDeclaredStateBundle {
             expectedStateHash: expectedStateHash,
             pinnedBlock: pinnedBlock,
             migration: migration,
-            batches: batches
+            batch: batch
         });
     }
 
-    /// The guard, the direct calls, each batch's cancels and schedule, and the
-    /// registry record.
-    function txCount(
-        DeclaredStatePlan memory planned,
-        TimelockBatch[] memory batches,
-        bytes32[][] memory staleOperations
-    ) internal pure returns (uint256) {
-        uint256 count = batches.length + 2;
+    /// The guard, the direct calls, the cancels and schedule, and the registry
+    /// record.
+    function txCount(DeclaredStatePlan memory planned, address timelock, bytes32[] memory staleOperations)
+        internal
+        pure
+        returns (uint256)
+    {
+        uint256 count = 2;
+        if (timelock != address(0)) count += staleOperations.length + 1;
         for (uint256 i = 0; i < planned.calls.length; i++) {
             address gate = planned.calls[i].timelock;
             if (gate == address(0)) {
                 count++;
-            } else if (!hasBatch(batches, gate)) {
+            } else if (gate != timelock) {
                 revert TimelockedCallWithoutBatch(i, gate, planned.calls[i].target, planned.calls[i].data);
             }
         }
-        for (uint256 i = 0; i < staleOperations.length; i++) {
-            count += staleOperations[i].length;
-        }
         return count;
+    }
+
+    /// The one timelock gating the plan's calls, zero when none is.
+    function soleTimelock(DeclaredStatePlan memory planned) internal pure returns (address) {
+        address timelock = address(0);
+        for (uint256 i = 0; i < planned.calls.length; i++) {
+            address gate = planned.calls[i].timelock;
+            if (gate == address(0) || gate == timelock) continue;
+            if (timelock != address(0)) revert PlanSpansTwoTimelocks(timelock, gate);
+            timelock = gate;
+        }
+        return timelock;
     }
 
     function appendBatch(
@@ -111,7 +120,7 @@ library LibDeclaredStateBundle {
         uint256 cursor,
         TimelockBatch memory batch,
         bytes32[] memory stale
-    ) internal view returns (uint256) {
+    ) internal view {
         for (uint256 i = 0; i < stale.length; i++) {
             txs[cursor] = SafeTx({
                 to: batch.timelock,
@@ -150,7 +159,6 @@ library LibDeclaredStateBundle {
             ": ",
             joinDescriptions(batch.descriptions)
         );
-        return cursor;
     }
 
     function registryRecord(address rootSafe, bytes32 namespace, bytes32 migration)
@@ -175,17 +183,10 @@ library LibDeclaredStateBundle {
         });
     }
 
-    function hasBatch(TimelockBatch[] memory batches, address timelock) internal pure returns (bool) {
-        for (uint256 i = 0; i < batches.length; i++) {
-            if (batches[i].timelock == timelock) return true;
-        }
-        return false;
-    }
-
     /// The guard comes first inside the batch so the pre-state is checked at
     /// execution, after the delay. Calls not gated by any timelock follow the
-    /// timelocked ones, depending on them. The salt binds the expected-state hash to the
-    /// timelock, so the id is recomputable from the declaration and the chain.
+    /// timelocked ones, depending on them. The salt is the expected-state hash,
+    /// so the id is recomputable from the declaration and the chain.
     function timelockBatch(
         address timelock,
         address checker,
@@ -215,7 +216,7 @@ library LibDeclaredStateBundle {
                 descriptions[cursor++] = planned.calls[i].description;
             }
         }
-        bytes32 salt = keccak256(abi.encode(expectedStateHash, timelock));
+        bytes32 salt = expectedStateHash;
         bytes32 id = ITimelockOperations(timelock).hashOperationBatch(targets, values, payloads, bytes32(0), salt);
         return TimelockBatch({
             timelock: timelock,
@@ -276,16 +277,15 @@ library LibDeclaredStateBundle {
             descriptions =
                 string.concat(descriptions, i == 0 ? "" : ",", "\"", Strings.escapeJSON(bundle.descriptions[i]), "\"");
         }
-        string memory operations = "[";
-        for (uint256 i = 0; i < bundle.batches.length; i++) {
-            operations = string.concat(
-                operations,
-                i == 0 ? "{\"timelock\":\"" : ",{\"timelock\":\"",
-                vm.toString(bundle.batches[i].timelock),
+        string memory operation = "null";
+        if (bundle.batch.timelock != address(0)) {
+            operation = string.concat(
+                "{\"timelock\":\"",
+                vm.toString(bundle.batch.timelock),
                 "\",\"salt\":\"",
-                vm.toString(bundle.batches[i].salt),
+                vm.toString(bundle.batch.salt),
                 "\",\"operationId\":\"",
-                vm.toString(bundle.batches[i].id),
+                vm.toString(bundle.batch.id),
                 "\"}"
             );
         }
@@ -300,9 +300,9 @@ library LibDeclaredStateBundle {
             vm.toString(bundle.expectedStateHash),
             "\",\"migration\":\"",
             vm.toString(bundle.migration),
-            "\",\"operations\":",
-            operations,
-            "],\"descriptions\":",
+            "\",\"operation\":",
+            operation,
+            ",\"descriptions\":",
             descriptions,
             "]}"
         );
