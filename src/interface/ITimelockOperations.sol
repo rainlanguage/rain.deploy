@@ -13,6 +13,16 @@ interface ITimelockOperations {
         Done
     }
 
+    event CallScheduled(
+        bytes32 indexed id,
+        uint256 indexed index,
+        address target,
+        uint256 value,
+        bytes data,
+        bytes32 predecessor,
+        uint256 delay
+    );
+
     // forge-lint: disable-next-line(mixed-case-function)
     // slither-disable-next-line naming-convention
     function EXECUTOR_ROLE() external view returns (bytes32);

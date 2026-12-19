@@ -3,6 +3,7 @@
 pragma solidity ^0.8.25;
 
 import {console2} from "forge-std-1.17.0/src/console2.sol";
+import {VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {ITimelockOperations} from "../interface/ITimelockOperations.sol";
 import {PlannedCall, Resource} from "../interface/IResourceKind.sol";
@@ -33,13 +34,6 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
 
     function round() internal pure virtual returns (string memory) {
         return "declared-state";
-    }
-
-    /// Operation ids that may still be pending on a planned call's timelock; any
-    /// pending one that is not that timelock's operation is cancelled beside the
-    /// new schedule.
-    function knownOperations() internal view virtual returns (bytes32[] memory) {
-        return new bytes32[](0);
     }
 
     function safe() internal view override returns (Safe) {
@@ -358,18 +352,20 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         return success;
     }
 
+    /// Per batch, every operation its timelock's logs show scheduled that is
+    /// still pending and is not the batch's own.
     function staleOperations(TimelockBatch[] memory batches) internal view returns (bytes32[][] memory) {
         bytes32[][] memory stale = new bytes32[][](batches.length);
-        if (batches.length == 0) return stale;
-        bytes32[] memory known = knownOperations();
+        bytes32[] memory topics = new bytes32[](1);
+        topics[0] = ITimelockOperations.CallScheduled.selector;
         for (uint256 b = 0; b < batches.length; b++) {
-            bytes32[] memory pending = new bytes32[](known.length);
+            VmSafe.EthGetLogs[] memory logs = vm.eth_getLogs(0, block.number, batches[b].timelock, topics);
+            bytes32[] memory pending = new bytes32[](logs.length);
             uint256 count = 0;
-            for (uint256 i = 0; i < known.length; i++) {
-                if (known[i] == batches[b].id) continue;
-                if (ITimelockOperations(batches[b].timelock).isOperationPending(known[i])) {
-                    pending[count++] = known[i];
-                }
+            for (uint256 i = 0; i < logs.length; i++) {
+                bytes32 id = logs[i].topics[1];
+                if (id == batches[b].id || listed(pending, count, id)) continue;
+                if (ITimelockOperations(batches[b].timelock).isOperationPending(id)) pending[count++] = id;
             }
             assembly ("memory-safe") {
                 mstore(pending, count)
@@ -377,6 +373,13 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
             stale[b] = pending;
         }
         return stale;
+    }
+
+    function listed(bytes32[] memory ids, uint256 count, bytes32 id) internal pure returns (bool) {
+        for (uint256 i = 0; i < count; i++) {
+            if (ids[i] == id) return true;
+        }
+        return false;
     }
 
     function execute(TimelockBatch memory batch) internal {
