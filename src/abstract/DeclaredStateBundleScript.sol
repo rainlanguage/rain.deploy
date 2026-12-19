@@ -207,12 +207,19 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         return false;
     }
 
-    /// Pending operations this generator scheduled on the batch's timelock
-    /// (index 0 calls the pre-state checker) other than the batch's own.
     function staleOperations(TimelockBatch memory batch) internal view returns (bytes32[] memory) {
         bytes32[] memory topics = new bytes32[](1);
         topics[0] = ITimelockOperations.CallScheduled.selector;
-        VmSafe.EthGetLogs[] memory logs = vm.eth_getLogs(0, block.number, batch.timelock, topics);
+        return staleOperationsIn(batch, vm.eth_getLogs(0, block.number, batch.timelock, topics));
+    }
+
+    /// Pending operations this generator scheduled on the batch's timelock
+    /// (index 0 calls the pre-state checker) other than the batch's own.
+    function staleOperationsIn(TimelockBatch memory batch, VmSafe.EthGetLogs[] memory logs)
+        internal
+        view
+        returns (bytes32[] memory)
+    {
         bytes32[] memory pending = new bytes32[](logs.length);
         uint256 count = 0;
         for (uint256 i = 0; i < logs.length; i++) {
