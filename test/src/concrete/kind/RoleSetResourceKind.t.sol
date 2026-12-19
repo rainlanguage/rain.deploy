@@ -151,8 +151,13 @@ contract RoleSetResourceKindTest is Test {
         index = bound(index, 0, 2);
         bytes memory declared = data(address(target), members(A, B, C));
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
-        results[index + 2] =
-            ObservationResult({form: ObservationForm.StaticCall, target: address(0xBAD), data: hex"0102", success: false, returnData: hex"0304"});
+        results[index + 2] = ObservationResult({
+            form: ObservationForm.StaticCall,
+            target: address(0xBAD),
+            data: hex"0102",
+            success: false,
+            returnData: hex"0304"
+        });
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(0xBAD), hex"0102", hex"0304")
         );
@@ -287,7 +292,13 @@ contract RoleSetResourceKindTest is Test {
     ) external {
         bytes memory declared = data(address(enumerable), members(A, B, C));
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
-        results[1] = ObservationResult({form: ObservationForm.StaticCall, target: resultTarget, data: resultData, success: false, returnData: returnData});
+        results[1] = ObservationResult({
+            form: ObservationForm.StaticCall,
+            target: resultTarget,
+            data: resultData,
+            success: false,
+            returnData: returnData
+        });
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
@@ -299,7 +310,9 @@ contract RoleSetResourceKindTest is Test {
         bytes memory declared = data(address(enumerable), members(A, B, C));
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
         for (uint256 i = 2; i < results.length; i++) {
-            results[i] = ObservationResult({form: ObservationForm.StaticCall, target: address(0xBAD), data: "", success: false, returnData: ""});
+            results[i] = ObservationResult({
+                form: ObservationForm.StaticCall, target: address(0xBAD), data: "", success: false, returnData: ""
+            });
         }
         PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, results);
         assertEq(calls.length, 2);
@@ -322,7 +335,9 @@ contract RoleSetResourceKindTest is Test {
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
         results[0].success = success;
         results[0].returnData = returnData;
-        results[1] = ObservationResult({form: ObservationForm.StaticCall, target: address(0xBAD), data: "", success: false, returnData: ""});
+        results[1] = ObservationResult({
+            form: ObservationForm.StaticCall, target: address(0xBAD), data: "", success: false, returnData: ""
+        });
         PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, results);
         assertEq(calls.length, 1);
         assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Grant));

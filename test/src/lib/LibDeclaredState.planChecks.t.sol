@@ -3,7 +3,13 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {CallOrdering, Observation, ObservationForm, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {
+    CallOrdering,
+    Observation,
+    ObservationForm,
+    PlannedCall,
+    Resource
+} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {IPreStateChecker} from "../../../src/interface/IPreStateChecker.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
@@ -34,8 +40,10 @@ contract LibDeclaredStatePlanChecksTest is Test {
 
     function declaredState() internal view returns (DeclaredState memory) {
         Observation[] memory firstObservations = new Observation[](2);
-        firstObservations[0] = Observation({form: ObservationForm.StaticCall, target: address(returning), data: hex"01"});
-        firstObservations[1] = Observation({form: ObservationForm.StaticCall, target: address(reverting), data: hex"02"});
+        firstObservations[0] =
+            Observation({form: ObservationForm.StaticCall, target: address(returning), data: hex"01"});
+        firstObservations[1] =
+            Observation({form: ObservationForm.StaticCall, target: address(reverting), data: hex"02"});
         Observation[] memory lastObservations = new Observation[](1);
         lastObservations[0] = Observation({form: ObservationForm.StaticCall, target: address(reverting), data: hex"03"});
         PlannedCall[] memory transfer = new PlannedCall[](1);
@@ -116,6 +124,7 @@ contract LibDeclaredStatePlanChecksTest is Test {
             assertEq(passed, rootSafe);
         }
     }
+
     function testPlanChecksExcludeStorageReads(bytes32 slot, bytes32 value) external {
         vm.store(address(returning), slot, value);
         Observation[] memory observations = new Observation[](3);

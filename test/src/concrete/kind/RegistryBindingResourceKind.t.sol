@@ -113,7 +113,8 @@ contract RegistryBindingResourceKindTest is Test {
 
     function revertedResult(bytes memory returnData) internal pure returns (ObservationResult[] memory) {
         ObservationResult[] memory results = new ObservationResult[](1);
-        results[0] = ObservationResult({form: ObservationForm.StaticCall, 
+        results[0] = ObservationResult({
+            form: ObservationForm.StaticCall,
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
             data: getV5Call(),
             success: false,

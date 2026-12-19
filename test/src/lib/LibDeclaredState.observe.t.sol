@@ -56,6 +56,7 @@ contract LibDeclaredStateObserveTest is Test {
         vm.expectCall(address(target), data);
         this.externalObserve(observations);
     }
+
     function testObserveStaticCallRecordsItsForm() external {
         MockScriptedAnswer target = new MockScriptedAnswer();
         target.setAnswer(false, hex"aa");

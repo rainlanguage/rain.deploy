@@ -205,13 +205,20 @@ contract TwoStepOwnerResourceKindTest is Test {
         bytes memory returnData
     ) external {
         ObservationResult[] memory results = new ObservationResult[](2);
-        results[0] = ObservationResult({form: ObservationForm.StaticCall, 
+        results[0] = ObservationResult({
+            form: ObservationForm.StaticCall,
             target: address(target),
             data: abi.encodeCall(Ownable.owner, ()),
             success: true,
             returnData: abi.encode(ROOT)
         });
-        results[1] = ObservationResult({form: ObservationForm.StaticCall, target: resultTarget, data: resultData, success: false, returnData: returnData});
+        results[1] = ObservationResult({
+            form: ObservationForm.StaticCall,
+            target: resultTarget,
+            data: resultData,
+            success: false,
+            returnData: returnData
+        });
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );

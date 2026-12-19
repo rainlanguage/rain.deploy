@@ -89,7 +89,13 @@ contract BeaconImplementationResourceKindTest is Test {
         bytes memory returnData
     ) external {
         ObservationResult[] memory results = new ObservationResult[](1);
-        results[0] = ObservationResult({form: ObservationForm.StaticCall, target: resultTarget, data: resultData, success: false, returnData: returnData});
+        results[0] = ObservationResult({
+            form: ObservationForm.StaticCall,
+            target: resultTarget,
+            data: resultData,
+            success: false,
+            returnData: returnData
+        });
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
