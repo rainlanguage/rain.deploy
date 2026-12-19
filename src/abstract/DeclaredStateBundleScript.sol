@@ -102,7 +102,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         return round();
     }
 
-    function pathBase() internal view returns (string memory) {
+    function pathBase() internal view virtual returns (string memory) {
         return string.concat(bundleDir(), "/", vm.toString(declaredState().chainId), "-", round());
     }
 
@@ -208,9 +208,14 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     }
 
     function staleOperations(TimelockBatch memory batch) internal view returns (bytes32[] memory) {
+        return staleOperationsIn(batch, scheduledLogs(batch.timelock));
+    }
+
+    /// The timelock's `CallScheduled` logs.
+    function scheduledLogs(address timelock) internal view virtual returns (VmSafe.EthGetLogs[] memory) {
         bytes32[] memory topics = new bytes32[](1);
         topics[0] = ITimelockOperations.CallScheduled.selector;
-        return staleOperationsIn(batch, vm.eth_getLogs(0, block.number, batch.timelock, topics));
+        return vm.eth_getLogs(0, block.number, timelock, topics);
     }
 
     /// Pending operations this generator scheduled on the batch's timelock
