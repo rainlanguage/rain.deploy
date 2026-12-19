@@ -3,29 +3,18 @@
 pragma solidity =0.8.25;
 
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
-import {Resource} from "../../src/interface/IResourceKind.sol";
-import {DeclaredStateBundleScript} from "../../src/abstract/DeclaredStateBundleScript.sol";
-import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
+import {ConventionDeclaredStateBundleScript} from "./ConventionDeclaredStateBundleScript.sol";
 
 /// A `DeclaredStateBundleScript` over whatever resources, known operations and
 /// round the test sets.
-contract ExampleTimelockBundleScript is DeclaredStateBundleScript {
+contract ExampleTimelockBundleScript is ConventionDeclaredStateBundleScript {
     string public constant BUNDLE_DIR = "fixture-lib/timelock-bundle-script";
     bytes32 public constant NAMESPACE = keccak256("example-timelock-bundle");
 
-    Safe internal sSafe;
-    bytes internal sResources;
     bytes32[] internal sKnownOperations;
     string internal sRound = "round-1";
 
-    constructor(Safe bundleSafe) {
-        sSafe = bundleSafe;
-        sResources = abi.encode(new Resource[](0));
-    }
-
-    function setResources(Resource[] memory resources) external {
-        sResources = abi.encode(resources);
-    }
+    constructor(Safe bundleSafe) ConventionDeclaredStateBundleScript(bundleSafe) {}
 
     function setKnownOperations(bytes32[] memory operations) external {
         sKnownOperations = operations;
@@ -37,12 +26,6 @@ contract ExampleTimelockBundleScript is DeclaredStateBundleScript {
 
     function roundName() public view returns (string memory) {
         return sRound;
-    }
-
-    function declaredState() internal view override returns (DeclaredState memory) {
-        return DeclaredState({
-            chainId: block.chainid, rootSafe: address(sSafe), resources: abi.decode(sResources, (Resource[]))
-        });
     }
 
     function migrationNamespace() internal pure override returns (bytes32) {

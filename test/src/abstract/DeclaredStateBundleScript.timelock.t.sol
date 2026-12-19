@@ -21,6 +21,8 @@ import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBund
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
+import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
+import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibSafeFork} from "../../../src/lib/LibSafeFork.sol";
 import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
@@ -62,7 +64,14 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         owners[0] = makeAddr("owner0");
         owners[1] = makeAddr("owner1");
         sSafe = LibForkSafe.deploy(owners, 2);
-        sChecker = IPreStateChecker(vm.deployCode("out/PreStateChecker.sol/PreStateChecker.json"));
+        if (LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.code.length == 0) {
+            LibRainDeploy.etchAndDeployZoltu(vm, type(PreStateChecker).creationCode);
+        }
+        assertEq(
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.codehash,
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_CODEHASH
+        );
+        sChecker = IPreStateChecker(LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS);
         if (LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS.code.length == 0) {
             LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"));
         }
@@ -74,7 +83,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sOwned = new MockOwnable(address(sSafe));
         sNext = makeAddr("next");
         sNewProposer = makeAddr("newProposer");
-        sScript = new ExampleTimelockBundleScript(sSafe, address(sChecker));
+        sScript = new ExampleTimelockBundleScript(sSafe);
         vm.createDir(sScript.BUNDLE_DIR(), true);
     }
 
