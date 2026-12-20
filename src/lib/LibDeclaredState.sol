@@ -6,13 +6,7 @@ import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStri
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {
-    Observation,
-    ObservationForm,
-    ObservationResult,
-    PlannedCall,
-    Resource
-} from "../interface/IResourceKind.sol";
+import {Observation, ObservationForm, ObservationResult, PlannedCall, Resource} from "../interface/IResourceKind.sol";
 import {PreStateCheck} from "../interface/IPreStateChecker.sol";
 
 struct DeclaredState {
