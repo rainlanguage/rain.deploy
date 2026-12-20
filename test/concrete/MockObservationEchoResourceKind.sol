@@ -3,7 +3,6 @@
 pragma solidity =0.8.25;
 
 import {
-    Phase,
     IResourceKind,
     Observation,
     ObservationResult,
@@ -12,7 +11,7 @@ import {
 } from "../../src/interface/IResourceKind.sol";
 
 /// @title MockObservationEchoResourceKind
-/// @notice Observes the calls its resource data lists and plans one Init call
+/// @notice Observes the calls its resource data lists and plans one call
 /// per result carrying `abi.encode(rootSafe, data, success, returnData)`, so a
 /// test can see exactly which root Safe and results the engine planned from.
 contract MockObservationEchoResourceKind is IResourceKind {
@@ -40,11 +39,13 @@ contract MockObservationEchoResourceKind is IResourceKind {
         PlannedCall[] memory calls = new PlannedCall[](results.length);
         for (uint256 i = 0; i < results.length; i++) {
             calls[i] = PlannedCall({
-                phase: Phase.Ready,
                 timelock: address(0),
                 target: results[i].target,
                 data: abi.encode(rootSafe, results[i].data, results[i].success, results[i].returnData),
-                description: label
+                description: label,
+                uses: new bytes32[](0),
+                creates: new bytes32[](0),
+                destroys: new bytes32[](0)
             });
         }
         return calls;

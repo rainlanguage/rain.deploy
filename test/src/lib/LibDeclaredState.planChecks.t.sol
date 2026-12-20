@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {Phase, Observation, ObservationForm, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {Observation, ObservationForm, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {IPreStateChecker} from "../../../src/interface/IPreStateChecker.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
@@ -42,7 +42,11 @@ contract LibDeclaredStatePlanChecksTest is Test {
         lastObservations[0] = Observation({form: ObservationForm.StaticCall, target: address(reverting), data: hex"03"});
         PlannedCall[] memory transfer = new PlannedCall[](1);
         transfer[0] = PlannedCall({
-            phase: Phase.RemoveRootAuthority, timelock: address(0), target: address(0xE), data: hex"", description: "t"
+            timelock: address(0),
+            target: address(0xE),
+            data: hex"",
+            description: "t",
+            uses: new bytes32[](0), creates: new bytes32[](0), destroys: new bytes32[](0)
         });
 
         Resource[] memory resources = new Resource[](3);
