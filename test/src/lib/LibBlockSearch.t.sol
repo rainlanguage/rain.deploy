@@ -5,8 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibBlockSearch} from "../../../src/lib/LibBlockSearch.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
-
-contract LocalOnly {}
+import {LocalOnly} from "../../concrete/LocalOnly.sol";
 
 /// @title LibBlockSearchTest
 /// Tests for `LibBlockSearch.isStartBlock` and `findDeployBlock` against the
