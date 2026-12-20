@@ -16,7 +16,7 @@ import {SafeQueueBundleScript} from "./SafeQueueBundleScript.sol";
 
 abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     error ReplanNotEmpty(uint256 calls);
-    error DirectCallsWhileOperationScheduled(bytes32 id, uint256 calls);
+    error DirectCallsWhileOperationScheduled(bytes32 id, PlannedCall[] calls);
     error OperationDoneButPlanNotEmpty(bytes32 id);
     error TimelockExecuteFailed(bytes32 id, bytes reason);
 
@@ -52,11 +52,11 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
             ITimelockOperations.OperationState status = ITimelockOperations(timelock).getOperationState(batch.id);
             if (status == ITimelockOperations.OperationState.Done) revert OperationDoneButPlanNotEmpty(batch.id);
-            if (status != ITimelockOperations.OperationState.Unset) {
-                uint256 direct = directCount(planned);
-                if (direct != 0) revert DirectCallsWhileOperationScheduled(batch.id, direct);
-                return executeReady(state, batch, executePath);
+            if (status == ITimelockOperations.OperationState.Waiting) {
+                PlannedCall[] memory direct = directCalls(planned);
+                if (direct.length != 0) revert DirectCallsWhileOperationScheduled(batch.id, direct);
             }
+            if (status != ITimelockOperations.OperationState.Unset) return executeReady(state, batch, executePath);
         }
         return super.run();
     }
@@ -137,6 +137,15 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         uint256 direct = 0;
         for (uint256 i = 0; i < planned.calls.length; i++) {
             if (planned.calls[i].timelock == address(0)) direct++;
+        }
+        return direct;
+    }
+
+    function directCalls(DeclaredStatePlan memory planned) internal pure returns (PlannedCall[] memory) {
+        PlannedCall[] memory direct = new PlannedCall[](directCount(planned));
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < planned.calls.length; i++) {
+            if (planned.calls[i].timelock == address(0)) direct[cursor++] = planned.calls[i];
         }
         return direct;
     }
@@ -249,8 +258,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         return joined;
     }
 
-    /// Pending operations this generator scheduled on the batch's timelock
-    /// (index 0 calls the pre-state checker) other than the batch's own.
+    /// Pending operations on the batch's timelock other than the batch's own.
     function staleOperationsIn(TimelockBatch memory batch, VmSafe.EthGetLogs[] memory logs)
         internal
         view
@@ -260,8 +268,6 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         uint256 count = 0;
         for (uint256 i = 0; i < logs.length; i++) {
             if (logs[i].topics[2] != bytes32(0)) continue;
-            (address target,,,,) = abi.decode(logs[i].data, (address, uint256, bytes, bytes32, uint256));
-            if (target != LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS) continue;
             bytes32 id = logs[i].topics[1];
             if (id == batch.id || listed(pending, count, id)) continue;
             if (ITimelockOperations(batch.timelock).isOperationPending(id)) pending[count++] = id;
