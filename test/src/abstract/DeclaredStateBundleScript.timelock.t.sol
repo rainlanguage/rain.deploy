@@ -621,6 +621,8 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         PlannedCall[] memory calls = new PlannedCall[](2);
         calls[0] = mockCall(address(0), address(recorder), "again");
         calls[1] = mockCall(address(sTimelockOne), address(recorder), "gated");
+        calls[0].uses = LibEdge.one(LibEdge.initialised(address(recorder)));
+        calls[1].creates = LibEdge.one(LibEdge.initialised(address(recorder)));
         Resource[] memory resources = new Resource[](1);
         resources[0] = kind.resource("always", "", calls);
         bytes32 stateHash = declare(resources);
@@ -649,8 +651,12 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
         MockSenderGatedRecorder recorder = new MockSenderGatedRecorder(address(sTimelockOne));
         Resource[] memory resources = new Resource[](2);
-        resources[0] = mockResource(kind, "dependent", mockCall(address(0), address(recorder), "dependent"));
-        resources[1] = mockResource(kind, "one", mockCall(address(sTimelockOne), address(recorder), "one"));
+        PlannedCall memory dependent = mockCall(address(0), address(recorder), "dependent");
+        dependent.uses = LibEdge.one(LibEdge.initialised(address(recorder)));
+        PlannedCall memory gated = mockCall(address(sTimelockOne), address(recorder), "one");
+        gated.creates = LibEdge.one(LibEdge.initialised(address(recorder)));
+        resources[0] = mockResource(kind, "dependent", dependent);
+        resources[1] = mockResource(kind, "one", gated);
         bytes32 stateHash = declare(resources);
         bytes[] memory payloads = new bytes[](2);
         payloads[0] = "one";
