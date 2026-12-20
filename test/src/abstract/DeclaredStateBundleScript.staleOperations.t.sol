@@ -19,7 +19,7 @@ import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 /// Stale operations found from a live Base timelock's `CallScheduled` logs.
 /// At `FORK_BLOCK` its logs show two operations the generator did not schedule
 /// (index 0 does not call the pre-state checker): `UNRELATED`, ready
-/// and not executed, and `DONE`, executed. Only the pending one is stale.
+/// and not executed, and `DONE`, executed.
 contract DeclaredStateBundleScriptStaleOperationsTest is Test {
     uint256 internal constant FORK_BLOCK = 42384426;
     TimelockController internal constant TIMELOCK =
@@ -95,26 +95,24 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
         return false;
     }
 
-    function testPendingOperationNotScheduledByTheGeneratorIsCancelledBeforeTheSchedule() external {
+    function testPendingOperationNotScheduledByTheGeneratorIsNotCancelled() external {
         assertTrue(TIMELOCK.isOperationPending(UNRELATED));
         assertTrue(TIMELOCK.isOperationDone(DONE));
         assertTrue(loggedAtIndexZero(UNRELATED));
 
         SafeTx[] memory txs = sScript.bundle();
 
-        assertEq(txs.length, 4);
+        assertEq(txs.length, 3);
         assertEq(txs[0].to, LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS);
         assertEq(txs[1].to, address(TIMELOCK));
-        assertEq(txs[1].data, abi.encodeCall(TimelockController.cancel, (UNRELATED)));
-        assertEq(txs[2].to, address(TIMELOCK));
-        assertEq(bytes4(txs[2].data), TimelockController.scheduleBatch.selector);
-        assertEq(txs[3].to, LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
+        assertEq(bytes4(txs[1].data), TimelockController.scheduleBatch.selector);
+        assertEq(txs[2].to, LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
     }
 
-    function testRunCancelsTheUnrelatedPendingOperationAndConverges() external {
+    function testRunLeavesTheUnrelatedPendingOperationAndConverges() external {
         sScript.run();
 
-        assertFalse(TIMELOCK.isOperation(UNRELATED));
+        assertTrue(TIMELOCK.isOperationPending(UNRELATED));
         assertTrue(TIMELOCK.isOperationDone(DONE));
         assertTrue(TIMELOCK.hasRole(PROPOSER_ROLE, sNewProposer));
     }

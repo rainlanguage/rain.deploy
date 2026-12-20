@@ -258,7 +258,8 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         return joined;
     }
 
-    /// Pending operations on the batch's timelock other than the batch's own.
+    /// Pending operations this generator scheduled on the batch's timelock
+    /// (index 0 calls the pre-state checker) other than the batch's own.
     function staleOperationsIn(TimelockBatch memory batch, VmSafe.EthGetLogs[] memory logs)
         internal
         view
@@ -268,6 +269,8 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         uint256 count = 0;
         for (uint256 i = 0; i < logs.length; i++) {
             if (logs[i].topics[2] != bytes32(0)) continue;
+            (address target,,,,) = abi.decode(logs[i].data, (address, uint256, bytes, bytes32, uint256));
+            if (target != LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS) continue;
             bytes32 id = logs[i].topics[1];
             if (id == batch.id || listed(pending, count, id)) continue;
             if (ITimelockOperations(batch.timelock).isOperationPending(id)) pending[count++] = id;

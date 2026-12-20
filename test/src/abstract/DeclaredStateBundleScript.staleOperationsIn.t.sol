@@ -12,8 +12,8 @@ import {ExampleTimelockBundleScript} from "../../concrete/ExampleTimelockBundleS
 import {MockCallRecorder} from "../../concrete/MockCallRecorder.sol";
 
 /// `staleOperationsIn` over synthetic `CallScheduled` logs: an operation is
-/// stale when it is still pending and it is not the batch's own, whoever
-/// scheduled it.
+/// stale when the generator scheduled it (index 0 calls the pre-state checker),
+/// it is still pending, and it is not the batch's own.
 contract DeclaredStateBundleScriptStaleOperationsInTest is Test {
     uint256 internal constant DELAY = 2 days;
     address internal constant CHECKER = LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS;
@@ -78,7 +78,7 @@ contract DeclaredStateBundleScriptStaleOperationsInTest is Test {
         return sScript.exposedStaleOperationsIn(batch(keccak256("batch")), logs);
     }
 
-    function testPendingOperationIsStale() external {
+    function testPendingGeneratorScheduledOperationIsStale() external {
         bytes32 id = schedule("a");
 
         bytes32[] memory ids = stale(one(scheduledLog(id, 0, CHECKER)));
@@ -98,16 +98,13 @@ contract DeclaredStateBundleScriptStaleOperationsInTest is Test {
         assertEq(stale(one(scheduledLog(keccak256("never scheduled"), 0, CHECKER))).length, 0);
     }
 
-    function testOperationWithAnotherIndexZeroTargetIsStale() external {
+    function testOperationWithAnotherIndexZeroTargetIsNotStale() external {
         bytes32 id = schedule("a");
 
-        bytes32[] memory ids = stale(one(scheduledLog(id, 0, makeAddr("other"))));
-
-        assertEq(ids.length, 1);
-        assertEq(ids[0], id);
+        assertEq(stale(one(scheduledLog(id, 0, makeAddr("other")))).length, 0);
     }
 
-    function testNonZeroIndexLogAloneIsNotStale() external {
+    function testCheckerAtANonZeroIndexIsNotStale() external {
         bytes32 id = schedule("a");
 
         assertEq(stale(one(scheduledLog(id, 1, CHECKER))).length, 0);
@@ -134,7 +131,7 @@ contract DeclaredStateBundleScriptStaleOperationsInTest is Test {
         assertEq(ids[0], id);
     }
 
-    /// Every pending operation but the batch's own survives, in log order.
+    /// Only the stale operations survive, in log order.
     function testMixedLogsSelectOnlyTheStaleInLogOrder() external {
         bytes32 first = schedule("first");
         bytes32 second = schedule("second");
@@ -151,10 +148,9 @@ contract DeclaredStateBundleScriptStaleOperationsInTest is Test {
 
         bytes32[] memory ids = sScript.exposedStaleOperationsIn(batch(own), logs);
 
-        assertEq(ids.length, 3);
+        assertEq(ids.length, 2);
         assertEq(ids[0], second);
-        assertEq(ids[1], unrelated);
-        assertEq(ids[2], first);
+        assertEq(ids[1], first);
     }
 
     function testNoLogsNoStale() external view {
