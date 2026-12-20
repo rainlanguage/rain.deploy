@@ -16,7 +16,7 @@ contract DeclaredStateBundleScriptScheduledLogsTest is Test {
     uint256 internal constant FORK_BLOCK = 42124400;
     address internal constant TIMELOCK = 0x93e4a14ec4d39cf55f23cc121cC810943588c872;
 
-    function unpagedLogs() internal returns (VmSafe.EthGetLogs[] memory) {
+    function unpagedLogs() internal view returns (VmSafe.EthGetLogs[] memory) {
         bytes32[] memory topics = new bytes32[](1);
         topics[0] = TimelockController.CallScheduled.selector;
         return vm.eth_getLogs(DEPLOY_BLOCK, FORK_BLOCK, TIMELOCK, topics);
