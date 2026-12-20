@@ -184,8 +184,7 @@ library LibDeclaredStateBundle {
     }
 
     /// The guard comes first inside the batch so the pre-state is checked at
-    /// execution, after the delay. Calls not gated by any timelock follow the
-    /// timelocked ones, depending on them. The salt is the expected-state hash,
+    /// execution, after the delay. Calls keep the plan's edge order. The salt is the expected-state hash,
     /// so the id is recomputable from the declaration and the chain.
     function timelockBatch(
         address timelock,
@@ -201,20 +200,15 @@ library LibDeclaredStateBundle {
         targets[0] = checker;
         payloads[0] = abi.encodeCall(IPreStateChecker.check, (planned.checks));
         descriptions[0] = "pre-state guard";
-        uint256 cursor = 1;
-        for (uint256 pass = 0; pass < 2; pass++) {
-            address gate = pass == 0 ? timelock : address(0);
-            for (uint256 i = 0; i < planned.calls.length; i++) {
-                if (planned.calls[i].timelock != timelock && planned.calls[i].timelock != address(0)) {
-                    revert CallGatedByOtherTimelock(
-                        i, timelock, planned.calls[i].timelock, planned.calls[i].target, planned.calls[i].data
-                    );
-                }
-                if (planned.calls[i].timelock != gate) continue;
-                targets[cursor] = planned.calls[i].target;
-                payloads[cursor] = planned.calls[i].data;
-                descriptions[cursor++] = planned.calls[i].description;
+        for (uint256 i = 0; i < planned.calls.length; i++) {
+            if (planned.calls[i].timelock != timelock && planned.calls[i].timelock != address(0)) {
+                revert CallGatedByOtherTimelock(
+                    i, timelock, planned.calls[i].timelock, planned.calls[i].target, planned.calls[i].data
+                );
             }
+            targets[i + 1] = planned.calls[i].target;
+            payloads[i + 1] = planned.calls[i].data;
+            descriptions[i + 1] = planned.calls[i].description;
         }
         bytes32 salt = expectedStateHash;
         bytes32 id = ITimelockOperations(timelock).hashOperationBatch(targets, values, payloads, bytes32(0), salt);
