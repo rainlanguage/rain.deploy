@@ -7,6 +7,7 @@ import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
+import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {CallOrdering, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
@@ -388,17 +389,41 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sScript.run();
     }
 
-    function testDirectCallsWhileScheduledRevert() external {
-        usePathName("direct-while-scheduled");
+    function testDirectCallsWhileWaitingRevertNamingThem() external {
+        usePathName("direct-while-waiting");
         governanceAndVault();
         scheduleThroughScript();
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
+        assertFalse(sTimelockOne.isOperationReady(id));
+        vm.prank(sNext);
+        sOwned.transferOwnership(address(sSafe));
+        PlannedCall[] memory direct = new PlannedCall[](1);
+        direct[0] = PlannedCall({
+            ordering: CallOrdering.Transfer,
+            timelock: address(0),
+            target: address(sOwned),
+            data: abi.encodeCall(Ownable.transferOwnership, (sNext)),
+            description: string.concat("transfer ownership of vault to ", Strings.toHexString(sNext))
+        });
+
+        vm.expectRevert(
+            abi.encodeWithSelector(DeclaredStateBundleScript.DirectCallsWhileOperationScheduled.selector, id, direct)
+        );
+        sScript.run();
+    }
+
+    /// Ready executes the batch whatever direct calls are planned; its guard
+    /// rejects the drifted vault owner.
+    function testDirectCallsWhileReadyExecuteTheBatch() external {
+        usePathName("direct-while-ready");
+        governanceAndVault();
+        scheduleThroughScript();
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
+        vm.warp(sTimelockOne.getTimestamp(id));
         vm.prank(sNext);
         sOwned.transferOwnership(address(sSafe));
 
-        vm.expectRevert(
-            abi.encodeWithSelector(DeclaredStateBundleScript.DirectCallsWhileOperationScheduled.selector, id, 1)
-        );
+        vm.expectPartialRevert(DeclaredStateBundleScript.TimelockExecuteFailed.selector);
         sScript.run();
     }
 
