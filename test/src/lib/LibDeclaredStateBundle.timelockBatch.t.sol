@@ -68,11 +68,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         returns (PlannedCall memory)
     {
         return PlannedCall({
-            phase: Phase.AddAuthority,
-            timelock: timelock,
-            target: target,
-            data: data,
-            description: description
+            phase: Phase.AddAuthority, timelock: timelock, target: target, data: data, description: description
         });
     }
 

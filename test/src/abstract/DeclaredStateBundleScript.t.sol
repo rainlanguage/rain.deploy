@@ -169,11 +169,7 @@ contract DeclaredStateBundleScriptTest is Test {
         MockCallRecorder recorder = new MockCallRecorder();
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            phase: Phase.Ready,
-            timelock: address(0),
-            target: address(recorder),
-            data: "again",
-            description: "again"
+            phase: Phase.Ready, timelock: address(0), target: address(recorder), data: "again", description: "again"
         });
         Resource[] memory resources = new Resource[](1);
         resources[0] = kind.resource("always", "", calls);

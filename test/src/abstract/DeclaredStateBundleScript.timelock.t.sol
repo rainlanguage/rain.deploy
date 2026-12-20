@@ -545,9 +545,8 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function mockCall(address timelock, address target, bytes memory data) internal pure returns (PlannedCall memory) {
-        return PlannedCall({
-            phase: Phase.Ready, timelock: timelock, target: target, data: data, description: string(data)
-        });
+        return
+            PlannedCall({phase: Phase.Ready, timelock: timelock, target: target, data: data, description: string(data)});
     }
 
     function mockResource(MockPlannedCallsResourceKind kind, string memory label, PlannedCall memory call)

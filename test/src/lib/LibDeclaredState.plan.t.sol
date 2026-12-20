@@ -143,11 +143,7 @@ contract LibDeclaredStatePlanTest is Test {
             kind.resource(
                 "first",
                 "",
-                calls(
-                    call(Phase.RemoveRootAuthority, 5),
-                    call(Phase.RemoveAuthority, 4),
-                    call(Phase.AddAuthority, 3)
-                )
+                calls(call(Phase.RemoveRootAuthority, 5), call(Phase.RemoveAuthority, 4), call(Phase.AddAuthority, 3))
             ),
             kind.resource("second", "", calls(call(Phase.Reference, 2), call(Phase.Ready, 1)))
         );
@@ -165,18 +161,10 @@ contract LibDeclaredStatePlanTest is Test {
     function testPlanKeepsDeclarationOrderWithinAPhase() external view {
         DeclaredState memory declared = state(
             kind.resource(
-                "first",
-                "",
-                calls(
-                    call(Phase.AddAuthority, 10),
-                    call(Phase.Ready, 20),
-                    call(Phase.AddAuthority, 11)
-                )
+                "first", "", calls(call(Phase.AddAuthority, 10), call(Phase.Ready, 20), call(Phase.AddAuthority, 11))
             ),
             kind.resource(
-                "second",
-                "",
-                calls(call(Phase.AddAuthority, 12), call(Phase.Ready, 21), call(Phase.Ready, 22))
+                "second", "", calls(call(Phase.AddAuthority, 12), call(Phase.Ready, 21), call(Phase.Ready, 22))
             )
         );
         uint160[] memory ids = new uint160[](6);
