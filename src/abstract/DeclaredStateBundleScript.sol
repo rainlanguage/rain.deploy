@@ -52,11 +52,11 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
             ITimelockOperations.OperationState status = ITimelockOperations(timelock).getOperationState(batch.id);
             if (status == ITimelockOperations.OperationState.Done) revert OperationDoneButPlanNotEmpty(batch.id);
-            if (status == ITimelockOperations.OperationState.Waiting) {
+            if (status != ITimelockOperations.OperationState.Unset) {
                 PlannedCall[] memory direct = directCalls(planned);
                 if (direct.length != 0) revert DirectCallsWhileOperationScheduled(batch.id, direct);
+                return executeReady(state, batch, executePath);
             }
-            if (status != ITimelockOperations.OperationState.Unset) return executeReady(state, batch, executePath);
         }
         return super.run();
     }
