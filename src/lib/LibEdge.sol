@@ -15,7 +15,7 @@ library LibEdge {
         return keccak256(abi.encode(uint256(0), principal, target, capability));
     }
 
-    function implements(address beacon, address implementation) internal pure returns (bytes32) {
+    function beaconImplementation(address beacon, address implementation) internal pure returns (bytes32) {
         return keccak256(abi.encode(uint256(1), beacon, implementation));
     }
 

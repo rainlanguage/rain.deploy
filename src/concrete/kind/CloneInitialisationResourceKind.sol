@@ -78,7 +78,7 @@ contract CloneInitialisationResourceKind is IResourceKind {
             description: describeInit(label, declaration),
             uses: declaration.beacon == address(0)
                 ? new bytes32[](0)
-                : LibEdge.one(LibEdge.implements(declaration.beacon, declaration.implementation)),
+                : LibEdge.one(LibEdge.beaconImplementation(declaration.beacon, declaration.implementation)),
             creates: LibEdge.one(LibEdge.initialised(declaration.target)),
             destroys: new bytes32[](0)
         });

@@ -76,8 +76,8 @@ contract BeaconImplementationResourceKind is IResourceKind {
             data: abi.encodeCall(UpgradeableBeacon.upgradeTo, (declaration.implementation)),
             description: describeUpgrade(label, declaration),
             uses: LibEdge.one(LibEdge.controls(rootSafe, declaration.beacon, LibEdge.OWNER)),
-            creates: LibEdge.one(LibEdge.implements(declaration.beacon, declaration.implementation)),
-            destroys: LibEdge.one(LibEdge.implements(declaration.beacon, abi.decode(results[0].returnData, (address))))
+            creates: LibEdge.one(LibEdge.beaconImplementation(declaration.beacon, declaration.implementation)),
+            destroys: LibEdge.one(LibEdge.beaconImplementation(declaration.beacon, abi.decode(results[0].returnData, (address))))
         });
         return calls;
     }
