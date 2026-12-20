@@ -10,7 +10,7 @@ import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
-import {CallOrdering, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {Phase, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -392,7 +392,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     function vaultBackToNext() internal view returns (PlannedCall[] memory) {
         PlannedCall[] memory direct = new PlannedCall[](1);
         direct[0] = PlannedCall({
-            ordering: CallOrdering.RemoveRootAuthority,
+            phase: Phase.RemoveRootAuthority,
             timelock: address(0),
             target: address(sOwned),
             data: abi.encodeCall(Ownable.transferOwnership, (sNext)),
@@ -546,7 +546,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
 
     function mockCall(address timelock, address target, bytes memory data) internal pure returns (PlannedCall memory) {
         return PlannedCall({
-            ordering: CallOrdering.Ready, timelock: timelock, target: target, data: data, description: string(data)
+            phase: Phase.Ready, timelock: timelock, target: target, data: data, description: string(data)
         });
     }
 

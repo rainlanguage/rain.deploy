@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-enum CallOrdering {
+enum Phase {
     Ready,
     Reference,
     AddAuthority,
@@ -11,7 +11,7 @@ enum CallOrdering {
 }
 
 struct PlannedCall {
-    CallOrdering ordering;
+    Phase phase;
     address timelock;
     address target;
     bytes data;

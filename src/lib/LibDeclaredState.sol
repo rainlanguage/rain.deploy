@@ -7,7 +7,7 @@ import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStri
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {
-    CallOrdering,
+    Phase,
     Observation,
     ObservationForm,
     ObservationResult,
@@ -79,7 +79,7 @@ library LibDeclaredState {
                 }
             }
         }
-        return DeclaredStatePlan({calls: orderCalls(perResource, total), checks: toChecks(observed, totalObserved)});
+        return DeclaredStatePlan({calls: orderByPhase(perResource, total), checks: toChecks(observed, totalObserved)});
     }
 
     function toChecks(ObservationResult[][] memory observed, uint256 total)
@@ -104,17 +104,17 @@ library LibDeclaredState {
         return checks;
     }
 
-    function orderCalls(PlannedCall[][] memory perResource, uint256 total)
+    function orderByPhase(PlannedCall[][] memory perResource, uint256 total)
         internal
         pure
         returns (PlannedCall[] memory)
     {
         PlannedCall[] memory calls = new PlannedCall[](total);
         uint256 cursor = 0;
-        for (uint256 ordering = 0; ordering <= uint256(type(CallOrdering).max); ordering++) {
+        for (uint256 phase = 0; phase <= uint256(type(Phase).max); phase++) {
             for (uint256 i = 0; i < perResource.length; i++) {
                 for (uint256 j = 0; j < perResource[i].length; j++) {
-                    if (uint256(perResource[i][j].ordering) == ordering) {
+                    if (uint256(perResource[i][j].phase) == phase) {
                         calls[cursor++] = perResource[i][j];
                     }
                 }
@@ -130,11 +130,11 @@ library LibDeclaredState {
         }
     }
 
-    function orderingName(CallOrdering ordering) internal pure returns (string memory) {
-        if (ordering == CallOrdering.Ready) return "ready";
-        if (ordering == CallOrdering.Reference) return "reference";
-        if (ordering == CallOrdering.AddAuthority) return "add authority";
-        if (ordering == CallOrdering.RemoveAuthority) return "remove authority";
+    function phaseName(Phase phase) internal pure returns (string memory) {
+        if (phase == Phase.Ready) return "ready";
+        if (phase == Phase.Reference) return "reference";
+        if (phase == Phase.AddAuthority) return "add authority";
+        if (phase == Phase.RemoveAuthority) return "remove authority";
         return "remove root authority";
     }
 
@@ -176,7 +176,7 @@ library LibDeclaredState {
                 string.concat(
                     Strings.toString(i + 1),
                     ". [",
-                    orderingName(calls[i].ordering),
+                    phaseName(calls[i].phase),
                     calls[i].timelock == address(0)
                         ? ""
                         : string.concat(", timelock ", Strings.toChecksumHexString(calls[i].timelock)),

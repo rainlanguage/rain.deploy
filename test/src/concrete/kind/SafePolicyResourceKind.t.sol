@@ -11,7 +11,7 @@ import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/bas
 import {FallbackManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/FallbackManager.sol";
 import {StorageAccessible} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/StorageAccessible.sol";
 import {
-    CallOrdering,
+    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -295,7 +295,7 @@ contract SafePolicyResourceKindTest is Test {
     function testPlanAddsOwnersAtHeadWithCurrentThreshold() external view {
         PlannedCall[] memory calls = planObserved(data(list(C, A, D, B), 1, list(), address(0)));
         assertEq(calls.length, 2);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.AddAuthority));
+        assertEq(uint256(calls[0].phase), uint256(Phase.AddAuthority));
         assertEq(calls[0].data, abi.encodeCall(OwnerManager.addOwnerWithThreshold, (D, 1)));
         assertEq(calls[0].description, string.concat("add owner ", vm.toLowercase(vm.toString(D)), " to root"));
         assertEq(calls[1].data, abi.encodeCall(OwnerManager.addOwnerWithThreshold, (C, 1)));
@@ -305,7 +305,7 @@ contract SafePolicyResourceKindTest is Test {
         safe = deploySafe(list(A, B, C, D), 1);
         PlannedCall[] memory calls = planObserved(data(list(A, C), 1, list(), address(0)));
         assertEq(calls.length, 2);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.RemoveAuthority));
+        assertEq(uint256(calls[0].phase), uint256(Phase.RemoveAuthority));
         assertEq(calls[0].data, abi.encodeCall(OwnerManager.removeOwner, (A, B, 1)));
         assertEq(calls[0].description, string.concat("remove owner ", vm.toLowercase(vm.toString(B)), " from root"));
         assertEq(calls[1].data, abi.encodeCall(OwnerManager.removeOwner, (C, D, 1)));
@@ -344,7 +344,7 @@ contract SafePolicyResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved(data(list(A, B), 2, list(), address(0)));
         assertEq(calls.length, 2);
         assertEq(calls[0].data, abi.encodeCall(OwnerManager.removeOwner, (B, C, 1)));
-        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.RemoveAuthority));
+        assertEq(uint256(calls[1].phase), uint256(Phase.RemoveAuthority));
         assertEq(calls[1].data, abi.encodeCall(OwnerManager.changeThreshold, (2)));
         assertEq(calls[1].description, "set threshold of root to 2");
         assertConverges(declaration(list(A, B), 2, list(), address(0)));
@@ -370,7 +370,7 @@ contract SafePolicyResourceKindTest is Test {
     function testPlanEnablesModules() external {
         PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(M1, M2), address(0)));
         assertEq(calls.length, 2);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.AddAuthority));
+        assertEq(uint256(calls[0].phase), uint256(Phase.AddAuthority));
         assertEq(calls[0].data, abi.encodeCall(ModuleManager.enableModule, (M2)));
         assertEq(calls[0].description, string.concat("enable module ", vm.toLowercase(vm.toString(M2)), " on root"));
         assertEq(calls[1].data, abi.encodeCall(ModuleManager.enableModule, (M1)));
@@ -385,7 +385,7 @@ contract SafePolicyResourceKindTest is Test {
         assertEq(observed[2], M1);
         PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(M2), address(0)));
         assertEq(calls.length, 2);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.RemoveAuthority));
+        assertEq(uint256(calls[0].phase), uint256(Phase.RemoveAuthority));
         assertEq(calls[0].data, abi.encodeCall(ModuleManager.disableModule, (LibSafe.SAFE_MODULES_SENTINEL, M3)));
         assertEq(calls[0].description, string.concat("disable module ", vm.toLowercase(vm.toString(M3)), " on root"));
         assertEq(calls[1].data, abi.encodeCall(ModuleManager.disableModule, (M2, M1)));
@@ -401,7 +401,7 @@ contract SafePolicyResourceKindTest is Test {
         address guard = address(new AcceptingGuard());
         PlannedCall[] memory calls = planObserved(data(list(A, B), 1, list(), guard));
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Reference));
+        assertEq(uint256(calls[0].phase), uint256(Phase.Reference));
         assertEq(calls[0].data, abi.encodeCall(GuardManager.setGuard, (guard)));
         assertEq(calls[0].description, string.concat("set guard of root to ", vm.toLowercase(vm.toString(guard))));
         assertConverges(declaration(list(A, B), 1, list(), guard));
@@ -421,7 +421,7 @@ contract SafePolicyResourceKindTest is Test {
         address handler = address(0xFA11);
         PlannedCall[] memory calls = planObserved(abi.encode(declaration(list(A, B), 1, list(), address(0), handler)));
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Reference));
+        assertEq(uint256(calls[0].phase), uint256(Phase.Reference));
         assertEq(calls[0].target, address(safe));
         assertEq(calls[0].data, abi.encodeCall(FallbackManager.setFallbackHandler, (handler)));
         assertEq(

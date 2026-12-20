@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {
-    CallOrdering,
+    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -69,7 +69,7 @@ contract CloneInitialisationResourceKind is IResourceKind {
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            ordering: CallOrdering.Ready,
+            phase: Phase.Ready,
             timelock: address(0),
             target: declaration.target,
             data: declaration.initializeCall,

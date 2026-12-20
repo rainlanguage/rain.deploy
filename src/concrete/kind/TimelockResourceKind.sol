@@ -6,7 +6,7 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {ITimelockOperations} from "../../interface/ITimelockOperations.sol";
 import {
-    CallOrdering,
+    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -139,7 +139,7 @@ contract TimelockResourceKind is IResourceKind {
         for (uint256 i = 0; i < roles.length; i++) {
             if (held[i]) continue;
             calls[cursor++] = PlannedCall({
-                ordering: CallOrdering.AddAuthority,
+                phase: Phase.AddAuthority,
                 timelock: declaration.timelock,
                 target: declaration.timelock,
                 data: abi.encodeCall(IAccessControl.grantRole, (roles[i], accounts[i])),
@@ -150,7 +150,7 @@ contract TimelockResourceKind is IResourceKind {
         }
         if (delayDiffers) {
             calls[cursor] = PlannedCall({
-                ordering: CallOrdering.RemoveRootAuthority,
+                phase: Phase.RemoveRootAuthority,
                 timelock: declaration.timelock,
                 target: declaration.timelock,
                 data: abi.encodeCall(ITimelockOperations.updateDelay, (declaration.minDelay)),

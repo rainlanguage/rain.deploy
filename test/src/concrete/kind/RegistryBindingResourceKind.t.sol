@@ -13,7 +13,7 @@ import {
 } from "../../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../../../src/lib/LibRainDeploy.sol";
 import {
-    CallOrdering,
+    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -78,7 +78,7 @@ contract RegistryBindingResourceKindTest is Test {
 
     function assertOneBind(PlannedCall[] memory calls) internal pure {
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Reference));
+        assertEq(uint256(calls[0].phase), uint256(Phase.Reference));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         assertEq(

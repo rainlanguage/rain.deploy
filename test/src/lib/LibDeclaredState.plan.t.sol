@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {CallOrdering, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {Phase, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 
@@ -20,9 +20,9 @@ contract LibDeclaredStatePlanTest is Test {
         return LibDeclaredState.plan(vm, declared);
     }
 
-    function call(CallOrdering ordering, uint160 id) internal pure returns (PlannedCall memory) {
+    function call(Phase phase, uint160 id) internal pure returns (PlannedCall memory) {
         return PlannedCall({
-            ordering: ordering,
+            phase: phase,
             timelock: address(0),
             target: address(id),
             data: abi.encode(id),
@@ -105,15 +105,15 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function testPlanCheckRefusalRevertsWithLabelAndReason() external {
-        DeclaredState memory declared = state(kind.resource("vault", "zero owner", calls(call(CallOrdering.Ready, 1))));
+        DeclaredState memory declared = state(kind.resource("vault", "zero owner", calls(call(Phase.Ready, 1))));
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "vault", "zero owner"));
         this.externalPlan(declared);
     }
 
     function testPlanCheckRefusalOfLaterResourceReverts() external {
         DeclaredState memory declared = state(
-            kind.resource("first", "", calls(call(CallOrdering.Ready, 1))),
-            kind.resource("second", "duplicate member", calls(call(CallOrdering.AddAuthority, 2)))
+            kind.resource("first", "", calls(call(Phase.Ready, 1))),
+            kind.resource("second", "duplicate member", calls(call(Phase.AddAuthority, 2)))
         );
         vm.expectRevert(
             abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "second", "duplicate member")
@@ -123,7 +123,7 @@ contract LibDeclaredStatePlanTest is Test {
 
     function testPlanKeepsEveryCallFieldOfASingleCall() external view {
         PlannedCall memory only = PlannedCall({
-            ordering: CallOrdering.RemoveAuthority,
+            phase: Phase.RemoveAuthority,
             timelock: address(0x7100),
             target: address(0xABC),
             data: hex"deadbeef",
@@ -131,7 +131,7 @@ contract LibDeclaredStatePlanTest is Test {
         });
         PlannedCall[] memory planned = this.externalPlan(state(kind.resource("a", "", calls(only)))).calls;
         assertEq(planned.length, 1);
-        assertEq(uint256(planned[0].ordering), uint256(CallOrdering.RemoveAuthority));
+        assertEq(uint256(planned[0].phase), uint256(Phase.RemoveAuthority));
         assertEq(planned[0].timelock, address(0x7100));
         assertEq(planned[0].target, address(0xABC));
         assertEq(planned[0].data, hex"deadbeef");
@@ -144,12 +144,12 @@ contract LibDeclaredStatePlanTest is Test {
                 "first",
                 "",
                 calls(
-                    call(CallOrdering.RemoveRootAuthority, 5),
-                    call(CallOrdering.RemoveAuthority, 4),
-                    call(CallOrdering.AddAuthority, 3)
+                    call(Phase.RemoveRootAuthority, 5),
+                    call(Phase.RemoveAuthority, 4),
+                    call(Phase.AddAuthority, 3)
                 )
             ),
-            kind.resource("second", "", calls(call(CallOrdering.Reference, 2), call(CallOrdering.Ready, 1)))
+            kind.resource("second", "", calls(call(Phase.Reference, 2), call(Phase.Ready, 1)))
         );
         uint160[] memory ids = new uint160[](5);
         for (uint160 i = 0; i < 5; i++) {
@@ -158,25 +158,25 @@ contract LibDeclaredStatePlanTest is Test {
         PlannedCall[] memory planned = this.externalPlan(declared).calls;
         assertIds(planned, ids);
         for (uint256 i = 0; i < 5; i++) {
-            assertEq(uint256(planned[i].ordering), i);
+            assertEq(uint256(planned[i].phase), i);
         }
     }
 
-    function testPlanKeepsDeclarationOrderWithinAClass() external view {
+    function testPlanKeepsDeclarationOrderWithinAPhase() external view {
         DeclaredState memory declared = state(
             kind.resource(
                 "first",
                 "",
                 calls(
-                    call(CallOrdering.AddAuthority, 10),
-                    call(CallOrdering.Ready, 20),
-                    call(CallOrdering.AddAuthority, 11)
+                    call(Phase.AddAuthority, 10),
+                    call(Phase.Ready, 20),
+                    call(Phase.AddAuthority, 11)
                 )
             ),
             kind.resource(
                 "second",
                 "",
-                calls(call(CallOrdering.AddAuthority, 12), call(CallOrdering.Ready, 21), call(CallOrdering.Ready, 22))
+                calls(call(Phase.AddAuthority, 12), call(Phase.Ready, 21), call(Phase.Ready, 22))
             )
         );
         uint160[] memory ids = new uint160[](6);
@@ -190,7 +190,7 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function testPlanZeroRootSafeReverts() external {
-        DeclaredState memory declared = state(kind.resource("a", "", calls(call(CallOrdering.Ready, 1))));
+        DeclaredState memory declared = state(kind.resource("a", "", calls(call(Phase.Ready, 1))));
         declared.rootSafe = address(0);
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ZeroRootSafe.selector));
         this.externalPlan(declared);
@@ -221,12 +221,12 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function testPlanOrderingIgnoresTimelock() external view {
-        PlannedCall memory transfer = call(CallOrdering.RemoveRootAuthority, 3);
-        PlannedCall memory grant = call(CallOrdering.AddAuthority, 2);
-        PlannedCall memory init = call(CallOrdering.Ready, 1);
+        PlannedCall memory transfer = call(Phase.RemoveRootAuthority, 3);
+        PlannedCall memory grant = call(Phase.AddAuthority, 2);
+        PlannedCall memory init = call(Phase.Ready, 1);
         transfer.timelock = address(0x7100);
         init.timelock = address(0x7200);
-        PlannedCall memory grantLater = call(CallOrdering.AddAuthority, 4);
+        PlannedCall memory grantLater = call(Phase.AddAuthority, 4);
         grantLater.timelock = address(0x7100);
         DeclaredState memory declared = state(
             kind.resource("first", "", calls(transfer, grant, init)), kind.resource("second", "", calls(grantLater))

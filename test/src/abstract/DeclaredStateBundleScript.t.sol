@@ -7,7 +7,7 @@ import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {CallOrdering, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {Phase, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -169,7 +169,7 @@ contract DeclaredStateBundleScriptTest is Test {
         MockCallRecorder recorder = new MockCallRecorder();
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            ordering: CallOrdering.Ready,
+            phase: Phase.Ready,
             timelock: address(0),
             target: address(recorder),
             data: "again",

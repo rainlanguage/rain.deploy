@@ -6,7 +6,7 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable2Step} from "@openzeppelin-contracts-5.7.0/access/Ownable2Step.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {
-    CallOrdering,
+    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -85,7 +85,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
                 return new PlannedCall[](0);
             }
             calls[0] = PlannedCall({
-                ordering: CallOrdering.AddAuthority,
+                phase: Phase.AddAuthority,
                 timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(Ownable2Step.acceptOwnership, ()),
@@ -97,7 +97,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
             revert OwnerOutOfReach(declaration.target, owner);
         }
         calls[0] = PlannedCall({
-            ordering: CallOrdering.RemoveRootAuthority,
+            phase: Phase.RemoveRootAuthority,
             timelock: address(0),
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),

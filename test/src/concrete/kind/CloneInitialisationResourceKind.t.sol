@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Clones} from "@openzeppelin-contracts-5.7.0/proxy/Clones.sol";
 import {
-    CallOrdering,
+    Phase,
     Observation,
     ObservationForm,
     ObservationResult,
@@ -70,7 +70,7 @@ contract CloneInitialisationResourceKindTest is Test {
 
     function assertInitCall(PlannedCall[] memory calls) internal view {
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Ready));
+        assertEq(uint256(calls[0].phase), uint256(Phase.Ready));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(clone));
         assertEq(calls[0].data, initializeCall());

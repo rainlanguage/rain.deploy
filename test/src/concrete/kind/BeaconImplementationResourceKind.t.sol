@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {
-    CallOrdering,
+    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -109,7 +109,7 @@ contract BeaconImplementationResourceKindTest is Test {
     function testPlanDriftedImplementationPlansOneUpgrade() external view {
         PlannedCall[] memory calls = planObserved("vault-beacon", data(address(beacon), declared));
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Ready));
+        assertEq(uint256(calls[0].phase), uint256(Phase.Ready));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(beacon));
         assertEq(calls[0].data, abi.encodeCall(UpgradeableBeacon.upgradeTo, (declared)));

@@ -8,7 +8,7 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/IAccessControlEnumerable.sol";
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {
-    CallOrdering,
+    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -123,7 +123,7 @@ contract RoleSetResourceKind is IResourceKind {
             address holder = held[i];
             if (contains(declaration.members, holder)) continue;
             calls[cursor++] = PlannedCall({
-                ordering: holder == rootSafe ? CallOrdering.RemoveRootAuthority : CallOrdering.RemoveAuthority,
+                phase: holder == rootSafe ? Phase.RemoveRootAuthority : Phase.RemoveAuthority,
                 timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.revokeRole, (declaration.role, holder)),
@@ -165,7 +165,7 @@ contract RoleSetResourceKind is IResourceKind {
         returns (PlannedCall memory)
     {
         return PlannedCall({
-            ordering: CallOrdering.AddAuthority,
+            phase: Phase.AddAuthority,
             timelock: address(0),
             target: declaration.target,
             data: abi.encodeCall(IAccessControl.grantRole, (declaration.role, member)),

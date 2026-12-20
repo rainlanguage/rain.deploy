@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {
-    CallOrdering,
+    Phase,
     Observation,
     ObservationForm,
     PlannedCall,
@@ -48,7 +48,7 @@ contract LibDeclaredStatePlanChecksTest is Test {
         lastObservations[0] = Observation({form: ObservationForm.StaticCall, target: address(reverting), data: hex"03"});
         PlannedCall[] memory transfer = new PlannedCall[](1);
         transfer[0] = PlannedCall({
-            ordering: CallOrdering.RemoveRootAuthority,
+            phase: Phase.RemoveRootAuthority,
             timelock: address(0),
             target: address(0xE),
             data: hex"",

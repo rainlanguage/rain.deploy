@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
-import {CallOrdering, PlannedCall} from "../../../src/interface/IResourceKind.sol";
+import {Phase, PlannedCall} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -68,7 +68,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         returns (PlannedCall memory)
     {
         return PlannedCall({
-            ordering: CallOrdering.AddAuthority,
+            phase: Phase.AddAuthority,
             timelock: timelock,
             target: target,
             data: data,

@@ -8,7 +8,7 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/IAccessControlEnumerable.sol";
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {
-    CallOrdering,
+    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -179,8 +179,8 @@ contract RoleSetResourceKindTest is Test {
         grant(B);
         PlannedCall[] memory calls = planObserved("token", data(address(target), members(C, B, A)));
         assertEq(calls.length, 2);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.AddAuthority));
-        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.AddAuthority));
+        assertEq(uint256(calls[0].phase), uint256(Phase.AddAuthority));
+        assertEq(uint256(calls[1].phase), uint256(Phase.AddAuthority));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[1].timelock, address(0));
         assertEq(calls[0].target, address(target));
@@ -203,16 +203,16 @@ contract RoleSetResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved("token", data(address(enumerable), new address[](0)));
         assertEq(calls.length, 2);
         assertEq(calls[0].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, ROOT_SAFE)));
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.RemoveRootAuthority));
+        assertEq(uint256(calls[0].phase), uint256(Phase.RemoveRootAuthority));
         assertEq(calls[1].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, C)));
-        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.RemoveAuthority));
+        assertEq(uint256(calls[1].phase), uint256(Phase.RemoveAuthority));
     }
 
     function testPlanEnumerableRevokesUndeclaredHolder() external {
         grantEnumerable(C);
         PlannedCall[] memory calls = planObserved("token", data(address(enumerable), new address[](0)));
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.RemoveAuthority));
+        assertEq(uint256(calls[0].phase), uint256(Phase.RemoveAuthority));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(enumerable));
         assertEq(calls[0].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, C)));
@@ -248,16 +248,16 @@ contract RoleSetResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved("token", data(address(enumerable), members(B, C, D)));
         assertEq(calls.length, 3);
 
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.AddAuthority));
+        assertEq(uint256(calls[0].phase), uint256(Phase.AddAuthority));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(enumerable));
         assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, C)));
         assertEq(calls[0].description, "grant MINTER on token to 0x00000000000000000000000000000000000000c3");
 
-        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.AddAuthority));
+        assertEq(uint256(calls[1].phase), uint256(Phase.AddAuthority));
         assertEq(calls[1].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, D)));
 
-        assertEq(uint256(calls[2].ordering), uint256(CallOrdering.RemoveAuthority));
+        assertEq(uint256(calls[2].phase), uint256(Phase.RemoveAuthority));
         assertEq(calls[2].timelock, address(0));
         assertEq(calls[2].target, address(enumerable));
         assertEq(calls[2].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, A)));
@@ -351,7 +351,7 @@ contract RoleSetResourceKindTest is Test {
         });
         PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, results);
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.AddAuthority));
+        assertEq(uint256(calls[0].phase), uint256(Phase.AddAuthority));
         assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, A)));
     }
 

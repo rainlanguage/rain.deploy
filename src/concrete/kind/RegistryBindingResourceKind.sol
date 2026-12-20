@@ -7,7 +7,7 @@ import {LibConfigRegistryDeploy} from "../../generated/LibConfigRegistryDeploy.s
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
 import {
-    CallOrdering,
+    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -93,7 +93,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            ordering: CallOrdering.Reference,
+            phase: Phase.Reference,
             timelock: address(0),
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
             data: LibConfigRegistryRegister.registerCalldata(

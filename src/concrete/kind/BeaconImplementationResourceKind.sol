@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {
-    CallOrdering,
+    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -71,7 +71,7 @@ contract BeaconImplementationResourceKind is IResourceKind {
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            ordering: CallOrdering.Ready,
+            phase: Phase.Ready,
             timelock: address(0),
             target: declaration.beacon,
             data: abi.encodeCall(UpgradeableBeacon.upgradeTo, (declaration.implementation)),

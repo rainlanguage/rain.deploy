@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
-import {CallOrdering, PlannedCall} from "../../../src/interface/IResourceKind.sol";
+import {Phase, PlannedCall} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -46,7 +46,7 @@ contract LibDeclaredStateBundleTest is Test {
         returns (PlannedCall memory)
     {
         return PlannedCall({
-            ordering: CallOrdering.Ready, timelock: address(0), target: target, data: data, description: description
+            phase: Phase.Ready, timelock: address(0), target: target, data: data, description: description
         });
     }
 
