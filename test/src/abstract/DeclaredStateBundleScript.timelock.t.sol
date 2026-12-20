@@ -389,14 +389,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sScript.run();
     }
 
-    function testDirectCallsWhileWaitingRevertNamingThem() external {
-        usePathName("direct-while-waiting");
-        governanceAndVault();
-        scheduleThroughScript();
-        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
-        assertFalse(sTimelockOne.isOperationReady(id));
-        vm.prank(sNext);
-        sOwned.transferOwnership(address(sSafe));
+    function vaultBackToNext() internal view returns (PlannedCall[] memory) {
         PlannedCall[] memory direct = new PlannedCall[](1);
         direct[0] = PlannedCall({
             ordering: CallOrdering.Transfer,
@@ -405,16 +398,26 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
             data: abi.encodeCall(Ownable.transferOwnership, (sNext)),
             description: string.concat("transfer ownership of vault to ", Strings.toHexString(sNext))
         });
+        return direct;
+    }
 
+    function testDirectCallsWhileWaitingRevertNamingThem() external {
+        usePathName("direct-while-waiting");
+        governanceAndVault();
+        scheduleThroughScript();
+        bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
+        assertFalse(sTimelockOne.isOperationReady(id));
+        vm.prank(sNext);
+        sOwned.transferOwnership(address(sSafe));
         vm.expectRevert(
-            abi.encodeWithSelector(DeclaredStateBundleScript.DirectCallsWhileOperationScheduled.selector, id, direct)
+            abi.encodeWithSelector(
+                DeclaredStateBundleScript.DirectCallsWhileOperationScheduled.selector, id, vaultBackToNext()
+            )
         );
         sScript.run();
     }
 
-    /// Ready executes the batch whatever direct calls are planned; its guard
-    /// rejects the drifted vault owner.
-    function testDirectCallsWhileReadyExecuteTheBatch() external {
+    function testDirectCallsWhileReadyRevertNamingThem() external {
         usePathName("direct-while-ready");
         governanceAndVault();
         scheduleThroughScript();
@@ -423,7 +426,13 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         vm.prank(sNext);
         sOwned.transferOwnership(address(sSafe));
 
-        vm.expectPartialRevert(DeclaredStateBundleScript.TimelockExecuteFailed.selector);
+        assertTrue(sTimelockOne.isOperationReady(id));
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DeclaredStateBundleScript.DirectCallsWhileOperationScheduled.selector, id, vaultBackToNext()
+            )
+        );
         sScript.run();
     }
 
