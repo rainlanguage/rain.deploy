@@ -47,10 +47,11 @@ library LibBlockSearch {
     error TransitionBeforeStartBlock(address target, uint256 startBlock);
 
     /// Checks whether a block is the first block where a contract with the
-    /// expected code hash exists. True when the target has the expected code
-    /// hash at `blockNumber` and does NOT have it at `blockNumber - 1`. At
-    /// block 0, only the first condition is checked. The fork is restored to
-    /// its original block number after checking.
+    /// expected code hash exists on the fork's remote chain. True when the
+    /// target's remote code hash, read by `remoteCodeHash`, is the expected
+    /// one at `blockNumber` and is NOT at `blockNumber - 1`. At block 0, only
+    /// the first condition is checked. Code deployed on the local fork does
+    /// not count, and the fork is never moved.
     ///
     /// "First" is only true of a target whose code hash is MONOTONE: once it
     /// equals `expectedCodeHash` at some block it equals it at every later
@@ -60,7 +61,7 @@ library LibBlockSearch {
     /// same address, say — it answers true at EVERY block where the hash
     /// reappears, not only the earliest. Monotonicity is the caller's to know:
     /// two blocks cannot show it.
-    /// @param vm The Vm instance for fork manipulation.
+    /// @param vm The Vm instance for the RPC reads.
     /// @param target The contract address to check.
     /// @param expectedCodeHash The code hash to look for. MUST NOT be zero;
     /// `NoExpectedCodeHash` says why.
@@ -74,14 +75,10 @@ library LibBlockSearch {
             revert NoExpectedCodeHash(target);
         }
 
-        uint256 originalBlock = block.number;
-        vm.rollFork(blockNumber);
-        bool isStart = target.codehash == expectedCodeHash;
+        bool isStart = remoteCodeHash(vm, target, blockNumber) == expectedCodeHash;
         if (isStart && blockNumber > 0) {
-            vm.rollFork(blockNumber - 1);
-            isStart = target.codehash != expectedCodeHash;
+            isStart = remoteCodeHash(vm, target, blockNumber - 1) != expectedCodeHash;
         }
-        vm.rollFork(originalBlock);
         return isStart;
     }
 
