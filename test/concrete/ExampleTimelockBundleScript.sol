@@ -16,6 +16,7 @@ contract ExampleTimelockBundleScript is ConventionDeclaredStateBundleScript {
     string internal sPathName = "round-1";
     bool internal sLogsSet;
     bytes internal sLogs;
+    uint256 internal sLogsPageBlocks;
 
     constructor(Safe bundleSafe) ConventionDeclaredStateBundleScript(bundleSafe) {}
 
@@ -27,6 +28,14 @@ contract ExampleTimelockBundleScript is ConventionDeclaredStateBundleScript {
     function setScheduledLogs(VmSafe.EthGetLogs[] memory logs) external {
         sLogsSet = true;
         sLogs = abi.encode(logs);
+    }
+
+    function setLogsPageBlocks(uint256 pageBlocks) external {
+        sLogsPageBlocks = pageBlocks;
+    }
+
+    function exposedScheduledLogs(address timelock) external returns (VmSafe.EthGetLogs[] memory) {
+        return scheduledLogs(timelock);
     }
 
     function exposedStaleOperationsIn(TimelockBatch memory batch, VmSafe.EthGetLogs[] memory logs)
@@ -53,5 +62,10 @@ contract ExampleTimelockBundleScript is ConventionDeclaredStateBundleScript {
     function scheduledLogs(address timelock) internal override returns (VmSafe.EthGetLogs[] memory) {
         if (sLogsSet) return abi.decode(sLogs, (VmSafe.EthGetLogs[]));
         return super.scheduledLogs(timelock);
+    }
+
+    function logsPageBlocks() internal view override returns (uint256) {
+        if (sLogsPageBlocks != 0) return sLogsPageBlocks;
+        return super.logsPageBlocks();
     }
 }
