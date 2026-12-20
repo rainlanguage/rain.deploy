@@ -5,10 +5,11 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {LibBlockSearch} from "../../../src/lib/LibBlockSearch.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LocalOnly} from "../../concrete/LocalOnly.sol";
 
 /// @title LibBlockSearchTest
 /// Tests for `LibBlockSearch.isStartBlock` and `findDeployBlock` against the
-/// Zoltu factory and a genesis predeploy on Base.
+/// Zoltu factory, a timelock and a genesis predeploy on Base.
 contract LibBlockSearchTest is Test {
     /// Base allocates the OP Stack WETH9 predeploy in its genesis block, so
     /// this address has code at block 0.
@@ -21,6 +22,9 @@ contract LibBlockSearchTest is Test {
 
     /// The block at which the Zoltu factory first has its code on Base.
     uint256 constant ZOLTU_BASE_DEPLOY_BLOCK = 1117029;
+
+    uint256 constant TIMELOCK_FORK_BLOCK = 42384426;
+    address constant TIMELOCK = 0x93e4a14ec4d39cf55f23cc121cC810943588c872;
 
     /// External wrapper for `isStartBlock` so that it can be called
     /// externally in tests.
@@ -71,25 +75,31 @@ contract LibBlockSearchTest is Test {
     }
 
     /// `isStartBlock` MUST return true when the target has the expected code
-    /// hash at the given block but not at the block before it. Uses the
-    /// actual Zoltu factory deploy block found by `findDeployBlock`.
+    /// hash at the given block but not at the block before it, read back from
+    /// forks at the Zoltu factory deploy block and the one before.
     function testIsStartBlockAtDeployBlock() external {
+        vm.createSelectFork(LibRainDeploy.BASE, ZOLTU_BASE_DEPLOY_BLOCK);
+        assertEq(LibRainDeploy.ZOLTU_FACTORY.codehash, LibRainDeploy.ZOLTU_FACTORY_CODEHASH);
+        vm.createSelectFork(LibRainDeploy.BASE, ZOLTU_BASE_DEPLOY_BLOCK - 1);
+        assertEq(LibRainDeploy.ZOLTU_FACTORY.code.length, 0);
+
         vm.createSelectFork(LibRainDeploy.BASE);
-        uint256 deployBlock =
-            LibBlockSearch.findDeployBlock(vm, LibRainDeploy.ZOLTU_FACTORY, LibRainDeploy.ZOLTU_FACTORY_CODEHASH, 0);
         assertTrue(
             LibBlockSearch.isStartBlock(
-                vm, LibRainDeploy.ZOLTU_FACTORY, LibRainDeploy.ZOLTU_FACTORY_CODEHASH, deployBlock
+                vm, LibRainDeploy.ZOLTU_FACTORY, LibRainDeploy.ZOLTU_FACTORY_CODEHASH, ZOLTU_BASE_DEPLOY_BLOCK
             )
         );
     }
 
-    /// `isStartBlock` MUST restore the fork to its original block number.
-    function testIsStartBlockRestoresFork() external {
-        vm.createSelectFork(LibRainDeploy.BASE);
-        uint256 originalBlock = block.number;
-        LibBlockSearch.isStartBlock(vm, LibRainDeploy.ZOLTU_FACTORY, LibRainDeploy.ZOLTU_FACTORY_CODEHASH, 0);
-        assertEq(block.number, originalBlock);
+    /// `isStartBlock` MUST return false at the current block for a contract
+    /// that exists only on the local fork, because the remote chain has no
+    /// code for it.
+    function testIsStartBlockLocalOnlyContractIsNotStartBlock() external {
+        vm.createSelectFork(LibRainDeploy.BASE, TIMELOCK_FORK_BLOCK);
+        address local = address(new LocalOnly());
+        bytes32 localCodeHash = local.codehash;
+        assertNotEq(localCodeHash, bytes32(0));
+        assertFalse(LibBlockSearch.isStartBlock(vm, local, localCodeHash, block.number));
     }
 
     /// `findDeployBlock` MUST revert with `NotDeployed` when the target
@@ -128,25 +138,22 @@ contract LibBlockSearchTest is Test {
         this.externalFindDeployBlock(LibRainDeploy.ZOLTU_FACTORY, LibRainDeploy.ZOLTU_FACTORY_CODEHASH, startBlock);
     }
 
-    /// `findDeployBlock` MUST return a block that `isStartBlock` confirms,
-    /// and the fork MUST be restored to the original block number.
-    /// Uses Base because the public Base RPC has full archive access.
-    function testFindDeployBlockZoltuFactory() external {
+    /// `findDeployBlock` MUST return the first block the remote chain has the
+    /// Zoltu factory's code at, read back from forks at that block and the one
+    /// before, and MUST leave the fork on its original block.
+    function testFindDeployBlockZoltuFactoryLeavesForkOnItsBlock() external {
         vm.createSelectFork(LibRainDeploy.BASE);
         uint256 originalBlock = block.number;
 
         uint256 deployBlock =
             LibBlockSearch.findDeployBlock(vm, LibRainDeploy.ZOLTU_FACTORY, LibRainDeploy.ZOLTU_FACTORY_CODEHASH, 0);
 
-        // Fork must be restored to the original block.
         assertEq(block.number, originalBlock);
 
-        // The result must be a valid start block.
-        assertTrue(
-            LibBlockSearch.isStartBlock(
-                vm, LibRainDeploy.ZOLTU_FACTORY, LibRainDeploy.ZOLTU_FACTORY_CODEHASH, deployBlock
-            )
-        );
+        vm.createSelectFork(LibRainDeploy.BASE, deployBlock);
+        assertEq(LibRainDeploy.ZOLTU_FACTORY.codehash, LibRainDeploy.ZOLTU_FACTORY_CODEHASH);
+        vm.createSelectFork(LibRainDeploy.BASE, deployBlock - 1);
+        assertEq(LibRainDeploy.ZOLTU_FACTORY.code.length, 0);
     }
 
     /// `isStartBlock` MUST return true at block 0 for a target that already
@@ -210,6 +217,7 @@ contract LibBlockSearchTest is Test {
     /// wrong, and the two are only told apart when the expected hash is not
     /// the zero hash.
     function testFindDeployBlockNotDeployedTakesPrecedenceOverCodeHash() external {
+        vm.createSelectFork(LibRainDeploy.BASE);
         vm.expectRevert(abi.encodeWithSelector(LibBlockSearch.NotDeployed.selector, address(0xdead)));
         this.externalFindDeployBlock(address(0xdead), bytes32(uint256(1)), 0);
     }
@@ -268,5 +276,29 @@ contract LibBlockSearchTest is Test {
         assertGt(LibRainDeploy.ZOLTU_FACTORY.code.length, 0);
         vm.expectRevert(abi.encodeWithSelector(LibBlockSearch.NoExpectedCodeHash.selector, LibRainDeploy.ZOLTU_FACTORY));
         this.externalIsStartBlock(LibRainDeploy.ZOLTU_FACTORY, bytes32(0), ZOLTU_BASE_DEPLOY_BLOCK);
+    }
+
+    /// `findDeployBlock` MUST answer the first block the remote chain has the
+    /// target's code at, read back from forks at that block and the one before.
+    function testFindDeployBlockTimelockIsFirstBlockWithCode() external {
+        vm.createSelectFork(LibRainDeploy.BASE, TIMELOCK_FORK_BLOCK);
+        uint256 deployBlock = LibBlockSearch.findDeployBlock(vm, TIMELOCK, TIMELOCK.codehash, 0);
+        assertEq(block.number, TIMELOCK_FORK_BLOCK);
+
+        vm.createSelectFork(LibRainDeploy.BASE, deployBlock);
+        assertGt(TIMELOCK.code.length, 0);
+        vm.createSelectFork(LibRainDeploy.BASE, deployBlock - 1);
+        assertEq(TIMELOCK.code.length, 0);
+    }
+
+    /// `findDeployBlock` MUST revert `NotDeployed` for a contract that exists
+    /// only on the local fork, because the remote chain has no code for it.
+    function testFindDeployBlockLocalOnlyContractNotDeployedReverts() external {
+        vm.createSelectFork(LibRainDeploy.BASE, TIMELOCK_FORK_BLOCK);
+        address local = address(new LocalOnly());
+        bytes32 localCodeHash = local.codehash;
+        assertNotEq(localCodeHash, bytes32(0));
+        vm.expectRevert(abi.encodeWithSelector(LibBlockSearch.NotDeployed.selector, local));
+        this.externalFindDeployBlock(local, localCodeHash, 0);
     }
 }

@@ -11,9 +11,8 @@ import {
     MIGRATION_HEAD_GENESIS,
     Prerequisite
 } from "../../../src/interface/IMigrationRegistryV5.sol";
-import {MigrationRegistry} from "../../../src/concrete/MigrationRegistry.sol";
 import {DeclaredStatePlan} from "../../../src/lib/LibDeclaredState.sol";
-import {DeclaredStateBundle, LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
+import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
@@ -28,12 +27,17 @@ contract LibDeclaredStateBundleTest is Test {
     address internal root;
 
     function setUp() public {
-        registry = IMigrationRegistryV5(LibRainDeploy.etchAndDeployZoltu(vm, type(MigrationRegistry).creationCode));
+        registry = IMigrationRegistryV5(
+            LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"))
+        );
         root = makeAddr("root");
     }
 
     function externalBuild(DeclaredStatePlan memory planned) external view returns (DeclaredStateBundle memory) {
-        return LibDeclaredStateBundle.build(planned, CHECKER, root, NAMESPACE, STATE_HASH, PINNED_BLOCK);
+        TimelockBatch memory noBatch;
+        return LibDeclaredStateBundle.build(
+            planned, CHECKER, root, NAMESPACE, STATE_HASH, PINNED_BLOCK, noBatch, new bytes32[](0)
+        );
     }
 
     function plannedCall(address target, bytes memory data, string memory description)
@@ -133,18 +137,6 @@ contract LibDeclaredStateBundleTest is Test {
         assertTx(bundle.txs[1], address(registry), expectedRegistryData(MIGRATION_HEAD_GENESIS));
     }
 
-    function testBuildNonZeroTimelockRevertsWithIndexTargetAndData(address timelock) external {
-        vm.assume(timelock != address(0));
-        DeclaredStatePlan memory planned = twoCallPlan();
-        planned.calls[1].timelock = timelock;
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                LibDeclaredStateBundle.TimelockedCallUnsupported.selector, 1, address(0xA2), hex"aa02"
-            )
-        );
-        this.externalBuild(planned);
-    }
-
     function testRecordJsonShape() external view {
         DeclaredStateBundle memory bundle = this.externalBuild(twoCallPlan());
         bundle.descriptions[1] = "quote \" backslash \\ newline \n";
@@ -159,7 +151,7 @@ contract LibDeclaredStateBundleTest is Test {
                 vm.toString(STATE_HASH),
                 "\",\"migration\":\"",
                 vm.toString(keccak256(abi.encode(STATE_HASH, PINNED_BLOCK))),
-                "\",\"descriptions\":[\"pre-state guard\",\"quote \\\" backslash \\\\ newline \\n\",",
+                "\",\"operation\":null,\"descriptions\":[\"pre-state guard\",\"quote \\\" backslash \\\\ newline \\n\",",
                 "\"second call\",\"migration registry record\"]}"
             )
         );

@@ -47,10 +47,11 @@ library LibBlockSearch {
     error TransitionBeforeStartBlock(address target, uint256 startBlock);
 
     /// Checks whether a block is the first block where a contract with the
-    /// expected code hash exists. True when the target has the expected code
-    /// hash at `blockNumber` and does NOT have it at `blockNumber - 1`. At
-    /// block 0, only the first condition is checked. The fork is restored to
-    /// its original block number after checking.
+    /// expected code hash exists on the fork's remote chain. True when the
+    /// target's remote code hash, read by `remoteCodeHash`, is the expected
+    /// one at `blockNumber` and is NOT at `blockNumber - 1`. At block 0, only
+    /// the first condition is checked. Code deployed on the local fork does
+    /// not count, and the fork is never moved.
     ///
     /// "First" is only true of a target whose code hash is MONOTONE: once it
     /// equals `expectedCodeHash` at some block it equals it at every later
@@ -60,7 +61,7 @@ library LibBlockSearch {
     /// same address, say — it answers true at EVERY block where the hash
     /// reappears, not only the earliest. Monotonicity is the caller's to know:
     /// two blocks cannot show it.
-    /// @param vm The Vm instance for fork manipulation.
+    /// @param vm The Vm instance for the RPC reads.
     /// @param target The contract address to check.
     /// @param expectedCodeHash The code hash to look for. MUST NOT be zero;
     /// `NoExpectedCodeHash` says why.
@@ -74,22 +75,20 @@ library LibBlockSearch {
             revert NoExpectedCodeHash(target);
         }
 
-        uint256 originalBlock = block.number;
-        vm.rollFork(blockNumber);
-        bool isStart = target.codehash == expectedCodeHash;
+        bool isStart = remoteCodeHash(vm, target, blockNumber) == expectedCodeHash;
         if (isStart && blockNumber > 0) {
-            vm.rollFork(blockNumber - 1);
-            isStart = target.codehash != expectedCodeHash;
+            isStart = remoteCodeHash(vm, target, blockNumber - 1) != expectedCodeHash;
         }
-        vm.rollFork(originalBlock);
         return isStart;
     }
 
-    /// Finds the block number at which a contract was first deployed by binary
-    /// searching the fork history. Requires an active fork with archive access
-    /// back to `startBlock`. The fork is restored to its original block
-    /// number before returning. The target's code hash is verified against the
-    /// expected value before searching.
+    /// Finds the block number at which a contract was first deployed on the
+    /// fork's remote chain by binary searching its history with
+    /// `eth_getCode`, because the fork keeps locally deployed code at every
+    /// block. Requires an active fork whose endpoint has archive access back
+    /// to `startBlock`. The fork is never moved. The target's remote code hash
+    /// at `block.number` is verified against the expected value before
+    /// searching.
     ///
     /// The search REQUIRES the target's code hash to be monotone over
     /// `[startBlock, block.number]`, in the sense `isStartBlock` describes.
@@ -121,26 +120,24 @@ library LibBlockSearch {
         internal
         returns (uint256)
     {
-        if (target.code.length == 0) {
+        bytes32 currentCodeHash = remoteCodeHash(vm, target, block.number);
+        if (currentCodeHash == bytes32(0)) {
             revert NotDeployed(target);
         }
-        if (target.codehash != expectedCodeHash) {
-            revert LibRainDeploy.UnexpectedDeployedCodeHash(expectedCodeHash, target.codehash);
+        if (currentCodeHash != expectedCodeHash) {
+            revert LibRainDeploy.UnexpectedDeployedCodeHash(expectedCodeHash, currentCodeHash);
         }
 
-        uint256 originalBlock = block.number;
         bytes memory context = abi.encode(expectedCodeHash);
 
         // Verify the target does not already have the expected code at
         // startBlock. If it does, the deploy happened before our search
         // range and the result would be meaningless.
-        vm.rollFork(startBlock);
-        if (codeHashHolds(target, context)) {
-            vm.rollFork(originalBlock);
+        if (codeHashHolds(vm, target, context, startBlock)) {
             revert DeployedBeforeStartBlock(target, startBlock);
         }
 
-        return bisectFirstHoldingBlock(vm, codeHashHolds, target, context, startBlock, originalBlock);
+        return bisectFirstHoldingBlock(vm, codeHashHolds, target, context, startBlock, block.number);
     }
 
     /// Finds the block in which a view read of `target` first answered
@@ -193,22 +190,42 @@ library LibBlockSearch {
         uint256 originalBlock = block.number;
         bytes memory context = abi.encode(readCall, expectedAnswer);
 
-        vm.rollFork(startBlock);
-        if (readHolds(target, context)) {
+        if (readHolds(vm, target, context, startBlock)) {
             vm.rollFork(originalBlock);
             revert TransitionBeforeStartBlock(target, startBlock);
         }
 
-        return bisectFirstHoldingBlock(vm, readHolds, target, context, startBlock, originalBlock);
+        uint256 transitionBlock = bisectFirstHoldingBlock(vm, readHolds, target, context, startBlock, originalBlock);
+        vm.rollFork(originalBlock);
+        return transitionBlock;
     }
 
-    /// Whether `target` has the code hash `context` encodes, at the block the
-    /// fork is on.
+    /// The hash of the code the fork's remote chain has at `target` at
+    /// `blockNumber`, read by `eth_getCode` so code deployed on the local fork
+    /// does not count. Zero when the remote has no code there, as `codehash`
+    /// answers for an account that does not exist.
+    /// @param vm The Vm instance for the RPC read.
+    /// @param target The address read.
+    /// @param blockNumber The block read at.
+    /// @return The keccak256 of the remote code, or zero when there is none.
+    function remoteCodeHash(Vm vm, address target, uint256 blockNumber) internal returns (bytes32) {
+        string memory params = string.concat("[\"", vm.toString(target), "\",\"", quantityHex(blockNumber), "\"]");
+        bytes memory code = vm.rpc("eth_getCode", params);
+        if (code.length == 0) {
+            return bytes32(0);
+        }
+        return keccak256(code);
+    }
+
+    /// Whether the remote has the code hash `context` encodes at `target` at
+    /// `blockNumber`.
+    /// @param vm The Vm instance for the RPC read.
     /// @param target The address checked.
     /// @param context `abi.encode(expectedCodeHash)`.
-    /// @return True when the code hash matches.
-    function codeHashHolds(address target, bytes memory context) private view returns (bool) {
-        return target.codehash == abi.decode(context, (bytes32));
+    /// @param blockNumber The block checked.
+    /// @return True when the remote code hash matches.
+    function codeHashHolds(Vm vm, address target, bytes memory context, uint256 blockNumber) private returns (bool) {
+        return remoteCodeHash(vm, target, blockNumber) == abi.decode(context, (bytes32));
     }
 
     /// Whether a read answers `expectedAnswer`, at the block the fork is on.
@@ -232,48 +249,68 @@ library LibBlockSearch {
     }
 
     /// `readAnswers` over a read and answer packed for
-    /// `bisectFirstHoldingBlock`.
+    /// `bisectFirstHoldingBlock`, with the fork rolled to `blockNumber`.
+    /// @param vm The Vm instance for fork manipulation.
     /// @param target The address read.
     /// @param context `abi.encode(readCall, expectedAnswer)`.
+    /// @param blockNumber The block the fork is rolled to for the read.
     /// @return True when the read returns exactly `expectedAnswer`.
-    function readHolds(address target, bytes memory context) private view returns (bool) {
+    function readHolds(Vm vm, address target, bytes memory context, uint256 blockNumber) private returns (bool) {
+        vm.rollFork(blockNumber);
         (bytes memory readCall, bytes memory expectedAnswer) = abi.decode(context, (bytes, bytes));
         (bool holds,,) = readAnswers(target, readCall, expectedAnswer);
         return holds;
     }
 
     /// The first block in `[low, high]` at which `holds` is true, by binary
-    /// search, leaving the fork on `high`. The caller MUST have established
-    /// that `holds` is false at `low` and true at `high`, and is responsible
-    /// for `holds` being monotone over the range; `findDeployBlock` sets out
-    /// why the answer is then the exact transition.
-    /// @param vm The Vm instance for fork manipulation.
-    /// @param holds The condition searched for.
+    /// search. The caller MUST have established that `holds` is false at `low`
+    /// and true at `high`, and is responsible for `holds` being monotone over
+    /// the range; `findDeployBlock` sets out why the answer is then the exact
+    /// transition. A `holds` that rolls the fork leaves it wherever the last
+    /// probe did, so restoring it is the caller's.
+    /// @param vm The Vm instance `holds` reads through.
+    /// @param holds The condition searched for, evaluated at a block.
     /// @param target The address `holds` is evaluated against.
     /// @param context The condition's parameters, as `holds` decodes them.
     /// @param low A block at which `holds` is false.
-    /// @param high A block at which `holds` is true; the fork's original block.
+    /// @param high A block at which `holds` is true.
     /// @return The first block at which `holds` is true.
     function bisectFirstHoldingBlock(
         Vm vm,
-        function(address, bytes memory) view returns (bool) holds,
+        function(Vm, address, bytes memory, uint256) returns (bool) holds,
         address target,
         bytes memory context,
         uint256 low,
         uint256 high
     ) private returns (uint256) {
-        uint256 originalBlock = high;
         while (low < high) {
             uint256 mid = (low + high) / 2;
-            vm.rollFork(mid);
-            if (holds(target, context)) {
+            if (holds(vm, target, context, mid)) {
                 high = mid;
             } else {
                 low = mid + 1;
             }
         }
-
-        vm.rollFork(originalBlock);
         return low;
+    }
+
+    /// `value` as a JSON-RPC quantity: `0x`-prefixed lowercase hex, no leading
+    /// zeros.
+    /// @param value The number encoded.
+    /// @return The quantity string.
+    function quantityHex(uint256 value) private pure returns (string memory) {
+        bytes16 hexDigits = "0123456789abcdef";
+        uint256 digits = 1;
+        for (uint256 v = value >> 4; v != 0; v >>= 4) {
+            digits++;
+        }
+        bytes memory out = new bytes(digits + 2);
+        out[0] = "0";
+        out[1] = "x";
+        for (uint256 i = digits + 1; i > 1; i--) {
+            out[i] = hexDigits[value & 0xf];
+            value >>= 4;
+        }
+        return string(out);
     }
 }
