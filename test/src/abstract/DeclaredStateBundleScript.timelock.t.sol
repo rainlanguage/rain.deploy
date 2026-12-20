@@ -553,7 +553,9 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
             target: target,
             data: data,
             description: string(data),
-            uses: new bytes32[](0), creates: new bytes32[](0), destroys: new bytes32[](0)
+            uses: new bytes32[](0),
+            creates: new bytes32[](0),
+            destroys: new bytes32[](0)
         });
     }
 

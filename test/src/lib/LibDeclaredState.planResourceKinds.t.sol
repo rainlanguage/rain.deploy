@@ -68,12 +68,8 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         assertEq(calls[4].target, address(beacon));
         assertEq(calls[4].data, abi.encodeCall(UpgradeableBeacon.upgradeTo, (declaredImplementation)));
         assertEq(calls[4].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(beacon), LibEdge.OWNER)));
-        assertEq(
-            calls[4].creates, LibEdge.one(LibEdge.beaconImplementation(address(beacon), declaredImplementation))
-        );
-        assertEq(
-            calls[4].destroys, LibEdge.one(LibEdge.beaconImplementation(address(beacon), beacon.implementation()))
-        );
+        assertEq(calls[4].creates, LibEdge.one(LibEdge.beaconImplementation(address(beacon), declaredImplementation)));
+        assertEq(calls[4].destroys, LibEdge.one(LibEdge.beaconImplementation(address(beacon), beacon.implementation())));
     }
 
     function testPlanExecutedConvergesToNoChanges() external {

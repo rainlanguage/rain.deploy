@@ -173,7 +173,9 @@ contract DeclaredStateBundleScriptTest is Test {
             target: address(recorder),
             data: "again",
             description: "again",
-            uses: new bytes32[](0), creates: new bytes32[](0), destroys: new bytes32[](0)
+            uses: new bytes32[](0),
+            creates: new bytes32[](0),
+            destroys: new bytes32[](0)
         });
         Resource[] memory resources = new Resource[](1);
         resources[0] = kind.resource("always", "", calls);

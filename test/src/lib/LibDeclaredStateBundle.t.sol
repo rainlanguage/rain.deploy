@@ -50,7 +50,9 @@ contract LibDeclaredStateBundleTest is Test {
             target: target,
             data: data,
             description: description,
-            uses: new bytes32[](0), creates: new bytes32[](0), destroys: new bytes32[](0)
+            uses: new bytes32[](0),
+            creates: new bytes32[](0),
+            destroys: new bytes32[](0)
         });
     }
 

@@ -46,7 +46,9 @@ contract LibDeclaredStatePlanChecksTest is Test {
             target: address(0xE),
             data: hex"",
             description: "t",
-            uses: new bytes32[](0), creates: new bytes32[](0), destroys: new bytes32[](0)
+            uses: new bytes32[](0),
+            creates: new bytes32[](0),
+            destroys: new bytes32[](0)
         });
 
         Resource[] memory resources = new Resource[](3);

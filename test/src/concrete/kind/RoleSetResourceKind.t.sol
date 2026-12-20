@@ -89,9 +89,7 @@ contract RoleSetResourceKindTest is Test {
     function assertGrantEdges(PlannedCall memory call, address targetAddress, address member) internal pure {
         assertEq(
             call.uses,
-            LibEdge.two(
-                LibEdge.controls(ROOT_SAFE, targetAddress, bytes32(0)), LibEdge.initialised(targetAddress)
-            )
+            LibEdge.two(LibEdge.controls(ROOT_SAFE, targetAddress, bytes32(0)), LibEdge.initialised(targetAddress))
         );
         assertEq(call.creates, LibEdge.one(LibEdge.controls(member, targetAddress, ROLE)));
         assertEq(call.destroys.length, 0);
@@ -100,9 +98,7 @@ contract RoleSetResourceKindTest is Test {
     function assertRevokeEdges(PlannedCall memory call, address targetAddress, address holder) internal pure {
         assertEq(
             call.uses,
-            LibEdge.two(
-                LibEdge.controls(ROOT_SAFE, targetAddress, bytes32(0)), LibEdge.initialised(targetAddress)
-            )
+            LibEdge.two(LibEdge.controls(ROOT_SAFE, targetAddress, bytes32(0)), LibEdge.initialised(targetAddress))
         );
         assertEq(call.creates.length, 0);
         assertEq(call.destroys, LibEdge.one(LibEdge.controls(holder, targetAddress, ROLE)));
