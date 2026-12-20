@@ -6,7 +6,6 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable2Step} from "@openzeppelin-contracts-5.7.0/access/Ownable2Step.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {
-    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -14,6 +13,7 @@ import {
     PlannedCall,
     Resource
 } from "../../interface/IResourceKind.sol";
+import {LibEdge} from "../../lib/LibEdge.sol";
 
 struct TwoStepOwnerDeclaration {
     address target;
@@ -85,11 +85,13 @@ contract TwoStepOwnerResourceKind is IResourceKind {
                 return new PlannedCall[](0);
             }
             calls[0] = PlannedCall({
-                phase: Phase.AddAuthority,
                 timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(Ownable2Step.acceptOwnership, ()),
-                description: string.concat(Strings.toHexString(declaration.owner), " accepts ownership of ", label)
+                description: string.concat(Strings.toHexString(declaration.owner), " accepts ownership of ", label),
+                uses: LibEdge.one(LibEdge.controls(rootSafe, declaration.target, LibEdge.PENDING_OWNER)),
+                creates: LibEdge.one(LibEdge.controls(rootSafe, declaration.target, LibEdge.OWNER)),
+                destroys: LibEdge.one(LibEdge.controls(rootSafe, declaration.target, LibEdge.PENDING_OWNER))
             });
             return calls;
         }
@@ -97,11 +99,13 @@ contract TwoStepOwnerResourceKind is IResourceKind {
             revert OwnerOutOfReach(declaration.target, owner);
         }
         calls[0] = PlannedCall({
-            phase: Phase.RemoveRootAuthority,
             timelock: address(0),
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),
-            description: describeOwner(label, declaration)
+            description: describeOwner(label, declaration),
+            uses: LibEdge.one(LibEdge.controls(rootSafe, declaration.target, LibEdge.OWNER)),
+            creates: LibEdge.one(LibEdge.controls(declaration.owner, declaration.target, LibEdge.PENDING_OWNER)),
+            destroys: new bytes32[](0)
         });
         return calls;
     }

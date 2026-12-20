@@ -7,7 +7,6 @@ import {LibConfigRegistryDeploy} from "../../generated/LibConfigRegistryDeploy.s
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
 import {
-    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -15,6 +14,7 @@ import {
     PlannedCall,
     Resource
 } from "../../interface/IResourceKind.sol";
+import {LibEdge} from "../../lib/LibEdge.sol";
 
 struct RegistryBindingDeclaration {
     address authority;
@@ -69,7 +69,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
+    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
@@ -93,15 +93,28 @@ contract RegistryBindingResourceKind is IResourceKind {
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            phase: Phase.Reference,
             timelock: address(0),
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
             data: LibConfigRegistryRegister.registerCalldata(
                 declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name), declaration.binding
             ),
-            description: describeBinding(label, declaration)
+            description: describeBinding(label, declaration),
+            uses: bindingUses(rootSafe, declaration),
+            creates: new bytes32[](0),
+            destroys: new bytes32[](0)
         });
         return calls;
+    }
+
+    /// The bind authority, and an address value's initialisation.
+    function bindingUses(address rootSafe, RegistryBindingDeclaration memory declaration)
+        internal
+        pure
+        returns (bytes32[] memory)
+    {
+        bytes32 authority = LibEdge.controls(rootSafe, declaration.authority, LibEdge.REGISTRY_BIND);
+        if (keccak256(bytes(declaration.binding.valueType)) != keccak256("address")) return LibEdge.one(authority);
+        return LibEdge.two(authority, LibEdge.initialised(abi.decode(declaration.binding.value, (address))));
     }
 
     function describe(string memory label, bytes memory data) external pure returns (string memory) {

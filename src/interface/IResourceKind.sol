@@ -2,20 +2,16 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity ^0.8.25;
 
-enum Phase {
-    Ready,
-    Reference,
-    AddAuthority,
-    RemoveAuthority,
-    RemoveRootAuthority
-}
-
+/// `uses`, `creates` and `destroys` are `LibEdge` edges. A call runs after every call creating an edge it uses and
+/// before every call destroying one.
 struct PlannedCall {
-    Phase phase;
     address timelock;
     address target;
     bytes data;
     string description;
+    bytes32[] uses;
+    bytes32[] creates;
+    bytes32[] destroys;
 }
 
 /// `StorageRead` reads the slot `abi.decode(data, (bytes32))` off-chain and is not guarded on chain.

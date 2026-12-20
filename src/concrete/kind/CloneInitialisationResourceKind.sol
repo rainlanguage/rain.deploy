@@ -4,7 +4,6 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {
-    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -12,9 +11,13 @@ import {
     PlannedCall,
     Resource
 } from "../../interface/IResourceKind.sol";
+import {LibEdge} from "../../lib/LibEdge.sol";
 
+/// `beacon` and `implementation` are zero for a clone that is not a beacon proxy.
 struct CloneInitialisationDeclaration {
     address target;
+    address beacon;
+    address implementation;
     bytes initializeCall;
 }
 
@@ -69,11 +72,15 @@ contract CloneInitialisationResourceKind is IResourceKind {
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            phase: Phase.Ready,
             timelock: address(0),
             target: declaration.target,
             data: declaration.initializeCall,
-            description: describeInit(label, declaration)
+            description: describeInit(label, declaration),
+            uses: declaration.beacon == address(0)
+                ? new bytes32[](0)
+                : LibEdge.one(LibEdge.implements(declaration.beacon, declaration.implementation)),
+            creates: LibEdge.one(LibEdge.initialised(declaration.target)),
+            destroys: new bytes32[](0)
         });
         return calls;
     }
@@ -95,6 +102,10 @@ contract CloneInitialisationResourceKind is IResourceKind {
         return string.concat(
             "\"target\":\"",
             Strings.toChecksumHexString(declaration.target),
+            "\",\"beacon\":\"",
+            Strings.toChecksumHexString(declaration.beacon),
+            "\",\"implementation\":\"",
+            Strings.toChecksumHexString(declaration.implementation),
             "\",\"initializeCall\":\"",
             Strings.toHexString(declaration.initializeCall),
             "\""

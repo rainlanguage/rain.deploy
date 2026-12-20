@@ -6,7 +6,6 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {ITimelockOperations} from "../../interface/ITimelockOperations.sol";
 import {
-    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -14,6 +13,7 @@ import {
     PlannedCall,
     Resource
 } from "../../interface/IResourceKind.sol";
+import {LibEdge} from "../../lib/LibEdge.sol";
 
 /// `executors` must contain `address(0)`: execution is open to anyone.
 struct TimelockDeclaration {
@@ -139,22 +139,26 @@ contract TimelockResourceKind is IResourceKind {
         for (uint256 i = 0; i < roles.length; i++) {
             if (held[i]) continue;
             calls[cursor++] = PlannedCall({
-                phase: Phase.AddAuthority,
                 timelock: declaration.timelock,
                 target: declaration.timelock,
                 data: abi.encodeCall(IAccessControl.grantRole, (roles[i], accounts[i])),
                 description: string.concat(
                     "grant ", roleName(roles[i]), " on ", label, " to ", Strings.toHexString(accounts[i])
-                )
+                ),
+                uses: new bytes32[](0),
+                creates: LibEdge.one(LibEdge.controls(accounts[i], declaration.timelock, roles[i])),
+                destroys: new bytes32[](0)
             });
         }
         if (delayDiffers) {
             calls[cursor] = PlannedCall({
-                phase: Phase.RemoveRootAuthority,
                 timelock: declaration.timelock,
                 target: declaration.timelock,
                 data: abi.encodeCall(ITimelockOperations.updateDelay, (declaration.minDelay)),
-                description: string.concat("set minDelay on ", label, " to ", Strings.toString(declaration.minDelay))
+                description: string.concat("set minDelay on ", label, " to ", Strings.toString(declaration.minDelay)),
+                uses: new bytes32[](0),
+                creates: new bytes32[](0),
+                destroys: new bytes32[](0)
             });
         }
         return calls;

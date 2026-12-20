@@ -8,7 +8,6 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/IAccessControlEnumerable.sol";
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {
-    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -16,6 +15,7 @@ import {
     PlannedCall,
     Resource
 } from "../../interface/IResourceKind.sol";
+import {LibEdge} from "../../lib/LibEdge.sol";
 
 struct RoleSetDeclaration {
     address target;
@@ -44,7 +44,7 @@ contract RoleSetResourceKind is IResourceKind {
 
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        Observation[] memory observations = new Observation[](declaration.members.length + 2);
+        Observation[] memory observations = new Observation[](declaration.members.length + 3);
         observations[0] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.target,
@@ -62,6 +62,11 @@ contract RoleSetResourceKind is IResourceKind {
                 data: abi.encodeCall(IAccessControl.hasRole, (declaration.role, declaration.members[i]))
             });
         }
+        observations[declaration.members.length + 2] = Observation({
+            form: ObservationForm.StaticCall,
+            target: declaration.target,
+            data: abi.encodeCall(IAccessControl.getRoleAdmin, (declaration.role))
+        });
         return observations;
     }
 
@@ -97,14 +102,19 @@ contract RoleSetResourceKind is IResourceKind {
         returns (PlannedCall[] memory)
     {
         RoleSetDeclaration memory declaration = decode(data);
-        if (isEnumerable(results[0])) {
-            return planWholeSet(rootSafe, label, declaration, results[1]);
+        ObservationResult memory admin = results[results.length - 1];
+        if (!admin.success) {
+            revert ObservationReverted(admin.target, admin.data, admin.returnData);
         }
-        return planPresence(label, declaration, results);
+        bytes32 authority = LibEdge.controls(rootSafe, declaration.target, abi.decode(admin.returnData, (bytes32)));
+        if (isEnumerable(results[0])) {
+            return planWholeSet(authority, label, declaration, results[1]);
+        }
+        return planPresence(authority, label, declaration, results);
     }
 
     function planWholeSet(
-        address rootSafe,
+        bytes32 authority,
         string memory label,
         RoleSetDeclaration memory declaration,
         ObservationResult memory result
@@ -117,19 +127,21 @@ contract RoleSetResourceKind is IResourceKind {
         uint256 cursor = 0;
         for (uint256 i = 0; i < declaration.members.length; i++) {
             if (contains(held, declaration.members[i])) continue;
-            calls[cursor++] = grant(label, declaration, declaration.members[i]);
+            calls[cursor++] = grant(authority, label, declaration, declaration.members[i]);
         }
         for (uint256 i = 0; i < held.length; i++) {
             address holder = held[i];
             if (contains(declaration.members, holder)) continue;
             calls[cursor++] = PlannedCall({
-                phase: holder == rootSafe ? Phase.RemoveRootAuthority : Phase.RemoveAuthority,
                 timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.revokeRole, (declaration.role, holder)),
                 description: string.concat(
                     "revoke ", declaration.roleName, " on ", label, " from ", Strings.toHexString(holder)
-                )
+                ),
+                uses: LibEdge.two(authority, LibEdge.initialised(declaration.target)),
+                creates: new bytes32[](0),
+                destroys: LibEdge.one(LibEdge.controls(holder, declaration.target, declaration.role))
             });
         }
         assembly ("memory-safe") {
@@ -139,6 +151,7 @@ contract RoleSetResourceKind is IResourceKind {
     }
 
     function planPresence(
+        bytes32 authority,
         string memory label,
         RoleSetDeclaration memory declaration,
         ObservationResult[] memory results
@@ -151,7 +164,7 @@ contract RoleSetResourceKind is IResourceKind {
                 revert ObservationReverted(result.target, result.data, result.returnData);
             }
             if (abi.decode(result.returnData, (bool))) continue;
-            calls[cursor++] = grant(label, declaration, declaration.members[i]);
+            calls[cursor++] = grant(authority, label, declaration, declaration.members[i]);
         }
         assembly ("memory-safe") {
             mstore(calls, cursor)
@@ -159,19 +172,21 @@ contract RoleSetResourceKind is IResourceKind {
         return calls;
     }
 
-    function grant(string memory label, RoleSetDeclaration memory declaration, address member)
+    function grant(bytes32 authority, string memory label, RoleSetDeclaration memory declaration, address member)
         internal
         pure
         returns (PlannedCall memory)
     {
         return PlannedCall({
-            phase: Phase.AddAuthority,
             timelock: address(0),
             target: declaration.target,
             data: abi.encodeCall(IAccessControl.grantRole, (declaration.role, member)),
             description: string.concat(
                 "grant ", declaration.roleName, " on ", label, " to ", Strings.toHexString(member)
-            )
+            ),
+            uses: LibEdge.two(authority, LibEdge.initialised(declaration.target)),
+            creates: LibEdge.one(LibEdge.controls(member, declaration.target, declaration.role)),
+            destroys: new bytes32[](0)
         });
     }
 
