@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {
-    CallOrdering,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -13,6 +12,7 @@ import {
     PlannedCall,
     Resource
 } from "../../interface/IResourceKind.sol";
+import {LibEdge} from "../../lib/LibEdge.sol";
 
 struct BeaconImplementationDeclaration {
     address beacon;
@@ -57,7 +57,7 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
+    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
@@ -71,11 +71,15 @@ contract BeaconImplementationResourceKind is IResourceKind {
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            ordering: CallOrdering.Upgrade,
             timelock: address(0),
             target: declaration.beacon,
             data: abi.encodeCall(UpgradeableBeacon.upgradeTo, (declaration.implementation)),
-            description: describeUpgrade(label, declaration)
+            description: describeUpgrade(label, declaration),
+            uses: LibEdge.one(LibEdge.controls(rootSafe, declaration.beacon, LibEdge.OWNER)),
+            creates: LibEdge.one(LibEdge.beaconImplementation(declaration.beacon, declaration.implementation)),
+            destroys: LibEdge.one(
+                LibEdge.beaconImplementation(declaration.beacon, abi.decode(results[0].returnData, (address)))
+            )
         });
         return calls;
     }

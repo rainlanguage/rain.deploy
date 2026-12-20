@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
-import {CallOrdering, PlannedCall} from "../../../src/interface/IResourceKind.sol";
+import {PlannedCall} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -68,7 +68,13 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         returns (PlannedCall memory)
     {
         return PlannedCall({
-            ordering: CallOrdering.Grant, timelock: timelock, target: target, data: data, description: description
+            timelock: timelock,
+            target: target,
+            data: data,
+            description: description,
+            uses: new bytes32[](0),
+            creates: new bytes32[](0),
+            destroys: new bytes32[](0)
         });
     }
 
@@ -211,7 +217,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         this.externalTimelockBatch(address(timelockOne), planned);
     }
 
-    function testTimelockBatchPutsUntaggedCallsAfterItsOwnInPlanOrder() external view {
+    function testTimelockBatchKeepsUntaggedCallsInPlanOrder() external view {
         PlannedCall[] memory calls = new PlannedCall[](4);
         calls[0] = call(address(0), address(0xD1), hex"dd01", "first untagged");
         calls[1] = call(address(timelockOne), address(0xA1), hex"aa01", "first gated");
@@ -227,18 +233,18 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         assertEq(batch.descriptions.length, 5);
         assertEq(batch.targets[0], CHECKER);
         assertEq(batch.payloads[0], abi.encodeCall(IPreStateChecker.check, (planned.checks)));
-        assertEq(batch.targets[1], address(0xA1));
-        assertEq(batch.payloads[1], hex"aa01");
-        assertEq(batch.descriptions[1], "first gated");
-        assertEq(batch.targets[2], address(0xA2));
-        assertEq(batch.payloads[2], hex"aa02");
-        assertEq(batch.descriptions[2], "second gated");
-        assertEq(batch.targets[3], address(0xD1));
-        assertEq(batch.payloads[3], hex"dd01");
-        assertEq(batch.descriptions[3], "first untagged");
-        assertEq(batch.targets[4], address(0xD2));
-        assertEq(batch.payloads[4], hex"dd02");
-        assertEq(batch.descriptions[4], "second untagged");
+        assertEq(batch.targets[1], address(0xD1));
+        assertEq(batch.payloads[1], hex"dd01");
+        assertEq(batch.descriptions[1], "first untagged");
+        assertEq(batch.targets[2], address(0xA1));
+        assertEq(batch.payloads[2], hex"aa01");
+        assertEq(batch.descriptions[2], "first gated");
+        assertEq(batch.targets[3], address(0xD2));
+        assertEq(batch.payloads[3], hex"dd02");
+        assertEq(batch.descriptions[3], "second untagged");
+        assertEq(batch.targets[4], address(0xA2));
+        assertEq(batch.payloads[4], hex"aa02");
+        assertEq(batch.descriptions[4], "second gated");
         assertEq(
             batch.id,
             timelockOne.hashOperationBatch(batch.targets, batch.values, batch.payloads, bytes32(0), batch.salt)

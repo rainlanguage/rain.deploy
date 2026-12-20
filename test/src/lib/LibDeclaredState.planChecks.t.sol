@@ -3,13 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {
-    CallOrdering,
-    Observation,
-    ObservationForm,
-    PlannedCall,
-    Resource
-} from "../../../src/interface/IResourceKind.sol";
+import {Observation, ObservationForm, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {IPreStateChecker} from "../../../src/interface/IPreStateChecker.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
@@ -48,7 +42,13 @@ contract LibDeclaredStatePlanChecksTest is Test {
         lastObservations[0] = Observation({form: ObservationForm.StaticCall, target: address(reverting), data: hex"03"});
         PlannedCall[] memory transfer = new PlannedCall[](1);
         transfer[0] = PlannedCall({
-            ordering: CallOrdering.Transfer, timelock: address(0), target: address(0xE), data: hex"", description: "t"
+            timelock: address(0),
+            target: address(0xE),
+            data: hex"",
+            description: "t",
+            uses: new bytes32[](0),
+            creates: new bytes32[](0),
+            destroys: new bytes32[](0)
         });
 
         Resource[] memory resources = new Resource[](3);
@@ -83,12 +83,14 @@ contract LibDeclaredStatePlanChecksTest is Test {
     function testPlanChecksAreTheResultsTheCallsWerePlannedFrom() external view {
         DeclaredStatePlan memory planned = this.externalPlan(declaredState());
         assertEq(planned.calls.length, 4);
-        assertEq(planned.calls[3].target, address(0xE));
+        assertEq(planned.calls[2].target, address(0xE));
+        uint256[3] memory echoed = [uint256(0), 1, 3];
         for (uint256 i = 0; i < 3; i++) {
+            PlannedCall memory echo = planned.calls[echoed[i]];
             (address rootSafe, bytes memory data, bool success, bytes memory returnData) =
-                abi.decode(planned.calls[i].data, (address, bytes, bool, bytes));
+                abi.decode(echo.data, (address, bytes, bool, bytes));
             assertEq(rootSafe, ROOT_SAFE);
-            assertEq(planned.checks[i].target, planned.calls[i].target);
+            assertEq(planned.checks[i].target, echo.target);
             assertEq(planned.checks[i].data, data);
             assertEq(planned.checks[i].expectedResultHash, keccak256(abi.encode(success, returnData)));
         }
@@ -119,8 +121,10 @@ contract LibDeclaredStatePlanChecksTest is Test {
         declared.rootSafe = rootSafe;
         DeclaredStatePlan memory planned = this.externalPlan(declared);
         assertEq(planned.calls.length, 4);
+        assertEq(planned.calls[2].target, address(0xE));
+        uint256[3] memory echoed = [uint256(0), 1, 3];
         for (uint256 i = 0; i < 3; i++) {
-            (address passed,,,) = abi.decode(planned.calls[i].data, (address, bytes, bool, bytes));
+            (address passed,,,) = abi.decode(planned.calls[echoed[i]].data, (address, bytes, bool, bytes));
             assertEq(passed, rootSafe);
         }
     }

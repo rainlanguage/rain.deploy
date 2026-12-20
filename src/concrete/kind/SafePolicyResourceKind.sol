@@ -4,7 +4,6 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {
-    CallOrdering,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -12,6 +11,7 @@ import {
     PlannedCall,
     Resource
 } from "../../interface/IResourceKind.sol";
+import {LibEdge} from "../../lib/LibEdge.sol";
 import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
 import {ModuleManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/ModuleManager.sol";
 import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/GuardManager.sol";
@@ -170,7 +170,8 @@ contract SafePolicyResourceKind is IResourceKind {
     ) internal pure returns (uint256) {
         if (guard != declaration.guard) {
             calls[cursor++] = selfCall(
-                CallOrdering.Bind,
+                bytes32(0),
+                bytes32(0),
                 declaration.safe,
                 abi.encodeCall(GuardManager.setGuard, (declaration.guard)),
                 string.concat("set guard of ", label, " to ", Strings.toHexString(declaration.guard))
@@ -178,7 +179,8 @@ contract SafePolicyResourceKind is IResourceKind {
         }
         if (fallbackHandler != declaration.fallbackHandler) {
             calls[cursor++] = selfCall(
-                CallOrdering.Bind,
+                bytes32(0),
+                bytes32(0),
                 declaration.safe,
                 abi.encodeCall(FallbackManager.setFallbackHandler, (declaration.fallbackHandler)),
                 string.concat(
@@ -201,7 +203,8 @@ contract SafePolicyResourceKind is IResourceKind {
         (cursor, finalThreshold) = planOwners(calls, cursor, label, declaration, owners, threshold);
         if (finalThreshold != declaration.threshold) {
             calls[cursor++] = selfCall(
-                CallOrdering.Revoke,
+                bytes32(0),
+                bytes32(0),
                 declaration.safe,
                 abi.encodeCall(OwnerManager.changeThreshold, (declaration.threshold)),
                 string.concat("set threshold of ", label, " to ", Strings.toString(declaration.threshold))
@@ -227,7 +230,8 @@ contract SafePolicyResourceKind is IResourceKind {
             if (contains(observed, observed.length, owner)) continue;
             list[length++] = owner;
             calls[cursor++] = selfCall(
-                CallOrdering.Grant,
+                LibEdge.controls(owner, declaration.safe, LibEdge.SAFE_OWNER),
+                bytes32(0),
                 declaration.safe,
                 abi.encodeCall(OwnerManager.addOwnerWithThreshold, (owner, threshold)),
                 string.concat("add owner ", Strings.toHexString(owner), " to ", label)
@@ -250,7 +254,8 @@ contract SafePolicyResourceKind is IResourceKind {
                 threshold = length - 1;
             }
             calls[cursor++] = selfCall(
-                CallOrdering.Revoke,
+                bytes32(0),
+                LibEdge.controls(owner, declaration.safe, LibEdge.SAFE_OWNER),
                 declaration.safe,
                 abi.encodeCall(
                     OwnerManager.removeOwner,
@@ -281,7 +286,8 @@ contract SafePolicyResourceKind is IResourceKind {
             if (contains(observed, observed.length, module)) continue;
             list[length++] = module;
             calls[cursor++] = selfCall(
-                CallOrdering.Grant,
+                LibEdge.controls(module, declaration.safe, LibEdge.SAFE_MODULE),
+                bytes32(0),
                 declaration.safe,
                 abi.encodeCall(ModuleManager.enableModule, (module)),
                 string.concat("enable module ", Strings.toHexString(module), " on ", label)
@@ -301,7 +307,8 @@ contract SafePolicyResourceKind is IResourceKind {
                 continue;
             }
             calls[cursor++] = selfCall(
-                CallOrdering.Revoke,
+                bytes32(0),
+                LibEdge.controls(module, declaration.safe, LibEdge.SAFE_MODULE),
                 declaration.safe,
                 abi.encodeCall(
                     ModuleManager.disableModule, (index == 0 ? LibSafe.SAFE_MODULES_SENTINEL : list[index - 1], module)
@@ -316,13 +323,25 @@ contract SafePolicyResourceKind is IResourceKind {
         return cursor;
     }
 
-    function selfCall(CallOrdering ordering, address safe, bytes memory data, string memory description)
+    /// A zero `created` or `destroyed` edge is none.
+    function selfCall(bytes32 created, bytes32 destroyed, address safe, bytes memory data, string memory description)
         internal
         pure
         returns (PlannedCall memory)
     {
-        return
-            PlannedCall({ordering: ordering, timelock: address(0), target: safe, data: data, description: description});
+        return PlannedCall({
+            timelock: address(0),
+            target: safe,
+            data: data,
+            description: description,
+            uses: new bytes32[](0),
+            creates: edges(created),
+            destroys: edges(destroyed)
+        });
+    }
+
+    function edges(bytes32 edge) internal pure returns (bytes32[] memory) {
+        return edge == bytes32(0) ? new bytes32[](0) : LibEdge.one(edge);
     }
 
     function describe(string memory label, bytes memory data) external pure returns (string memory) {

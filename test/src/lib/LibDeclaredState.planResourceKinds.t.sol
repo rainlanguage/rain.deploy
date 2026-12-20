@@ -10,8 +10,9 @@ import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/ext
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {IConfigRegistryV5} from "../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
-import {CallOrdering, PlannedCall} from "../../../src/interface/IResourceKind.sol";
+import {PlannedCall} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration} from "../../../src/concrete/kind/OwnerResourceKind.sol";
@@ -22,35 +23,53 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         return LibDeclaredState.plan(vm, state);
     }
 
-    function testPlanDriftedKindsOrdersUpgradeBindGrantTransfer() external view {
+    function testPlanUnrelatedDriftedKindsKeepDeclarationOrder() external view {
         PlannedCall[] memory calls = this.externalPlan(driftedState()).calls;
         assertEq(calls.length, 5);
 
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Upgrade));
-        assertEq(calls[0].target, address(beacon));
-        assertEq(calls[0].data, abi.encodeCall(UpgradeableBeacon.upgradeTo, (declaredImplementation)));
+        assertEq(calls[0].target, address(ownable));
+        assertEq(calls[0].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED_OWNER)));
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(ownable), LibEdge.OWNER)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.controls(DECLARED_OWNER, address(ownable), LibEdge.OWNER)));
+        assertEq(calls[0].destroys, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(ownable), LibEdge.OWNER)));
 
-        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.Bind));
-        assertEq(calls[1].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
+        bytes32[] memory grantUses = LibEdge.two(
+            LibEdge.controls(ROOT_SAFE, address(accessControl), bytes32(0)), LibEdge.initialised(address(accessControl))
+        );
+        assertEq(calls[1].target, address(accessControl));
+        assertEq(calls[1].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, MEMBER_A)));
+        assertEq(calls[1].uses, grantUses);
+        assertEq(calls[1].creates, LibEdge.one(LibEdge.controls(MEMBER_A, address(accessControl), ROLE)));
+        assertEq(calls[1].destroys.length, 0);
+
+        assertEq(calls[2].target, address(accessControl));
+        assertEq(calls[2].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, MEMBER_B)));
+        assertEq(calls[2].uses, grantUses);
+        assertEq(calls[2].creates, LibEdge.one(LibEdge.controls(MEMBER_B, address(accessControl), ROLE)));
+        assertEq(calls[2].destroys.length, 0);
+
+        assertEq(calls[3].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         assertEq(
-            calls[1].data,
+            calls[3].data,
             abi.encodeCall(
                 IConfigRegistryV5.registerV5,
                 (AUTHORITY, keccak256(bytes(BINDING_NAME)), "address", abi.encode(DECLARED_OWNER), bytes(""))
             )
         );
+        assertEq(
+            calls[3].uses,
+            LibEdge.two(
+                LibEdge.controls(ROOT_SAFE, AUTHORITY, LibEdge.REGISTRY_BIND), LibEdge.initialised(DECLARED_OWNER)
+            )
+        );
+        assertEq(calls[3].creates.length, 0);
+        assertEq(calls[3].destroys.length, 0);
 
-        assertEq(uint256(calls[2].ordering), uint256(CallOrdering.Grant));
-        assertEq(calls[2].target, address(accessControl));
-        assertEq(calls[2].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, MEMBER_A)));
-
-        assertEq(uint256(calls[3].ordering), uint256(CallOrdering.Grant));
-        assertEq(calls[3].target, address(accessControl));
-        assertEq(calls[3].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, MEMBER_B)));
-
-        assertEq(uint256(calls[4].ordering), uint256(CallOrdering.Transfer));
-        assertEq(calls[4].target, address(ownable));
-        assertEq(calls[4].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED_OWNER)));
+        assertEq(calls[4].target, address(beacon));
+        assertEq(calls[4].data, abi.encodeCall(UpgradeableBeacon.upgradeTo, (declaredImplementation)));
+        assertEq(calls[4].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(beacon), LibEdge.OWNER)));
+        assertEq(calls[4].creates, LibEdge.one(LibEdge.beaconImplementation(address(beacon), declaredImplementation)));
+        assertEq(calls[4].destroys, LibEdge.one(LibEdge.beaconImplementation(address(beacon), beacon.implementation())));
     }
 
     function testPlanExecutedConvergesToNoChanges() external {
@@ -70,25 +89,25 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         assertEq(
             LibDeclaredState.describePlan(this.externalPlan(driftedState()).calls),
             string.concat(
-                "1. [upgrade] upgrade beacon vault-beacon to ",
-                vm.toLowercase(vm.toString(declaredImplementation)),
-                " (",
-                vm.toString(address(beacon)),
+                "1. transfer ownership of vault to 0x00000000000000000000000000000000000000d0 (",
+                vm.toString(address(ownable)),
                 ")\n",
-                "2. [bind] bind rain.declared-owner under 0x00000000000000000000000000000000000a11ce as address ",
-                vm.toString(abi.encode(DECLARED_OWNER)),
-                " (",
-                vm.toString(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS),
+                "2. grant MINTER on token to 0x00000000000000000000000000000000000000a1 (",
+                vm.toString(address(accessControl)),
+                ")\n",
+                "3. grant MINTER on token to 0x00000000000000000000000000000000000000b2 (",
+                vm.toString(address(accessControl)),
                 ")\n",
                 string.concat(
-                    "3. [grant] grant MINTER on token to 0x00000000000000000000000000000000000000a1 (",
-                    vm.toString(address(accessControl)),
+                    "4. bind rain.declared-owner under 0x00000000000000000000000000000000000a11ce as address ",
+                    vm.toString(abi.encode(DECLARED_OWNER)),
+                    " (",
+                    vm.toString(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS),
                     ")\n",
-                    "4. [grant] grant MINTER on token to 0x00000000000000000000000000000000000000b2 (",
-                    vm.toString(address(accessControl)),
-                    ")\n",
-                    "5. [transfer] transfer ownership of vault to 0x00000000000000000000000000000000000000d0 (",
-                    vm.toString(address(ownable)),
+                    "5. upgrade beacon vault-beacon to ",
+                    vm.toLowercase(vm.toString(declaredImplementation)),
+                    " (",
+                    vm.toString(address(beacon)),
                     ")\n"
                 )
             )
@@ -97,7 +116,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
 
     function testPlanDriftedKindsChecksEveryObservationIncludingUnboundName() external view {
         PreStateCheck[] memory checks = this.externalPlan(driftedState()).checks;
-        assertEq(checks.length, 7);
+        assertEq(checks.length, 8);
 
         assertEq(checks[0].target, address(ownable));
         assertEq(checks[0].data, abi.encodeCall(Ownable.owner, ()));
@@ -121,11 +140,15 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         assertEq(checks[4].data, abi.encodeCall(IAccessControl.hasRole, (ROLE, MEMBER_B)));
         assertEq(checks[4].expectedResultHash, keccak256(abi.encode(true, abi.encode(false))));
 
+        assertEq(checks[5].target, address(accessControl));
+        assertEq(checks[5].data, abi.encodeCall(IAccessControl.getRoleAdmin, (ROLE)));
+        assertEq(checks[5].expectedResultHash, keccak256(abi.encode(true, abi.encode(bytes32(0)))));
+
         bytes32 nameHash = keccak256(bytes(BINDING_NAME));
-        assertEq(checks[5].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
-        assertEq(checks[5].data, abi.encodeCall(IConfigRegistryV5.getV5, (AUTHORITY, nameHash)));
+        assertEq(checks[6].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
+        assertEq(checks[6].data, abi.encodeCall(IConfigRegistryV5.getV5, (AUTHORITY, nameHash)));
         assertEq(
-            checks[5].expectedResultHash,
+            checks[6].expectedResultHash,
             keccak256(
                 abi.encode(
                     false, abi.encodeWithSelector(IConfigRegistryV5.NameNotRegistered.selector, AUTHORITY, nameHash)
@@ -133,9 +156,9 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
             )
         );
 
-        assertEq(checks[6].target, address(beacon));
-        assertEq(checks[6].data, abi.encodeCall(UpgradeableBeacon.implementation, ()));
-        assertEq(checks[6].expectedResultHash, keccak256(abi.encode(true, abi.encode(beacon.implementation()))));
+        assertEq(checks[7].target, address(beacon));
+        assertEq(checks[7].data, abi.encodeCall(UpgradeableBeacon.implementation, ()));
+        assertEq(checks[7].expectedResultHash, keccak256(abi.encode(true, abi.encode(beacon.implementation()))));
     }
 
     function testPlanDriftedKindsChecksPassUntilThePlanExecutes() external {

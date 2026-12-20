@@ -6,14 +6,7 @@ import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStri
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {
-    CallOrdering,
-    Observation,
-    ObservationForm,
-    ObservationResult,
-    PlannedCall,
-    Resource
-} from "../interface/IResourceKind.sol";
+import {Observation, ObservationForm, ObservationResult, PlannedCall, Resource} from "../interface/IResourceKind.sol";
 import {PreStateCheck} from "../interface/IPreStateChecker.sol";
 
 struct DeclaredState {
@@ -31,6 +24,7 @@ library LibDeclaredState {
     error DeclaredStateWrongChain(uint256 declared, uint256 actual);
     error ResourceCheckFailed(string label, string reason);
     error ZeroRootSafe();
+    error CallOrderCycle(string[] calls);
 
     function observe(Vm vm, Observation[] memory observations) internal view returns (ObservationResult[] memory) {
         ObservationResult[] memory results = new ObservationResult[](observations.length);
@@ -79,7 +73,7 @@ library LibDeclaredState {
                 }
             }
         }
-        return DeclaredStatePlan({calls: orderCalls(perResource, total), checks: toChecks(observed, totalObserved)});
+        return DeclaredStatePlan({calls: orderByEdges(perResource, total), checks: toChecks(observed, totalObserved)});
     }
 
     function toChecks(ObservationResult[][] memory observed, uint256 total)
@@ -104,23 +98,61 @@ library LibDeclaredState {
         return checks;
     }
 
-    function orderCalls(PlannedCall[][] memory perResource, uint256 total)
+    function orderByEdges(PlannedCall[][] memory perResource, uint256 total)
         internal
         pure
         returns (PlannedCall[] memory)
     {
-        PlannedCall[] memory calls = new PlannedCall[](total);
+        PlannedCall[] memory declared = new PlannedCall[](total);
         uint256 cursor = 0;
-        for (uint256 ordering = 0; ordering <= uint256(type(CallOrdering).max); ordering++) {
-            for (uint256 i = 0; i < perResource.length; i++) {
-                for (uint256 j = 0; j < perResource[i].length; j++) {
-                    if (uint256(perResource[i][j].ordering) == ordering) {
-                        calls[cursor++] = perResource[i][j];
-                    }
-                }
+        for (uint256 i = 0; i < perResource.length; i++) {
+            for (uint256 j = 0; j < perResource[i].length; j++) {
+                declared[cursor++] = perResource[i][j];
             }
         }
+        PlannedCall[] memory calls = new PlannedCall[](total);
+        bool[] memory placed = new bool[](total);
+        for (uint256 slot = 0; slot < total; slot++) {
+            uint256 next = total;
+            for (uint256 i = 0; i < total && next == total; i++) {
+                if (!placed[i] && !waits(declared, placed, i)) next = i;
+            }
+            if (next == total) revert CallOrderCycle(unplacedDescriptions(declared, placed, total - slot));
+            placed[next] = true;
+            calls[slot] = declared[next];
+        }
         return calls;
+    }
+
+    /// Whether an unplaced call must run before call `i`.
+    function waits(PlannedCall[] memory calls, bool[] memory placed, uint256 i) internal pure returns (bool) {
+        for (uint256 j = 0; j < calls.length; j++) {
+            if (j == i || placed[j]) continue;
+            if (shares(calls[j].creates, calls[i].uses) || shares(calls[j].uses, calls[i].destroys)) return true;
+        }
+        return false;
+    }
+
+    function shares(bytes32[] memory a, bytes32[] memory b) internal pure returns (bool) {
+        for (uint256 i = 0; i < a.length; i++) {
+            for (uint256 j = 0; j < b.length; j++) {
+                if (a[i] == b[j]) return true;
+            }
+        }
+        return false;
+    }
+
+    function unplacedDescriptions(PlannedCall[] memory calls, bool[] memory placed, uint256 count)
+        internal
+        pure
+        returns (string[] memory)
+    {
+        string[] memory descriptions = new string[](count);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < calls.length; i++) {
+            if (!placed[i]) descriptions[cursor++] = calls[i].description;
+        }
+        return descriptions;
     }
 
     function check(Resource memory resource) internal view {
@@ -128,15 +160,6 @@ library LibDeclaredState {
         if (bytes(reason).length != 0) {
             revert ResourceCheckFailed(resource.label, reason);
         }
-    }
-
-    function orderingName(CallOrdering ordering) internal pure returns (string memory) {
-        if (ordering == CallOrdering.Init) return "init";
-        if (ordering == CallOrdering.Upgrade) return "upgrade";
-        if (ordering == CallOrdering.Bind) return "bind";
-        if (ordering == CallOrdering.Grant) return "grant";
-        if (ordering == CallOrdering.Revoke) return "revoke";
-        return "transfer";
     }
 
     function expectedStateJson(DeclaredState memory state) internal pure returns (string memory) {
@@ -176,12 +199,10 @@ library LibDeclaredState {
                 out,
                 string.concat(
                     Strings.toString(i + 1),
-                    ". [",
-                    orderingName(calls[i].ordering),
+                    ". ",
                     calls[i].timelock == address(0)
                         ? ""
-                        : string.concat(", timelock ", Strings.toChecksumHexString(calls[i].timelock)),
-                    "] ",
+                        : string.concat("[timelock ", Strings.toChecksumHexString(calls[i].timelock), "] "),
                     calls[i].description,
                     " (",
                     Strings.toChecksumHexString(calls[i].target),

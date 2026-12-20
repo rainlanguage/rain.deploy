@@ -6,7 +6,6 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin-contracts-5.7.0/access/Ownable2Step.sol";
 import {
-    CallOrdering,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -15,6 +14,7 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {
     TwoStepOwnerDeclaration,
     TwoStepOwnerResourceKind
@@ -105,11 +105,13 @@ contract TwoStepOwnerResourceKindTest is Test {
     function testPlanRootOwnedTransfersToDeclared() external view {
         PlannedCall[] memory calls = planObserved(ROOT, DECLARED);
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Transfer));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(target));
         assertEq(calls[0].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED)));
         assertEq(calls[0].description, "transfer ownership of beacon to 0x00000000000000000000000000000000000000d0");
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT, address(target), LibEdge.OWNER)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.controls(DECLARED, address(target), LibEdge.PENDING_OWNER)));
+        assertEq(calls[0].destroys.length, 0);
     }
 
     function testPlanRootOwnedWithOtherPendingTransfersToDeclared() external {
@@ -144,11 +146,13 @@ contract TwoStepOwnerResourceKindTest is Test {
 
         PlannedCall[] memory calls = planObserved(ROOT, ROOT);
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Transfer));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(target));
         assertEq(calls[0].data, abi.encodeCall(Ownable2Step.acceptOwnership, ()));
         assertEq(calls[0].description, "0x00000000000000000000000000000000000000a0 accepts ownership of beacon");
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT, address(target), LibEdge.PENDING_OWNER)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.controls(ROOT, address(target), LibEdge.OWNER)));
+        assertEq(calls[0].destroys, LibEdge.one(LibEdge.controls(ROOT, address(target), LibEdge.PENDING_OWNER)));
 
         execute(ROOT, calls[0]);
         assertEq(target.owner(), ROOT);

@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {
-    CallOrdering,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -13,6 +12,7 @@ import {
     PlannedCall,
     Resource
 } from "../../interface/IResourceKind.sol";
+import {LibEdge} from "../../lib/LibEdge.sol";
 
 struct OwnerDeclaration {
     address target;
@@ -55,7 +55,7 @@ contract OwnerResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
+    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
@@ -69,11 +69,13 @@ contract OwnerResourceKind is IResourceKind {
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            ordering: CallOrdering.Transfer,
             timelock: address(0),
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),
-            description: describeOwner(label, declaration)
+            description: describeOwner(label, declaration),
+            uses: LibEdge.one(LibEdge.controls(rootSafe, declaration.target, LibEdge.OWNER)),
+            creates: LibEdge.one(LibEdge.controls(declaration.owner, declaration.target, LibEdge.OWNER)),
+            destroys: LibEdge.one(LibEdge.controls(rootSafe, declaration.target, LibEdge.OWNER))
         });
         return calls;
     }

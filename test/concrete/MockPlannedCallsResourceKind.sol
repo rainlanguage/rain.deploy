@@ -13,7 +13,7 @@ import {
 
 /// @title MockPlannedCallsResourceKind
 /// @notice A kind whose check reason and planned calls are whatever its
-/// resource data says, so the engine can be driven with any ordering class.
+/// resource data says, so the engine can be driven with any edges.
 contract MockPlannedCallsResourceKind is IResourceKind {
     function resource(string memory label, string memory reason, PlannedCall[] memory calls)
         external
