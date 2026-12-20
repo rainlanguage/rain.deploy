@@ -3,12 +3,11 @@
 pragma solidity ^0.8.25;
 
 enum CallOrdering {
-    Init,
-    Upgrade,
-    Bind,
-    Grant,
-    Revoke,
-    Transfer
+    Ready,
+    Reference,
+    AddAuthority,
+    RemoveAuthority,
+    RemoveRootAuthority
 }
 
 struct PlannedCall {

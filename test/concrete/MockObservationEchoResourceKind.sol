@@ -40,7 +40,7 @@ contract MockObservationEchoResourceKind is IResourceKind {
         PlannedCall[] memory calls = new PlannedCall[](results.length);
         for (uint256 i = 0; i < results.length; i++) {
             calls[i] = PlannedCall({
-                ordering: CallOrdering.Init,
+                ordering: CallOrdering.Ready,
                 timelock: address(0),
                 target: results[i].target,
                 data: abi.encode(rootSafe, results[i].data, results[i].success, results[i].returnData),

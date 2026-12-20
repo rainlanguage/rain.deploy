@@ -48,7 +48,11 @@ contract LibDeclaredStatePlanChecksTest is Test {
         lastObservations[0] = Observation({form: ObservationForm.StaticCall, target: address(reverting), data: hex"03"});
         PlannedCall[] memory transfer = new PlannedCall[](1);
         transfer[0] = PlannedCall({
-            ordering: CallOrdering.Transfer, timelock: address(0), target: address(0xE), data: hex"", description: "t"
+            ordering: CallOrdering.RemoveRootAuthority,
+            timelock: address(0),
+            target: address(0xE),
+            data: hex"",
+            description: "t"
         });
 
         Resource[] memory resources = new Resource[](3);

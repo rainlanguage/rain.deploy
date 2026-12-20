@@ -147,7 +147,7 @@ contract TimelockResourceKindTest is Test {
             "grant CANCELLER_ROLE on governance to 0x00000000000000000000000000000000000000a1"
         ];
         for (uint256 i = 0; i < 3; i++) {
-            assertEq(uint256(calls[i].ordering), uint256(CallOrdering.Grant));
+            assertEq(uint256(calls[i].ordering), uint256(CallOrdering.AddAuthority));
             assertEq(calls[i].timelock, address(timelock));
             assertEq(calls[i].target, address(timelock));
             assertEq(calls[i].data, data[i]);
@@ -161,7 +161,7 @@ contract TimelockResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved(declared);
         assertEq(calls.length, 2);
         assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (PROPOSER_ROLE, A)));
-        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.Transfer));
+        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.RemoveRootAuthority));
         assertEq(calls[1].timelock, address(timelock));
         assertEq(calls[1].target, address(timelock));
         assertEq(calls[1].data, abi.encodeCall(TimelockController.updateDelay, (3 days)));

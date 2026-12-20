@@ -392,7 +392,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     function vaultBackToNext() internal view returns (PlannedCall[] memory) {
         PlannedCall[] memory direct = new PlannedCall[](1);
         direct[0] = PlannedCall({
-            ordering: CallOrdering.Transfer,
+            ordering: CallOrdering.RemoveRootAuthority,
             timelock: address(0),
             target: address(sOwned),
             data: abi.encodeCall(Ownable.transferOwnership, (sNext)),
@@ -546,7 +546,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
 
     function mockCall(address timelock, address target, bytes memory data) internal pure returns (PlannedCall memory) {
         return PlannedCall({
-            ordering: CallOrdering.Init, timelock: timelock, target: target, data: data, description: string(data)
+            ordering: CallOrdering.Ready, timelock: timelock, target: target, data: data, description: string(data)
         });
     }
 

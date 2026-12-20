@@ -78,7 +78,7 @@ contract RegistryBindingResourceKindTest is Test {
 
     function assertOneBind(PlannedCall[] memory calls) internal pure {
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Bind));
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Reference));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         assertEq(

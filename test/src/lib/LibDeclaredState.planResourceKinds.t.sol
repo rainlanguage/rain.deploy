@@ -26,11 +26,11 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         PlannedCall[] memory calls = this.externalPlan(driftedState()).calls;
         assertEq(calls.length, 5);
 
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Upgrade));
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Ready));
         assertEq(calls[0].target, address(beacon));
         assertEq(calls[0].data, abi.encodeCall(UpgradeableBeacon.upgradeTo, (declaredImplementation)));
 
-        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.Bind));
+        assertEq(uint256(calls[1].ordering), uint256(CallOrdering.Reference));
         assertEq(calls[1].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         assertEq(
             calls[1].data,
@@ -40,15 +40,15 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
             )
         );
 
-        assertEq(uint256(calls[2].ordering), uint256(CallOrdering.Grant));
+        assertEq(uint256(calls[2].ordering), uint256(CallOrdering.AddAuthority));
         assertEq(calls[2].target, address(accessControl));
         assertEq(calls[2].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, MEMBER_A)));
 
-        assertEq(uint256(calls[3].ordering), uint256(CallOrdering.Grant));
+        assertEq(uint256(calls[3].ordering), uint256(CallOrdering.AddAuthority));
         assertEq(calls[3].target, address(accessControl));
         assertEq(calls[3].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, MEMBER_B)));
 
-        assertEq(uint256(calls[4].ordering), uint256(CallOrdering.Transfer));
+        assertEq(uint256(calls[4].ordering), uint256(CallOrdering.RemoveRootAuthority));
         assertEq(calls[4].target, address(ownable));
         assertEq(calls[4].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED_OWNER)));
     }

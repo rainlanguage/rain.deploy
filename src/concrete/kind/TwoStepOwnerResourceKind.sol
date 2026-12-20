@@ -85,7 +85,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
                 return new PlannedCall[](0);
             }
             calls[0] = PlannedCall({
-                ordering: CallOrdering.Transfer,
+                ordering: CallOrdering.AddAuthority,
                 timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(Ownable2Step.acceptOwnership, ()),
@@ -97,7 +97,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
             revert OwnerOutOfReach(declaration.target, owner);
         }
         calls[0] = PlannedCall({
-            ordering: CallOrdering.Transfer,
+            ordering: CallOrdering.RemoveRootAuthority,
             timelock: address(0),
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),

@@ -139,7 +139,7 @@ contract TimelockResourceKind is IResourceKind {
         for (uint256 i = 0; i < roles.length; i++) {
             if (held[i]) continue;
             calls[cursor++] = PlannedCall({
-                ordering: CallOrdering.Grant,
+                ordering: CallOrdering.AddAuthority,
                 timelock: declaration.timelock,
                 target: declaration.timelock,
                 data: abi.encodeCall(IAccessControl.grantRole, (roles[i], accounts[i])),
@@ -150,7 +150,7 @@ contract TimelockResourceKind is IResourceKind {
         }
         if (delayDiffers) {
             calls[cursor] = PlannedCall({
-                ordering: CallOrdering.Transfer,
+                ordering: CallOrdering.RemoveRootAuthority,
                 timelock: declaration.timelock,
                 target: declaration.timelock,
                 data: abi.encodeCall(ITimelockOperations.updateDelay, (declaration.minDelay)),

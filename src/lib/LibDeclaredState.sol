@@ -131,12 +131,11 @@ library LibDeclaredState {
     }
 
     function orderingName(CallOrdering ordering) internal pure returns (string memory) {
-        if (ordering == CallOrdering.Init) return "init";
-        if (ordering == CallOrdering.Upgrade) return "upgrade";
-        if (ordering == CallOrdering.Bind) return "bind";
-        if (ordering == CallOrdering.Grant) return "grant";
-        if (ordering == CallOrdering.Revoke) return "revoke";
-        return "transfer";
+        if (ordering == CallOrdering.Ready) return "ready";
+        if (ordering == CallOrdering.Reference) return "reference";
+        if (ordering == CallOrdering.AddAuthority) return "add authority";
+        if (ordering == CallOrdering.RemoveAuthority) return "remove authority";
+        return "remove root authority";
     }
 
     function expectedStateJson(DeclaredState memory state) internal pure returns (string memory) {

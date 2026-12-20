@@ -105,7 +105,7 @@ contract TwoStepOwnerResourceKindTest is Test {
     function testPlanRootOwnedTransfersToDeclared() external view {
         PlannedCall[] memory calls = planObserved(ROOT, DECLARED);
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Transfer));
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.RemoveRootAuthority));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(target));
         assertEq(calls[0].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED)));
@@ -144,7 +144,7 @@ contract TwoStepOwnerResourceKindTest is Test {
 
         PlannedCall[] memory calls = planObserved(ROOT, ROOT);
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Transfer));
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.AddAuthority));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(target));
         assertEq(calls[0].data, abi.encodeCall(Ownable2Step.acceptOwnership, ()));

@@ -46,7 +46,7 @@ contract LibDeclaredStateBundleTest is Test {
         returns (PlannedCall memory)
     {
         return PlannedCall({
-            ordering: CallOrdering.Init, timelock: address(0), target: target, data: data, description: description
+            ordering: CallOrdering.Ready, timelock: address(0), target: target, data: data, description: description
         });
     }
 

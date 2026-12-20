@@ -109,7 +109,7 @@ contract BeaconImplementationResourceKindTest is Test {
     function testPlanDriftedImplementationPlansOneUpgrade() external view {
         PlannedCall[] memory calls = planObserved("vault-beacon", data(address(beacon), declared));
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Upgrade));
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Ready));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(beacon));
         assertEq(calls[0].data, abi.encodeCall(UpgradeableBeacon.upgradeTo, (declared)));

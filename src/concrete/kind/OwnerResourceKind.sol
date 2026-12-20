@@ -69,7 +69,7 @@ contract OwnerResourceKind is IResourceKind {
         }
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            ordering: CallOrdering.Transfer,
+            ordering: CallOrdering.RemoveRootAuthority,
             timelock: address(0),
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),

@@ -91,23 +91,24 @@ contract RoleSetResourceKind is IResourceKind {
         return false;
     }
 
-    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
+    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)
     {
         RoleSetDeclaration memory declaration = decode(data);
         if (isEnumerable(results[0])) {
-            return planWholeSet(label, declaration, results[1]);
+            return planWholeSet(rootSafe, label, declaration, results[1]);
         }
         return planPresence(label, declaration, results);
     }
 
-    function planWholeSet(string memory label, RoleSetDeclaration memory declaration, ObservationResult memory result)
-        internal
-        pure
-        returns (PlannedCall[] memory)
-    {
+    function planWholeSet(
+        address rootSafe,
+        string memory label,
+        RoleSetDeclaration memory declaration,
+        ObservationResult memory result
+    ) internal pure returns (PlannedCall[] memory) {
         if (!result.success) {
             revert ObservationReverted(result.target, result.data, result.returnData);
         }
@@ -122,7 +123,7 @@ contract RoleSetResourceKind is IResourceKind {
             address holder = held[i];
             if (contains(declaration.members, holder)) continue;
             calls[cursor++] = PlannedCall({
-                ordering: CallOrdering.Revoke,
+                ordering: holder == rootSafe ? CallOrdering.RemoveRootAuthority : CallOrdering.RemoveAuthority,
                 timelock: address(0),
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.revokeRole, (declaration.role, holder)),
@@ -164,7 +165,7 @@ contract RoleSetResourceKind is IResourceKind {
         returns (PlannedCall memory)
     {
         return PlannedCall({
-            ordering: CallOrdering.Grant,
+            ordering: CallOrdering.AddAuthority,
             timelock: address(0),
             target: declaration.target,
             data: abi.encodeCall(IAccessControl.grantRole, (declaration.role, member)),

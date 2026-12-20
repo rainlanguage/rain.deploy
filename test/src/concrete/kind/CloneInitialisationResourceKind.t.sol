@@ -70,7 +70,7 @@ contract CloneInitialisationResourceKindTest is Test {
 
     function assertInitCall(PlannedCall[] memory calls) internal view {
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Init));
+        assertEq(uint256(calls[0].ordering), uint256(CallOrdering.Ready));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(clone));
         assertEq(calls[0].data, initializeCall());

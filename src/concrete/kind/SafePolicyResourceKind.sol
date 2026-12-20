@@ -170,7 +170,7 @@ contract SafePolicyResourceKind is IResourceKind {
     ) internal pure returns (uint256) {
         if (guard != declaration.guard) {
             calls[cursor++] = selfCall(
-                CallOrdering.Bind,
+                CallOrdering.Reference,
                 declaration.safe,
                 abi.encodeCall(GuardManager.setGuard, (declaration.guard)),
                 string.concat("set guard of ", label, " to ", Strings.toHexString(declaration.guard))
@@ -178,7 +178,7 @@ contract SafePolicyResourceKind is IResourceKind {
         }
         if (fallbackHandler != declaration.fallbackHandler) {
             calls[cursor++] = selfCall(
-                CallOrdering.Bind,
+                CallOrdering.Reference,
                 declaration.safe,
                 abi.encodeCall(FallbackManager.setFallbackHandler, (declaration.fallbackHandler)),
                 string.concat(
@@ -201,7 +201,7 @@ contract SafePolicyResourceKind is IResourceKind {
         (cursor, finalThreshold) = planOwners(calls, cursor, label, declaration, owners, threshold);
         if (finalThreshold != declaration.threshold) {
             calls[cursor++] = selfCall(
-                CallOrdering.Revoke,
+                CallOrdering.RemoveAuthority,
                 declaration.safe,
                 abi.encodeCall(OwnerManager.changeThreshold, (declaration.threshold)),
                 string.concat("set threshold of ", label, " to ", Strings.toString(declaration.threshold))
@@ -227,7 +227,7 @@ contract SafePolicyResourceKind is IResourceKind {
             if (contains(observed, observed.length, owner)) continue;
             list[length++] = owner;
             calls[cursor++] = selfCall(
-                CallOrdering.Grant,
+                CallOrdering.AddAuthority,
                 declaration.safe,
                 abi.encodeCall(OwnerManager.addOwnerWithThreshold, (owner, threshold)),
                 string.concat("add owner ", Strings.toHexString(owner), " to ", label)
@@ -250,7 +250,7 @@ contract SafePolicyResourceKind is IResourceKind {
                 threshold = length - 1;
             }
             calls[cursor++] = selfCall(
-                CallOrdering.Revoke,
+                CallOrdering.RemoveAuthority,
                 declaration.safe,
                 abi.encodeCall(
                     OwnerManager.removeOwner,
@@ -281,7 +281,7 @@ contract SafePolicyResourceKind is IResourceKind {
             if (contains(observed, observed.length, module)) continue;
             list[length++] = module;
             calls[cursor++] = selfCall(
-                CallOrdering.Grant,
+                CallOrdering.AddAuthority,
                 declaration.safe,
                 abi.encodeCall(ModuleManager.enableModule, (module)),
                 string.concat("enable module ", Strings.toHexString(module), " on ", label)
@@ -301,7 +301,7 @@ contract SafePolicyResourceKind is IResourceKind {
                 continue;
             }
             calls[cursor++] = selfCall(
-                CallOrdering.Revoke,
+                CallOrdering.RemoveAuthority,
                 declaration.safe,
                 abi.encodeCall(
                     ModuleManager.disableModule, (index == 0 ? LibSafe.SAFE_MODULES_SENTINEL : list[index - 1], module)
