@@ -276,4 +276,56 @@ library LibBlockSearch {
         vm.rollFork(originalBlock);
         return low;
     }
+
+    /// The first block at which `target` has code on the fork's remote chain,
+    /// read by `eth_getCode` because the fork keeps locally deployed code at
+    /// every block. False when the remote has no code at `block.number`.
+    /// @param vm The Vm instance for the RPC reads.
+    /// @param target The contract address to search for.
+    /// @return Whether the remote has code at `target` at `block.number`.
+    /// @return The first block the remote has code at `target`, 0 when none.
+    function findRemoteDeployBlock(Vm vm, address target) internal returns (bool, uint256) {
+        if (!remoteHasCode(vm, target, block.number)) return (false, 0);
+        uint256 low = 0;
+        uint256 high = block.number;
+        while (low < high) {
+            uint256 mid = (low + high) / 2;
+            if (remoteHasCode(vm, target, mid)) {
+                high = mid;
+            } else {
+                low = mid + 1;
+            }
+        }
+        return (true, low);
+    }
+
+    /// Whether the remote has code at `target` at `blockNumber`.
+    /// @param vm The Vm instance for the RPC read.
+    /// @param target The address read.
+    /// @param blockNumber The block read at.
+    /// @return True when `eth_getCode` answers non-empty code.
+    function remoteHasCode(Vm vm, address target, uint256 blockNumber) private returns (bool) {
+        string memory params = string.concat("[\"", vm.toString(target), "\",\"", quantityHex(blockNumber), "\"]");
+        return vm.rpc("eth_getCode", params).length != 0;
+    }
+
+    /// `value` as a JSON-RPC quantity: `0x`-prefixed lowercase hex, no leading
+    /// zeros.
+    /// @param value The number encoded.
+    /// @return The quantity string.
+    function quantityHex(uint256 value) private pure returns (string memory) {
+        bytes16 hexDigits = "0123456789abcdef";
+        uint256 digits = 1;
+        for (uint256 v = value >> 4; v != 0; v >>= 4) {
+            digits++;
+        }
+        bytes memory out = new bytes(digits + 2);
+        out[0] = "0";
+        out[1] = "x";
+        for (uint256 i = digits + 1; i > 1; i--) {
+            out[i] = hexDigits[value & 0xf];
+            value >>= 4;
+        }
+        return string(out);
+    }
 }
