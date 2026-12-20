@@ -285,18 +285,20 @@ library LibBlockSearch {
     /// @return Whether the remote has code at `target` at `block.number`.
     /// @return The first block the remote has code at `target`, 0 when none.
     function findRemoteDeployBlock(Vm vm, address target) internal returns (bool, uint256) {
-        if (!remoteHasCode(vm, target, block.number)) return (false, 0);
+        bool hasCode = remoteHasCode(vm, target, block.number);
         uint256 low = 0;
-        uint256 high = block.number;
-        while (low < high) {
-            uint256 mid = (low + high) / 2;
-            if (remoteHasCode(vm, target, mid)) {
-                high = mid;
-            } else {
-                low = mid + 1;
+        if (hasCode) {
+            uint256 high = block.number;
+            while (low < high) {
+                uint256 mid = (low + high) / 2;
+                if (remoteHasCode(vm, target, mid)) {
+                    high = mid;
+                } else {
+                    low = mid + 1;
+                }
             }
         }
-        return (true, low);
+        return (hasCode, low);
     }
 
     /// Whether the remote has code at `target` at `blockNumber`.
