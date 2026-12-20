@@ -50,7 +50,7 @@ contract ExampleTimelockBundleScript is ConventionDeclaredStateBundleScript {
         return string.concat(bundleDir(), "/", vm.toString(block.chainid), "-", sPathName);
     }
 
-    function scheduledLogs(address timelock) internal view override returns (VmSafe.EthGetLogs[] memory) {
+    function scheduledLogs(address timelock) internal override returns (VmSafe.EthGetLogs[] memory) {
         if (sLogsSet) return abi.decode(sLogs, (VmSafe.EthGetLogs[]));
         return super.scheduledLogs(timelock);
     }
