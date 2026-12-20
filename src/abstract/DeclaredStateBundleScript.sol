@@ -214,8 +214,10 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
 
     /// The timelock's `CallScheduled` logs.
     function scheduledLogs(address timelock) internal virtual returns (VmSafe.EthGetLogs[] memory) {
-        (bool deployed, uint256 deployBlock) = LibBlockSearch.findRemoteDeployBlock(vm, timelock);
-        if (!deployed) return new VmSafe.EthGetLogs[](0);
+        if (LibBlockSearch.remoteCodeHash(vm, timelock, block.number) == bytes32(0)) {
+            return new VmSafe.EthGetLogs[](0);
+        }
+        uint256 deployBlock = LibBlockSearch.findDeployBlock(vm, timelock, timelock.codehash, 0);
         bytes32[] memory topics = new bytes32[](1);
         topics[0] = ITimelockOperations.CallScheduled.selector;
         VmSafe.EthGetLogs[] memory logs = new VmSafe.EthGetLogs[](0);
