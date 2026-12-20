@@ -128,7 +128,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         );
     }
 
-    function expectedStateHash(DeclaredState memory state) internal view returns (bytes32) {
+    function expectedStateHash(DeclaredState memory state) internal pure returns (bytes32) {
         return keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
     }
 
@@ -213,9 +213,75 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
 
     /// The timelock's `CallScheduled` logs.
     function scheduledLogs(address timelock) internal view virtual returns (VmSafe.EthGetLogs[] memory) {
+        if (!hasCodeAt(timelock, block.number)) return new VmSafe.EthGetLogs[](0);
+        uint256 low = 0;
+        uint256 high = block.number;
+        while (low < high) {
+            uint256 mid = (low + high) / 2;
+            if (hasCodeAt(timelock, mid)) high = mid;
+            else low = mid + 1;
+        }
         bytes32[] memory topics = new bytes32[](1);
         topics[0] = ITimelockOperations.CallScheduled.selector;
-        return vm.eth_getLogs(0, block.number, timelock, topics);
+        VmSafe.EthGetLogs[] memory logs = new VmSafe.EthGetLogs[](0);
+        uint256 pageBlocks = logsPageBlocks();
+        for (uint256 from = low; from <= block.number; from += pageBlocks) {
+            uint256 to = from + pageBlocks - 1;
+            if (to > block.number) to = block.number;
+            logs = concatLogs(logs, vm.eth_getLogs(from, to, timelock, topics));
+        }
+        return logs;
+    }
+
+    function logsPageBlocks() internal view virtual returns (uint256) {
+        return 10000;
+    }
+
+    function concatLogs(VmSafe.EthGetLogs[] memory a, VmSafe.EthGetLogs[] memory b)
+        internal
+        pure
+        returns (VmSafe.EthGetLogs[] memory)
+    {
+        VmSafe.EthGetLogs[] memory joined = new VmSafe.EthGetLogs[](a.length + b.length);
+        for (uint256 i = 0; i < a.length; i++) {
+            joined[i] = a[i];
+        }
+        for (uint256 i = 0; i < b.length; i++) {
+            joined[a.length + i] = b[i];
+        }
+        return joined;
+    }
+
+    function hasCodeAt(address account, uint256 blockNumber) internal view returns (bool) {
+        function(address, uint256) internal returns (bytes memory) fetch = remoteCode;
+        function(address, uint256) internal view returns (bytes memory) viewFetch;
+        // vm.rpc is not view, but scheduledLogs is a view seam overridden as view.
+        assembly ("memory-safe") {
+            viewFetch := fetch
+        }
+        return viewFetch(account, blockNumber).length != 0;
+    }
+
+    function remoteCode(address account, uint256 blockNumber) internal returns (bytes memory) {
+        return vm.rpc(
+            "eth_getCode", string.concat("[\"", vm.toString(account), "\",\"", quantityHex(blockNumber), "\"]")
+        );
+    }
+
+    function quantityHex(uint256 value) internal pure returns (string memory) {
+        bytes16 hexDigits = "0123456789abcdef";
+        uint256 digits = 1;
+        for (uint256 v = value >> 4; v != 0; v >>= 4) {
+            digits++;
+        }
+        bytes memory out = new bytes(digits + 2);
+        out[0] = "0";
+        out[1] = "x";
+        for (uint256 i = digits + 1; i > 1; i--) {
+            out[i] = hexDigits[value & 0xf];
+            value >>= 4;
+        }
+        return string(out);
     }
 
     /// Pending operations this generator scheduled on the batch's timelock
