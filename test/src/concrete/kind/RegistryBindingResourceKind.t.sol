@@ -13,7 +13,6 @@ import {
 } from "../../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../../../src/lib/LibRainDeploy.sol";
 import {
-    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -22,6 +21,7 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {
     RegistryBindingDeclaration,
     RegistryBindingResourceKind
@@ -78,7 +78,6 @@ contract RegistryBindingResourceKindTest is Test {
 
     function assertOneBind(PlannedCall[] memory calls) internal pure {
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].phase), uint256(Phase.Reference));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         assertEq(
@@ -89,6 +88,14 @@ contract RegistryBindingResourceKindTest is Test {
             )
         );
         assertEq(calls[0].description, expectedDescription());
+        assertEq(
+            calls[0].uses,
+            LibEdge.two(
+                LibEdge.controls(ROOT_SAFE, AUTHORITY, LibEdge.REGISTRY_BIND), LibEdge.initialised(DECLARED_VALUE)
+            )
+        );
+        assertEq(calls[0].creates.length, 0);
+        assertEq(calls[0].destroys.length, 0);
     }
 
     function testResourceLabelIsBindingName() external view {
@@ -354,5 +361,14 @@ contract RegistryBindingResourceKindTest is Test {
             kind.check(data(AUTHORITY, binding(NAME, "", new bytes(32)))), reasonFor(BindingRefusal.EmptyValueType)
         );
         assertEq(kind.check(data(AUTHORITY, binding(NAME, "address", new bytes(32)))), reasonFor(BindingRefusal.None));
+    }
+
+    function testPlanNonAddressBindUsesOnlyTheBindAuthority() external view {
+        PlannedCall[] memory calls =
+            planObserved(NAME, data(AUTHORITY, binding(NAME, "uint256", abi.encode(DECLARED_VALUE))));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, AUTHORITY, LibEdge.REGISTRY_BIND)));
+        assertEq(calls[0].creates.length, 0);
+        assertEq(calls[0].destroys.length, 0);
     }
 }

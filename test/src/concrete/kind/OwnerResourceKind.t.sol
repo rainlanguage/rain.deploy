@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {
-    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -14,6 +13,7 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../../src/concrete/kind/OwnerResourceKind.sol";
 import {MockOwnable} from "../../../concrete/MockOwnable.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
@@ -101,11 +101,13 @@ contract OwnerResourceKindTest is Test {
     function testPlanDriftedOwnerPlansOneTransfer() external view {
         PlannedCall[] memory calls = planObserved("vault", data(address(target), DECLARED));
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].phase), uint256(Phase.RemoveRootAuthority));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(target));
         assertEq(calls[0].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED)));
         assertEq(calls[0].description, "transfer ownership of vault to 0x00000000000000000000000000000000000000d0");
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(target), LibEdge.OWNER)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.controls(DECLARED, address(target), LibEdge.OWNER)));
+        assertEq(calls[0].destroys, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(target), LibEdge.OWNER)));
     }
 
     function testPlannedTransferConvergesToNoCalls() external {

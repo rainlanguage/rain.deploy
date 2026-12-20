@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Clones} from "@openzeppelin-contracts-5.7.0/proxy/Clones.sol";
 import {
-    Phase,
     Observation,
     ObservationForm,
     ObservationResult,
@@ -13,6 +12,7 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {
     CloneInitialisationDeclaration,
     CloneInitialisationResourceKind,
@@ -23,6 +23,8 @@ import {MockInitializable} from "../../../concrete/MockInitializable.sol";
 contract CloneInitialisationResourceKindTest is Test {
     uint256 internal constant VALUE = 7;
     address internal constant ROOT = address(0xA0);
+    address internal constant BEACON = address(0xBE);
+    address internal constant IMPLEMENTATION = address(0x1A);
 
     CloneInitialisationResourceKind internal kind;
     MockInitializable internal clone;
@@ -37,7 +39,9 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function declaration(address target) internal pure returns (CloneInitialisationDeclaration memory) {
-        return CloneInitialisationDeclaration({target: target, initializeCall: initializeCall()});
+        return CloneInitialisationDeclaration({
+            target: target, beacon: address(0), implementation: address(0), initializeCall: initializeCall()
+        });
     }
 
     function data(address target) internal pure returns (bytes memory) {
@@ -70,11 +74,13 @@ contract CloneInitialisationResourceKindTest is Test {
 
     function assertInitCall(PlannedCall[] memory calls) internal view {
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].phase), uint256(Phase.Ready));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(clone));
         assertEq(calls[0].data, initializeCall());
         assertEq(calls[0].description, initDescription());
+        assertEq(calls[0].uses.length, 0);
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.initialised(address(clone))));
+        assertEq(calls[0].destroys.length, 0);
     }
 
     function testInitializableStorageIsTheErc7201Slot() external pure {
@@ -198,6 +204,41 @@ contract CloneInitialisationResourceKindTest is Test {
             string.concat(
                 "\"target\":\"",
                 vm.toString(address(clone)),
+                "\",\"beacon\":\"",
+                vm.toString(address(0)),
+                "\",\"implementation\":\"",
+                vm.toString(address(0)),
+                "\",\"initializeCall\":\"",
+                vm.toString(initializeCall()),
+                "\""
+            )
+        );
+    }
+
+    function testPlanBeaconProxyInitUsesTheBeaconAtItsDeclaredImplementation() external view {
+        CloneInitialisationDeclaration memory d = declaration(address(clone));
+        d.beacon = BEACON;
+        d.implementation = IMPLEMENTATION;
+        PlannedCall[] memory calls = kind.plan(ROOT, "clone", abi.encode(d), slotResult(bytes32(0)));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.beaconImplementation(BEACON, IMPLEMENTATION)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.initialised(address(clone))));
+        assertEq(calls[0].destroys.length, 0);
+    }
+
+    function testEmitJsonIncludesBeaconAndImplementation() external view {
+        CloneInitialisationDeclaration memory d = declaration(address(clone));
+        d.beacon = BEACON;
+        d.implementation = IMPLEMENTATION;
+        assertEq(
+            kind.emitJson(abi.encode(d)),
+            string.concat(
+                "\"target\":\"",
+                vm.toString(address(clone)),
+                "\",\"beacon\":\"",
+                vm.toString(BEACON),
+                "\",\"implementation\":\"",
+                vm.toString(IMPLEMENTATION),
                 "\",\"initializeCall\":\"",
                 vm.toString(initializeCall()),
                 "\""

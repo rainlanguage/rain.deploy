@@ -5,7 +5,6 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {
-    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -14,6 +13,7 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {
     BeaconImplementationDeclaration,
     BeaconImplementationResourceKind
@@ -109,7 +109,6 @@ contract BeaconImplementationResourceKindTest is Test {
     function testPlanDriftedImplementationPlansOneUpgrade() external view {
         PlannedCall[] memory calls = planObserved("vault-beacon", data(address(beacon), declared));
         assertEq(calls.length, 1);
-        assertEq(uint256(calls[0].phase), uint256(Phase.Ready));
         assertEq(calls[0].timelock, address(0));
         assertEq(calls[0].target, address(beacon));
         assertEq(calls[0].data, abi.encodeCall(UpgradeableBeacon.upgradeTo, (declared)));
@@ -117,6 +116,9 @@ contract BeaconImplementationResourceKindTest is Test {
             calls[0].description,
             string.concat("upgrade beacon vault-beacon to ", vm.toLowercase(vm.toString(declared)))
         );
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(beacon), LibEdge.OWNER)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.beaconImplementation(address(beacon), declared)));
+        assertEq(calls[0].destroys, LibEdge.one(LibEdge.beaconImplementation(address(beacon), current)));
     }
 
     function testPlannedUpgradeConvergesToNoCalls() external {

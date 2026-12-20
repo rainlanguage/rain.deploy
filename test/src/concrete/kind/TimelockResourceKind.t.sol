@@ -6,7 +6,6 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {
-    Phase,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -15,6 +14,7 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../../src/concrete/kind/TimelockResourceKind.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
@@ -146,12 +146,19 @@ contract TimelockResourceKindTest is Test {
             "grant EXECUTOR_ROLE on governance to 0x00000000000000000000000000000000000000a1",
             "grant CANCELLER_ROLE on governance to 0x00000000000000000000000000000000000000a1"
         ];
+        bytes32[3] memory created = [
+            LibEdge.controls(B, address(timelock), PROPOSER_ROLE),
+            LibEdge.controls(A, address(timelock), EXECUTOR_ROLE),
+            LibEdge.controls(A, address(timelock), CANCELLER_ROLE)
+        ];
         for (uint256 i = 0; i < 3; i++) {
-            assertEq(uint256(calls[i].phase), uint256(Phase.AddAuthority));
             assertEq(calls[i].timelock, address(timelock));
             assertEq(calls[i].target, address(timelock));
             assertEq(calls[i].data, data[i]);
             assertEq(calls[i].description, descriptions[i]);
+            assertEq(calls[i].uses.length, 0);
+            assertEq(calls[i].creates, LibEdge.one(created[i]));
+            assertEq(calls[i].destroys.length, 0);
         }
     }
 
@@ -161,11 +168,13 @@ contract TimelockResourceKindTest is Test {
         PlannedCall[] memory calls = planObserved(declared);
         assertEq(calls.length, 2);
         assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (PROPOSER_ROLE, A)));
-        assertEq(uint256(calls[1].phase), uint256(Phase.RemoveRootAuthority));
         assertEq(calls[1].timelock, address(timelock));
         assertEq(calls[1].target, address(timelock));
         assertEq(calls[1].data, abi.encodeCall(TimelockController.updateDelay, (3 days)));
         assertEq(calls[1].description, "set minDelay on governance to 259200");
+        assertEq(calls[1].uses.length, 0);
+        assertEq(calls[1].creates.length, 0);
+        assertEq(calls[1].destroys.length, 0);
     }
 
     function testPlannedCallsExecutedByTheTimelockConvergeToNoCalls() external {
