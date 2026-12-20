@@ -23,6 +23,8 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
     uint256 internal constant FORK_BLOCK = 42384426;
     TimelockController internal constant TIMELOCK =
         TimelockController(payable(0x93e4a14ec4d39cf55f23cc121cC810943588c872));
+    uint256 internal constant TIMELOCK_DEPLOY_BLOCK = 42111754;
+    uint256 internal constant LOGS_WINDOW = 30000;
     uint256 internal constant DELAY = 2 days;
     bytes32 internal constant UNRELATED = 0x745347b0595cf380b756fc38f51124705b7866e5ae04bc30479661310d0a597b;
     bytes32 internal constant DONE = 0x889e3e03d85b1d59c4a5969aa1823345ede9e2d4225da61a692d28318048a30c;
@@ -79,11 +81,15 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
     function loggedAtIndexZero(bytes32 id) internal view returns (bool) {
         bytes32[] memory topics = new bytes32[](1);
         topics[0] = TimelockController.CallScheduled.selector;
-        VmSafe.EthGetLogs[] memory logs = vm.eth_getLogs(0, block.number, address(TIMELOCK), topics);
-        for (uint256 i = 0; i < logs.length; i++) {
-            if (logs[i].topics[1] != id || logs[i].topics[2] != bytes32(0)) continue;
-            (address target,,,,) = abi.decode(logs[i].data, (address, uint256, bytes, bytes32, uint256));
-            return target != LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS;
+        for (uint256 from = TIMELOCK_DEPLOY_BLOCK; from <= block.number; from += LOGS_WINDOW) {
+            uint256 to = from + LOGS_WINDOW - 1;
+            if (to > block.number) to = block.number;
+            VmSafe.EthGetLogs[] memory logs = vm.eth_getLogs(from, to, address(TIMELOCK), topics);
+            for (uint256 i = 0; i < logs.length; i++) {
+                if (logs[i].topics[1] != id || logs[i].topics[2] != bytes32(0)) continue;
+                (address target,,,,) = abi.decode(logs[i].data, (address, uint256, bytes, bytes32, uint256));
+                return target != LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS;
+            }
         }
         return false;
     }

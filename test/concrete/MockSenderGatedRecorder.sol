@@ -10,11 +10,13 @@ contract MockSenderGatedRecorder {
     }
 
     error SenderRefused(address sender);
+    error ZeroAllowed();
 
     address public immutable ALLOWED;
     Call[] internal sCalls;
 
     constructor(address allowed) {
+        if (allowed == address(0)) revert ZeroAllowed();
         ALLOWED = allowed;
     }
 
