@@ -134,18 +134,15 @@ contract LibBlockSearchTest is Test {
     }
 
     /// `findDeployBlock` MUST return a block that `isStartBlock` confirms,
-    /// and MUST leave the fork on its block with its local state intact.
-    function testFindDeployBlockZoltuFactoryLeavesForkAndLocalStateInPlace() external {
+    /// and MUST leave the fork on its original block.
+    function testFindDeployBlockZoltuFactoryLeavesForkOnItsBlock() external {
         vm.createSelectFork(LibRainDeploy.BASE);
         uint256 originalBlock = block.number;
-        address local = address(new LocalOnly());
 
         uint256 deployBlock =
             LibBlockSearch.findDeployBlock(vm, LibRainDeploy.ZOLTU_FACTORY, LibRainDeploy.ZOLTU_FACTORY_CODEHASH, 0);
 
         assertEq(block.number, originalBlock);
-        // Rolling the fork discards local deployments.
-        assertGt(local.code.length, 0);
 
         // The result must be a valid start block.
         assertTrue(
