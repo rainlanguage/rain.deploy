@@ -14,7 +14,11 @@ import {
 import { ConfigBinding, ConfigRegister } from "../generated/schema";
 import { AbiEncoding, abiEncodingStatus } from "./lib/abiencoding";
 import { parseAbiType } from "./lib/abitype";
-import { ContractKind, getOrCreateContract } from "./lib/contract";
+import {
+  ContractKind,
+  getOrCreateContract,
+  watchContract,
+} from "./lib/contract";
 import { logRowId } from "./lib/event";
 import {
   addressWord,
@@ -127,6 +131,18 @@ export function handleConfigRegistryV5Register(event: Register): void {
   row.save();
 
   recordMetaSubjectBinding(event.address, subject, id, rowId);
+
+  if (
+    status == ConfigValueStatus.VALID &&
+    valueType !== null &&
+    valueType! == "address"
+  ) {
+    watchContract(
+      Bytes.fromUint8Array(event.params.value.subarray(12, 32)),
+      event.block.number,
+      false,
+    );
+  }
 }
 
 export function handleConfigRegistryV5Approved(event: Approved): void {
