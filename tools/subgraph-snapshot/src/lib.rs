@@ -11,11 +11,14 @@ use serde_json::{json, Value};
 pub const PAGE: usize = 1000;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
 pub enum SetKind {
+    #[serde(rename = "role-set")]
     Role,
+    #[serde(rename = "timelock")]
     Timelock,
+    #[serde(rename = "clone-initialisation")]
     Clone,
+    #[serde(rename = "registry-binding")]
     Binding,
 }
 

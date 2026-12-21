@@ -22,8 +22,20 @@ abstract contract DeclaredStatePlanScript is Script, DeclaredStates {
         }
     }
 
+    /// One file per declared chain, the `subgraph-snapshot` tool's input for that chain.
+    function writeSubgraphObservations() public {
+        DeclaredState[] memory states = distinctDeclaredStates();
+        for (uint256 i = 0; i < states.length; i++) {
+            vm.writeFile(
+                string.concat(expectedStateDir(), "/", vm.toString(states[i].chainId), ".subgraph-sets.json"),
+                LibDeclaredState.subgraphObservationsJson(states[i])
+            );
+        }
+    }
+
     function run() external {
         writeExpectedStates();
+        writeSubgraphObservations();
         DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, declaredState());
         console2.log(LibDeclaredState.describePlan(planned.calls));
         console2.log("pre-state guard:");

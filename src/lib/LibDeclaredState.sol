@@ -243,6 +243,33 @@ library LibDeclaredState {
         );
     }
 
+    /// Every subgraph set the state's resources read: the `subgraph-snapshot` tool's input.
+    function subgraphObservationsJson(DeclaredState memory state) internal view returns (string memory) {
+        StringList entries = StringList.wrap(0);
+        bool first = true;
+        for (uint256 i = 0; i < state.resources.length; i++) {
+            Resource memory resource = state.resources[i];
+            Observation[] memory observations = resource.kind.observe(resource.data);
+            for (uint256 j = 0; j < observations.length; j++) {
+                if (observations[j].form != ObservationForm.SubgraphSet) continue;
+                entries = LibStringList.append(
+                    entries,
+                    string.concat(
+                        first ? "{\"target\":\"" : ",{\"target\":\"",
+                        Strings.toChecksumHexString(observations[j].target),
+                        "\",\"key\":\"",
+                        Strings.toHexString(uint256(abi.decode(observations[j].data, (bytes32))), 32),
+                        "\",\"kind\":\"",
+                        Strings.escapeJSON(resource.kind.name()),
+                        "\"}"
+                    )
+                );
+                first = false;
+            }
+        }
+        return string.concat("[", LibStringList.join(entries), "]");
+    }
+
     function describePlan(PlannedCall[] memory calls) internal pure returns (string memory) {
         if (calls.length == 0) {
             return "no changes";

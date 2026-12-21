@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 
 //! `subgraph-snapshot <subgraph-url> <pinned-block> <observations.json>`
-//! prints the `DECLARED_STATE_SUBGRAPH` file. `observations.json` is a list of
-//! `{"target", "key", "kind"}`, `kind` one of `role`, `timelock`, `clone`,
-//! `binding`.
+//! prints the `DECLARED_STATE_SUBGRAPH` file. `observations.json` is the list
+//! `DeclaredStatePlanScript.writeSubgraphObservations` writes: `{"target",
+//! "key", "kind"}`, `kind` the name of the resource kind that reads the set.
 
 use std::process::ExitCode;
 
