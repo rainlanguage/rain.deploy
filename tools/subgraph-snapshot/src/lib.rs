@@ -41,7 +41,10 @@ impl fmt::Display for Error {
             Error::Graph(errors) => write!(f, "subgraph returned errors: {errors}"),
             Error::Shape(e) => write!(f, "unexpected subgraph response: {e}"),
             Error::Behind { indexed, pinned } => {
-                write!(f, "subgraph indexed to block {indexed}, behind pinned block {pinned}")
+                write!(
+                    f,
+                    "subgraph indexed to block {indexed}, behind pinned block {pinned}"
+                )
             }
         }
     }
@@ -73,7 +76,9 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn word(value: &Value) -> Result<B256, Error> {
-    let text = value.as_str().ok_or_else(|| shape("bytes field not a string"))?;
+    let text = value
+        .as_str()
+        .ok_or_else(|| shape("bytes field not a string"))?;
     let bytes = alloy_primitives::hex::decode(text).map_err(|e| Error::Shape(e.to_string()))?;
     if bytes.len() > 32 {
         return Err(Error::Shape(format!("{text} is longer than 32 bytes")));
@@ -82,7 +87,13 @@ fn word(value: &Value) -> Result<B256, Error> {
 }
 
 /// Every entity of `collection` matching `filter` at `block`, paged by `id_gt`.
-fn all(url: &str, block: u64, collection: &str, filter: &str, fields: &str) -> Result<Vec<Value>, Error> {
+fn all(
+    url: &str,
+    block: u64,
+    collection: &str,
+    filter: &str,
+    fields: &str,
+) -> Result<Vec<Value>, Error> {
     let mut entities = Vec::new();
     let mut last: Option<String> = None;
     loop {
@@ -137,11 +148,17 @@ fn contract_indexed(url: &str, block: u64, target: Address) -> Result<bool, Erro
 }
 
 fn clone_factories_indexed(url: &str, block: u64) -> Result<bool, Error> {
-    let factories = all(url, block, "contracts", "kind: CLONE_FACTORY", "indexedFromCreation")?;
+    let factories = all(
+        url,
+        block,
+        "contracts",
+        "kind: CLONE_FACTORY",
+        "indexedFromCreation",
+    )?;
     Ok(!factories.is_empty()
-        && factories
-            .iter()
-            .all(|factory| factory.get("indexedFromCreation").and_then(Value::as_bool) == Some(true)))
+        && factories.iter().all(|factory| {
+            factory.get("indexedFromCreation").and_then(Value::as_bool) == Some(true)
+        }))
 }
 
 fn field(entity: &Value, pointer: &str) -> Result<B256, Error> {
@@ -211,7 +228,10 @@ fn set(url: &str, block: u64, observation: &Observation) -> Result<Vec<B256>, Er
 pub fn snapshot(url: &str, block: u64, observations: &[Observation]) -> Result<Value, Error> {
     let indexed = indexed_block(url)?;
     if indexed < block {
-        return Err(Error::Behind { indexed, pinned: block });
+        return Err(Error::Behind {
+            indexed,
+            pinned: block,
+        });
     }
     let mut verdicts: BTreeMap<Address, bool> = BTreeMap::new();
     let mut sets: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();

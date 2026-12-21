@@ -12,12 +12,18 @@ use subgraph_snapshot::{snapshot, Observation};
 
 fn run(args: &[String]) -> Result<String, Box<dyn std::error::Error>> {
     let [url, block, observations] = args else {
-        return Err("usage: subgraph-snapshot <subgraph-url> <pinned-block> <observations.json>".into());
+        return Err(
+            "usage: subgraph-snapshot <subgraph-url> <pinned-block> <observations.json>".into(),
+        );
     };
     let block: u64 = block.parse()?;
     let observations: Vec<Observation> =
         serde_json::from_str(&std::fs::read_to_string(observations)?)?;
-    Ok(serde_json::to_string_pretty(&snapshot(url, block, &observations)?)?)
+    Ok(serde_json::to_string_pretty(&snapshot(
+        url,
+        block,
+        &observations,
+    )?)?)
 }
 
 fn main() -> ExitCode {
