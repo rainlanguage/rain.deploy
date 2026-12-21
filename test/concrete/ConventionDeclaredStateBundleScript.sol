@@ -7,7 +7,7 @@ import {Resource} from "../../src/interface/IResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../src/abstract/DeclaredStateBundleScript.sol";
 import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 
-/// A `DeclaredStateBundleScript` that overrides only `declaredState()`.
+/// A `DeclaredStateBundleScript` that overrides only `declaredStates()`.
 contract ConventionDeclaredStateBundleScript is DeclaredStateBundleScript {
     Safe internal sSafe;
     bytes internal sResources;
@@ -21,10 +21,12 @@ contract ConventionDeclaredStateBundleScript is DeclaredStateBundleScript {
         sResources = abi.encode(resources);
     }
 
-    function declaredState() internal view override returns (DeclaredState memory) {
-        return DeclaredState({
+    function declaredStates() internal view override returns (DeclaredState[] memory) {
+        DeclaredState[] memory states = new DeclaredState[](1);
+        states[0] = DeclaredState({
             chainId: block.chainid, rootSafe: address(sSafe), resources: abi.decode(sResources, (Resource[]))
         });
+        return states;
     }
 
     function exposedArtifactPath() external view returns (string memory) {
