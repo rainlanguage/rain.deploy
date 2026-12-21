@@ -218,18 +218,20 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
 
     function testPlanRefusesWhenTheSubgraphIsUnavailable() external {
         Vm unavailable = Vm(address(new SubgraphSourceVm("")));
+        DeclaredState memory state = driftedState();
         expectHolderSetRefused(
             abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, address(accessControl))
         );
-        this.externalPlanWith(unavailable, driftedState());
+        this.externalPlanWith(unavailable, state);
     }
 
     function testPlanRefusesWhenTheSubgraphLagsThePinnedBlock() external {
         uint256 indexedBlock = vm.parseJsonUint(vm.readFile(SUBGRAPH), ".block");
+        DeclaredState memory state = driftedState();
         vm.roll(indexedBlock + 1);
         expectHolderSetRefused(
             abi.encodeWithSelector(LibDeclaredState.SubgraphBehind.selector, indexedBlock, indexedBlock + 1)
         );
-        this.externalPlan(driftedState());
+        this.externalPlan(state);
     }
 }

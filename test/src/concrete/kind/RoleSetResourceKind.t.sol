@@ -115,11 +115,7 @@ contract RoleSetResourceKindTest is Test {
         assertEq(kind.name(), "role-set");
     }
 
-    function observed(bytes memory declared, bytes32[] memory held)
-        internal
-        view
-        returns (ObservationResult[] memory)
-    {
+    function observed(bytes memory declared, bytes32[] memory held) internal view returns (ObservationResult[] memory) {
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
         results[results.length - 2].success = true;
         results[results.length - 2].returnData = abi.encode(held);

@@ -172,10 +172,15 @@ contract CloneInitialisationResourceKindTest is Test {
         return kind.plan(ROOT, "clone", encoded, siblings, observed(encoded, hints));
     }
 
+    function assertRefuses(bytes memory encoded, bytes[] memory siblings, address source, address other) internal {
+        ObservationResult[] memory results = observed(encoded, hinted(other));
+        vm.expectRevert(abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, source, other));
+        kind.plan(ROOT, "clone", encoded, siblings, results);
+    }
+
     function testPlanRefusesAnUndeclaredCloneWithCode() external {
         address other = Clones.clone(address(new MockInitializable()));
-        vm.expectRevert(abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, BEACON, other));
-        planWith(sourced(address(clone), BEACON, IMPLEMENTATION), new bytes[](0), hinted(other));
+        assertRefuses(sourced(address(clone), BEACON, IMPLEMENTATION), new bytes[](0), BEACON, other);
     }
 
     function testPlanAcceptsACloneASiblingDeclares() external {
@@ -193,11 +198,11 @@ contract CloneInitialisationResourceKindTest is Test {
 
     function testPlanRefusesACloneOnlyASiblingOfAnotherSourceDeclares() external {
         address other = Clones.clone(address(new MockInitializable()));
-        vm.expectRevert(abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, BEACON, other));
-        planWith(
+        assertRefuses(
             sourced(address(clone), BEACON, IMPLEMENTATION),
             one(sourced(other, address(0xB2), IMPLEMENTATION)),
-            hinted(other)
+            BEACON,
+            other
         );
     }
 
@@ -212,13 +217,11 @@ contract CloneInitialisationResourceKindTest is Test {
             .length,
             1
         );
-        vm.expectRevert(
-            abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, IMPLEMENTATION, other)
-        );
-        planWith(
+        assertRefuses(
             sourced(address(clone), address(0), IMPLEMENTATION),
             one(sourced(other, address(0), address(0x2B))),
-            hinted(other)
+            IMPLEMENTATION,
+            other
         );
     }
 

@@ -5,6 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
+import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProxy.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
@@ -402,12 +403,13 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function indexedBeaconWithClone() internal returns (address) {
-        deployCodeTo(
-            "UpgradeableBeacon.sol:UpgradeableBeacon",
-            abi.encode(address(new MockImplementation()), ROOT_SAFE),
-            INDEXED_BEACON
-        );
-        deployCodeTo("BeaconProxy.sol:BeaconProxy", abi.encode(INDEXED_BEACON, ""), INDEXED_CLONE);
+        UpgradeableBeacon deployed = new UpgradeableBeacon(address(new MockImplementation()), ROOT_SAFE);
+        vm.etch(INDEXED_BEACON, address(deployed).code);
+        vm.store(INDEXED_BEACON, bytes32(0), vm.load(address(deployed), bytes32(0)));
+        vm.store(INDEXED_BEACON, bytes32(uint256(1)), vm.load(address(deployed), bytes32(uint256(1))));
+        assertEq(UpgradeableBeacon(INDEXED_BEACON).implementation(), deployed.implementation());
+        assertEq(UpgradeableBeacon(INDEXED_BEACON).owner(), ROOT_SAFE);
+        vm.etch(INDEXED_CLONE, address(new BeaconProxy(INDEXED_BEACON, "")).code);
         return INDEXED_CLONE;
     }
 
@@ -458,7 +460,7 @@ contract LibDeclaredStatePlanTest is Test {
         Vm subgraph = Vm(address(new SubgraphSourceVm(SUBGRAPH)));
         address declaredImplementation = address(new MockInitializable());
         address proxy = indexedBeaconWithClone();
-        deployCodeTo("BeaconProxy.sol:BeaconProxy", abi.encode(INDEXED_BEACON, ""), SECOND_INDEXED_CLONE);
+        vm.etch(SECOND_INDEXED_CLONE, address(new BeaconProxy(INDEXED_BEACON, "")).code);
         CloneInitialisationResourceKind cloneKind = new CloneInitialisationResourceKind();
         Resource[] memory resources = new Resource[](3);
         resources[0] = cloneResource(cloneKind, proxy, declaredImplementation);
@@ -476,7 +478,7 @@ contract LibDeclaredStatePlanTest is Test {
         Vm subgraph = Vm(address(new SubgraphSourceVm(SUBGRAPH)));
         address declaredImplementation = address(new MockInitializable());
         address proxy = indexedBeaconWithClone();
-        deployCodeTo("BeaconProxy.sol:BeaconProxy", abi.encode(INDEXED_BEACON, ""), SECOND_INDEXED_CLONE);
+        vm.etch(SECOND_INDEXED_CLONE, address(new BeaconProxy(INDEXED_BEACON, "")).code);
         DeclaredState memory declared = state(
             cloneResource(new CloneInitialisationResourceKind(), proxy, declaredImplementation),
             beaconResource(declaredImplementation)

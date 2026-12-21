@@ -196,14 +196,20 @@ contract RegistryBindingResourceKindTest is Test {
         registry.registerV5(authority, keccak256(bytes(name)), "address", abi.encode(OTHER_VALUE), "");
     }
 
-    function testPlanRefusesAnUndeclaredBindingUnderTheAuthority() external {
-        bindUnder(AUTHORITY, OTHER_NAME);
+    function assertRefusesTheOtherName(bytes[] memory siblings) internal {
+        bytes memory declaration = data(AUTHORITY, declared());
+        ObservationResult[] memory results = observed(declaration, nameHashes(OTHER_NAME));
         vm.expectRevert(
             abi.encodeWithSelector(
                 RegistryBindingResourceKind.UndeclaredBinding.selector, AUTHORITY, keccak256(bytes(OTHER_NAME))
             )
         );
-        planWith(new bytes[](0), nameHashes(OTHER_NAME));
+        kind.plan(ROOT_SAFE, NAME, declaration, siblings, results);
+    }
+
+    function testPlanRefusesAnUndeclaredBindingUnderTheAuthority() external {
+        bindUnder(AUTHORITY, OTHER_NAME);
+        assertRefusesTheOtherName(new bytes[](0));
     }
 
     function testPlanAcceptsABindingASiblingDeclares() external {
@@ -213,12 +219,7 @@ contract RegistryBindingResourceKindTest is Test {
 
     function testPlanRefusesABindingOnlyASiblingUnderAnotherAuthorityDeclares() external {
         bindUnder(AUTHORITY, OTHER_NAME);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                RegistryBindingResourceKind.UndeclaredBinding.selector, AUTHORITY, keccak256(bytes(OTHER_NAME))
-            )
-        );
-        planWith(sibling(address(0xB0B), OTHER_NAME), nameHashes(OTHER_NAME));
+        assertRefusesTheOtherName(sibling(address(0xB0B), OTHER_NAME));
     }
 
     function testPlanAcceptsItsOwnBoundNameAsAHint() external {
