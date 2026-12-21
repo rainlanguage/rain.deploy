@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {ConfigRegistry} from "../../src/concrete/ConfigRegistry.sol";
 import {LibConfigRegistryDeploy} from "../../src/generated/LibConfigRegistryDeploy.sol";
@@ -23,6 +24,7 @@ import {RoleSetDeclaration, RoleSetResourceKind} from "../../src/concrete/kind/R
 import {MockOwnable} from "../concrete/MockOwnable.sol";
 import {MockAccessControl} from "../concrete/MockAccessControl.sol";
 import {MockImplementation} from "../concrete/MockImplementation.sol";
+import {SubgraphSourceVm} from "../concrete/SubgraphSourceVm.sol";
 
 /// @title AllResourceKindsFixture
 /// @notice One local target per resource kind, every one drifted from the
@@ -36,6 +38,8 @@ abstract contract AllResourceKindsFixture is Test {
     address internal constant MEMBER_B = address(0xB2);
     bytes32 internal constant ROLE = keccak256("MINTER");
     string internal constant BINDING_NAME = "rain.declared-owner";
+    address internal constant ACCESS_CONTROL = address(0x1111);
+    string internal constant SUBGRAPH = "test/fixture-subgraph/subgraph.json";
 
     OwnerResourceKind internal ownerKind;
     BeaconImplementationResourceKind internal beaconKind;
@@ -46,6 +50,7 @@ abstract contract AllResourceKindsFixture is Test {
     UpgradeableBeacon internal beacon;
     MockAccessControl internal accessControl;
     address internal declaredImplementation;
+    Vm internal subgraphVm;
 
     function setUp() public virtual {
         ownerKind = new OwnerResourceKind();
@@ -56,7 +61,9 @@ abstract contract AllResourceKindsFixture is Test {
         ownable = new MockOwnable(ADMIN);
         beacon = new UpgradeableBeacon(address(new MockImplementation()), ADMIN);
         declaredImplementation = address(new MockImplementation());
-        accessControl = new MockAccessControl(ADMIN);
+        deployCodeTo("MockAccessControl.sol:MockAccessControl", abi.encode(ADMIN), ACCESS_CONTROL);
+        accessControl = MockAccessControl(ACCESS_CONTROL);
+        subgraphVm = Vm(address(new SubgraphSourceVm(SUBGRAPH)));
 
         LibRainDeploy.etchZoltuFactory(vm);
         assertEq(

@@ -33,6 +33,7 @@ contract RegistryBindingResourceKindTest is Test {
 
     address internal constant AUTHORITY = address(0xA11CE);
     string internal constant NAME = "rain.declared-owner";
+    string internal constant OTHER_NAME = "rain.other-owner";
     address internal constant DECLARED_VALUE = address(0xD0);
     address internal constant OTHER_VALUE = address(0x0E);
 
@@ -110,10 +111,34 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(kind.name(), "registry-binding");
     }
 
+    function boundSet(bytes32[] memory hints) internal pure returns (ObservationResult memory) {
+        return ObservationResult({
+            form: ObservationForm.SubgraphSet,
+            target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
+            data: abi.encode(bytes32(uint256(uint160(AUTHORITY)))),
+            success: true,
+            returnData: abi.encode(hints)
+        });
+    }
+
+    function nameHashes(string memory name) internal pure returns (bytes32[] memory) {
+        bytes32[] memory list = new bytes32[](1);
+        list[0] = keccak256(bytes(name));
+        return list;
+    }
+
+    function observed(bytes memory declaration, bytes32[] memory hints)
+        internal
+        view
+        returns (ObservationResult[] memory)
+    {
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        results[1] = boundSet(hints);
+        return results;
+    }
+
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(
-            ROOT_SAFE, label, declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
-        );
+        return kind.plan(ROOT_SAFE, label, declaration, new bytes[](0), observed(declaration, new bytes32[](0)));
     }
 
     function getV5Call() internal pure returns (bytes memory) {
@@ -121,7 +146,7 @@ contract RegistryBindingResourceKindTest is Test {
     }
 
     function revertedResult(bytes memory returnData) internal pure returns (ObservationResult[] memory) {
-        ObservationResult[] memory results = new ObservationResult[](1);
+        ObservationResult[] memory results = new ObservationResult[](2);
         results[0] = ObservationResult({
             form: ObservationForm.StaticCall,
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
@@ -129,6 +154,7 @@ contract RegistryBindingResourceKindTest is Test {
             success: false,
             returnData: returnData
         });
+        results[1] = boundSet(new bytes32[](0));
         return results;
     }
 
@@ -143,12 +169,86 @@ contract RegistryBindingResourceKindTest is Test {
         );
     }
 
-    function testObserveIsOneGetV5OnRegistry() external view {
+    function testObserveIsGetV5ThenTheAuthoritysBoundNameSetOnRegistry() external view {
         Observation[] memory observations = kind.observe(data(AUTHORITY, declared()));
-        assertEq(observations.length, 1);
+        assertEq(observations.length, 2);
         assertEq(uint256(observations[0].form), uint256(ObservationForm.StaticCall));
         assertEq(observations[0].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
         assertEq(observations[0].data, getV5Call());
+        assertEq(uint256(observations[1].form), uint256(ObservationForm.SubgraphSet));
+        assertEq(observations[1].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
+        assertEq(observations[1].data, abi.encode(bytes32(uint256(uint160(AUTHORITY)))));
+    }
+
+    function planWith(bytes[] memory siblings, bytes32[] memory hints) internal view returns (PlannedCall[] memory) {
+        bytes memory declaration = data(AUTHORITY, declared());
+        return kind.plan(ROOT_SAFE, NAME, declaration, siblings, observed(declaration, hints));
+    }
+
+    function sibling(address authority, string memory name) internal pure returns (bytes[] memory) {
+        bytes[] memory list = new bytes[](1);
+        list[0] = data(authority, binding(name, "address", abi.encode(OTHER_VALUE)));
+        return list;
+    }
+
+    function bindUnder(address authority, string memory name) internal {
+        vm.prank(authority);
+        registry.registerV5(authority, keccak256(bytes(name)), "address", abi.encode(OTHER_VALUE), "");
+    }
+
+    function testPlanRefusesAnUndeclaredBindingUnderTheAuthority() external {
+        bindUnder(AUTHORITY, OTHER_NAME);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                RegistryBindingResourceKind.UndeclaredBinding.selector, AUTHORITY, keccak256(bytes(OTHER_NAME))
+            )
+        );
+        planWith(new bytes[](0), nameHashes(OTHER_NAME));
+    }
+
+    function testPlanAcceptsABindingASiblingDeclares() external {
+        bindUnder(AUTHORITY, OTHER_NAME);
+        assertOneBind(planWith(sibling(AUTHORITY, OTHER_NAME), nameHashes(OTHER_NAME)));
+    }
+
+    function testPlanRefusesABindingOnlyASiblingUnderAnotherAuthorityDeclares() external {
+        bindUnder(AUTHORITY, OTHER_NAME);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                RegistryBindingResourceKind.UndeclaredBinding.selector, AUTHORITY, keccak256(bytes(OTHER_NAME))
+            )
+        );
+        planWith(sibling(address(0xB0B), OTHER_NAME), nameHashes(OTHER_NAME));
+    }
+
+    function testPlanAcceptsItsOwnBoundNameAsAHint() external {
+        bind(declared());
+        assertEq(planWith(new bytes[](0), nameHashes(NAME)).length, 0);
+    }
+
+    function testPlanIgnoresAHintBoundOnlyUnderAnotherAuthority() external {
+        bindUnder(address(0xB0B), OTHER_NAME);
+        assertOneBind(planWith(new bytes[](0), nameHashes(OTHER_NAME)));
+    }
+
+    function testPlanIgnoresAnUnboundHint() external view {
+        assertOneBind(planWith(new bytes[](0), nameHashes(OTHER_NAME)));
+    }
+
+    function testPlanFailedBoundNameSetRaisesObservationReverted(bytes memory returnData) external {
+        bytes memory declaration = data(AUTHORITY, declared());
+        ObservationResult[] memory results = observed(declaration, new bytes32[](0));
+        results[1].success = false;
+        results[1].returnData = returnData;
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector,
+                LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
+                abi.encode(bytes32(uint256(uint160(AUTHORITY)))),
+                returnData
+            )
+        );
+        kind.plan(ROOT_SAFE, NAME, declaration, new bytes[](0), results);
     }
 
     function testObservedUnboundIsNameNotRegisteredRevert() external view {
@@ -231,7 +331,7 @@ contract RegistryBindingResourceKindTest is Test {
         vm.etch(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS, address(new MockScriptedAnswer()).code);
         MockScriptedAnswer(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS).setAnswer(true, returnData);
         bytes memory declaration = data(AUTHORITY, declared());
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results = observed(declaration, new bytes32[](0));
         expectObservationReverted(returnData);
         kind.plan(ROOT_SAFE, NAME, declaration, new bytes[](0), results);
     }

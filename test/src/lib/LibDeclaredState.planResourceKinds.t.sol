@@ -10,7 +10,9 @@ import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/ext
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {IConfigRegistryV5} from "../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
-import {PlannedCall} from "../../../src/interface/IResourceKind.sol";
+import {IResourceKind, PlannedCall} from "../../../src/interface/IResourceKind.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
@@ -20,7 +22,7 @@ import {AllResourceKindsFixture} from "../../abstract/AllResourceKindsFixture.so
 
 contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(vm, state);
+        return LibDeclaredState.plan(subgraphVm, state);
     }
 
     function testPlanUnrelatedDriftedKindsKeepDeclarationOrder() external view {
@@ -200,5 +202,32 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
             ownerKind.resource("vault", OwnerDeclaration({target: address(ownable), owner: address(0)}));
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "vault", "zero owner"));
         this.externalPlan(state);
+    }
+
+    function externalPlanWith(Vm source, DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
+        return LibDeclaredState.plan(source, state);
+    }
+
+    function expectHolderSetRefused(bytes memory refusal) internal {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector, address(accessControl), abi.encode(ROLE), refusal
+            )
+        );
+    }
+
+    function testPlanRefusesWhenTheSubgraphIsUnavailable() external {
+        Vm unavailable = Vm(address(new SubgraphSourceVm("")));
+        expectHolderSetRefused(abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, address(accessControl)));
+        this.externalPlanWith(unavailable, driftedState());
+    }
+
+    function testPlanRefusesWhenTheSubgraphLagsThePinnedBlock() external {
+        uint256 indexedBlock = vm.parseJsonUint(vm.readFile(SUBGRAPH), ".block");
+        vm.roll(indexedBlock + 1);
+        expectHolderSetRefused(
+            abi.encodeWithSelector(LibDeclaredState.SubgraphBehind.selector, indexedBlock, indexedBlock + 1)
+        );
+        this.externalPlan(driftedState());
     }
 }

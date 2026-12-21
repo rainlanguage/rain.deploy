@@ -3,8 +3,10 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Clones} from "@openzeppelin-contracts-5.7.0/proxy/Clones.sol";
 import {
+    IResourceKind,
     Observation,
     ObservationForm,
     ObservationResult,
@@ -19,12 +21,14 @@ import {
     INITIALIZABLE_STORAGE
 } from "../../../../src/concrete/kind/CloneInitialisationResourceKind.sol";
 import {MockInitializable} from "../../../concrete/MockInitializable.sol";
+import {SubgraphSourceVm} from "../../../concrete/SubgraphSourceVm.sol";
 
 contract CloneInitialisationResourceKindTest is Test {
     uint256 internal constant VALUE = 7;
     address internal constant ROOT = address(0xA0);
     address internal constant BEACON = address(0xBE);
     address internal constant IMPLEMENTATION = address(0x1A);
+    string internal constant SUBGRAPH = "test/fixture-subgraph/subgraph.json";
 
     CloneInitialisationResourceKind internal kind;
     MockInitializable internal clone;
@@ -48,16 +52,32 @@ contract CloneInitialisationResourceKindTest is Test {
         return abi.encode(declaration(target));
     }
 
-    function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT, "clone", encoded, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(encoded)));
+    function cloneSet(address source, bytes32[] memory hints) internal view returns (ObservationResult memory) {
+        return ObservationResult({
+            form: ObservationForm.SubgraphSet,
+            target: source,
+            data: abi.encode(kind.CLONES()),
+            success: true,
+            returnData: abi.encode(hints)
+        });
     }
 
-    function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(vm, state);
+    function observed(bytes memory encoded, bytes32[] memory hints) internal view returns (ObservationResult[] memory) {
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(encoded));
+        results[1] = cloneSet(results[1].target, hints);
+        return results;
+    }
+
+    function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
+        return kind.plan(ROOT, "clone", encoded, new bytes[](0), observed(encoded, new bytes32[](0)));
+    }
+
+    function externalPlan(Vm subgraphVm, DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
+        return LibDeclaredState.plan(subgraphVm, state);
     }
 
     function slotResult(bytes32 word) internal view returns (ObservationResult[] memory) {
-        ObservationResult[] memory results = new ObservationResult[](1);
+        ObservationResult[] memory results = new ObservationResult[](2);
         results[0] = ObservationResult({
             form: ObservationForm.StorageRead,
             target: address(clone),
@@ -65,6 +85,7 @@ contract CloneInitialisationResourceKindTest is Test {
             success: true,
             returnData: abi.encode(word)
         });
+        results[1] = cloneSet(address(0), new bytes32[](0));
         return results;
     }
 
@@ -102,12 +123,149 @@ contract CloneInitialisationResourceKindTest is Test {
         assertEq(kind.name(), "clone-initialisation");
     }
 
-    function testObserveIsAStorageReadOfTheInitializableSlot() external view {
-        Observation[] memory observations = kind.observe(data(address(clone)));
-        assertEq(observations.length, 1);
+    function testObserveIsTheInitializableSlotThenTheImplementationsCloneSet() external view {
+        CloneInitialisationDeclaration memory d = declaration(address(clone));
+        d.implementation = IMPLEMENTATION;
+        Observation[] memory observations = kind.observe(abi.encode(d));
+        assertEq(observations.length, 2);
         assertEq(uint256(observations[0].form), uint256(ObservationForm.StorageRead));
         assertEq(observations[0].target, address(clone));
         assertEq(observations[0].data, abi.encode(INITIALIZABLE_STORAGE));
+        assertEq(uint256(observations[1].form), uint256(ObservationForm.SubgraphSet));
+        assertEq(observations[1].target, IMPLEMENTATION);
+        assertEq(observations[1].data, abi.encode(keccak256("clones")));
+    }
+
+    function testObserveBeaconedCloneSetIsTheBeacons() external view {
+        CloneInitialisationDeclaration memory d = declaration(address(clone));
+        d.beacon = BEACON;
+        d.implementation = IMPLEMENTATION;
+        Observation[] memory observations = kind.observe(abi.encode(d));
+        assertEq(observations[1].target, BEACON);
+        assertEq(observations[1].data, abi.encode(keccak256("clones")));
+    }
+
+    function sourced(address target, address beacon, address implementation) internal pure returns (bytes memory) {
+        CloneInitialisationDeclaration memory d = declaration(target);
+        d.beacon = beacon;
+        d.implementation = implementation;
+        return abi.encode(d);
+    }
+
+    function one(bytes memory sibling) internal pure returns (bytes[] memory) {
+        bytes[] memory list = new bytes[](1);
+        list[0] = sibling;
+        return list;
+    }
+
+    function hinted(address first) internal pure returns (bytes32[] memory) {
+        bytes32[] memory list = new bytes32[](1);
+        list[0] = bytes32(uint256(uint160(first)));
+        return list;
+    }
+
+    function planWith(bytes memory encoded, bytes[] memory siblings, bytes32[] memory hints)
+        internal
+        view
+        returns (PlannedCall[] memory)
+    {
+        return kind.plan(ROOT, "clone", encoded, siblings, observed(encoded, hints));
+    }
+
+    function testPlanRefusesAnUndeclaredCloneWithCode() external {
+        address other = Clones.clone(address(new MockInitializable()));
+        vm.expectRevert(
+            abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, BEACON, other)
+        );
+        planWith(sourced(address(clone), BEACON, IMPLEMENTATION), new bytes[](0), hinted(other));
+    }
+
+    function testPlanAcceptsACloneASiblingDeclares() external {
+        address other = Clones.clone(address(new MockInitializable()));
+        assertEq(
+            planWith(
+                sourced(address(clone), BEACON, IMPLEMENTATION),
+                one(sourced(other, BEACON, address(0x2B))),
+                hinted(other)
+            ).length,
+            1
+        );
+    }
+
+    function testPlanRefusesACloneOnlyASiblingOfAnotherSourceDeclares() external {
+        address other = Clones.clone(address(new MockInitializable()));
+        vm.expectRevert(
+            abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, BEACON, other)
+        );
+        planWith(
+            sourced(address(clone), BEACON, IMPLEMENTATION),
+            one(sourced(other, address(0xB2), IMPLEMENTATION)),
+            hinted(other)
+        );
+    }
+
+    function testPlanUnbeaconedSiblingMatchesOnTheImplementation() external {
+        address other = Clones.clone(address(new MockInitializable()));
+        assertEq(
+            planWith(
+                sourced(address(clone), address(0), IMPLEMENTATION),
+                one(sourced(other, address(0), IMPLEMENTATION)),
+                hinted(other)
+            ).length,
+            1
+        );
+        vm.expectRevert(
+            abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, IMPLEMENTATION, other)
+        );
+        planWith(
+            sourced(address(clone), address(0), IMPLEMENTATION),
+            one(sourced(other, address(0), address(0x2B))),
+            hinted(other)
+        );
+    }
+
+    function testPlanIgnoresACodelessHint() external view {
+        assertEq(
+            planWith(sourced(address(clone), BEACON, IMPLEMENTATION), new bytes[](0), hinted(address(0xC0DE1E55)))
+                .length,
+            1
+        );
+    }
+
+    function testPlanIgnoresItsOwnTargetAsAHint() external view {
+        assertEq(
+            planWith(sourced(address(clone), BEACON, IMPLEMENTATION), new bytes[](0), hinted(address(clone))).length,
+            1
+        );
+    }
+
+    function testPlanFailedCloneSetRaisesObservationReverted(bytes memory returnData) external {
+        bytes memory encoded = sourced(address(clone), BEACON, IMPLEMENTATION);
+        ObservationResult[] memory results = observed(encoded, new bytes32[](0));
+        results[1].success = false;
+        results[1].returnData = returnData;
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector, BEACON, abi.encode(kind.CLONES()), returnData
+            )
+        );
+        kind.plan(ROOT, "clone", encoded, new bytes[](0), results);
+    }
+
+    function testPlanRefusesWhenTheSubgraphIsUnavailable() external {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = kind.resource("clone", declaration(address(clone)));
+        DeclaredState memory state = DeclaredState({chainId: block.chainid, rootSafe: ROOT, resources: resources});
+        Vm unavailable = Vm(address(new SubgraphSourceVm("")));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector,
+                address(0),
+                abi.encode(kind.CLONES()),
+                abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, address(0))
+            )
+        );
+        this.externalPlan(unavailable, state);
     }
 
     function testObservingAnUninitialisedCloneReadsZeroAndWritesNothing() external {
@@ -185,11 +343,11 @@ contract CloneInitialisationResourceKindTest is Test {
         assertEq(planObserved(data(address(clone))).length, 0);
     }
 
-    function testPlanAddsNoGuardCheckForCloneInitialisation() external view {
+    function testPlanAddsNoGuardCheckForCloneInitialisation() external {
         Resource[] memory resources = new Resource[](1);
         resources[0] = kind.resource("clone", declaration(address(clone)));
         DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT, resources: resources}));
+            this.externalPlan(Vm(address(new SubgraphSourceVm(SUBGRAPH))), DeclaredState({chainId: block.chainid, rootSafe: ROOT, resources: resources}));
         assertInitCall(planned.calls);
         assertEq(planned.checks.length, 0);
     }
