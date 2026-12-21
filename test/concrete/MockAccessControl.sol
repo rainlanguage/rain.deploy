@@ -6,9 +6,13 @@ import {AccessControl} from "@openzeppelin-contracts-5.7.0/access/AccessControl.
 
 /// @title MockAccessControl
 /// @notice OpenZeppelin `AccessControl` with `admin` holding the default admin
-/// role.
+/// role, and an open `setRoleAdmin`.
 contract MockAccessControl is AccessControl {
     constructor(address admin) {
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
+    }
+
+    function setRoleAdmin(bytes32 role, bytes32 adminRole) external {
+        _setRoleAdmin(role, adminRole);
     }
 }
