@@ -323,6 +323,6 @@ describe("Address bindings", () => {
     );
     registerAddress("0x000000000000000000000000".concat(CLONE.slice(2)), 20);
     assert.fieldEquals("Contract", CLONE, "indexedFromCreation", "true");
-    assert.dataSourceCount("Watched", 1);
+    assert.dataSourceExists("Watched", CLONE);
   });
 });
