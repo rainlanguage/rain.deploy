@@ -51,7 +51,7 @@ contract CloneInitialisationResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(SafetyRule[] memory, bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory, Resource[] memory, bytes memory data) external pure returns (string memory) {
         CloneInitialisationDeclaration memory declaration = decode(data);
         if (declaration.target == address(0)) {
             return "zero target";
