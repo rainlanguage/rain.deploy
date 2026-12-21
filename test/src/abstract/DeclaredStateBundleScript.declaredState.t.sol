@@ -42,4 +42,22 @@ contract DeclaredStateBundleScriptDeclaredStateTest is Test {
         vm.expectRevert(abi.encodeWithSelector(DeclaredStateBundleScript.NoDeclaredStateForChain.selector, chainId));
         script.exposedDeclaredState();
     }
+
+    /// Refused on every chain, whether or not the current chain is the duplicated one or declared at all.
+    function testTwoEntriesForOneChainRevert(uint64[] memory seeds, uint256 pickA, uint256 pickB, uint64 chainId)
+        external
+    {
+        vm.assume(seeds.length > 1);
+        (uint256[] memory chainIds, address[] memory rootSafes) = declarations(seeds);
+        uint256 a = bound(pickA, 0, chainIds.length - 1);
+        uint256 b = bound(pickB, 0, chainIds.length - 1);
+        vm.assume(a != b);
+        chainIds[b] = chainIds[a];
+        vm.chainId(chainId);
+        MultiChainDeclaredStateBundleScript script = new MultiChainDeclaredStateBundleScript(chainIds, rootSafes);
+        vm.expectRevert(
+            abi.encodeWithSelector(DeclaredStateBundleScript.DuplicateDeclaredStateForChain.selector, chainIds[a])
+        );
+        script.exposedDeclaredState();
+    }
 }

@@ -20,15 +20,23 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     error OperationDoneButPlanNotEmpty(bytes32 id);
     error TimelockExecuteFailed(bytes32 id, bytes reason);
     error NoDeclaredStateForChain(uint256 chainId);
+    error DuplicateDeclaredStateForChain(uint256 chainId);
 
     function declaredStates() internal view virtual returns (DeclaredState[] memory);
 
     function declaredState() internal view virtual returns (DeclaredState memory) {
         DeclaredState[] memory states = declaredStates();
+        uint256 current = states.length;
         for (uint256 i = 0; i < states.length; i++) {
-            if (states[i].chainId == block.chainid) return states[i];
+            for (uint256 j = 0; j < i; j++) {
+                if (states[i].chainId == states[j].chainId) {
+                    revert DuplicateDeclaredStateForChain(states[i].chainId);
+                }
+            }
+            if (states[i].chainId == block.chainid) current = i;
         }
-        revert NoDeclaredStateForChain(block.chainid);
+        if (current == states.length) revert NoDeclaredStateForChain(block.chainid);
+        return states[current];
     }
 
     function migrationNamespace() internal pure virtual returns (bytes32) {
