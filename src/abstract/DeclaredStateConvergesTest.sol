@@ -6,17 +6,14 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeclaredState, LibDeclaredState} from "../lib/LibDeclaredState.sol";
 import {LibRainDeploy, SupportedNetwork} from "../lib/LibRainDeploy.sol";
 import {DeclaredStateBundleScript} from "./DeclaredStateBundleScript.sol";
-import {DeclaredStatesBundleScript} from "../concrete/DeclaredStatesBundleScript.sol";
 
 /// @title DeclaredStateConvergesTest
 /// @notice On every declared chain, forked at the pinned block, the bundle and
 /// its timelocked batch take the chain to the declared state: the re-plan is
-/// empty and every resource's safety check holds. A consumer overrides
-/// `declaredStates()` only.
-abstract contract DeclaredStateConvergesTest is Test {
+/// empty and every resource's safety check holds. The test is its own bundle
+/// script, so a consumer overrides `declaredStates()` only.
+abstract contract DeclaredStateConvergesTest is Test, DeclaredStateBundleScript {
     error NoNetworkForChain(uint256 chainId);
-
-    function declaredStates() internal virtual returns (DeclaredState[] memory);
 
     /// Forks the chain at its latest block.
     function fork(uint256 chainId) internal virtual {
@@ -24,7 +21,7 @@ abstract contract DeclaredStateConvergesTest is Test {
     }
 
     function bundleScript() internal virtual returns (DeclaredStateBundleScript) {
-        return new DeclaredStatesBundleScript(declaredStates());
+        return DeclaredStateBundleScript(address(this));
     }
 
     function networkName(uint256 chainId) internal pure returns (string memory) {
