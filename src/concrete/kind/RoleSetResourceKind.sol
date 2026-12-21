@@ -28,7 +28,7 @@ struct RoleSetDeclaration {
 
 /// Enumerable targets are read whole, so undeclared holders are revoked.
 /// `AuthorityIsSafe` applies when the target's `getRoleAdmin` makes the role an
-/// admin: of itself, or of a role declared on the same target by this kind.
+/// admin: of itself, or of a role a role-set resource declares on the same target.
 contract RoleSetResourceKind is IResourceKind {
     function resource(string memory label, RoleSetDeclaration memory declaration)
         external
@@ -109,7 +109,7 @@ contract RoleSetResourceKind is IResourceKind {
         IAccessControl target = IAccessControl(declaration.target);
         if (target.getRoleAdmin(declaration.role) == declaration.role) return true;
         for (uint256 i = 0; i < declared.length; i++) {
-            if (address(declared[i].kind) != address(this)) continue;
+            if (address(declared[i].kind).codehash != address(this).codehash) continue;
             RoleSetDeclaration memory sibling = decode(declared[i].data);
             // slither-disable-next-line calls-loop
             if (sibling.target == declaration.target && target.getRoleAdmin(sibling.role) == declaration.role) {
