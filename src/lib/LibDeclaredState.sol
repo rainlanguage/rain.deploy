@@ -101,12 +101,13 @@ library LibDeclaredState {
         ObservationResult[][] memory observed = new ObservationResult[][](state.resources.length);
         uint256 total = 0;
         uint256 totalObserved = 0;
+        bytes32 stateHash = expectedStateHash(state);
         for (uint256 i = 0; i < state.resources.length; i++) {
             check(state.resources[i]);
             Resource memory resource = state.resources[i];
             observed[i] = observe(vm, resource.kind.observe(resource.data));
             perResource[i] = resource.kind
-                .plan(state.rootSafe, resource.label, resource.data, siblings(state.resources, i), observed[i]);
+                .plan(state.rootSafe, stateHash, resource.label, resource.data, siblings(state.resources, i), observed[i]);
             total += perResource[i].length;
             for (uint256 j = 0; j < observed[i].length; j++) {
                 if (observed[i][j].form == ObservationForm.StaticCall) {
@@ -241,6 +242,10 @@ library LibDeclaredState {
             LibStringList.join(resources),
             "]}"
         );
+    }
+
+    function expectedStateHash(DeclaredState memory state) internal pure returns (bytes32) {
+        return keccak256(bytes(expectedStateJson(state)));
     }
 
     function describePlan(PlannedCall[] memory calls) internal pure returns (string memory) {

@@ -29,6 +29,7 @@ import {
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract RegistryBindingResourceKindTest is Test {
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant ROOT_SAFE = address(0x5AFE);
 
     address internal constant AUTHORITY = address(0xA11CE);
@@ -138,7 +139,7 @@ contract RegistryBindingResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT_SAFE, label, declaration, new bytes[](0), observed(declaration, new bytes32[](0)));
+        return kind.plan(ROOT_SAFE, STATE_HASH, label, declaration, new bytes[](0), observed(declaration, new bytes32[](0)));
     }
 
     function getV5Call() internal pure returns (bytes memory) {
@@ -182,7 +183,7 @@ contract RegistryBindingResourceKindTest is Test {
 
     function planWith(bytes[] memory siblings, bytes32[] memory hints) internal view returns (PlannedCall[] memory) {
         bytes memory declaration = data(AUTHORITY, declared());
-        return kind.plan(ROOT_SAFE, NAME, declaration, siblings, observed(declaration, hints));
+        return kind.plan(ROOT_SAFE, STATE_HASH, NAME, declaration, siblings, observed(declaration, hints));
     }
 
     function sibling(address authority, string memory name) internal pure returns (bytes[] memory) {
@@ -204,7 +205,7 @@ contract RegistryBindingResourceKindTest is Test {
                 RegistryBindingResourceKind.UndeclaredBinding.selector, AUTHORITY, keccak256(bytes(OTHER_NAME))
             )
         );
-        kind.plan(ROOT_SAFE, NAME, declaration, siblings, results);
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, declaration, siblings, results);
     }
 
     function testPlanRefusesAnUndeclaredBindingUnderTheAuthority() external {
@@ -249,7 +250,7 @@ contract RegistryBindingResourceKindTest is Test {
                 returnData
             )
         );
-        kind.plan(ROOT_SAFE, NAME, declaration, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, declaration, new bytes[](0), results);
     }
 
     function testObservedUnboundIsNameNotRegisteredRevert() external view {
@@ -273,6 +274,7 @@ contract RegistryBindingResourceKindTest is Test {
         assertOneBind(
             kind.plan(
                 ROOT_SAFE,
+                STATE_HASH,
                 NAME,
                 data(AUTHORITY, declared()),
                 new bytes[](0),
@@ -290,14 +292,14 @@ contract RegistryBindingResourceKindTest is Test {
             IConfigRegistryV5.NameNotRegistered.selector, address(0xB0B), keccak256(bytes(NAME))
         );
         expectObservationReverted(returnData);
-        kind.plan(ROOT_SAFE, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
     }
 
     function testPlanNameNotRegisteredForOtherNameRaisesObservationReverted() external {
         bytes memory returnData =
             abi.encodeWithSelector(IConfigRegistryV5.NameNotRegistered.selector, AUTHORITY, keccak256("rain.other"));
         expectObservationReverted(returnData);
-        kind.plan(ROOT_SAFE, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
     }
 
     function testPlanNameNotRegisteredWithTrailingBytesRaisesObservationReverted() external {
@@ -306,12 +308,12 @@ contract RegistryBindingResourceKindTest is Test {
             hex"00"
         );
         expectObservationReverted(returnData);
-        kind.plan(ROOT_SAFE, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
     }
 
     function testPlanEmptyRevertRaisesObservationReverted() external {
         expectObservationReverted("");
-        kind.plan(ROOT_SAFE, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(""));
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(""));
     }
 
     function testPlanAnyOtherRevertRaisesObservationReverted(bytes memory returnData) external {
@@ -324,7 +326,7 @@ contract RegistryBindingResourceKindTest is Test {
                 )
         );
         expectObservationReverted(returnData);
-        kind.plan(ROOT_SAFE, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
     }
 
     function testPlanRegistryRevertingForeignErrorRaisesObservationReverted() external {
@@ -334,7 +336,7 @@ contract RegistryBindingResourceKindTest is Test {
         bytes memory declaration = data(AUTHORITY, declared());
         ObservationResult[] memory results = observed(declaration, new bytes32[](0));
         expectObservationReverted(returnData);
-        kind.plan(ROOT_SAFE, NAME, declaration, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, declaration, new bytes[](0), results);
     }
 
     function testPlanMatchedBindingPlansNoCalls() external {

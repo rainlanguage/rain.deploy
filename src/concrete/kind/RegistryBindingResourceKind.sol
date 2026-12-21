@@ -80,6 +80,7 @@ contract RegistryBindingResourceKind is IResourceKind {
 
     function plan(
         address rootSafe,
+        bytes32,
         string memory label,
         bytes memory data,
         bytes[] memory siblings,

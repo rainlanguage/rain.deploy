@@ -22,6 +22,7 @@ import {MockImplementation} from "../../../concrete/MockImplementation.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract BeaconImplementationResourceKindTest is Test {
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant ROOT_SAFE = address(0x5AFE);
 
     address internal constant BEACON_OWNER = address(0xB0);
@@ -57,7 +58,8 @@ contract BeaconImplementationResourceKindTest is Test {
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
         return kind.plan(
-            ROOT_SAFE, label, declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
+            ROOT_SAFE,
+            STATE_HASH, label, declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
         );
     }
 
@@ -82,7 +84,7 @@ contract BeaconImplementationResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT_SAFE, "vault-beacon", declaration, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanObservationRevertedCarriesThePassedResult(
@@ -101,7 +103,7 @@ contract BeaconImplementationResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan(ROOT_SAFE, "vault-beacon", data(address(beacon), declared), new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", data(address(beacon), declared), new bytes[](0), results);
     }
 
     function testPlanMatchedImplementationPlansNoCalls() external view {

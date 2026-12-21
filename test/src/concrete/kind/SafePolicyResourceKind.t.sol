@@ -26,6 +26,7 @@ import {AcceptingGuard} from "../../../concrete/AcceptingGuard.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract SafePolicyResourceKindTest is Test {
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant A = address(0xA1);
     address internal constant B = address(0xB1);
     address internal constant C = address(0xC1);
@@ -124,7 +125,8 @@ contract SafePolicyResourceKindTest is Test {
     function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
         return
             kind.plan(
-                address(safe), "root", encoded, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(encoded))
+                address(safe),
+                STATE_HASH, "root", encoded, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(encoded))
             );
     }
 
@@ -500,7 +502,7 @@ contract SafePolicyResourceKindTest is Test {
         bytes memory encoded = data(list(A, B), 1, list(), address(0));
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(encoded));
         vm.expectRevert(abi.encodeWithSelector(SafePolicyResourceKind.TooManyModules.selector, address(safe)));
-        kind.plan(address(safe), "root", encoded, new bytes[](0), results);
+        kind.plan(address(safe), STATE_HASH, "root", encoded, new bytes[](0), results);
     }
 
     function testPlanRevertingSafeRaisesObservationReverted() external {
@@ -518,7 +520,7 @@ contract SafePolicyResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(address(safe), "root", encoded, new bytes[](0), results);
+        kind.plan(address(safe), STATE_HASH, "root", encoded, new bytes[](0), results);
     }
 
     function testPlanObservationRevertedCarriesTheFirstFailedResult(
@@ -535,7 +537,7 @@ contract SafePolicyResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(safe), resultData, returnData)
         );
-        kind.plan(address(safe), "root", encoded, new bytes[](0), results);
+        kind.plan(address(safe), STATE_HASH, "root", encoded, new bytes[](0), results);
     }
 
     function pick(address[] memory candidates, uint256 mask, uint256 rotation)

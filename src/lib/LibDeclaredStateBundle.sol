@@ -38,8 +38,7 @@ library LibDeclaredStateBundle {
     error CallNotAuthorisedByRootSafe(uint256 index, address target, bytes data, bytes reason);
     error PlanSpansTwoTimelocks(address first, address second);
 
-    /// `staleOperations` are cancelled on `batch.timelock` before its schedule;
-    /// a zero `batch.timelock` schedules nothing.
+    /// A zero `batch.timelock` schedules nothing.
     function build(
         DeclaredStatePlan memory planned,
         address checker,
@@ -47,10 +46,9 @@ library LibDeclaredStateBundle {
         bytes32 namespace,
         bytes32 expectedStateHash,
         uint256 pinnedBlock,
-        TimelockBatch memory batch,
-        bytes32[] memory staleOperations
+        TimelockBatch memory batch
     ) internal view returns (DeclaredStateBundle memory) {
-        uint256 length = txCount(planned, batch.timelock, staleOperations);
+        uint256 length = txCount(planned, batch.timelock);
         SafeTx[] memory txs = new SafeTx[](length);
         string[] memory descriptions = new string[](length);
         txs[0] = SafeTx({
@@ -68,7 +66,7 @@ library LibDeclaredStateBundle {
                 SafeTx({to: plannedCall.target, value: 0, data: plannedCall.data, operation: Enum.Operation.Call});
             descriptions[cursor++] = plannedCall.description;
         }
-        if (batch.timelock != address(0)) appendBatch(txs, descriptions, cursor, batch, staleOperations);
+        if (batch.timelock != address(0)) appendBatch(txs, descriptions, cursor, batch);
         bytes32 migration = keccak256(abi.encode(expectedStateHash, pinnedBlock));
         txs[length - 1] = registryRecord(rootSafe, namespace, migration);
         descriptions[length - 1] = "migration registry record";
@@ -82,15 +80,10 @@ library LibDeclaredStateBundle {
         });
     }
 
-    /// The guard, the direct calls, the cancels and schedule, and the registry
-    /// record.
-    function txCount(DeclaredStatePlan memory planned, address timelock, bytes32[] memory staleOperations)
-        internal
-        pure
-        returns (uint256)
-    {
+    /// The guard, the direct calls, the schedule, and the registry record.
+    function txCount(DeclaredStatePlan memory planned, address timelock) internal pure returns (uint256) {
         uint256 count = 2;
-        if (timelock != address(0)) count += staleOperations.length + 1;
+        if (timelock != address(0)) count++;
         for (uint256 i = 0; i < planned.calls.length; i++) {
             address gate = planned.calls[i].timelock;
             if (gate == address(0)) {
@@ -114,27 +107,10 @@ library LibDeclaredStateBundle {
         return timelock;
     }
 
-    function appendBatch(
-        SafeTx[] memory txs,
-        string[] memory descriptions,
-        uint256 cursor,
-        TimelockBatch memory batch,
-        bytes32[] memory stale
-    ) internal view {
-        for (uint256 i = 0; i < stale.length; i++) {
-            txs[cursor] = SafeTx({
-                to: batch.timelock,
-                value: 0,
-                data: abi.encodeCall(ITimelockOperations.cancel, (stale[i])),
-                operation: Enum.Operation.Call
-            });
-            descriptions[cursor++] = string.concat(
-                "cancel stale operation ",
-                Strings.toHexString(uint256(stale[i]), 32),
-                " on timelock ",
-                Strings.toChecksumHexString(batch.timelock)
-            );
-        }
+    function appendBatch(SafeTx[] memory txs, string[] memory descriptions, uint256 cursor, TimelockBatch memory batch)
+        internal
+        view
+    {
         txs[cursor] = SafeTx({
             to: batch.timelock,
             value: 0,
@@ -151,7 +127,7 @@ library LibDeclaredStateBundle {
             ),
             operation: Enum.Operation.Call
         });
-        descriptions[cursor++] = string.concat(
+        descriptions[cursor] = string.concat(
             "schedule operation ",
             Strings.toHexString(uint256(batch.id), 32),
             " on timelock ",
