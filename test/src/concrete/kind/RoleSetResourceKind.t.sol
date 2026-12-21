@@ -587,7 +587,7 @@ contract RoleSetResourceKindTest is Test {
         return abi.encode(RoleSetDeclaration({target: targetAddress, roleName: "R", role: role, members: list}));
     }
 
-    function declared(bytes memory first, bytes memory second) internal view returns (Resource[] memory) {
+    function roleSetPair(bytes memory first, bytes memory second) internal view returns (Resource[] memory) {
         Resource[] memory resources = new Resource[](2);
         resources[0] = Resource({kind: kind, label: "first", data: first});
         resources[1] = Resource({kind: kind, label: "second", data: second});
@@ -615,10 +615,10 @@ contract RoleSetResourceKindTest is Test {
         SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
         bytes memory adminRole = roleData(address(target), CERTIFY_ADMIN, members(A));
         bytes memory administered = roleData(address(target), CERTIFY, members(B));
-        assertEq(kind.check(rules, declared(administered, adminRole), adminRole), "authority is not a Safe");
+        assertEq(kind.check(rules, roleSetPair(administered, adminRole), adminRole), "authority is not a Safe");
         assertEq(kind.check(rules, new Resource[](0), adminRole), "");
         bytes memory safeAdmin = roleData(address(target), CERTIFY_ADMIN, members(safe));
-        assertEq(kind.check(rules, declared(administered, safeAdmin), safeAdmin), "");
+        assertEq(kind.check(rules, roleSetPair(administered, safeAdmin), safeAdmin), "");
     }
 
     function testCheckIgnoresAdministeredRoleDeclaredOnAnotherTargetUnderAuthorityIsSafe() external {
@@ -626,14 +626,14 @@ contract RoleSetResourceKindTest is Test {
         SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
         bytes memory adminRole = roleData(address(target), CERTIFY_ADMIN, members(A));
         bytes memory elsewhere = roleData(address(enumerable), CERTIFY, members(B));
-        assertEq(kind.check(rules, declared(elsewhere, adminRole), adminRole), "");
+        assertEq(kind.check(rules, roleSetPair(elsewhere, adminRole), adminRole), "");
     }
 
     function testCheckCountsRoleSetsOfAnotherRoleSetKindInstanceUnderAuthorityIsSafe() external {
         target.setRoleAdmin(CERTIFY, CERTIFY_ADMIN);
         SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
         bytes memory adminRole = roleData(address(target), CERTIFY_ADMIN, members(A));
-        Resource[] memory resources = declared(roleData(address(target), CERTIFY, members(B)), adminRole);
+        Resource[] memory resources = roleSetPair(roleData(address(target), CERTIFY, members(B)), adminRole);
         resources[0].kind = new RoleSetResourceKind();
         assertEq(kind.check(rules, resources, adminRole), "authority is not a Safe");
     }
@@ -642,7 +642,7 @@ contract RoleSetResourceKindTest is Test {
         target.setRoleAdmin(CERTIFY, CERTIFY_ADMIN);
         SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
         bytes memory adminRole = roleData(address(target), CERTIFY_ADMIN, members(A));
-        Resource[] memory resources = declared(roleData(address(target), CERTIFY, members(B)), adminRole);
+        Resource[] memory resources = roleSetPair(roleData(address(target), CERTIFY, members(B)), adminRole);
         resources[0].kind = new MockObservationEchoResourceKind();
         assertEq(kind.check(rules, resources, adminRole), "");
     }
@@ -653,7 +653,7 @@ contract RoleSetResourceKindTest is Test {
         SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
         bytes memory adminRole = roleData(address(target), CERTIFY_ADMIN, members(A));
         bytes memory administered = roleData(address(target), CERTIFY, members(B));
-        assertEq(kind.check(rules, declared(administered, adminRole), administered), "");
+        assertEq(kind.check(rules, roleSetPair(administered, adminRole), administered), "");
     }
 
     function testCheckIgnoresRulesThatDoNotApplyToRoleSets() external view {
