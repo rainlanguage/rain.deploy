@@ -78,7 +78,7 @@ library LibDeclaredState {
         uint256 total = 0;
         uint256 totalObserved = 0;
         for (uint256 i = 0; i < state.resources.length; i++) {
-            check(state.safetyRules, state.resources[i]);
+            check(state.safetyRules, state.resources, state.resources[i]);
             Resource memory resource = state.resources[i];
             observed[i] = observe(vm, resource.kind.observe(resource.data));
             perResource[i] = resource.kind.plan(state.rootSafe, resource.label, resource.data, observed[i]);
@@ -171,8 +171,8 @@ library LibDeclaredState {
         return descriptions;
     }
 
-    function check(SafetyRule[] memory rules, Resource memory resource) internal view {
-        string memory reason = resource.kind.check(rules, resource.data);
+    function check(SafetyRule[] memory rules, Resource[] memory declared, Resource memory resource) internal view {
+        string memory reason = resource.kind.check(rules, declared, resource.data);
         if (bytes(reason).length != 0) {
             revert ResourceCheckFailed(resource.label, reason);
         }
