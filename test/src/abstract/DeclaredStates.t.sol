@@ -55,9 +55,7 @@ contract DeclaredStatesTest is Test {
         chainIds[b] = chainIds[a];
         vm.chainId(chainId);
         MultiChainDeclaredStates declared = new MultiChainDeclaredStates(chainIds, rootSafes);
-        vm.expectRevert(
-            abi.encodeWithSelector(DeclaredStates.DuplicateDeclaredStateForChain.selector, chainIds[a])
-        );
+        vm.expectRevert(abi.encodeWithSelector(DeclaredStates.DuplicateDeclaredStateForChain.selector, chainIds[a]));
         declared.exposedDeclaredState();
     }
 }
