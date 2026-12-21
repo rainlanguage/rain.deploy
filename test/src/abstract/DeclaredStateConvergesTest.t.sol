@@ -123,19 +123,23 @@ contract DeclaredStateConvergesTimelockAndOwnerTest is DeclaredStateConvergesTes
         return states;
     }
 
-    function forkBlock(uint256 chainId) internal pure override returns (uint256) {
-        if (chainId == BASE_CHAIN_ID) return BASE_FORK_BLOCK;
-        if (chainId == ARBITRUM_CHAIN_ID) return ARBITRUM_FORK_BLOCK;
-        revert NoForkBlock(chainId);
-    }
-
-    function bundleScript() internal override returns (DeclaredStateBundleScript) {
+    function fork(uint256 chainId) internal override {
+        if (chainId == BASE_CHAIN_ID) {
+            vm.createSelectFork(LibRainDeploy.BASE, BASE_FORK_BLOCK);
+        } else if (chainId == ARBITRUM_CHAIN_ID) {
+            vm.createSelectFork(LibRainDeploy.ARBITRUM_ONE, ARBITRUM_FORK_BLOCK);
+        } else {
+            revert NoForkBlock(chainId);
+        }
         assertEq(keccak256(abi.encode(deployFixture())), keccak256(abi.encode(sFixture)));
         if (block.chainid == sUnownedOn) {
             vm.prank(address(sFixture.safe));
             sFixture.owned.transferOwnership(makeAddr("stranger"));
         }
         assertGt(LibDeclaredState.plan(vm, stateOn(block.chainid)).calls.length, 0);
+    }
+
+    function bundleScript() internal override returns (DeclaredStateBundleScript) {
         ExampleTimelockBundleScript script = new ExampleTimelockBundleScript(sFixture.safe);
         vm.createDir(script.BUNDLE_DIR(), true);
         script.setPathName(sPathName);

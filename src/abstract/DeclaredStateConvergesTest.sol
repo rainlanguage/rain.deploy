@@ -6,19 +6,26 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DeclaredState, LibDeclaredState} from "../lib/LibDeclaredState.sol";
 import {LibRainDeploy, SupportedNetwork} from "../lib/LibRainDeploy.sol";
 import {DeclaredStateBundleScript} from "./DeclaredStateBundleScript.sol";
+import {DeclaredStatesBundleScript} from "../concrete/DeclaredStatesBundleScript.sol";
 
 /// @title DeclaredStateConvergesTest
-/// @notice On every declared chain, forked at its pinned block, the bundle and
+/// @notice On every declared chain, forked at the pinned block, the bundle and
 /// its timelocked batch take the chain to the declared state: the re-plan is
-/// empty and every resource's safety check holds.
+/// empty and every resource's safety check holds. A consumer overrides
+/// `declaredStates()` only.
 abstract contract DeclaredStateConvergesTest is Test {
     error NoNetworkForChain(uint256 chainId);
 
-    function declaredStates() internal view virtual returns (DeclaredState[] memory);
+    function declaredStates() internal virtual returns (DeclaredState[] memory);
 
-    function forkBlock(uint256 chainId) internal view virtual returns (uint256);
+    /// Forks the chain at its latest block.
+    function fork(uint256 chainId) internal virtual {
+        vm.createSelectFork(vm.rpcUrl(networkName(chainId)));
+    }
 
-    function bundleScript() internal virtual returns (DeclaredStateBundleScript);
+    function bundleScript() internal virtual returns (DeclaredStateBundleScript) {
+        return new DeclaredStatesBundleScript(declaredStates());
+    }
 
     function networkName(uint256 chainId) internal pure returns (string memory) {
         SupportedNetwork[] memory nets = LibRainDeploy.supportedNetworkConfigs();
@@ -32,9 +39,9 @@ abstract contract DeclaredStateConvergesTest is Test {
         DeclaredState[] memory states = declaredStates();
         assertGt(states.length, 0);
         for (uint256 i = 0; i < states.length; i++) {
-            vm.createSelectFork(vm.rpcUrl(networkName(states[i].chainId)), forkBlock(states[i].chainId));
+            fork(states[i].chainId);
             bundleScript().run();
-            assertEq(LibDeclaredState.plan(vm, states[i]).calls.length, 0, networkName(states[i].chainId));
+            assertEq(LibDeclaredState.plan(vm, declaredStates()[i]).calls.length, 0, networkName(states[i].chainId));
         }
     }
 }
