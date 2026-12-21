@@ -56,7 +56,9 @@ contract BeaconImplementationResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT_SAFE, label, declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
+        return kind.plan(
+            ROOT_SAFE, label, declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
+        );
     }
 
     function testObserveIsOneImplementationReadOnBeacon() external view {
@@ -80,7 +82,7 @@ contract BeaconImplementationResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT_SAFE, "vault-beacon", declaration, results);
+        kind.plan(ROOT_SAFE, "vault-beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanObservationRevertedCarriesThePassedResult(
@@ -99,7 +101,7 @@ contract BeaconImplementationResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan(ROOT_SAFE, "vault-beacon", data(address(beacon), declared), results);
+        kind.plan(ROOT_SAFE, "vault-beacon", data(address(beacon), declared), new bytes[](0), results);
     }
 
     function testPlanMatchedImplementationPlansNoCalls() external view {

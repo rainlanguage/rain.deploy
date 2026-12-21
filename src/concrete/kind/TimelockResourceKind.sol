@@ -115,7 +115,7 @@ contract TimelockResourceKind is IResourceKind {
     }
 
     /// Every change is a self-call, so every planned call is gated by the timelock itself.
-    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
+    function plan(address, string memory label, bytes memory data, bytes[] memory, ObservationResult[] memory results)
         external
         pure
         returns (PlannedCall[] memory)

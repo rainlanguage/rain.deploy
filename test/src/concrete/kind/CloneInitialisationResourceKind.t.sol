@@ -49,7 +49,7 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT, "clone", encoded, LibDeclaredState.observe(vm, kind.observe(encoded)));
+        return kind.plan(ROOT, "clone", encoded, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(encoded)));
     }
 
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
@@ -172,12 +172,12 @@ contract CloneInitialisationResourceKindTest is Test {
     function testPlanNonzeroInitializedVersionPlansNoCalls(uint64 version, uint192 high) external view {
         vm.assume(version != 0);
         bytes32 word = bytes32((uint256(high) << 64) | version);
-        assertEq(kind.plan(ROOT, "clone", data(address(clone)), slotResult(word)).length, 0);
+        assertEq(kind.plan(ROOT, "clone", data(address(clone)), new bytes[](0), slotResult(word)).length, 0);
     }
 
     function testPlanZeroInitializedVersionInitialisesWhateverTheHighBits(uint192 high) external view {
         bytes32 word = bytes32(uint256(high) << 64);
-        assertInitCall(kind.plan(ROOT, "clone", data(address(clone)), slotResult(word)));
+        assertInitCall(kind.plan(ROOT, "clone", data(address(clone)), new bytes[](0), slotResult(word)));
     }
 
     function testPlanDisabledInitializersPlansNoCalls() external {
@@ -219,7 +219,7 @@ contract CloneInitialisationResourceKindTest is Test {
         CloneInitialisationDeclaration memory d = declaration(address(clone));
         d.beacon = BEACON;
         d.implementation = IMPLEMENTATION;
-        PlannedCall[] memory calls = kind.plan(ROOT, "clone", abi.encode(d), slotResult(bytes32(0)));
+        PlannedCall[] memory calls = kind.plan(ROOT, "clone", abi.encode(d), new bytes[](0), slotResult(bytes32(0)));
         assertEq(calls.length, 1);
         assertEq(calls[0].uses, LibEdge.one(LibEdge.beaconImplementation(BEACON, IMPLEMENTATION)));
         assertEq(calls[0].creates, LibEdge.one(LibEdge.initialised(address(clone))));

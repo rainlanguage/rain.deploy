@@ -42,7 +42,9 @@ contract TwoStepOwnerResourceKindTest is Test {
 
     function planObserved(address rootSafe, address owner) internal view returns (PlannedCall[] memory) {
         bytes memory declaration = data(address(target), owner);
-        return kind.plan(rootSafe, "beacon", declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
+        return kind.plan(
+            rootSafe, "beacon", declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
+        );
     }
 
     function execute(address caller, PlannedCall memory call) internal {
@@ -169,7 +171,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(TwoStepOwnerResourceKind.OwnerOutOfReach.selector, address(target), OTHER)
         );
-        kind.plan(ROOT, "beacon", declaration, results);
+        kind.plan(ROOT, "beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanOwnerOutOfReachWhenPendingIsNotDeclared() external {
@@ -184,7 +186,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(TwoStepOwnerResourceKind.OwnerOutOfReach.selector, address(target), OTHER)
         );
-        kind.plan(ROOT, "beacon", declaration, results);
+        kind.plan(ROOT, "beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanRevertingOwnerReadRaisesObservationReverted() external {
@@ -200,7 +202,7 @@ contract TwoStepOwnerResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT, "beacon", declaration, results);
+        kind.plan(ROOT, "beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanRevertedPendingOwnerReadRaisesObservationReverted(
@@ -226,7 +228,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan(ROOT, "beacon", data(address(target), DECLARED), results);
+        kind.plan(ROOT, "beacon", data(address(target), DECLARED), new bytes[](0), results);
     }
 
     function testDescribeIsTransferDescription() external view {

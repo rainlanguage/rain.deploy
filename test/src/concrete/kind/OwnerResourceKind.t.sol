@@ -48,7 +48,9 @@ contract OwnerResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT_SAFE, label, declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
+        return kind.plan(
+            ROOT_SAFE, label, declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
+        );
     }
 
     function testObserveIsOneOwnerReadOnTarget() external view {
@@ -72,7 +74,7 @@ contract OwnerResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT_SAFE, "vault", declaration, results);
+        kind.plan(ROOT_SAFE, "vault", declaration, new bytes[](0), results);
     }
 
     function testPlanObservationRevertedCarriesThePassedResult(
@@ -91,7 +93,7 @@ contract OwnerResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan(ROOT_SAFE, "vault", data(address(target), DECLARED), results);
+        kind.plan(ROOT_SAFE, "vault", data(address(target), DECLARED), new bytes[](0), results);
     }
 
     function testPlanMatchedOwnerPlansNoCalls() external view {

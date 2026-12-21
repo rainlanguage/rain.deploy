@@ -55,11 +55,13 @@ contract OwnerResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
-        external
-        pure
-        returns (PlannedCall[] memory)
-    {
+    function plan(
+        address rootSafe,
+        string memory label,
+        bytes memory data,
+        bytes[] memory,
+        ObservationResult[] memory results
+    ) external pure returns (PlannedCall[] memory) {
         OwnerDeclaration memory declaration = decode(data);
         if (!results[0].success) {
             revert ObservationReverted(results[0].target, results[0].data, results[0].returnData);

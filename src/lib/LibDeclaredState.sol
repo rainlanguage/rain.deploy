@@ -99,7 +99,8 @@ library LibDeclaredState {
             check(state.resources[i]);
             Resource memory resource = state.resources[i];
             observed[i] = observe(vm, resource.kind.observe(resource.data));
-            perResource[i] = resource.kind.plan(state.rootSafe, resource.label, resource.data, observed[i]);
+            perResource[i] = resource.kind
+                .plan(state.rootSafe, resource.label, resource.data, siblings(state.resources, i), observed[i]);
             total += perResource[i].length;
             for (uint256 j = 0; j < observed[i].length; j++) {
                 if (observed[i][j].form == ObservationForm.StaticCall) {
@@ -187,6 +188,19 @@ library LibDeclaredState {
             if (!placed[i]) descriptions[cursor++] = calls[i].description;
         }
         return descriptions;
+    }
+
+    /// The data of every resource other than `index` that has its kind.
+    function siblings(Resource[] memory resources, uint256 index) internal pure returns (bytes[] memory) {
+        bytes[] memory found = new bytes[](resources.length);
+        uint256 count = 0;
+        for (uint256 i = 0; i < resources.length; i++) {
+            if (i != index && resources[i].kind == resources[index].kind) found[count++] = resources[i].data;
+        }
+        assembly ("memory-safe") {
+            mstore(found, count)
+        }
+        return found;
     }
 
     function check(Resource memory resource) internal view {

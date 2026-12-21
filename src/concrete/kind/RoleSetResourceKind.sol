@@ -100,11 +100,13 @@ contract RoleSetResourceKind is IResourceKind {
         return false;
     }
 
-    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
-        external
-        view
-        returns (PlannedCall[] memory)
-    {
+    function plan(
+        address rootSafe,
+        string memory label,
+        bytes memory data,
+        bytes[] memory,
+        ObservationResult[] memory results
+    ) external view returns (PlannedCall[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
         ObservationResult memory admin = results[results.length - 1];
         if (!admin.success) {

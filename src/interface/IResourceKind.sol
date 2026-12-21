@@ -56,12 +56,16 @@ interface IResourceKind {
 
     function observe(bytes memory data) external view returns (Observation[] memory);
 
+    /// `siblings` are the data of every other declared resource of this kind.
     /// `results` are the outcomes of `observe(data)`'s observations, in order.
     /// `rootSafe` is the chain's root Safe the bundle runs as.
-    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
-        external
-        view
-        returns (PlannedCall[] memory);
+    function plan(
+        address rootSafe,
+        string memory label,
+        bytes memory data,
+        bytes[] memory siblings,
+        ObservationResult[] memory results
+    ) external view returns (PlannedCall[] memory);
 
     function describe(string memory label, bytes memory data) external view returns (string memory);
 

@@ -122,7 +122,10 @@ contract SafePolicyResourceKindTest is Test {
     }
 
     function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
-        return kind.plan(address(safe), "root", encoded, LibDeclaredState.observe(vm, kind.observe(encoded)));
+        return
+            kind.plan(
+                address(safe), "root", encoded, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(encoded))
+            );
     }
 
     function bundlePlan(bytes memory encoded) internal view returns (PlannedCall[] memory) {
@@ -497,7 +500,7 @@ contract SafePolicyResourceKindTest is Test {
         bytes memory encoded = data(list(A, B), 1, list(), address(0));
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(encoded));
         vm.expectRevert(abi.encodeWithSelector(SafePolicyResourceKind.TooManyModules.selector, address(safe)));
-        kind.plan(address(safe), "root", encoded, results);
+        kind.plan(address(safe), "root", encoded, new bytes[](0), results);
     }
 
     function testPlanRevertingSafeRaisesObservationReverted() external {
@@ -515,7 +518,7 @@ contract SafePolicyResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(address(safe), "root", encoded, results);
+        kind.plan(address(safe), "root", encoded, new bytes[](0), results);
     }
 
     function testPlanObservationRevertedCarriesTheFirstFailedResult(
@@ -532,7 +535,7 @@ contract SafePolicyResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(safe), resultData, returnData)
         );
-        kind.plan(address(safe), "root", encoded, results);
+        kind.plan(address(safe), "root", encoded, new bytes[](0), results);
     }
 
     function pick(address[] memory candidates, uint256 mask, uint256 rotation)

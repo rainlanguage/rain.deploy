@@ -70,7 +70,10 @@ contract TimelockResourceKindTest is Test {
     }
 
     function planObserved(bytes memory declared) internal view returns (PlannedCall[] memory) {
-        return kind.plan(SAFE, "governance", declared, LibDeclaredState.observe(vm, kind.observe(declared)));
+        return
+            kind.plan(
+                SAFE, "governance", declared, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declared))
+            );
     }
 
     function testResourceWrapsDeclarationUnderThisKind() external view {
@@ -221,7 +224,7 @@ contract TimelockResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(SAFE, "governance", declared, results);
+        kind.plan(SAFE, "governance", declared, new bytes[](0), results);
     }
 
     function testPlanObservationRevertedCarriesTheRevertingRoleResult() external {
@@ -237,7 +240,7 @@ contract TimelockResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(0xBAD), hex"0102", hex"0304")
         );
-        kind.plan(SAFE, "governance", declared, results);
+        kind.plan(SAFE, "governance", declared, new bytes[](0), results);
     }
 
     function testCheckRefusesZeroTimelock() external view {
