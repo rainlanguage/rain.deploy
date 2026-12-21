@@ -23,7 +23,7 @@ abstract contract DeclaredStates {
         return states;
     }
 
-    function declaredState() internal view virtual returns (DeclaredState memory) {
+    function declaredState() internal view returns (DeclaredState memory) {
         DeclaredState[] memory states = distinctDeclaredStates();
         for (uint256 i = 0; i < states.length; i++) {
             if (states[i].chainId == block.chainid) return states[i];
