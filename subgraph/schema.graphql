@@ -192,6 +192,7 @@ type TimelockOperation @entity {
   changedAtBlock: BigInt!
 }
 
+"`source` is the implementation of a clone and the beacon of a beacon proxy."
 type Clone @entity(immutable: true) {
   id: Bytes!
   factory: Contract!

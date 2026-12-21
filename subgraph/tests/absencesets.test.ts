@@ -19,7 +19,12 @@ import {
   RoleGranted,
   RoleRevoked,
 } from "../generated/templates/Watched/Watched";
-import { NewClone, NewClone1 } from "../generated/CloneFactory/CloneFactory";
+import {
+  NewBeaconProxy,
+  NewClone,
+  NewClone1,
+  NewRegistryBeaconProxy,
+} from "../generated/CloneFactory_0_2_5/CloneFactory";
 import { Register } from "../generated/ConfigRegistryV5/ConfigRegistryV5";
 import {
   handleCallExecuted,
@@ -29,7 +34,12 @@ import {
   handleRoleGranted,
   handleRoleRevoked,
 } from "../src/watched";
-import { handleNewClone, handleNewCloneSalted } from "../src/clonefactory";
+import {
+  handleNewBeaconProxy,
+  handleNewClone,
+  handleNewCloneSalted,
+  handleNewRegistryBeaconProxy,
+} from "../src/clonefactory";
 import { handleConfigRegistryV5Register } from "../src/configregistry";
 
 const WATCHED = "0x00000000000000000000000000000000000000a1";
@@ -212,6 +222,52 @@ describe("Clones", () => {
     assert.fieldEquals("Clone", CLONE, "source", SOURCE);
     assert.fieldEquals("Contract", CLONE, "indexedFromCreation", "true");
     assert.dataSourceCount("Watched", 1);
+  });
+
+  test("a beacon proxy is recorded by its beacon and watched from creation", () => {
+    handleNewBeaconProxy(
+      changetype<NewBeaconProxy>(
+        log(FACTORY, 10, [
+          addr("sender", ACCOUNT),
+          addr("beacon", SOURCE),
+          addr("proxy", CLONE),
+          word("salt", SALT),
+          bytes("data", "0x"),
+        ]),
+      ),
+    );
+    assert.fieldEquals("Clone", CLONE, "source", SOURCE);
+    assert.fieldEquals("Clone", CLONE, "factory", FACTORY);
+    assert.fieldEquals("Contract", CLONE, "indexedFromCreation", "true");
+    assert.fieldEquals("Contract", CLONE, "kind", "WATCHED");
+    assert.fieldEquals("Contract", FACTORY, "kind", "CLONE_FACTORY");
+    assert.dataSourceCount("Watched", 1);
+    assert.dataSourceExists("Watched", CLONE);
+  });
+
+  test("a registry beacon proxy is recorded by its beacon, not its registry", () => {
+    handleNewRegistryBeaconProxy(
+      changetype<NewRegistryBeaconProxy>(
+        log(FACTORY, 10, [
+          addr("sender", ACCOUNT),
+          addr("registry", REGISTRY),
+          addr("authority", AUTHORITY),
+          word("beaconName", NAME),
+          addr("beacon", SOURCE),
+          addr("proxy", CLONE),
+          word("salt", SALT),
+          bytes("data", "0x"),
+        ]),
+      ),
+    );
+    assert.fieldEquals("Clone", CLONE, "source", SOURCE);
+    assert.fieldEquals("Clone", CLONE, "factory", FACTORY);
+    assert.fieldEquals("Contract", CLONE, "indexedFromCreation", "true");
+    assert.fieldEquals("Contract", CLONE, "kind", "WATCHED");
+    assert.fieldEquals("Contract", FACTORY, "kind", "CLONE_FACTORY");
+    assert.notInStore("Contract", REGISTRY);
+    assert.dataSourceCount("Watched", 1);
+    assert.dataSourceExists("Watched", CLONE);
   });
 });
 
