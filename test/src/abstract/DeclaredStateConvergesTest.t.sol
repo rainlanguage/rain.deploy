@@ -149,11 +149,13 @@ contract DeclaredStateConvergesTimelockAndOwnerTest is DeclaredStateConvergesTes
         try this.testEveryDeclaredChainConverges() {
             revert("converged");
         } catch (bytes memory err) {
-            assertEq(bytes4(err), DeclaredStateBundleScript.TimelockExecuteFailed.selector);
+            bytes memory selector = new bytes(4);
             bytes memory args = new bytes(err.length - 4);
-            for (uint256 i = 0; i < args.length; i++) {
-                args[i] = err[i + 4];
+            for (uint256 i = 0; i < err.length; i++) {
+                if (i < 4) selector[i] = err[i];
+                else args[i - 4] = err[i];
             }
+            assertEq(selector, abi.encodePacked(DeclaredStateBundleScript.TimelockExecuteFailed.selector));
             (, bytes memory reason) = abi.decode(args, (bytes32, bytes));
             assertEq(
                 reason, abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(sFixture.timelock))
