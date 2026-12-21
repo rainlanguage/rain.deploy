@@ -49,7 +49,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(SafetyRule[] memory, bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory, Resource[] memory, bytes memory data) external pure returns (string memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
         if (declaration.authority == address(0)) {
             return "zero authority";
