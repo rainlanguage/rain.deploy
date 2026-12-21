@@ -47,7 +47,7 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(SafetyRule[] memory, bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory, Resource[] memory, bytes memory data) external pure returns (string memory) {
         BeaconImplementationDeclaration memory declaration = decode(data);
         if (declaration.beacon == address(0)) {
             return "zero beacon";
