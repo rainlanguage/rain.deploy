@@ -24,6 +24,7 @@ import {RoleSetDeclaration, RoleSetResourceKind} from "../../../../src/concrete/
 import {MockAccessControl} from "../../../concrete/MockAccessControl.sol";
 import {MockAccessControlEnumerable} from "../../../concrete/MockAccessControlEnumerable.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
+import {MockObservationEchoResourceKind} from "../../../concrete/MockObservationEchoResourceKind.sol";
 
 contract RoleSetResourceKindTest is Test {
     address internal constant ROOT_SAFE = address(0x5AFE);
@@ -577,6 +578,82 @@ contract RoleSetResourceKindTest is Test {
             ),
             ""
         );
+    }
+
+    bytes32 internal constant CERTIFY = keccak256("CERTIFY");
+    bytes32 internal constant CERTIFY_ADMIN = keccak256("CERTIFY_ADMIN");
+
+    function roleData(address targetAddress, bytes32 role, address[] memory list) internal pure returns (bytes memory) {
+        return abi.encode(RoleSetDeclaration({target: targetAddress, roleName: "R", role: role, members: list}));
+    }
+
+    function declared(bytes memory first, bytes memory second) internal view returns (Resource[] memory) {
+        Resource[] memory resources = new Resource[](2);
+        resources[0] = Resource({kind: kind, label: "first", data: first});
+        resources[1] = Resource({kind: kind, label: "second", data: second});
+        return resources;
+    }
+
+    function testCheckRefusesNonSafeMembersOfSelfAdministeredRoleUnderAuthorityIsSafe() external {
+        target.setRoleAdmin(CERTIFY_ADMIN, CERTIFY_ADMIN);
+        address safe = address(new MockSafe(MockSafe.Mode.Gate, new address[](0), 1, ""));
+        SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
+        assertEq(
+            kind.check(
+                rules,
+                new Resource[](0),
+                roleData(address(target), CERTIFY_ADMIN, members(safe, A, address(enumerable)))
+            ),
+            "authority is not a Safe"
+        );
+        assertEq(kind.check(rules, new Resource[](0), roleData(address(target), CERTIFY_ADMIN, members(safe))), "");
+    }
+
+    function testCheckRefusesNonSafeMembersOfRoleAdministeringADeclaredRoleUnderAuthorityIsSafe() external {
+        target.setRoleAdmin(CERTIFY, CERTIFY_ADMIN);
+        address safe = address(new MockSafe(MockSafe.Mode.Gate, new address[](0), 1, ""));
+        SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
+        bytes memory adminRole = roleData(address(target), CERTIFY_ADMIN, members(A));
+        bytes memory administered = roleData(address(target), CERTIFY, members(B));
+        assertEq(kind.check(rules, declared(administered, adminRole), adminRole), "authority is not a Safe");
+        assertEq(kind.check(rules, new Resource[](0), adminRole), "");
+        bytes memory safeAdmin = roleData(address(target), CERTIFY_ADMIN, members(safe));
+        assertEq(kind.check(rules, declared(administered, safeAdmin), safeAdmin), "");
+    }
+
+    function testCheckIgnoresAdministeredRoleDeclaredOnAnotherTargetUnderAuthorityIsSafe() external {
+        target.setRoleAdmin(CERTIFY, CERTIFY_ADMIN);
+        SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
+        bytes memory adminRole = roleData(address(target), CERTIFY_ADMIN, members(A));
+        bytes memory elsewhere = roleData(address(enumerable), CERTIFY, members(B));
+        assertEq(kind.check(rules, declared(elsewhere, adminRole), adminRole), "");
+    }
+
+    function testCheckCountsRoleSetsOfAnotherRoleSetKindInstanceUnderAuthorityIsSafe() external {
+        target.setRoleAdmin(CERTIFY, CERTIFY_ADMIN);
+        SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
+        bytes memory adminRole = roleData(address(target), CERTIFY_ADMIN, members(A));
+        Resource[] memory resources = declared(roleData(address(target), CERTIFY, members(B)), adminRole);
+        resources[0].kind = new RoleSetResourceKind();
+        assertEq(kind.check(rules, resources, adminRole), "authority is not a Safe");
+    }
+
+    function testCheckIgnoresResourcesOfOtherKindsUnderAuthorityIsSafe() external {
+        target.setRoleAdmin(CERTIFY, CERTIFY_ADMIN);
+        SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
+        bytes memory adminRole = roleData(address(target), CERTIFY_ADMIN, members(A));
+        Resource[] memory resources = declared(roleData(address(target), CERTIFY, members(B)), adminRole);
+        resources[0].kind = new MockObservationEchoResourceKind();
+        assertEq(kind.check(rules, resources, adminRole), "");
+    }
+
+    function testCheckAcceptsNonSafeMembersOfAdministeredRoleUnderAuthorityIsSafe() external {
+        target.setRoleAdmin(CERTIFY, CERTIFY_ADMIN);
+        target.setRoleAdmin(CERTIFY_ADMIN, CERTIFY_ADMIN);
+        SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
+        bytes memory adminRole = roleData(address(target), CERTIFY_ADMIN, members(A));
+        bytes memory administered = roleData(address(target), CERTIFY, members(B));
+        assertEq(kind.check(rules, declared(administered, adminRole), administered), "");
     }
 
     function testCheckIgnoresRulesThatDoNotApplyToRoleSets() external view {
