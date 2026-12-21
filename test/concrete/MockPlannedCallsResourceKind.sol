@@ -28,7 +28,7 @@ contract MockPlannedCallsResourceKind is IResourceKind {
         return "mock-planned-calls";
     }
 
-    function check(SafetyRule[] memory, bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory, Resource[] memory, bytes memory data) external pure returns (string memory) {
         (string memory reason,) = abi.decode(data, (string, PlannedCall[]));
         return reason;
     }
