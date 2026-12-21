@@ -3,8 +3,19 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {Observation, ObservationForm, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
-import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {
+    Observation,
+    ObservationForm,
+    PlannedCall,
+    Resource,
+    SafetyRule
+} from "../../../src/interface/IResourceKind.sol";
+import {
+    DeclaredState,
+    DeclaredStatePlan,
+    LibDeclaredState,
+    ReleasedRecordRef
+} from "../../../src/lib/LibDeclaredState.sol";
 import {IPreStateChecker} from "../../../src/interface/IPreStateChecker.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {MockObservationEchoResourceKind} from "../../concrete/MockObservationEchoResourceKind.sol";
@@ -55,14 +66,27 @@ contract LibDeclaredStatePlanChecksTest is Test {
         resources[0] = echoKind.resource("first", firstObservations);
         resources[1] = callsKind.resource("unobserved", "", transfer);
         resources[2] = echoKind.resource("last", lastObservations);
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        return DeclaredState({
+            chainId: block.chainid,
+            rootSafe: ROOT_SAFE,
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: resources
+        });
     }
 
     function testPlanNoObservationsIsNoChecks() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = callsKind.resource("a", "", new PlannedCall[](0));
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: ROOT_SAFE,
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: resources
+            })
+        );
         assertEq(planned.checks.length, 0);
     }
 
@@ -139,8 +163,15 @@ contract LibDeclaredStatePlanChecksTest is Test {
         Resource[] memory resources = new Resource[](1);
         resources[0] = echoKind.resource("mixed", observations);
 
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: ROOT_SAFE,
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: resources
+            })
+        );
 
         assertEq(planned.checks.length, 2);
         assertEq(planned.checks[0].target, address(returning));
@@ -168,8 +199,15 @@ contract LibDeclaredStatePlanChecksTest is Test {
         resources[0] = echoKind.resource("reads", observations);
         resources[1] = echoKind.resource("more reads", observations);
 
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: ROOT_SAFE,
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: resources
+            })
+        );
         assertEq(planned.calls.length, 4);
         assertEq(planned.checks.length, 0);
     }

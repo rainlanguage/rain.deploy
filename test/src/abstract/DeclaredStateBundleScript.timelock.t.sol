@@ -10,7 +10,7 @@ import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
-import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {PlannedCall, Resource, SafetyRule, SafetyRuleKind} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -20,7 +20,7 @@ import {
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DeclaredState, LibDeclaredState, ReleasedRecordRef} from "../../../src/lib/LibDeclaredState.sol";
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
@@ -135,7 +135,13 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         return keccak256(
             bytes(
                 LibDeclaredState.expectedStateJson(
-                    DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources})
+                    DeclaredState({
+                        chainId: block.chainid,
+                        rootSafe: address(sSafe),
+                        releasedRecords: new ReleasedRecordRef[](0),
+                        safetyRules: new SafetyRule[](0),
+                        resources: resources
+                    })
                 )
             )
         );
@@ -746,8 +752,11 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         assertTrue(sTimelockOne.hasRole(EXECUTOR_ROLE, pending));
     }
 
-    function testClosedExecutorDeclarationReverts() external {
+    function testClosedExecutorRefusedWhenExecutorOpenRuleDeclared() external {
         usePathName("closed-executor");
+        SafetyRule[] memory rules = new SafetyRule[](1);
+        rules[0] = SafetyRule({kind: SafetyRuleKind.TimelockExecutorOpen, data: ""});
+        sScript.setSafetyRules(rules);
         declareOne(declaredTimelock(sTimelockOne, one(address(sSafe)), one(makeAddr("executor"))));
 
         vm.expectRevert(

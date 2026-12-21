@@ -7,7 +7,7 @@ import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {PlannedCall, Resource, SafetyRule} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -17,7 +17,7 @@ import {
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DeclaredState, LibDeclaredState, ReleasedRecordRef} from "../../../src/lib/LibDeclaredState.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
@@ -29,6 +29,7 @@ import {MockCallRecorder} from "../../concrete/MockCallRecorder.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
+import {LibSafetyRuleBuild} from "../../lib/LibSafetyRuleBuild.sol";
 
 /// `DeclaredStateBundleScript.run()` driven against a real Safe v1.4.1 on a
 /// Base fork.
@@ -98,8 +99,13 @@ contract DeclaredStateBundleScriptTest is Test {
         sScript.setResources(resources);
         writeStaleFiles();
 
-        DeclaredState memory state =
-            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid,
+            rootSafe: address(sSafe),
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: resources
+        });
         bytes32 stateHash = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
         bytes32 migration = keccak256(abi.encode(stateHash, block.number));
         PreStateCheck[] memory checks = new PreStateCheck[](1);
@@ -281,8 +287,13 @@ contract DeclaredStateBundleScriptTest is Test {
         vm.prank(address(sSafe));
         sRegistry.applyMigrationV5(address(sSafe), namespace, prior, genesis, "");
 
-        DeclaredState memory state =
-            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid,
+            rootSafe: address(sSafe),
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: resources
+        });
         bytes32 migration =
             keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
@@ -302,5 +313,44 @@ contract DeclaredStateBundleScriptTest is Test {
         (bool success,) = txs[2].to.call(txs[2].data);
         assertTrue(success);
         assertEq(sRegistry.headV5(address(sSafe), namespace), migration);
+    }
+
+    function testRunRecordsExpectedStateHashCoveringDeclaredSafetyRules() external {
+        useChain(84538);
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        Resource[] memory resources = ownerResource(owned, makeAddr("next"));
+        SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(makeAddr("deployKey")));
+        sScript.setResources(resources);
+        sScript.setSafetyRules(rules);
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid,
+            rootSafe: address(sSafe),
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: rules,
+            resources: resources
+        });
+        bytes32 withRules = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
+        state.safetyRules = new SafetyRule[](0);
+        bytes32 withoutRules = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
+
+        sScript.run();
+
+        bytes32 recorded = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".expectedStateHash");
+        assertEq(recorded, withRules);
+        assertTrue(recorded != withoutRules);
+    }
+
+    function testRunRevertsWhenADeclaredSafetyRuleFails() external {
+        useChain(84539);
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        address deployKey = makeAddr("deployKey");
+        sScript.setResources(ownerResource(owned, deployKey));
+        sScript.setSafetyRules(LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(deployKey)));
+
+        vm.expectRevert(
+            abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "vault", "deploy key holds authority")
+        );
+        sScript.run();
+        assertNoFiles();
     }
 }

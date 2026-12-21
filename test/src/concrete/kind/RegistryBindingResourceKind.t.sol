@@ -18,10 +18,12 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibSafetyRuleBuild} from "../../../lib/LibSafetyRuleBuild.sol";
 import {
     RegistryBindingDeclaration,
     RegistryBindingResourceKind
@@ -272,43 +274,51 @@ contract RegistryBindingResourceKindTest is Test {
     }
 
     function testCheckRefusesZeroAuthority() external view {
-        assertEq(kind.check(data(address(0), declared())), "zero authority");
+        assertEq(kind.check(new SafetyRule[](0), data(address(0), declared())), "zero authority");
     }
 
     function testCheckRefusesNonCanonicalName() external view {
         assertEq(
-            kind.check(data(AUTHORITY, binding("Rain.Owner", "address", abi.encode(DECLARED_VALUE)))),
+            kind.check(
+                new SafetyRule[](0), data(AUTHORITY, binding("Rain.Owner", "address", abi.encode(DECLARED_VALUE)))
+            ),
             "non-canonical name"
         );
     }
 
     function testCheckRefusesUnqualifiedName() external view {
         assertEq(
-            kind.check(data(AUTHORITY, binding("owner", "address", abi.encode(DECLARED_VALUE)))), "non-canonical name"
+            kind.check(new SafetyRule[](0), data(AUTHORITY, binding("owner", "address", abi.encode(DECLARED_VALUE)))),
+            "non-canonical name"
         );
     }
 
     function testCheckRefusesEmptyValue() external view {
-        assertEq(kind.check(data(AUTHORITY, binding(NAME, "address", ""))), "empty value");
+        assertEq(kind.check(new SafetyRule[](0), data(AUTHORITY, binding(NAME, "address", ""))), "empty value");
     }
 
     function testCheckRefusesPartialWordValue() external view {
         assertEq(
-            kind.check(data(AUTHORITY, binding(NAME, "address", abi.encodePacked(DECLARED_VALUE)))),
+            kind.check(
+                new SafetyRule[](0), data(AUTHORITY, binding(NAME, "address", abi.encodePacked(DECLARED_VALUE)))
+            ),
             "non-canonical value"
         );
     }
 
     function testCheckRefusesEmptyValueType() external view {
-        assertEq(kind.check(data(AUTHORITY, binding(NAME, "", abi.encode(DECLARED_VALUE)))), "empty value type");
+        assertEq(
+            kind.check(new SafetyRule[](0), data(AUTHORITY, binding(NAME, "", abi.encode(DECLARED_VALUE)))),
+            "empty value type"
+        );
     }
 
     function testCheckRefusesZeroAuthorityBeforeName() external view {
-        assertEq(kind.check(data(address(0), binding("Bad", "", ""))), "zero authority");
+        assertEq(kind.check(new SafetyRule[](0), data(address(0), binding("Bad", "", ""))), "zero authority");
     }
 
     function testCheckAcceptsCanonicalBinding() external view {
-        assertEq(kind.check(data(AUTHORITY, declared())), "");
+        assertEq(kind.check(new SafetyRule[](0), data(AUTHORITY, declared())), "");
     }
 
     function reasonFor(BindingRefusal refusal) internal pure returns (string memory) {
@@ -346,21 +356,32 @@ contract RegistryBindingResourceKindTest is Test {
         ConfigBinding memory configBinding =
             binding(nameFrom(nameSeed), emptyValueType ? "" : "address", new bytes(valueLength));
         assertEq(
-            kind.check(data(authority, configBinding)),
+            kind.check(new SafetyRule[](0), data(authority, configBinding)),
             reasonFor(LibConfigRegistryRegister.bindingRefusal(configBinding))
         );
     }
 
     function testCheckReasonForEveryRefusal() external view {
-        assertEq(kind.check(data(AUTHORITY, binding("A", "", ""))), reasonFor(BindingRefusal.NonCanonicalName));
-        assertEq(kind.check(data(AUTHORITY, binding(NAME, "", ""))), reasonFor(BindingRefusal.EmptyValue));
         assertEq(
-            kind.check(data(AUTHORITY, binding(NAME, "", new bytes(1)))), reasonFor(BindingRefusal.NonCanonicalValue)
+            kind.check(new SafetyRule[](0), data(AUTHORITY, binding("A", "", ""))),
+            reasonFor(BindingRefusal.NonCanonicalName)
         );
         assertEq(
-            kind.check(data(AUTHORITY, binding(NAME, "", new bytes(32)))), reasonFor(BindingRefusal.EmptyValueType)
+            kind.check(new SafetyRule[](0), data(AUTHORITY, binding(NAME, "", ""))),
+            reasonFor(BindingRefusal.EmptyValue)
         );
-        assertEq(kind.check(data(AUTHORITY, binding(NAME, "address", new bytes(32)))), reasonFor(BindingRefusal.None));
+        assertEq(
+            kind.check(new SafetyRule[](0), data(AUTHORITY, binding(NAME, "", new bytes(1)))),
+            reasonFor(BindingRefusal.NonCanonicalValue)
+        );
+        assertEq(
+            kind.check(new SafetyRule[](0), data(AUTHORITY, binding(NAME, "", new bytes(32)))),
+            reasonFor(BindingRefusal.EmptyValueType)
+        );
+        assertEq(
+            kind.check(new SafetyRule[](0), data(AUTHORITY, binding(NAME, "address", new bytes(32)))),
+            reasonFor(BindingRefusal.None)
+        );
     }
 
     function testPlanNonAddressBindUsesOnlyTheBindAuthority() external view {
@@ -370,5 +391,9 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, AUTHORITY, LibEdge.REGISTRY_BIND)));
         assertEq(calls[0].creates.length, 0);
         assertEq(calls[0].destroys.length, 0);
+    }
+
+    function testCheckIgnoresEverySafetyRule() external view {
+        assertEq(kind.check(LibSafetyRuleBuild.everyKind(AUTHORITY), data(AUTHORITY, declared())), "");
     }
 }

@@ -8,8 +8,8 @@ import {ConfigRegistry} from "../../src/concrete/ConfigRegistry.sol";
 import {LibConfigRegistryDeploy} from "../../src/generated/LibConfigRegistryDeploy.sol";
 import {ConfigBinding} from "../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
-import {Resource} from "../../src/interface/IResourceKind.sol";
-import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
+import {Resource, SafetyRule} from "../../src/interface/IResourceKind.sol";
+import {DeclaredState, ReleasedRecordRef} from "../../src/lib/LibDeclaredState.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../src/concrete/kind/OwnerResourceKind.sol";
 import {
     BeaconImplementationDeclaration,
@@ -106,6 +106,12 @@ abstract contract AllResourceKindsFixture is Test {
         resources[1] = roleSetResource("token");
         resources[2] = bindingResource();
         resources[3] = beaconResource("vault-beacon");
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        return DeclaredState({
+            chainId: block.chainid,
+            rootSafe: ROOT_SAFE,
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: resources
+        });
     }
 }

@@ -11,10 +11,13 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibSafetyRuleBuild} from "../../../lib/LibSafetyRuleBuild.sol";
+import {MockSafe} from "../../../concrete/MockSafe.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../../src/concrete/kind/TimelockResourceKind.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
@@ -242,68 +245,101 @@ contract TimelockResourceKindTest is Test {
 
     function testCheckRefusesZeroTimelock() external view {
         assertEq(
-            kind.check(abi.encode(declaration(address(0), DELAY, one(SAFE), one(address(0)), one(SAFE)))),
+            kind.check(
+                new SafetyRule[](0), abi.encode(declaration(address(0), DELAY, one(SAFE), one(address(0)), one(SAFE)))
+            ),
             "zero timelock"
         );
     }
 
     function testCheckRefusesZeroProposer() external view {
         assertEq(
-            kind.check(abi.encode(declaration(address(timelock), DELAY, one(address(0)), one(address(0)), one(SAFE)))),
+            kind.check(
+                new SafetyRule[](0),
+                abi.encode(declaration(address(timelock), DELAY, one(address(0)), one(address(0)), one(SAFE)))
+            ),
             "zero address outside executors"
         );
     }
 
     function testCheckRefusesZeroCanceller() external view {
         assertEq(
-            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), one(address(0)), one(address(0))))),
+            kind.check(
+                new SafetyRule[](0),
+                abi.encode(declaration(address(timelock), DELAY, one(SAFE), one(address(0)), one(address(0))))
+            ),
             "zero address outside executors"
         );
     }
 
-    function testCheckAcceptsZeroExecutor() external view {
-        assertEq(kind.check(inState()), "");
+    function testCheckAcceptsZeroExecutorUnderExecutorOpen() external view {
+        assertEq(kind.check(LibSafetyRuleBuild.only(LibSafetyRuleBuild.timelockExecutorOpen()), inState()), "");
     }
 
-    function testCheckRefusesExecutorsWithoutZero() external view {
+    function testCheckRefusesExecutorsWithoutZeroUnderExecutorOpen() external view {
         assertEq(
-            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(A, B), one(SAFE)))),
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.timelockExecutorOpen()),
+                abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(A, B), one(SAFE)))
+            ),
             "executor not open"
         );
         assertEq(
-            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), new address[](0), one(SAFE)))),
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.timelockExecutorOpen()),
+                abi.encode(declaration(address(timelock), DELAY, one(SAFE), new address[](0), one(SAFE)))
+            ),
             "executor not open"
         );
     }
 
     function testCheckRefusesZeroTimelockBeforeClosedExecutors() external view {
-        assertEq(kind.check(abi.encode(declaration(address(0), DELAY, one(SAFE), one(A), one(SAFE)))), "zero timelock");
+        assertEq(
+            kind.check(new SafetyRule[](0), abi.encode(declaration(address(0), DELAY, one(SAFE), one(A), one(SAFE)))),
+            "zero timelock"
+        );
     }
 
     function testCheckRefusesDuplicateWithinRole() external view {
         assertEq(
-            kind.check(abi.encode(declaration(address(timelock), DELAY, two(A, A), one(address(0)), one(SAFE)))),
+            kind.check(
+                new SafetyRule[](0),
+                abi.encode(declaration(address(timelock), DELAY, two(A, A), one(address(0)), one(SAFE)))
+            ),
             "duplicate member"
         );
         assertEq(
             kind.check(
+                new SafetyRule[](0),
                 abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(address(0), address(0)), one(SAFE)))
             ),
             "duplicate member"
         );
         assertEq(
-            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), one(address(0)), two(SAFE, SAFE)))),
+            kind.check(
+                new SafetyRule[](0),
+                abi.encode(declaration(address(timelock), DELAY, one(SAFE), one(address(0)), two(SAFE, SAFE)))
+            ),
             "duplicate member"
         );
     }
 
     function testCheckAcceptsSameAccountAcrossRoles() external view {
-        assertEq(kind.check(abi.encode(declaration(address(timelock), DELAY, one(A), two(A, address(0)), one(A)))), "");
+        assertEq(
+            kind.check(
+                new SafetyRule[](0),
+                abi.encode(declaration(address(timelock), DELAY, one(A), two(A, address(0)), one(A)))
+            ),
+            ""
+        );
     }
 
     function testCheckRefusesZeroTimelockBeforeMembers() external view {
         assertEq(
-            kind.check(abi.encode(declaration(address(0), DELAY, two(A, A), one(address(0)), one(address(0))))),
+            kind.check(
+                new SafetyRule[](0),
+                abi.encode(declaration(address(0), DELAY, two(A, A), one(address(0)), one(address(0))))
+            ),
             "zero timelock"
         );
     }
@@ -350,5 +386,98 @@ contract TimelockResourceKindTest is Test {
         assertEq(vm.parseJsonAddressArray(json, ".proposers").length, 0);
         assertEq(vm.parseJsonAddressArray(json, ".executors").length, 0);
         assertEq(vm.parseJsonAddressArray(json, ".cancellers").length, 0);
+    }
+
+    function closed() internal view returns (bytes memory) {
+        return abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(A, B), one(SAFE)));
+    }
+
+    function testCheckAcceptsClosedExecutorsWithoutExecutorOpen() external view {
+        assertEq(kind.check(LibSafetyRuleBuild.none(), closed()), "");
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.none(),
+                abi.encode(declaration(address(timelock), DELAY, one(SAFE), new address[](0), one(SAFE)))
+            ),
+            ""
+        );
+    }
+
+    function testCheckRefusesDelayBelowMinTimelockDelay() external view {
+        assertEq(
+            kind.check(LibSafetyRuleBuild.only(LibSafetyRuleBuild.minTimelockDelay(DELAY + 1)), inState()),
+            "timelock minDelay below minimum"
+        );
+    }
+
+    function testCheckAcceptsDelayAtMinTimelockDelay() external view {
+        assertEq(kind.check(LibSafetyRuleBuild.only(LibSafetyRuleBuild.minTimelockDelay(DELAY)), inState()), "");
+    }
+
+    function testCheckRefusesDeployKeyInAnyRoleUnderNoDeployKey() external view {
+        SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(A));
+        assertEq(
+            kind.check(
+                rules, abi.encode(declaration(address(timelock), DELAY, two(SAFE, A), one(address(0)), one(SAFE)))
+            ),
+            "deploy key holds authority"
+        );
+        assertEq(
+            kind.check(
+                rules, abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(A, address(0)), one(SAFE)))
+            ),
+            "deploy key holds authority"
+        );
+        assertEq(
+            kind.check(
+                rules, abi.encode(declaration(address(timelock), DELAY, one(SAFE), one(address(0)), two(SAFE, A)))
+            ),
+            "deploy key holds authority"
+        );
+    }
+
+    function testCheckAcceptsRolesWithoutDeployKeyUnderNoDeployKey() external view {
+        assertEq(kind.check(LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(B)), inState()), "");
+    }
+
+    function testCheckRefusesNonSafeProposerUnderAuthorityIsSafe() external view {
+        assertEq(
+            kind.check(LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()), inState()),
+            "authority is not a Safe"
+        );
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()),
+                abi.encode(declaration(address(timelock), DELAY, one(address(timelock)), one(address(0)), one(SAFE)))
+            ),
+            "authority is not a Safe"
+        );
+    }
+
+    function testCheckAcceptsSafeProposerWithNonSafeOtherRolesUnderAuthorityIsSafe() external {
+        address safe = address(new MockSafe(MockSafe.Mode.Gate, new address[](0), 1, ""));
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()),
+                abi.encode(declaration(address(timelock), DELAY, one(safe), two(A, address(0)), one(B)))
+            ),
+            ""
+        );
+    }
+
+    function testCheckIgnoresMinSafeThreshold() external view {
+        assertEq(
+            kind.check(LibSafetyRuleBuild.only(LibSafetyRuleBuild.minSafeThreshold(type(uint256).max)), inState()), ""
+        );
+    }
+
+    function testCheckRefusesDeclarationDefectsBeforeRules() external view {
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.everyKind(A),
+                abi.encode(declaration(address(timelock), DELAY, two(A, A), one(B), one(SAFE)))
+            ),
+            "duplicate member"
+        );
     }
 }

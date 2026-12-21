@@ -10,10 +10,12 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibSafetyRuleBuild} from "../../../lib/LibSafetyRuleBuild.sol";
 import {
     BeaconImplementationDeclaration,
     BeaconImplementationResourceKind
@@ -138,18 +140,22 @@ contract BeaconImplementationResourceKindTest is Test {
     }
 
     function testCheckRefusesZeroBeacon() external view {
-        assertEq(kind.check(data(address(0), declared)), "zero beacon");
+        assertEq(kind.check(new SafetyRule[](0), data(address(0), declared)), "zero beacon");
     }
 
     function testCheckRefusesZeroImplementation() external view {
-        assertEq(kind.check(data(address(beacon), address(0))), "zero implementation");
+        assertEq(kind.check(new SafetyRule[](0), data(address(beacon), address(0))), "zero implementation");
     }
 
     function testCheckRefusesZeroBeaconBeforeZeroImplementation() external view {
-        assertEq(kind.check(data(address(0), address(0))), "zero beacon");
+        assertEq(kind.check(new SafetyRule[](0), data(address(0), address(0))), "zero beacon");
     }
 
     function testCheckAcceptsNonZeroBeaconAndImplementation() external view {
-        assertEq(kind.check(data(address(beacon), declared)), "");
+        assertEq(kind.check(new SafetyRule[](0), data(address(beacon), declared)), "");
+    }
+
+    function testCheckIgnoresEverySafetyRule() external view {
+        assertEq(kind.check(LibSafetyRuleBuild.everyKind(declared), data(address(beacon), declared)), "");
     }
 }

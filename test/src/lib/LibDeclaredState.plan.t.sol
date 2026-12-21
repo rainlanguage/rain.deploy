@@ -7,8 +7,13 @@ import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/Upgr
 import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProxy.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
-import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {PlannedCall, Resource, SafetyRule} from "../../../src/interface/IResourceKind.sol";
+import {
+    DeclaredState,
+    DeclaredStatePlan,
+    LibDeclaredState,
+    ReleasedRecordRef
+} from "../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {
@@ -92,14 +97,26 @@ contract LibDeclaredStatePlanTest is Test {
     function state(Resource memory only) internal view returns (DeclaredState memory) {
         Resource[] memory resources = new Resource[](1);
         resources[0] = only;
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        return DeclaredState({
+            chainId: block.chainid,
+            rootSafe: ROOT_SAFE,
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: resources
+        });
     }
 
     function state(Resource memory first, Resource memory second) internal view returns (DeclaredState memory) {
         Resource[] memory resources = new Resource[](2);
         resources[0] = first;
         resources[1] = second;
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        return DeclaredState({
+            chainId: block.chainid,
+            rootSafe: ROOT_SAFE,
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: resources
+        });
     }
 
     function ids(uint160 a) internal pure returns (uint160[] memory) {
@@ -141,7 +158,13 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function testPlanWrongChainRevertsWithNoResources() external {
-        DeclaredState memory declared = DeclaredState({chainId: 1, rootSafe: ROOT_SAFE, resources: new Resource[](0)});
+        DeclaredState memory declared = DeclaredState({
+            chainId: 1,
+            rootSafe: ROOT_SAFE,
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: new Resource[](0)
+        });
         vm.chainId(8453);
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DeclaredStateWrongChain.selector, 1, 8453));
         this.externalPlan(declared);
@@ -155,8 +178,13 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function testPlanNoResourcesPlansNoCalls() external view {
-        DeclaredState memory declared =
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: new Resource[](0)});
+        DeclaredState memory declared = DeclaredState({
+            chainId: block.chainid,
+            rootSafe: ROOT_SAFE,
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: new Resource[](0)
+        });
         assertEq(this.externalPlan(declared).calls.length, 0);
     }
 
@@ -211,8 +239,13 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function testPlanZeroRootSafeRevertsWithNoResources() external {
-        DeclaredState memory declared =
-            DeclaredState({chainId: block.chainid, rootSafe: address(0), resources: new Resource[](0)});
+        DeclaredState memory declared = DeclaredState({
+            chainId: block.chainid,
+            rootSafe: address(0),
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: new Resource[](0)
+        });
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ZeroRootSafe.selector));
         this.externalPlan(declared);
     }

@@ -9,10 +9,17 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../../../src/interface/IResourceKind.sol";
-import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {
+    DeclaredState,
+    DeclaredStatePlan,
+    LibDeclaredState,
+    ReleasedRecordRef
+} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibSafetyRuleBuild} from "../../../lib/LibSafetyRuleBuild.sol";
 import {
     CloneInitialisationDeclaration,
     CloneInitialisationResourceKind,
@@ -129,27 +136,27 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function testCheckRefusesZeroTarget() external view {
-        assertEq(kind.check(data(address(0))), "zero target");
+        assertEq(kind.check(new SafetyRule[](0), data(address(0))), "zero target");
     }
 
     function testCheckRefusesInitializeCallShorterThanASelector() external view {
         CloneInitialisationDeclaration memory d = declaration(address(clone));
         d.initializeCall = hex"aabbcc";
-        assertEq(kind.check(abi.encode(d)), "no initialize call");
+        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "no initialize call");
     }
 
     function testCheckReasonOrderIsTargetThenInitialize() external view {
         CloneInitialisationDeclaration memory d = declaration(address(0));
         d.initializeCall = "";
-        assertEq(kind.check(abi.encode(d)), "zero target");
+        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "zero target");
         d.target = address(clone);
-        assertEq(kind.check(abi.encode(d)), "no initialize call");
+        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "no initialize call");
     }
 
     function testCheckAcceptsFourByteCall() external view {
         CloneInitialisationDeclaration memory d = declaration(address(clone));
         d.initializeCall = hex"aabbccdd";
-        assertEq(kind.check(abi.encode(d)), "");
+        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "");
     }
 
     function testPlanUninitialisedCloneInitialises() external view {
@@ -188,8 +195,15 @@ contract CloneInitialisationResourceKindTest is Test {
     function testPlanAddsNoGuardCheckForCloneInitialisation() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = kind.resource("clone", declaration(address(clone)));
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT, resources: resources}));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: ROOT,
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: resources
+            })
+        );
         assertInitCall(planned.calls);
         assertEq(planned.checks.length, 0);
     }
@@ -244,5 +258,9 @@ contract CloneInitialisationResourceKindTest is Test {
                 "\""
             )
         );
+    }
+
+    function testCheckIgnoresEverySafetyRule() external view {
+        assertEq(kind.check(LibSafetyRuleBuild.everyKind(address(clone)), data(address(clone))), "");
     }
 }

@@ -11,7 +11,7 @@ import {
     SafeQueueMalformed,
     SafeQueueNonceMismatch
 } from "../../../src/abstract/SafeQueueBundleScript.sol";
-import {Resource} from "../../../src/interface/IResourceKind.sol";
+import {Resource, SafetyRule} from "../../../src/interface/IResourceKind.sol";
 import {
     IMigrationRegistryV5,
     MIGRATION_HEAD_GENESIS,
@@ -20,7 +20,7 @@ import {
 import {MigrationRegistry} from "../../../src/concrete/MigrationRegistry.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DeclaredState, LibDeclaredState, ReleasedRecordRef} from "../../../src/lib/LibDeclaredState.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {ExampleDeclaredStateBundleScript} from "../../concrete/ExampleDeclaredStateBundleScript.sol";
@@ -338,8 +338,13 @@ contract SafeQueueBundleScriptTest is Test {
     }
 
     function declaredMigration(Resource[] memory resources) internal view returns (bytes32) {
-        DeclaredState memory state =
-            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid,
+            rootSafe: address(sSafe),
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: resources
+        });
         return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
     }
 

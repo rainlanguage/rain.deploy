@@ -16,10 +16,12 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../../../src/interface/IResourceKind.sol";
-import {DeclaredState, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {DeclaredState, LibDeclaredState, ReleasedRecordRef} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibSafetyRuleBuild} from "../../../lib/LibSafetyRuleBuild.sol";
 import {LibSafe} from "../../../../src/lib/LibSafe.sol";
 import {SafePolicyDeclaration, SafePolicyResourceKind} from "../../../../src/concrete/kind/SafePolicyResourceKind.sol";
 import {AcceptingGuard} from "../../../concrete/AcceptingGuard.sol";
@@ -129,7 +131,14 @@ contract SafePolicyResourceKindTest is Test {
         Resource[] memory resources = new Resource[](1);
         resources[0] = Resource({kind: kind, label: "root", data: encoded});
         return LibDeclaredState.plan(
-            vm, DeclaredState({chainId: block.chainid, rootSafe: address(safe), resources: resources})
+            vm,
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: address(safe),
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: resources
+            })
         )
         .calls;
     }
@@ -225,19 +234,19 @@ contract SafePolicyResourceKindTest is Test {
     function testCheckRefusesZeroSafe() external view {
         SafePolicyDeclaration memory d = declaration(list(A), 1, list(), address(0));
         d.safe = payable(address(0));
-        assertEq(kind.check(abi.encode(d)), "zero safe");
+        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "zero safe");
     }
 
     function testCheckRefusesZeroThreshold() external view {
-        assertEq(kind.check(data(list(A), 0, list(), address(0))), "threshold out of range");
+        assertEq(kind.check(new SafetyRule[](0), data(list(A), 0, list(), address(0))), "threshold out of range");
     }
 
     function testCheckRefusesThresholdAboveOwnerCount() external view {
-        assertEq(kind.check(data(list(A, B), 3, list(), address(0))), "threshold out of range");
+        assertEq(kind.check(new SafetyRule[](0), data(list(A, B), 3, list(), address(0))), "threshold out of range");
     }
 
     function testCheckRefusesNoOwners() external view {
-        assertEq(kind.check(data(list(), 1, list(), address(0))), "threshold out of range");
+        assertEq(kind.check(new SafetyRule[](0), data(list(), 1, list(), address(0))), "threshold out of range");
     }
 
     function testCheckRefusesSixtyFourModules() external view {
@@ -246,46 +255,52 @@ contract SafePolicyResourceKindTest is Test {
             // forge-lint: disable-next-line(unsafe-typecast)
             modules[i] = address(uint160(0x1000 + i));
         }
-        assertEq(kind.check(data(list(A), 1, modules, address(0))), "too many modules");
+        assertEq(kind.check(new SafetyRule[](0), data(list(A), 1, modules, address(0))), "too many modules");
         address[] memory sixtyThree = new address[](63);
         for (uint256 i = 0; i < 63; i++) {
             sixtyThree[i] = modules[i];
         }
-        assertEq(kind.check(data(list(A), 1, sixtyThree, address(0))), "");
+        assertEq(kind.check(new SafetyRule[](0), data(list(A), 1, sixtyThree, address(0))), "");
     }
 
     function testCheckRefusesZeroOrSentinelOwner() external view {
-        assertEq(kind.check(data(list(A, address(0)), 1, list(), address(0))), "invalid owner");
-        assertEq(kind.check(data(list(LibSafe.SAFE_OWNERS_SENTINEL, A), 1, list(), address(0))), "invalid owner");
+        assertEq(kind.check(new SafetyRule[](0), data(list(A, address(0)), 1, list(), address(0))), "invalid owner");
+        assertEq(
+            kind.check(new SafetyRule[](0), data(list(LibSafe.SAFE_OWNERS_SENTINEL, A), 1, list(), address(0))),
+            "invalid owner"
+        );
     }
 
     function testCheckRefusesDuplicateOwner() external view {
-        assertEq(kind.check(data(list(A, B, A), 1, list(), address(0))), "duplicate owner");
+        assertEq(kind.check(new SafetyRule[](0), data(list(A, B, A), 1, list(), address(0))), "duplicate owner");
     }
 
     function testCheckRefusesZeroOrSentinelModule() external view {
-        assertEq(kind.check(data(list(A), 1, list(address(0)), address(0))), "invalid module");
-        assertEq(kind.check(data(list(A), 1, list(M1, LibSafe.SAFE_MODULES_SENTINEL), address(0))), "invalid module");
+        assertEq(kind.check(new SafetyRule[](0), data(list(A), 1, list(address(0)), address(0))), "invalid module");
+        assertEq(
+            kind.check(new SafetyRule[](0), data(list(A), 1, list(M1, LibSafe.SAFE_MODULES_SENTINEL), address(0))),
+            "invalid module"
+        );
     }
 
     function testCheckRefusesDuplicateModule() external view {
-        assertEq(kind.check(data(list(A), 1, list(M1, M2, M1), address(0))), "duplicate module");
+        assertEq(kind.check(new SafetyRule[](0), data(list(A), 1, list(M1, M2, M1), address(0))), "duplicate module");
     }
 
     function testCheckReasonOrderIsSafeThresholdModuleCountOwnersModules() external view {
         SafePolicyDeclaration memory d = declaration(list(A, A), 0, list(M1, M1), address(0));
         d.safe = payable(address(0));
-        assertEq(kind.check(abi.encode(d)), "zero safe");
+        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "zero safe");
         d.safe = payable(address(safe));
-        assertEq(kind.check(abi.encode(d)), "threshold out of range");
+        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "threshold out of range");
         d.threshold = 1;
-        assertEq(kind.check(abi.encode(d)), "duplicate owner");
+        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "duplicate owner");
         d.owners = list(A, B);
-        assertEq(kind.check(abi.encode(d)), "duplicate module");
+        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "duplicate module");
     }
 
     function testCheckAcceptsValidPolicy() external view {
-        assertEq(kind.check(data(list(A, B), 2, list(M1, M2), address(0xBEEF))), "");
+        assertEq(kind.check(new SafetyRule[](0), data(list(A, B), 2, list(M1, M2), address(0xBEEF))), "");
     }
 
     function assertEdges(PlannedCall memory call, bytes32 created, bytes32 destroyed) internal pure {
@@ -669,5 +684,87 @@ contract SafePolicyResourceKindTest is Test {
                 "\""
             )
         );
+    }
+
+    function testCheckRefusesThresholdBelowMinSafeThreshold() external view {
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.minSafeThreshold(3)),
+                data(list(A, B, C), 2, list(), address(0))
+            ),
+            "Safe threshold below minimum"
+        );
+    }
+
+    function testCheckAcceptsThresholdAtMinSafeThreshold() external view {
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.minSafeThreshold(2)),
+                data(list(A, B, C), 2, list(), address(0))
+            ),
+            ""
+        );
+    }
+
+    function testCheckRefusesDeployKeyAmongOwnersUnderNoDeployKey() external view {
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(B)), data(list(A, B, C), 2, list(), address(0))
+            ),
+            "deploy key holds authority"
+        );
+    }
+
+    function testCheckAcceptsOwnersWithoutDeployKeyUnderNoDeployKey() external view {
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(D)), data(list(A, B, C), 2, list(), address(0))
+            ),
+            ""
+        );
+    }
+
+    function testCheckIgnoresRulesThatDoNotApplyToSafePolicies() external view {
+        SafetyRule[] memory rules = new SafetyRule[](3);
+        rules[0] = LibSafetyRuleBuild.authorityIsSafe();
+        rules[1] = LibSafetyRuleBuild.minTimelockDelay(type(uint256).max);
+        rules[2] = LibSafetyRuleBuild.timelockExecutorOpen();
+        assertEq(kind.check(rules, data(list(A, B, C), 2, list(), address(0))), "");
+    }
+
+    function testCheckRefusesDeclarationDefectsBeforeRules() external view {
+        assertEq(
+            kind.check(LibSafetyRuleBuild.everyKind(A), data(list(A, B, A), 1, list(), address(0))), "duplicate owner"
+        );
+    }
+
+    function testCheckEveryRuleOfAKindMustHold() external view {
+        SafetyRule[] memory rules = new SafetyRule[](2);
+        rules[0] = LibSafetyRuleBuild.minSafeThreshold(1);
+        rules[1] = LibSafetyRuleBuild.minSafeThreshold(3);
+        assertEq(kind.check(rules, data(list(A, B, C), 2, list(), address(0))), "Safe threshold below minimum");
+    }
+
+    function testPlanRevertsResourceCheckFailedOnFailingRule() external {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = Resource({kind: kind, label: "root", data: data(list(A, B), 1, list(), address(0))});
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibDeclaredState.ResourceCheckFailed.selector, "root", "Safe threshold below minimum"
+            )
+        );
+        this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: address(safe),
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: LibSafetyRuleBuild.only(LibSafetyRuleBuild.minSafeThreshold(2)),
+                resources: resources
+            })
+        );
+    }
+
+    function externalPlan(DeclaredState memory state) external view returns (uint256) {
+        return LibDeclaredState.plan(vm, state).calls.length;
     }
 }

@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {Resource} from "../../../src/interface/IResourceKind.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {Resource, SafetyRule} from "../../../src/interface/IResourceKind.sol";
+import {DeclaredState, LibDeclaredState, ReleasedRecordRef} from "../../../src/lib/LibDeclaredState.sol";
 import {RoleSetDeclaration} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {AllResourceKindsFixture} from "../../abstract/AllResourceKindsFixture.sol";
+import {LibSafetyRuleBuild} from "../../lib/LibSafetyRuleBuild.sol";
 
 contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
     function testExpectedStateJsonParsesChainIdAndEveryResource() external view {
@@ -68,7 +69,13 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("vault \"main\"");
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources})
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: ROOT_SAFE,
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: resources
+            })
         );
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "vault \"main\"");
         assertEq(vm.parseJsonAddress(json, ".resources[0].owner"), DECLARED_OWNER);
@@ -78,7 +85,13 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("{\"a\":1}");
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources})
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: ROOT_SAFE,
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: resources
+            })
         );
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "{\"a\":1}");
     }
@@ -87,7 +100,13 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("42");
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources})
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: ROOT_SAFE,
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: resources
+            })
         );
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "42");
     }
@@ -99,14 +118,26 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
             RoleSetDeclaration({target: address(accessControl), roleName: "42", role: ROLE, members: members()})
         );
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources})
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: ROOT_SAFE,
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: resources
+            })
         );
         assertEq(vm.parseJsonString(json, ".resources[0].role"), "42");
     }
 
     function testExpectedStateJsonNoResourcesIsEmptyArray() external view {
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: new Resource[](0)})
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: ROOT_SAFE,
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: new Resource[](0)
+            })
         );
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
         assertTrue(vm.keyExistsJson(json, ".resources"));
@@ -121,7 +152,13 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
 
     function testExpectedStateJsonNoResourcesIsExact(address rootSafe) external view {
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: new Resource[](0)})
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: rootSafe,
+                releasedRecords: new ReleasedRecordRef[](0),
+                safetyRules: new SafetyRule[](0),
+                resources: new Resource[](0)
+            })
         );
         assertEq(
             json,
@@ -130,8 +167,115 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
                 vm.toString(block.chainid),
                 ",\"rootSafe\":\"",
                 vm.toString(rootSafe),
-                "\",\"resources\":[]}"
+                "\",\"releasedRecords\":[],\"safetyRules\":[],\"resources\":[]}"
             )
         );
+    }
+
+    function emptyState() internal view returns (DeclaredState memory) {
+        return DeclaredState({
+            chainId: block.chainid,
+            rootSafe: ROOT_SAFE,
+            releasedRecords: new ReleasedRecordRef[](0),
+            safetyRules: new SafetyRule[](0),
+            resources: new Resource[](0)
+        });
+    }
+
+    function testExpectedStateJsonEmitsReleasedRecords() external view {
+        DeclaredState memory state = emptyState();
+        state.releasedRecords = new ReleasedRecordRef[](2);
+        state.releasedRecords[0] = ReleasedRecordRef({
+            suite: "Registry \"v1\"", deployedAddress: address(0xAbC1), bytecodeHash: keccak256("a")
+        });
+        state.releasedRecords[1] =
+            ReleasedRecordRef({suite: "Checker", deployedAddress: address(0xD2), bytecodeHash: bytes32(uint256(1))});
+        string memory json = LibDeclaredState.expectedStateJson(state);
+        assertEq(vm.parseJsonString(json, ".releasedRecords[0].suite"), "Registry \"v1\"");
+        assertEq(vm.parseJsonAddress(json, ".releasedRecords[0].deployedAddress"), address(0xAbC1));
+        assertEq(vm.parseJsonString(json, ".releasedRecords[0].deployedAddress"), vm.toString(address(0xAbC1)));
+        assertEq(vm.parseJsonBytes32(json, ".releasedRecords[0].bytecodeHash"), keccak256("a"));
+        assertEq(vm.parseJsonString(json, ".releasedRecords[1].suite"), "Checker");
+        assertEq(vm.parseJsonAddress(json, ".releasedRecords[1].deployedAddress"), address(0xD2));
+        assertEq(
+            vm.parseJsonString(json, ".releasedRecords[1].bytecodeHash"),
+            "0x0000000000000000000000000000000000000000000000000000000000000001"
+        );
+        assertFalse(vm.keyExistsJson(json, ".releasedRecords[2]"));
+    }
+
+    function testExpectedStateJsonEmitsEverySafetyRuleKindAndData() external view {
+        DeclaredState memory state = emptyState();
+        state.safetyRules = new SafetyRule[](5);
+        state.safetyRules[0] = LibSafetyRuleBuild.noDeployKey(address(0xDE));
+        state.safetyRules[1] = LibSafetyRuleBuild.authorityIsSafe();
+        state.safetyRules[2] = LibSafetyRuleBuild.minSafeThreshold(2);
+        state.safetyRules[3] = LibSafetyRuleBuild.minTimelockDelay(2 days);
+        state.safetyRules[4] = LibSafetyRuleBuild.timelockExecutorOpen();
+        string memory json = LibDeclaredState.expectedStateJson(state);
+        string[5] memory names =
+            ["NoDeployKey", "AuthorityIsSafe", "MinSafeThreshold", "MinTimelockDelay", "TimelockExecutorOpen"];
+        for (uint256 i = 0; i < 5; i++) {
+            string memory path = string.concat(".safetyRules[", vm.toString(i), "]");
+            assertEq(vm.parseJsonString(json, string.concat(path, ".kind")), names[i]);
+            assertEq(vm.parseJsonBytes(json, string.concat(path, ".data")), state.safetyRules[i].data);
+        }
+        assertEq(vm.parseJsonString(json, ".safetyRules[1].data"), "0x");
+        assertFalse(vm.keyExistsJson(json, ".safetyRules[5]"));
+    }
+
+    function testExpectedStateJsonWithOneRecordAndOneRuleIsExact() external view {
+        DeclaredState memory state = emptyState();
+        state.releasedRecords = new ReleasedRecordRef[](1);
+        state.releasedRecords[0] =
+            ReleasedRecordRef({suite: "S", deployedAddress: address(0xAbC1), bytecodeHash: bytes32(uint256(0xff))});
+        state.safetyRules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.minSafeThreshold(2));
+        assertEq(
+            LibDeclaredState.expectedStateJson(state),
+            string.concat(
+                "{\"chainId\":",
+                vm.toString(block.chainid),
+                ",\"rootSafe\":\"",
+                vm.toString(ROOT_SAFE),
+                "\",\"releasedRecords\":[{\"suite\":\"S\",\"deployedAddress\":\"",
+                vm.toString(address(0xAbC1)),
+                "\",\"bytecodeHash\":\"0x00000000000000000000000000000000000000000000000000000000000000ff\"}]",
+                ",\"safetyRules\":[{\"kind\":\"MinSafeThreshold\",\"data\":\"",
+                vm.toString(abi.encode(uint256(2))),
+                "\"}],\"resources\":[]}"
+            )
+        );
+    }
+
+    function testRulesOnlyChangeAltersExpectedStateJsonAndHash() external view {
+        DeclaredState memory state = driftedState();
+        string memory before = LibDeclaredState.expectedStateJson(state);
+
+        state.safetyRules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.minSafeThreshold(2));
+        string memory added = LibDeclaredState.expectedStateJson(state);
+        assertTrue(keccak256(bytes(added)) != keccak256(bytes(before)));
+
+        state.safetyRules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.minSafeThreshold(3));
+        string memory dataChanged = LibDeclaredState.expectedStateJson(state);
+        assertTrue(keccak256(bytes(dataChanged)) != keccak256(bytes(added)));
+
+        state.safetyRules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.minTimelockDelay(2));
+        string memory kindChanged = LibDeclaredState.expectedStateJson(state);
+        assertTrue(keccak256(bytes(kindChanged)) != keccak256(bytes(added)));
+
+        state.safetyRules = new SafetyRule[](0);
+        assertEq(LibDeclaredState.expectedStateJson(state), before);
+    }
+
+    function testReleasedRecordsOnlyChangeAltersExpectedStateHash() external view {
+        DeclaredState memory state = driftedState();
+        bytes32 before = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
+        state.releasedRecords = new ReleasedRecordRef[](1);
+        state.releasedRecords[0] =
+            ReleasedRecordRef({suite: "S", deployedAddress: address(0xAbC1), bytecodeHash: bytes32(uint256(1))});
+        bytes32 added = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
+        assertTrue(added != before);
+        state.releasedRecords[0].bytecodeHash = bytes32(uint256(2));
+        assertTrue(keccak256(bytes(LibDeclaredState.expectedStateJson(state))) != added);
     }
 }

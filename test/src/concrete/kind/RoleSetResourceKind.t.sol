@@ -13,10 +13,13 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibSafetyRuleBuild} from "../../../lib/LibSafetyRuleBuild.sol";
+import {MockSafe} from "../../../concrete/MockSafe.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {MockAccessControl} from "../../../concrete/MockAccessControl.sol";
 import {MockAccessControlEnumerable} from "../../../concrete/MockAccessControlEnumerable.sol";
@@ -483,26 +486,84 @@ contract RoleSetResourceKindTest is Test {
     }
 
     function testCheckRefusesZeroTarget() external view {
-        assertEq(kind.check(data(address(0), members(A, B, C))), "zero target");
+        assertEq(kind.check(new SafetyRule[](0), data(address(0), members(A, B, C))), "zero target");
     }
 
     function testCheckRefusesAdjacentDuplicateMember() external view {
-        assertEq(kind.check(data(address(target), members(A, A, C))), "duplicate member");
+        assertEq(kind.check(new SafetyRule[](0), data(address(target), members(A, A, C))), "duplicate member");
     }
 
     function testCheckRefusesNonAdjacentDuplicateMember() external view {
-        assertEq(kind.check(data(address(target), members(A, B, A))), "duplicate member");
+        assertEq(kind.check(new SafetyRule[](0), data(address(target), members(A, B, A))), "duplicate member");
     }
 
     function testCheckRefusesZeroTargetBeforeDuplicateMember() external view {
-        assertEq(kind.check(data(address(0), members(A, A, A))), "zero target");
+        assertEq(kind.check(new SafetyRule[](0), data(address(0), members(A, A, A))), "zero target");
     }
 
     function testCheckAcceptsDistinctMembers() external view {
-        assertEq(kind.check(data(address(target), members(A, B, C))), "");
+        assertEq(kind.check(new SafetyRule[](0), data(address(target), members(A, B, C))), "");
     }
 
     function testCheckAcceptsNoMembers() external view {
-        assertEq(kind.check(data(address(target), new address[](0))), "");
+        assertEq(kind.check(new SafetyRule[](0), data(address(target), new address[](0))), "");
+    }
+
+    function testCheckRefusesDeployKeyAmongMembersUnderNoDeployKey() external view {
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(C)), data(address(target), members(A, B, C))
+            ),
+            "deploy key holds authority"
+        );
+    }
+
+    function testCheckAcceptsMembersWithoutDeployKeyUnderNoDeployKey() external view {
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(D)), data(address(target), members(A, B, C))
+            ),
+            ""
+        );
+    }
+
+    function testCheckRefusesAnyNonSafeMemberUnderAuthorityIsSafe() external {
+        address safe = address(new MockSafe(MockSafe.Mode.Gate, new address[](0), 1, ""));
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()),
+                data(address(target), members(safe, A, address(enumerable)))
+            ),
+            "authority is not a Safe"
+        );
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()),
+                data(address(target), members(safe, address(target), address(enumerable)))
+            ),
+            "authority is not a Safe"
+        );
+    }
+
+    function testCheckAcceptsSafeMembersUnderAuthorityIsSafe() external {
+        address safe = address(new MockSafe(MockSafe.Mode.Gate, new address[](0), 1, ""));
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()), data(address(target), members(safe))
+            ),
+            ""
+        );
+    }
+
+    function testCheckIgnoresRulesThatDoNotApplyToRoleSets() external view {
+        SafetyRule[] memory rules = new SafetyRule[](3);
+        rules[0] = LibSafetyRuleBuild.minSafeThreshold(type(uint256).max);
+        rules[1] = LibSafetyRuleBuild.minTimelockDelay(type(uint256).max);
+        rules[2] = LibSafetyRuleBuild.timelockExecutorOpen();
+        assertEq(kind.check(rules, data(address(target), members(A, B, C))), "");
+    }
+
+    function testCheckAcceptsEmptyMembersUnderEveryRule() external view {
+        assertEq(kind.check(LibSafetyRuleBuild.everyKind(A), data(address(target), new address[](0))), "");
     }
 }
