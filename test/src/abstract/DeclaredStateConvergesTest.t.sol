@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {IResourceKind, Resource} from "../../../src/interface/IResourceKind.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
@@ -145,8 +146,19 @@ contract DeclaredStateConvergesTimelockAndOwnerTest is DeclaredStateConvergesTes
     function testAResourceTheRootSafeCannotMoveOnALaterChainFails() external {
         sPathName = "unowned";
         sUnownedOn = ARBITRUM_CHAIN_ID;
-        vm.expectRevert();
-        this.testEveryDeclaredChainConverges();
+        try this.testEveryDeclaredChainConverges() {
+            revert("converged");
+        } catch (bytes memory err) {
+            assertEq(bytes4(err), DeclaredStateBundleScript.TimelockExecuteFailed.selector);
+            bytes memory args = new bytes(err.length - 4);
+            for (uint256 i = 0; i < args.length; i++) {
+                args[i] = err[i + 4];
+            }
+            (, bytes memory reason) = abi.decode(args, (bytes32, bytes));
+            assertEq(
+                reason, abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(sFixture.timelock))
+            );
+        }
     }
 
     function testADeclaredResourceTheRunLeavesFailsTheReplan() external {
