@@ -45,7 +45,8 @@ contract DeclaredStateConvergesTimelockAndOwnerTest is DeclaredStateConvergesTes
     uint256 internal sUnownedOn;
     bool internal sScriptOmitsVault;
 
-    function setUp() external {
+    function setUp() public override {
+        super.setUp();
         sNext = makeAddr("next");
         sNewProposer = makeAddr("newProposer");
         vm.createSelectFork(LibRainDeploy.BASE, BASE_FORK_BLOCK);
