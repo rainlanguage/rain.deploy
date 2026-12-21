@@ -8,22 +8,37 @@ import {DeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {MultiChainDeclaredStateBundleScript} from "../../concrete/MultiChainDeclaredStateBundleScript.sol";
 
 contract DeclaredStateBundleScriptDeclaredStateTest is Test {
-    function testDeclaredStateIsTheCurrentChainsEntry(uint256[] memory chainIds, uint256 pick) external {
-        vm.assume(chainIds.length > 0);
-        uint256 chainId = chainIds[bound(pick, 0, chainIds.length - 1)];
-        vm.assume(chainId <= type(uint64).max);
-        vm.chainId(chainId);
-        DeclaredState memory state = new MultiChainDeclaredStateBundleScript(chainIds).exposedDeclaredState();
-        assertEq(state.chainId, chainId);
-        assertEq(state.rootSafe, address(uint160(chainId)));
+    /// Distinct chain ids, each with its own root Safe, so the selected entry is identifiable.
+    function declarations(uint64[] memory seeds) internal returns (uint256[] memory, address[] memory) {
+        uint256[] memory chainIds = new uint256[](seeds.length);
+        address[] memory rootSafes = new address[](seeds.length);
+        for (uint256 i = 0; i < seeds.length; i++) {
+            for (uint256 j = 0; j < i; j++) {
+                vm.assume(seeds[i] != seeds[j]);
+            }
+            chainIds[i] = seeds[i];
+            rootSafes[i] = makeAddr(vm.toString(i));
+        }
+        return (chainIds, rootSafes);
     }
 
-    function testNoEntryForTheCurrentChainReverts(uint256[] memory chainIds, uint64 chainId) external {
+    function testDeclaredStateIsTheCurrentChainsEntry(uint64[] memory seeds, uint256 pick) external {
+        vm.assume(seeds.length > 0);
+        (uint256[] memory chainIds, address[] memory rootSafes) = declarations(seeds);
+        uint256 index = bound(pick, 0, chainIds.length - 1);
+        vm.chainId(chainIds[index]);
+        DeclaredState memory state = new MultiChainDeclaredStateBundleScript(chainIds, rootSafes).exposedDeclaredState();
+        assertEq(state.chainId, chainIds[index]);
+        assertEq(state.rootSafe, rootSafes[index]);
+    }
+
+    function testNoEntryForTheCurrentChainReverts(uint64[] memory seeds, uint64 chainId) external {
+        (uint256[] memory chainIds, address[] memory rootSafes) = declarations(seeds);
         for (uint256 i = 0; i < chainIds.length; i++) {
             vm.assume(chainIds[i] != chainId);
         }
         vm.chainId(chainId);
-        MultiChainDeclaredStateBundleScript script = new MultiChainDeclaredStateBundleScript(chainIds);
+        MultiChainDeclaredStateBundleScript script = new MultiChainDeclaredStateBundleScript(chainIds, rootSafes);
         vm.expectRevert(abi.encodeWithSelector(DeclaredStateBundleScript.NoDeclaredStateForChain.selector, chainId));
         script.exposedDeclaredState();
     }

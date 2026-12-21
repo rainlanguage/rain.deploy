@@ -6,21 +6,20 @@ import {Resource} from "../../src/interface/IResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../src/abstract/DeclaredStateBundleScript.sol";
 import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 
-/// A `DeclaredStateBundleScript` declaring one state per chain id it is given,
-/// each with that chain id as its root Safe so the selected entry is visible.
+/// A `DeclaredStateBundleScript` declaring one state per `(chainId, rootSafe)` it is given.
 contract MultiChainDeclaredStateBundleScript is DeclaredStateBundleScript {
     uint256[] internal sChainIds;
+    address[] internal sRootSafes;
 
-    constructor(uint256[] memory chainIds) {
+    constructor(uint256[] memory chainIds, address[] memory rootSafes) {
         sChainIds = chainIds;
+        sRootSafes = rootSafes;
     }
 
     function declaredStates() internal view override returns (DeclaredState[] memory) {
         DeclaredState[] memory states = new DeclaredState[](sChainIds.length);
         for (uint256 i = 0; i < sChainIds.length; i++) {
-            states[i] = DeclaredState({
-                chainId: sChainIds[i], rootSafe: address(uint160(sChainIds[i])), resources: new Resource[](0)
-            });
+            states[i] = DeclaredState({chainId: sChainIds[i], rootSafe: sRootSafes[i], resources: new Resource[](0)});
         }
         return states;
     }
