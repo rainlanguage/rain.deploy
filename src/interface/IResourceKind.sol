@@ -62,7 +62,11 @@ interface IResourceKind {
     function name() external pure returns (string memory);
 
     /// Evaluates the declaration and every rule in `rules` that applies to the kind.
-    function check(SafetyRule[] memory rules, bytes memory data) external view returns (string memory);
+    /// `declared` is every resource of the declared state, this one included.
+    function check(SafetyRule[] memory rules, Resource[] memory declared, bytes memory data)
+        external
+        view
+        returns (string memory);
 
     function observe(bytes memory data) external view returns (Observation[] memory);
 
