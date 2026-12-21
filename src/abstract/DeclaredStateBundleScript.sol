@@ -19,8 +19,17 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     error DirectCallsWhileOperationScheduled(bytes32 id, PlannedCall[] calls);
     error OperationDoneButPlanNotEmpty(bytes32 id);
     error TimelockExecuteFailed(bytes32 id, bytes reason);
+    error NoDeclaredStateForChain(uint256 chainId);
 
-    function declaredState() internal view virtual returns (DeclaredState memory);
+    function declaredStates() internal view virtual returns (DeclaredState[] memory);
+
+    function declaredState() internal view virtual returns (DeclaredState memory) {
+        DeclaredState[] memory states = declaredStates();
+        for (uint256 i = 0; i < states.length; i++) {
+            if (states[i].chainId == block.chainid) return states[i];
+        }
+        revert NoDeclaredStateForChain(block.chainid);
+    }
 
     function migrationNamespace() internal pure virtual returns (bytes32) {
         return keccak256("rain.deploy.declared-state");
