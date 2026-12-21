@@ -24,7 +24,7 @@ contract MockObservationEchoResourceKind is IResourceKind {
         return "mock-observation-echo";
     }
 
-    function check(SafetyRule[] memory, bytes memory) external pure returns (string memory) {
+    function check(SafetyRule[] memory, Resource[] memory, bytes memory) external pure returns (string memory) {
         return "";
     }
 
