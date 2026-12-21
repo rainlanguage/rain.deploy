@@ -26,8 +26,10 @@ import {
 } from "../../../src/concrete/kind/CloneInitialisationResourceKind.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
+import {MockAccessControl} from "../../concrete/MockAccessControl.sol";
 import {MockAccessControlEnumerable} from "../../concrete/MockAccessControlEnumerable.sol";
 import {MockImplementation} from "../../concrete/MockImplementation.sol";
+import {LibSafetyRuleBuild} from "../../lib/LibSafetyRuleBuild.sol";
 import {MockInitializable} from "../../concrete/MockInitializable.sol";
 
 contract LibDeclaredStatePlanTest is Test {
@@ -206,6 +208,35 @@ contract LibDeclaredStatePlanTest is Test {
         );
         vm.expectRevert(
             abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "second", "duplicate member")
+        );
+        this.externalPlan(declared);
+    }
+
+    function testPlanChecksEachResourceAgainstEveryDeclaredResource() external {
+        bytes32 certify = keccak256("CERTIFY");
+        bytes32 certifyAdmin = keccak256("CERTIFY_ADMIN");
+        MockAccessControl authoriser = new MockAccessControl(ROOT_SAFE);
+        authoriser.setRoleAdmin(certify, certifyAdmin);
+        RoleSetResourceKind roleSetKind = new RoleSetResourceKind();
+        address[] memory holders = new address[](1);
+        holders[0] = address(0xA1);
+        DeclaredState memory declared = state(
+            roleSetKind.resource(
+                "certify-admin",
+                RoleSetDeclaration({
+                    target: address(authoriser), roleName: "CERTIFY_ADMIN", role: certifyAdmin, members: holders
+                })
+            ),
+            roleSetKind.resource(
+                "certify",
+                RoleSetDeclaration({target: address(authoriser), roleName: "CERTIFY", role: certify, members: holders})
+            )
+        );
+        declared.safetyRules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibDeclaredState.ResourceCheckFailed.selector, "certify-admin", "authority is not a Safe"
+            )
         );
         this.externalPlan(declared);
     }
