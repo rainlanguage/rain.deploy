@@ -7,7 +7,8 @@ import {
     Observation,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../src/interface/IResourceKind.sol";
 
 /// @title MockObservationEchoResourceKind
@@ -23,7 +24,7 @@ contract MockObservationEchoResourceKind is IResourceKind {
         return "mock-observation-echo";
     }
 
-    function check(bytes memory) external pure returns (string memory) {
+    function check(SafetyRule[] memory, bytes memory) external pure returns (string memory) {
         return "";
     }
 

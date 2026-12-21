@@ -8,7 +8,8 @@ import {
     Observation,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../src/interface/IResourceKind.sol";
 
 /// @title MockPlannedCallsResourceKind
@@ -27,7 +28,7 @@ contract MockPlannedCallsResourceKind is IResourceKind {
         return "mock-planned-calls";
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory, bytes memory data) external pure returns (string memory) {
         (string memory reason,) = abi.decode(data, (string, PlannedCall[]));
         return reason;
     }

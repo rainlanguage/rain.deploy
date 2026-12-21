@@ -388,12 +388,12 @@ contract TimelockResourceKindTest is Test {
         assertEq(vm.parseJsonAddressArray(json, ".cancellers").length, 0);
     }
 
-    function closed() internal view returns (bytes memory) {
+    function closedExecutors() internal view returns (bytes memory) {
         return abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(A, B), one(SAFE)));
     }
 
     function testCheckAcceptsClosedExecutorsWithoutExecutorOpen() external view {
-        assertEq(kind.check(LibSafetyRuleBuild.none(), closed()), "");
+        assertEq(kind.check(LibSafetyRuleBuild.none(), closedExecutors()), "");
         assertEq(
             kind.check(
                 LibSafetyRuleBuild.none(),
