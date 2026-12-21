@@ -33,8 +33,8 @@ library LibDeclaredState {
     /// Fails with the refusal as return data rather than reverting, so only a kind that needs the set refuses.
     function subgraphSet(Vm vm, address target, bytes32 key) internal view returns (bool, bytes memory) {
         bytes memory refusal = subgraphRefusal(vm, target);
-        bool usable = refusal.length == 0;
-        return (usable, usable ? abi.encode(subgraphHints(vm, target, key)) : refusal);
+        bool refused = refusal.length > 0;
+        return (!refused, refused ? refusal : abi.encode(subgraphHints(vm, target, key)));
     }
 
     /// Empty when the subgraph is present, at or past the pinned block, and indexes `target`.
