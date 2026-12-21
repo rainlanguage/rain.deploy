@@ -188,12 +188,20 @@ contract RoleSetResourceKind is IResourceKind {
         uint256 cursor = 0;
         for (uint256 i = 0; i < hints.length; i++) {
             address hint = address(uint160(uint256(hints[i])));
+            if (listed(held, cursor, hint)) continue;
             if (IAccessControl(declaration.target).hasRole(declaration.role, hint)) held[cursor++] = hint;
         }
         assembly ("memory-safe") {
             mstore(held, cursor)
         }
         return held;
+    }
+
+    function listed(address[] memory accounts, uint256 count, address account) internal pure returns (bool) {
+        for (uint256 i = 0; i < count; i++) {
+            if (accounts[i] == account) return true;
+        }
+        return false;
     }
 
     function revoke(bytes32 authority, string memory label, RoleSetDeclaration memory declaration, address holder)

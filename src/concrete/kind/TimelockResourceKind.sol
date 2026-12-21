@@ -115,6 +115,22 @@ contract TimelockResourceKind is IResourceKind {
     }
 
     /// Every change is a self-call, so every planned call is gated by the timelock itself.
+    function grant(address timelock, string memory label, bytes32 role, address account)
+        internal
+        pure
+        returns (PlannedCall memory)
+    {
+        return PlannedCall({
+            timelock: timelock,
+            target: timelock,
+            data: abi.encodeCall(IAccessControl.grantRole, (role, account)),
+            description: string.concat("grant ", roleName(role), " on ", label, " to ", Strings.toHexString(account)),
+            uses: new bytes32[](0),
+            creates: LibEdge.one(LibEdge.controls(account, timelock, role)),
+            destroys: new bytes32[](0)
+        });
+    }
+
     function plan(address, string memory label, bytes memory data, bytes[] memory, ObservationResult[] memory results)
         external
         pure
@@ -138,17 +154,7 @@ contract TimelockResourceKind is IResourceKind {
         uint256 cursor = 0;
         for (uint256 i = 0; i < roles.length; i++) {
             if (held[i]) continue;
-            calls[cursor++] = PlannedCall({
-                timelock: declaration.timelock,
-                target: declaration.timelock,
-                data: abi.encodeCall(IAccessControl.grantRole, (roles[i], accounts[i])),
-                description: string.concat(
-                    "grant ", roleName(roles[i]), " on ", label, " to ", Strings.toHexString(accounts[i])
-                ),
-                uses: new bytes32[](0),
-                creates: LibEdge.one(LibEdge.controls(accounts[i], declaration.timelock, roles[i])),
-                destroys: new bytes32[](0)
-            });
+            calls[cursor++] = grant(declaration.timelock, label, roles[i], accounts[i]);
         }
         if (delayDiffers) {
             calls[cursor] = PlannedCall({
