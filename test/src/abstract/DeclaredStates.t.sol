@@ -3,11 +3,11 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
+import {DeclaredStates} from "../../../src/abstract/DeclaredStates.sol";
 import {DeclaredState} from "../../../src/lib/LibDeclaredState.sol";
-import {MultiChainDeclaredStateBundleScript} from "../../concrete/MultiChainDeclaredStateBundleScript.sol";
+import {MultiChainDeclaredStates} from "../../concrete/MultiChainDeclaredStates.sol";
 
-contract DeclaredStateBundleScriptDeclaredStateTest is Test {
+contract DeclaredStatesTest is Test {
     /// Distinct chain ids, each with its own root Safe, so the selected entry is identifiable.
     function declarations(uint64[] memory seeds) internal returns (uint256[] memory, address[] memory) {
         uint256[] memory chainIds = new uint256[](seeds.length);
@@ -27,7 +27,7 @@ contract DeclaredStateBundleScriptDeclaredStateTest is Test {
         (uint256[] memory chainIds, address[] memory rootSafes) = declarations(seeds);
         uint256 index = bound(pick, 0, chainIds.length - 1);
         vm.chainId(chainIds[index]);
-        DeclaredState memory state = new MultiChainDeclaredStateBundleScript(chainIds, rootSafes).exposedDeclaredState();
+        DeclaredState memory state = new MultiChainDeclaredStates(chainIds, rootSafes).exposedDeclaredState();
         assertEq(state.chainId, chainIds[index]);
         assertEq(state.rootSafe, rootSafes[index]);
     }
@@ -38,9 +38,9 @@ contract DeclaredStateBundleScriptDeclaredStateTest is Test {
             vm.assume(chainIds[i] != chainId);
         }
         vm.chainId(chainId);
-        MultiChainDeclaredStateBundleScript script = new MultiChainDeclaredStateBundleScript(chainIds, rootSafes);
-        vm.expectRevert(abi.encodeWithSelector(DeclaredStateBundleScript.NoDeclaredStateForChain.selector, chainId));
-        script.exposedDeclaredState();
+        MultiChainDeclaredStates declared = new MultiChainDeclaredStates(chainIds, rootSafes);
+        vm.expectRevert(abi.encodeWithSelector(DeclaredStates.NoDeclaredStateForChain.selector, chainId));
+        declared.exposedDeclaredState();
     }
 
     /// Refused on every chain, whether or not the current chain is the duplicated one or declared at all.
@@ -54,10 +54,10 @@ contract DeclaredStateBundleScriptDeclaredStateTest is Test {
         vm.assume(a != b);
         chainIds[b] = chainIds[a];
         vm.chainId(chainId);
-        MultiChainDeclaredStateBundleScript script = new MultiChainDeclaredStateBundleScript(chainIds, rootSafes);
+        MultiChainDeclaredStates declared = new MultiChainDeclaredStates(chainIds, rootSafes);
         vm.expectRevert(
-            abi.encodeWithSelector(DeclaredStateBundleScript.DuplicateDeclaredStateForChain.selector, chainIds[a])
+            abi.encodeWithSelector(DeclaredStates.DuplicateDeclaredStateForChain.selector, chainIds[a])
         );
-        script.exposedDeclaredState();
+        declared.exposedDeclaredState();
     }
 }

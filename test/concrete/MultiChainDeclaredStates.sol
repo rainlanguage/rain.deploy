@@ -3,11 +3,11 @@
 pragma solidity =0.8.25;
 
 import {Resource} from "../../src/interface/IResourceKind.sol";
-import {DeclaredStateBundleScript} from "../../src/abstract/DeclaredStateBundleScript.sol";
+import {DeclaredStates} from "../../src/abstract/DeclaredStates.sol";
 import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 
-/// A `DeclaredStateBundleScript` declaring one state per `(chainId, rootSafe)` it is given.
-contract MultiChainDeclaredStateBundleScript is DeclaredStateBundleScript {
+/// `DeclaredStates` declaring one state per `(chainId, rootSafe)` it is given.
+contract MultiChainDeclaredStates is DeclaredStates {
     uint256[] internal sChainIds;
     address[] internal sRootSafes;
 
