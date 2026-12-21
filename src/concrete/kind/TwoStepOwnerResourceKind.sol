@@ -55,7 +55,11 @@ contract TwoStepOwnerResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(SafetyRule[] memory rules, bytes memory data) external view returns (string memory) {
+    function check(SafetyRule[] memory rules, Resource[] memory, bytes memory data)
+        external
+        view
+        returns (string memory)
+    {
         TwoStepOwnerDeclaration memory declaration = decode(data);
         if (declaration.target == address(0)) {
             return "zero target";
