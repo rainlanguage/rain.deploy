@@ -27,7 +27,8 @@ struct RoleSetDeclaration {
 }
 
 /// Enumerable targets are read whole, so undeclared holders are revoked.
-/// `AuthorityIsSafe` applies to the admin role (`bytes32(0)`) only.
+/// `AuthorityIsSafe` applies when the target's `getRoleAdmin` makes the role an
+/// admin: of itself, or of a role declared on the same target by this kind.
 contract RoleSetResourceKind is IResourceKind {
     function resource(string memory label, RoleSetDeclaration memory declaration)
         external
@@ -73,7 +74,11 @@ contract RoleSetResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(SafetyRule[] memory rules, bytes memory data) external view returns (string memory) {
+    function check(SafetyRule[] memory rules, Resource[] memory declared, bytes memory data)
+        external
+        view
+        returns (string memory)
+    {
         RoleSetDeclaration memory declaration = decode(data);
         if (declaration.target == address(0)) {
             return "zero target";
@@ -89,10 +94,29 @@ contract RoleSetResourceKind is IResourceKind {
         if (bytes(reason).length != 0) {
             return reason;
         }
-        if (declaration.role != bytes32(0)) {
+        reason = LibSafetyRule.checkAuthorityIsSafe(rules, declaration.members);
+        if (bytes(reason).length == 0 || !isAdminRole(declaration, declared)) {
             return "";
         }
-        return LibSafetyRule.checkAuthorityIsSafe(rules, declaration.members);
+        return reason;
+    }
+
+    function isAdminRole(RoleSetDeclaration memory declaration, Resource[] memory declared)
+        internal
+        view
+        returns (bool)
+    {
+        IAccessControl target = IAccessControl(declaration.target);
+        if (target.getRoleAdmin(declaration.role) == declaration.role) return true;
+        for (uint256 i = 0; i < declared.length; i++) {
+            if (address(declared[i].kind) != address(this)) continue;
+            RoleSetDeclaration memory sibling = decode(declared[i].data);
+            // slither-disable-next-line calls-loop
+            if (sibling.target == declaration.target && target.getRoleAdmin(sibling.role) == declaration.role) {
+                return true;
+            }
+        }
+        return false;
     }
 
     function isEnumerable(ObservationResult memory result) internal pure returns (bool) {
