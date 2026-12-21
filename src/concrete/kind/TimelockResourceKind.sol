@@ -30,6 +30,8 @@ contract TimelockResourceKind is IResourceKind {
     bytes32 internal constant CANCELLER_ROLE = keccak256("CANCELLER_ROLE");
     bytes32 internal constant PENDING = keccak256("pending");
 
+    error UnpairedPendingHints(address timelock, uint256 length);
+
     function resource(string memory label, TimelockDeclaration memory declaration)
         external
         view
@@ -201,6 +203,7 @@ contract TimelockResourceKind is IResourceKind {
         returns (bytes32[] memory)
     {
         bytes32[] memory hints = abi.decode(set.returnData, (bytes32[]));
+        if (hints.length % 2 != 0) revert UnpairedPendingHints(timelock, hints.length);
         bytes32[] memory ids = new bytes32[](hints.length / 2);
         uint256 count = 0;
         for (uint256 i = 0; i < hints.length; i += 2) {

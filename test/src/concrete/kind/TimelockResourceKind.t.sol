@@ -195,6 +195,24 @@ contract TimelockResourceKindTest is Test {
         assertEq(planPending(inState(), hint(keccak256("unknown"), keccak256("other state"))).length, 0);
     }
 
+    function testPlanUnpairedPendingHintsRefuse(uint8 pairs) external {
+        bytes32[] memory pending = new bytes32[](uint256(pairs) * 2 + 1);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                TimelockResourceKind.UnpairedPendingHints.selector, address(timelock), pending.length
+            )
+        );
+        this.externalPlanPending(inState(), pending);
+    }
+
+    function externalPlanPending(bytes memory declared, bytes32[] memory pending)
+        external
+        view
+        returns (PlannedCall[] memory)
+    {
+        return planPending(declared, pending);
+    }
+
     function testPlanRepeatedStrayHintCancelsOnce() external {
         bytes32 salt = keccak256("other state");
         bytes32 id = scheduleFromSafe(salt);
