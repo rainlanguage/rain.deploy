@@ -32,30 +32,36 @@ library LibDeclaredState {
     /// by checksummed target then set key, each a list of bytes32 hints.
     /// Fails with the refusal as return data rather than reverting, so only a kind that needs the set refuses.
     function subgraphSet(Vm vm, address target, bytes32 key) internal view returns (bool, bytes memory) {
+        bytes memory refusal = subgraphRefusal(vm, target);
+        bool usable = refusal.length == 0;
+        return (usable, usable ? abi.encode(subgraphHints(vm, target, key)) : refusal);
+    }
+
+    /// Empty when the subgraph is present, at or past the pinned block, and indexes `target`.
+    function subgraphRefusal(Vm vm, address target) internal view returns (bytes memory) {
         string memory source = vm.envOr("DECLARED_STATE_SUBGRAPH", string(""));
         if (bytes(source).length == 0) {
-            return (false, abi.encodeWithSelector(AbsenceNotIndexed.selector, target));
+            return abi.encodeWithSelector(AbsenceNotIndexed.selector, target);
         }
         string memory json = vm.readFile(source);
         uint256 indexedBlock = vm.parseJsonUint(json, ".block");
         if (indexedBlock < block.number) {
-            return (false, abi.encodeWithSelector(SubgraphBehind.selector, indexedBlock, block.number));
+            return abi.encodeWithSelector(SubgraphBehind.selector, indexedBlock, block.number);
         }
         address[] memory indexedTargets = vm.parseJsonAddressArray(json, ".indexed");
-        bool found = false;
-        for (uint256 i = 0; i < indexedTargets.length && !found; i++) {
-            found = indexedTargets[i] == target;
+        for (uint256 i = 0; i < indexedTargets.length; i++) {
+            if (indexedTargets[i] == target) return "";
         }
-        if (!found) {
-            return (false, abi.encodeWithSelector(AbsenceNotIndexed.selector, target));
-        }
+        return abi.encodeWithSelector(AbsenceNotIndexed.selector, target);
+    }
+
+    function subgraphHints(Vm vm, address target, bytes32 key) internal view returns (bytes32[] memory) {
+        string memory json = vm.readFile(vm.envOr("DECLARED_STATE_SUBGRAPH", string("")));
         string memory path = string.concat(
             ".sets[\"", Strings.toChecksumHexString(target), "\"][\"", Strings.toHexString(uint256(key), 32), "\"]"
         );
-        if (!vm.keyExistsJson(json, path)) {
-            return (true, abi.encode(new bytes32[](0)));
-        }
-        return (true, abi.encode(vm.parseJsonBytes32Array(json, path)));
+        if (!vm.keyExistsJson(json, path)) return new bytes32[](0);
+        return vm.parseJsonBytes32Array(json, path);
     }
 
     function observe(Vm vm, Observation[] memory observations) internal view returns (ObservationResult[] memory) {
