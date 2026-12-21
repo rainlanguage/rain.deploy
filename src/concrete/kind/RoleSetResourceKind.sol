@@ -189,6 +189,7 @@ contract RoleSetResourceKind is IResourceKind {
         for (uint256 i = 0; i < hints.length; i++) {
             address hint = address(uint160(uint256(hints[i])));
             if (listed(held, cursor, hint)) continue;
+            // slither-disable-next-line calls-loop
             if (IAccessControl(declaration.target).hasRole(declaration.role, hint)) held[cursor++] = hint;
         }
         assembly ("memory-safe") {

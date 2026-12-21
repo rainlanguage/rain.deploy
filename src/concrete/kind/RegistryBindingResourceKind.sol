@@ -129,6 +129,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         bytes32[] memory bound = abi.decode(set.returnData, (bytes32[]));
         for (uint256 i = 0; i < bound.length; i++) {
             if (declares(declaration, siblings, bound[i])) continue;
+            // slither-disable-next-line calls-loop,low-level-calls
             (bool success,) = LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS
                 .staticcall(abi.encodeCall(IConfigRegistryV5.getV5, (declaration.authority, bound[i])));
             if (success) revert UndeclaredBinding(declaration.authority, bound[i]);
