@@ -2,6 +2,7 @@
 name = "subgraph-snapshot"
 version = "0.0.0"
 edition = "2021"
+rust-version = "1.94"
 publish = false
 
 [dependencies]
