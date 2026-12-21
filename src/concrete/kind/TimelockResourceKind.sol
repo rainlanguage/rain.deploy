@@ -114,7 +114,6 @@ contract TimelockResourceKind is IResourceKind {
         return "";
     }
 
-    /// Every change is a self-call, so every planned call is gated by the timelock itself.
     function grant(address timelock, string memory label, bytes32 role, address account)
         internal
         pure
@@ -131,6 +130,7 @@ contract TimelockResourceKind is IResourceKind {
         });
     }
 
+    /// Every change is a self-call, so every planned call is gated by the timelock itself.
     function plan(address, string memory label, bytes memory data, bytes[] memory, ObservationResult[] memory results)
         external
         pure
