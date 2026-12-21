@@ -25,6 +25,38 @@ library LibDeclaredState {
     error ResourceCheckFailed(string label, string reason);
     error ZeroRootSafe();
     error CallOrderCycle(string[] calls);
+    error AbsenceNotIndexed(address target);
+    error SubgraphBehind(uint256 indexedBlock, uint256 pinnedBlock);
+
+    /// The JSON at `DECLARED_STATE_SUBGRAPH` holds the subgraph's `block`, the `indexed` contracts and `sets`, keyed
+    /// by checksummed target then set key, each a list of bytes32 hints.
+    /// Fails with the refusal as return data rather than reverting, so only a kind that needs the set refuses.
+    function subgraphSet(Vm vm, address target, bytes32 key) internal view returns (bool, bytes memory) {
+        string memory source = vm.envOr("DECLARED_STATE_SUBGRAPH", string(""));
+        if (bytes(source).length == 0) {
+            return (false, abi.encodeWithSelector(AbsenceNotIndexed.selector, target));
+        }
+        string memory json = vm.readFile(source);
+        uint256 indexedBlock = vm.parseJsonUint(json, ".block");
+        if (indexedBlock < block.number) {
+            return (false, abi.encodeWithSelector(SubgraphBehind.selector, indexedBlock, block.number));
+        }
+        address[] memory indexed = vm.parseJsonAddressArray(json, ".indexed");
+        bool found = false;
+        for (uint256 i = 0; i < indexed.length && !found; i++) {
+            found = indexed[i] == target;
+        }
+        if (!found) {
+            return (false, abi.encodeWithSelector(AbsenceNotIndexed.selector, target));
+        }
+        string memory path = string.concat(
+            ".sets[\"", Strings.toChecksumHexString(target), "\"][\"", Strings.toHexString(uint256(key), 32), "\"]"
+        );
+        if (!vm.keyExistsJson(json, path)) {
+            return (true, abi.encode(new bytes32[](0)));
+        }
+        return (true, abi.encode(vm.parseJsonBytes32Array(json, path)));
+    }
 
     function observe(Vm vm, Observation[] memory observations) internal view returns (ObservationResult[] memory) {
         ObservationResult[] memory results = new ObservationResult[](observations.length);
@@ -35,6 +67,8 @@ library LibDeclaredState {
             if (observation.form == ObservationForm.StorageRead) {
                 success = true;
                 returnData = abi.encode(vm.load(observation.target, abi.decode(observation.data, (bytes32))));
+            } else if (observation.form == ObservationForm.SubgraphSet) {
+                (success, returnData) = subgraphSet(vm, observation.target, abi.decode(observation.data, (bytes32)));
             } else {
                 // slither-disable-next-line calls-loop,low-level-calls
                 (success, returnData) = observation.target.staticcall(observation.data);
@@ -85,7 +119,7 @@ library LibDeclaredState {
         uint256 cursor = 0;
         for (uint256 i = 0; i < observed.length; i++) {
             for (uint256 j = 0; j < observed[i].length; j++) {
-                if (observed[i][j].form == ObservationForm.StorageRead) {
+                if (observed[i][j].form != ObservationForm.StaticCall) {
                     continue;
                 }
                 checks[cursor++] = PreStateCheck({
