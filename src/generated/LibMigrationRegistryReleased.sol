@@ -400,6 +400,14 @@ import {
     DEPENDENCY_HASHES as MigrationRegistry_0_1_62_DEPENDENCY_HASHES
 } from "./0_1_62/MigrationRegistry.sol";
 
+import {
+    DEPLOYED_ADDRESS as MigrationRegistry_0_1_63_DEPLOYED_ADDRESS,
+    BYTECODE_HASH as MigrationRegistry_0_1_63_BYTECODE_HASH,
+    CREATION_CODE as MigrationRegistry_0_1_63_CREATION_CODE,
+    RUNTIME_CODE as MigrationRegistry_0_1_63_RUNTIME_CODE,
+    DEPENDENCY_HASHES as MigrationRegistry_0_1_63_DEPENDENCY_HASHES
+} from "./0_1_63/MigrationRegistry.sol";
+
 /// @title LibMigrationRegistryReleased
 /// @notice Every frozen release of `MigrationRegistry`: one entry per file in
 /// the append-only `src/generated/<tag>/` record, in tag order.
@@ -421,7 +429,7 @@ library LibMigrationRegistryReleased {
     /// @param networks The declaration's networks, each release's.
     /// @return The released suites.
     function releasedSuites(string[] memory networks) internal pure returns (DeploySuite[] memory) {
-        DeploySuite[] memory suites = new DeploySuite[](48);
+        DeploySuite[] memory suites = new DeploySuite[](49);
         suites[0] = DeploySuite({
             suite: "migration-registry@0_1_7",
             creationCode: LazyBytes(creationCode, 0),
@@ -998,6 +1006,18 @@ library LibMigrationRegistryReleased {
             networks: networks,
             describedByMeta: LibLazyBytes.empty()
         });
+        suites[48] = DeploySuite({
+            suite: "migration-registry@0_1_63",
+            creationCode: LazyBytes(creationCode, 48),
+            storedDeployedAddress: MigrationRegistry_0_1_63_DEPLOYED_ADDRESS,
+            storedBytecodeHash: MigrationRegistry_0_1_63_BYTECODE_HASH,
+            storedRuntimeCode: LazyBytes(runtimeCode, 48),
+            artifactPath: "src/concrete/MigrationRegistry.sol:MigrationRegistry",
+            dependencies: LazyDependencies(dependencies, 48),
+            mechanismData: LazyBytes(mechanismData, 48),
+            networks: networks,
+            describedByMeta: LibLazyBytes.empty()
+        });
         return suites;
     }
 
@@ -1050,6 +1070,7 @@ library LibMigrationRegistryReleased {
         if (i == 45) return MigrationRegistry_0_1_60_CREATION_CODE;
         if (i == 46) return MigrationRegistry_0_1_61_CREATION_CODE;
         if (i == 47) return MigrationRegistry_0_1_62_CREATION_CODE;
+        if (i == 48) return MigrationRegistry_0_1_63_CREATION_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -1102,6 +1123,7 @@ library LibMigrationRegistryReleased {
         if (i == 45) return MigrationRegistry_0_1_60_RUNTIME_CODE;
         if (i == 46) return MigrationRegistry_0_1_61_RUNTIME_CODE;
         if (i == 47) return MigrationRegistry_0_1_62_RUNTIME_CODE;
+        if (i == 48) return MigrationRegistry_0_1_63_RUNTIME_CODE;
         revert LazyKeyOutOfRange(i);
     }
 
@@ -1154,6 +1176,7 @@ library LibMigrationRegistryReleased {
         if (i == 45) return LibRainDeploy.decodedDependencyHashes(MigrationRegistry_0_1_60_DEPENDENCY_HASHES);
         if (i == 46) return LibRainDeploy.decodedDependencyHashes(MigrationRegistry_0_1_61_DEPENDENCY_HASHES);
         if (i == 47) return LibRainDeploy.decodedDependencyHashes(MigrationRegistry_0_1_62_DEPENDENCY_HASHES);
+        if (i == 48) return LibRainDeploy.decodedDependencyHashes(MigrationRegistry_0_1_63_DEPENDENCY_HASHES);
         revert LazyKeyOutOfRange(i);
     }
 
@@ -1206,6 +1229,7 @@ library LibMigrationRegistryReleased {
         if (i == 45) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 46) return LibRainDeployZoltuMechanism.mechanismData();
         if (i == 47) return LibRainDeployZoltuMechanism.mechanismData();
+        if (i == 48) return LibRainDeployZoltuMechanism.mechanismData();
         revert LazyKeyOutOfRange(i);
     }
 
