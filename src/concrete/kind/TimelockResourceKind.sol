@@ -28,6 +28,7 @@ contract TimelockResourceKind is IResourceKind {
     bytes32 internal constant PROPOSER_ROLE = keccak256("PROPOSER_ROLE");
     bytes32 internal constant EXECUTOR_ROLE = keccak256("EXECUTOR_ROLE");
     bytes32 internal constant CANCELLER_ROLE = keccak256("CANCELLER_ROLE");
+    bytes32 internal constant PENDING_OPERATIONS = keccak256("CallScheduled");
 
     function resource(string memory label, TimelockDeclaration memory declaration)
         external
@@ -72,7 +73,7 @@ contract TimelockResourceKind is IResourceKind {
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         TimelockDeclaration memory declaration = decode(data);
         (bytes32[] memory roles, address[] memory accounts) = members(declaration);
-        Observation[] memory observations = new Observation[](roles.length + 1);
+        Observation[] memory observations = new Observation[](roles.length + 2);
         observations[0] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.timelock,
@@ -85,6 +86,9 @@ contract TimelockResourceKind is IResourceKind {
                 data: abi.encodeCall(IAccessControl.hasRole, (roles[i], accounts[i]))
             });
         }
+        observations[roles.length + 1] = Observation({
+            form: ObservationForm.SubgraphSet, target: declaration.timelock, data: abi.encode(PENDING_OPERATIONS)
+        });
         return observations;
     }
 
@@ -114,10 +118,11 @@ contract TimelockResourceKind is IResourceKind {
         return "";
     }
 
-    /// Every change is a self-call, so every planned call is gated by the timelock itself.
-    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
+    /// Every change but a cancel is a self-call gated by the timelock itself. Pending operations come from the
+    /// subgraph, confirmed by `isOperationPending`; the plan schedules none, so each is cancelled.
+    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
         external
-        pure
+        view
         returns (PlannedCall[] memory)
     {
         TimelockDeclaration memory declaration = decode(data);
@@ -134,7 +139,8 @@ contract TimelockResourceKind is IResourceKind {
             held[i] = abi.decode(results[i + 1].returnData, (bool));
             if (!held[i]) missing++;
         }
-        PlannedCall[] memory calls = new PlannedCall[](missing);
+        bytes32[] memory pending = pendingOperations(declaration, results[roles.length + 1]);
+        PlannedCall[] memory calls = new PlannedCall[](missing + pending.length);
         uint256 cursor = 0;
         for (uint256 i = 0; i < roles.length; i++) {
             if (held[i]) continue;
@@ -160,8 +166,37 @@ contract TimelockResourceKind is IResourceKind {
                 creates: new bytes32[](0),
                 destroys: new bytes32[](0)
             });
+            cursor++;
+        }
+        for (uint256 i = 0; i < pending.length; i++) {
+            calls[cursor++] = PlannedCall({
+                timelock: address(0),
+                target: declaration.timelock,
+                data: abi.encodeCall(ITimelockOperations.cancel, (pending[i])),
+                description: string.concat("cancel ", Strings.toHexString(uint256(pending[i]), 32), " on ", label),
+                uses: LibEdge.one(LibEdge.controls(rootSafe, declaration.timelock, CANCELLER_ROLE)),
+                creates: new bytes32[](0),
+                destroys: new bytes32[](0)
+            });
         }
         return calls;
+    }
+
+    function pendingOperations(TimelockDeclaration memory declaration, ObservationResult memory set)
+        internal
+        view
+        returns (bytes32[] memory)
+    {
+        bytes32[] memory hints = abi.decode(set.returnData, (bytes32[]));
+        bytes32[] memory pending = new bytes32[](hints.length);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < hints.length; i++) {
+            if (ITimelockOperations(declaration.timelock).isOperationPending(hints[i])) pending[cursor++] = hints[i];
+        }
+        assembly ("memory-safe") {
+            mstore(pending, cursor)
+        }
+        return pending;
     }
 
     function roleName(bytes32 role) internal pure returns (string memory) {
