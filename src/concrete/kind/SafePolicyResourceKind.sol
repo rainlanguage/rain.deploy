@@ -9,9 +9,11 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
+import {LibSafetyRule} from "../../lib/LibSafetyRule.sol";
 import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
 import {ModuleManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/ModuleManager.sol";
 import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/GuardManager.sol";
@@ -80,7 +82,7 @@ contract SafePolicyResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory rules, bytes memory data) external pure returns (string memory) {
         SafePolicyDeclaration memory declaration = decode(data);
         if (declaration.safe == address(0)) {
             return "zero safe";
@@ -95,7 +97,15 @@ contract SafePolicyResourceKind is IResourceKind {
         if (bytes(reason).length != 0) {
             return reason;
         }
-        return checkList(declaration.modules, "module", LibSafe.SAFE_MODULES_SENTINEL);
+        reason = checkList(declaration.modules, "module", LibSafe.SAFE_MODULES_SENTINEL);
+        if (bytes(reason).length != 0) {
+            return reason;
+        }
+        reason = LibSafetyRule.checkMinSafeThreshold(rules, declaration.threshold);
+        if (bytes(reason).length != 0) {
+            return reason;
+        }
+        return LibSafetyRule.checkNoDeployKey(rules, declaration.owners);
     }
 
     function checkList(address[] memory list, string memory what, address sentinel)

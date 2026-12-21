@@ -10,9 +10,11 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
+import {LibSafetyRule} from "../../lib/LibSafetyRule.sol";
 
 struct OwnerDeclaration {
     address target;
@@ -44,7 +46,7 @@ contract OwnerResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory rules, bytes memory data) external view returns (string memory) {
         OwnerDeclaration memory declaration = decode(data);
         if (declaration.target == address(0)) {
             return "zero target";
@@ -52,7 +54,11 @@ contract OwnerResourceKind is IResourceKind {
         if (declaration.owner == address(0)) {
             return "zero owner";
         }
-        return "";
+        string memory reason = LibSafetyRule.checkNoDeployKey(rules, LibSafetyRule.one(declaration.owner));
+        if (bytes(reason).length != 0) {
+            return reason;
+        }
+        return LibSafetyRule.checkAuthorityIsSafe(rules, LibSafetyRule.one(declaration.owner));
     }
 
     function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)

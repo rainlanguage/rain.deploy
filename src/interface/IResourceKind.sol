@@ -36,6 +36,19 @@ struct ObservationResult {
     bytes returnData;
 }
 
+enum SafetyRuleKind {
+    NoDeployKey,
+    AuthorityIsSafe,
+    MinSafeThreshold,
+    MinTimelockDelay,
+    TimelockExecutorOpen
+}
+
+struct SafetyRule {
+    SafetyRuleKind kind;
+    bytes data;
+}
+
 struct Resource {
     IResourceKind kind;
     string label;
@@ -48,7 +61,8 @@ interface IResourceKind {
 
     function name() external pure returns (string memory);
 
-    function check(bytes memory data) external view returns (string memory);
+    /// Evaluates the declaration and every rule in `rules` that applies to the kind.
+    function check(SafetyRule[] memory rules, bytes memory data) external view returns (string memory);
 
     function observe(bytes memory data) external view returns (Observation[] memory);
 

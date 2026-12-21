@@ -10,7 +10,8 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
 
@@ -46,7 +47,7 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory, bytes memory data) external pure returns (string memory) {
         BeaconImplementationDeclaration memory declaration = decode(data);
         if (declaration.beacon == address(0)) {
             return "zero beacon";

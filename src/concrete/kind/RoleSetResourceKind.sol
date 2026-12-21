@@ -13,9 +13,11 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
+import {LibSafetyRule} from "../../lib/LibSafetyRule.sol";
 
 struct RoleSetDeclaration {
     address target;
@@ -70,7 +72,7 @@ contract RoleSetResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory rules, bytes memory data) external view returns (string memory) {
         RoleSetDeclaration memory declaration = decode(data);
         if (declaration.target == address(0)) {
             return "zero target";
@@ -82,7 +84,11 @@ contract RoleSetResourceKind is IResourceKind {
                 }
             }
         }
-        return "";
+        string memory reason = LibSafetyRule.checkNoDeployKey(rules, declaration.members);
+        if (bytes(reason).length != 0) {
+            return reason;
+        }
+        return LibSafetyRule.checkAuthorityIsSafe(rules, declaration.members);
     }
 
     function isEnumerable(ObservationResult memory result) internal pure returns (bool) {

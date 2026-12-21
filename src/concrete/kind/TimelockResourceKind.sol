@@ -11,11 +11,13 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SafetyRule
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
+import {LibSafetyRule} from "../../lib/LibSafetyRule.sol";
 
-/// `executors` must contain `address(0)`: execution is open to anyone.
+/// `address(0)` in `executors` opens execution to anyone; the `TimelockExecutorOpen` rule requires it.
 struct TimelockDeclaration {
     address timelock;
     uint256 minDelay;
@@ -88,17 +90,10 @@ contract TimelockResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory rules, bytes memory data) external view returns (string memory) {
         TimelockDeclaration memory declaration = decode(data);
         if (declaration.timelock == address(0)) {
             return "zero timelock";
-        }
-        bool open = false;
-        for (uint256 i = 0; i < declaration.executors.length; i++) {
-            if (declaration.executors[i] == address(0)) open = true;
-        }
-        if (!open) {
-            return "executor not open";
         }
         (bytes32[] memory roles, address[] memory accounts) = members(declaration);
         for (uint256 i = 0; i < roles.length; i++) {
@@ -111,7 +106,19 @@ contract TimelockResourceKind is IResourceKind {
                 }
             }
         }
-        return "";
+        string memory reason = LibSafetyRule.checkTimelockExecutorOpen(rules, declaration.executors);
+        if (bytes(reason).length != 0) {
+            return reason;
+        }
+        reason = LibSafetyRule.checkMinTimelockDelay(rules, declaration.minDelay);
+        if (bytes(reason).length != 0) {
+            return reason;
+        }
+        reason = LibSafetyRule.checkNoDeployKey(rules, accounts);
+        if (bytes(reason).length != 0) {
+            return reason;
+        }
+        return LibSafetyRule.checkAuthorityIsSafe(rules, declaration.proposers);
     }
 
     /// Every change is a self-call, so every planned call is gated by the timelock itself.

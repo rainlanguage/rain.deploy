@@ -6,12 +6,13 @@ import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStri
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {Observation, ObservationForm, ObservationResult, PlannedCall, Resource} from "../interface/IResourceKind.sol";
+import {Observation, ObservationForm, ObservationResult, PlannedCall, Resource, SafetyRule} from "../interface/IResourceKind.sol";
 import {PreStateCheck} from "../interface/IPreStateChecker.sol";
 
 struct DeclaredState {
     uint256 chainId;
     address rootSafe;
+    SafetyRule[] safetyRules;
     Resource[] resources;
 }
 
@@ -62,7 +63,7 @@ library LibDeclaredState {
         uint256 total = 0;
         uint256 totalObserved = 0;
         for (uint256 i = 0; i < state.resources.length; i++) {
-            check(state.resources[i]);
+            check(state.safetyRules, state.resources[i]);
             Resource memory resource = state.resources[i];
             observed[i] = observe(vm, resource.kind.observe(resource.data));
             perResource[i] = resource.kind.plan(state.rootSafe, resource.label, resource.data, observed[i]);
@@ -155,8 +156,8 @@ library LibDeclaredState {
         return descriptions;
     }
 
-    function check(Resource memory resource) internal view {
-        string memory reason = resource.kind.check(resource.data);
+    function check(SafetyRule[] memory rules, Resource memory resource) internal view {
+        string memory reason = resource.kind.check(rules, resource.data);
         if (bytes(reason).length != 0) {
             revert ResourceCheckFailed(resource.label, reason);
         }
