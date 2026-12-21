@@ -82,7 +82,11 @@ contract SafePolicyResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(SafetyRule[] memory rules, bytes memory data) external pure returns (string memory) {
+    function check(SafetyRule[] memory rules, Resource[] memory, bytes memory data)
+        external
+        pure
+        returns (string memory)
+    {
         SafePolicyDeclaration memory declaration = decode(data);
         if (declaration.safe == address(0)) {
             return "zero safe";
