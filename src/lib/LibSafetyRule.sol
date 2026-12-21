@@ -81,6 +81,14 @@ library LibSafetyRule {
         return "";
     }
 
+    function name(SafetyRuleKind kind) internal pure returns (string memory) {
+        if (kind == SafetyRuleKind.NoDeployKey) return "NoDeployKey";
+        if (kind == SafetyRuleKind.AuthorityIsSafe) return "AuthorityIsSafe";
+        if (kind == SafetyRuleKind.MinSafeThreshold) return "MinSafeThreshold";
+        if (kind == SafetyRuleKind.MinTimelockDelay) return "MinTimelockDelay";
+        return "TimelockExecutorOpen";
+    }
+
     function one(address account) internal pure returns (address[] memory) {
         address[] memory accounts = new address[](1);
         accounts[0] = account;

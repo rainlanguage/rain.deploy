@@ -8,10 +8,18 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Observation, ObservationForm, ObservationResult, PlannedCall, Resource, SafetyRule} from "../interface/IResourceKind.sol";
 import {PreStateCheck} from "../interface/IPreStateChecker.sol";
+import {LibSafetyRule} from "./LibSafetyRule.sol";
+
+struct ReleasedRecordRef {
+    string suite;
+    address deployedAddress;
+    bytes32 bytecodeHash;
+}
 
 struct DeclaredState {
     uint256 chainId;
     address rootSafe;
+    ReleasedRecordRef[] releasedRecords;
     SafetyRule[] safetyRules;
     Resource[] resources;
 }
@@ -179,12 +187,44 @@ library LibDeclaredState {
                 )
             );
         }
+        StringList records = StringList.wrap(0);
+        for (uint256 i = 0; i < state.releasedRecords.length; i++) {
+            records = LibStringList.append(
+                records,
+                string.concat(
+                    i == 0 ? "{\"suite\":\"" : ",{\"suite\":\"",
+                    Strings.escapeJSON(state.releasedRecords[i].suite),
+                    "\",\"deployedAddress\":\"",
+                    Strings.toChecksumHexString(state.releasedRecords[i].deployedAddress),
+                    "\",\"bytecodeHash\":\"",
+                    Strings.toHexString(uint256(state.releasedRecords[i].bytecodeHash), 32),
+                    "\"}"
+                )
+            );
+        }
+        StringList rules = StringList.wrap(0);
+        for (uint256 i = 0; i < state.safetyRules.length; i++) {
+            rules = LibStringList.append(
+                rules,
+                string.concat(
+                    i == 0 ? "{\"kind\":\"" : ",{\"kind\":\"",
+                    LibSafetyRule.name(state.safetyRules[i].kind),
+                    "\",\"data\":\"",
+                    Strings.toHexString(state.safetyRules[i].data),
+                    "\"}"
+                )
+            );
+        }
         return string.concat(
             "{\"chainId\":",
             Strings.toString(state.chainId),
             ",\"rootSafe\":\"",
             Strings.toChecksumHexString(state.rootSafe),
-            "\",\"resources\":[",
+            "\",\"releasedRecords\":[",
+            LibStringList.join(records),
+            "],\"safetyRules\":[",
+            LibStringList.join(rules),
+            "],\"resources\":[",
             LibStringList.join(resources),
             "]}"
         );
