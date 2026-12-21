@@ -107,7 +107,9 @@ library LibDeclaredState {
             Resource memory resource = state.resources[i];
             observed[i] = observe(vm, resource.kind.observe(resource.data));
             perResource[i] = resource.kind
-                .plan(state.rootSafe, stateHash, resource.label, resource.data, siblings(state.resources, i), observed[i]);
+                .plan(
+                    state.rootSafe, stateHash, resource.label, resource.data, siblings(state.resources, i), observed[i]
+                );
             total += perResource[i].length;
             for (uint256 j = 0; j < observed[i].length; j++) {
                 if (observed[i][j].form == ObservationForm.StaticCall) {

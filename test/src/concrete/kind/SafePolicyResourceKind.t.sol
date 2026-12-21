@@ -123,11 +123,14 @@ contract SafePolicyResourceKindTest is Test {
     }
 
     function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
-        return
-            kind.plan(
-                address(safe),
-                STATE_HASH, "root", encoded, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(encoded))
-            );
+        return kind.plan(
+            address(safe),
+            STATE_HASH,
+            "root",
+            encoded,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, kind.observe(encoded))
+        );
     }
 
     function bundlePlan(bytes memory encoded) internal view returns (PlannedCall[] memory) {

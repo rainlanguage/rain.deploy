@@ -86,11 +86,7 @@ contract TimelockResourceKindTest is Test {
         return results;
     }
 
-    function planPending(bytes memory declared, bytes32[] memory pending)
-        internal
-        view
-        returns (PlannedCall[] memory)
-    {
+    function planPending(bytes memory declared, bytes32[] memory pending) internal view returns (PlannedCall[] memory) {
         return kind.plan(SAFE, STATE_HASH, "governance", declared, new bytes[](0), observed(declared, pending));
     }
 

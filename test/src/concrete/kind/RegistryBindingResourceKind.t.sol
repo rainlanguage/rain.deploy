@@ -139,7 +139,10 @@ contract RegistryBindingResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT_SAFE, STATE_HASH, label, declaration, new bytes[](0), observed(declaration, new bytes32[](0)));
+        return
+            kind.plan(
+                ROOT_SAFE, STATE_HASH, label, declaration, new bytes[](0), observed(declaration, new bytes32[](0))
+            );
     }
 
     function getV5Call() internal pure returns (bytes memory) {

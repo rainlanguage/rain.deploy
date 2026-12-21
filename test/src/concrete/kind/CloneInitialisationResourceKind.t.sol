@@ -380,7 +380,8 @@ contract CloneInitialisationResourceKindTest is Test {
         CloneInitialisationDeclaration memory d = declaration(address(clone));
         d.beacon = BEACON;
         d.implementation = IMPLEMENTATION;
-        PlannedCall[] memory calls = kind.plan(ROOT, STATE_HASH, "clone", abi.encode(d), new bytes[](0), slotResult(bytes32(0)));
+        PlannedCall[] memory calls =
+            kind.plan(ROOT, STATE_HASH, "clone", abi.encode(d), new bytes[](0), slotResult(bytes32(0)));
         assertEq(calls.length, 1);
         assertEq(calls[0].uses, LibEdge.one(LibEdge.beaconImplementation(BEACON, IMPLEMENTATION)));
         assertEq(calls[0].creates, LibEdge.one(LibEdge.initialised(address(clone))));

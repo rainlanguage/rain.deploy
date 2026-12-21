@@ -59,7 +59,11 @@ contract BeaconImplementationResourceKindTest is Test {
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
         return kind.plan(
             ROOT_SAFE,
-            STATE_HASH, label, declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
+            STATE_HASH,
+            label,
+            declaration,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, kind.observe(declaration))
         );
     }
 

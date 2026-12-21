@@ -44,7 +44,9 @@ contract MockObservationEchoResourceKind is IResourceKind {
             calls[i] = PlannedCall({
                 timelock: address(0),
                 target: results[i].target,
-                data: abi.encode(rootSafe, expectedStateHash, results[i].data, results[i].success, results[i].returnData),
+                data: abi.encode(
+                    rootSafe, expectedStateHash, results[i].data, results[i].success, results[i].returnData
+                ),
                 description: label,
                 uses: new bytes32[](0),
                 creates: new bytes32[](0),

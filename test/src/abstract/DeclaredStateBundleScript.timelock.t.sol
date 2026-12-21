@@ -109,11 +109,11 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         return list;
     }
 
-    /// The subgraph at the fork block, indexing `indexed`, with `pending` as `sTimelockOne`'s pending set.
-    function writeSubgraph(address[] memory indexed, bytes32[] memory pending) internal {
+    /// The subgraph at the fork block, indexing `indexedTargets`, with `pending` as `sTimelockOne`'s pending set.
+    function writeSubgraph(address[] memory indexedTargets, bytes32[] memory pending) internal {
         string memory targets = "";
-        for (uint256 i = 0; i < indexed.length; i++) {
-            targets = string.concat(targets, i == 0 ? "\"" : ",\"", vm.toString(indexed[i]), "\"");
+        for (uint256 i = 0; i < indexedTargets.length; i++) {
+            targets = string.concat(targets, i == 0 ? "\"" : ",\"", vm.toString(indexedTargets[i]), "\"");
         }
         string memory hints = "";
         for (uint256 i = 0; i < pending.length; i++) {

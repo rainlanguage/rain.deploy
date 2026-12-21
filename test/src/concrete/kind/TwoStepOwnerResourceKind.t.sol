@@ -44,7 +44,12 @@ contract TwoStepOwnerResourceKindTest is Test {
     function planObserved(address rootSafe, address owner) internal view returns (PlannedCall[] memory) {
         bytes memory declaration = data(address(target), owner);
         return kind.plan(
-            rootSafe, STATE_HASH, "beacon", declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
+            rootSafe,
+            STATE_HASH,
+            "beacon",
+            declaration,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, kind.observe(declaration))
         );
     }
 
