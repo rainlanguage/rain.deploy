@@ -13,14 +13,13 @@ import {LibBlockSearch} from "../lib/LibBlockSearch.sol";
 import {SafeTx} from "../lib/LibSafeTx.sol";
 import {LibPreStateCheckerDeploy} from "../generated/LibPreStateCheckerDeploy.sol";
 import {SafeQueueBundleScript} from "./SafeQueueBundleScript.sol";
+import {DeclaredStates} from "./DeclaredStates.sol";
 
-abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
+abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredStates {
     error ReplanNotEmpty(uint256 calls);
     error DirectCallsWhileOperationScheduled(bytes32 id, PlannedCall[] calls);
     error OperationDoneButPlanNotEmpty(bytes32 id);
     error TimelockExecuteFailed(bytes32 id, bytes reason);
-
-    function declaredState() internal view virtual returns (DeclaredState memory);
 
     function migrationNamespace() internal pure virtual returns (bytes32) {
         return keccak256("rain.deploy.declared-state");
