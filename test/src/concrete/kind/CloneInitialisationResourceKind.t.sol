@@ -136,27 +136,27 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function testCheckRefusesZeroTarget() external view {
-        assertEq(kind.check(new SafetyRule[](0), data(address(0))), "zero target");
+        assertEq(kind.check(new SafetyRule[](0), new Resource[](0), data(address(0))), "zero target");
     }
 
     function testCheckRefusesInitializeCallShorterThanASelector() external view {
         CloneInitialisationDeclaration memory d = declaration(address(clone));
         d.initializeCall = hex"aabbcc";
-        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "no initialize call");
+        assertEq(kind.check(new SafetyRule[](0), new Resource[](0), abi.encode(d)), "no initialize call");
     }
 
     function testCheckReasonOrderIsTargetThenInitialize() external view {
         CloneInitialisationDeclaration memory d = declaration(address(0));
         d.initializeCall = "";
-        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "zero target");
+        assertEq(kind.check(new SafetyRule[](0), new Resource[](0), abi.encode(d)), "zero target");
         d.target = address(clone);
-        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "no initialize call");
+        assertEq(kind.check(new SafetyRule[](0), new Resource[](0), abi.encode(d)), "no initialize call");
     }
 
     function testCheckAcceptsFourByteCall() external view {
         CloneInitialisationDeclaration memory d = declaration(address(clone));
         d.initializeCall = hex"aabbccdd";
-        assertEq(kind.check(new SafetyRule[](0), abi.encode(d)), "");
+        assertEq(kind.check(new SafetyRule[](0), new Resource[](0), abi.encode(d)), "");
     }
 
     function testPlanUninitialisedCloneInitialises() external view {
@@ -261,6 +261,6 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function testCheckIgnoresEverySafetyRule() external view {
-        assertEq(kind.check(LibSafetyRuleBuild.everyKind(address(clone)), data(address(clone))), "");
+        assertEq(kind.check(LibSafetyRuleBuild.everyKind(address(clone)), new Resource[](0), data(address(clone))), "");
     }
 }
