@@ -41,10 +41,10 @@ library LibDeclaredState {
         if (indexedBlock < block.number) {
             return (false, abi.encodeWithSelector(SubgraphBehind.selector, indexedBlock, block.number));
         }
-        address[] memory indexed = vm.parseJsonAddressArray(json, ".indexed");
+        address[] memory indexedTargets = vm.parseJsonAddressArray(json, ".indexed");
         bool found = false;
-        for (uint256 i = 0; i < indexed.length && !found; i++) {
-            found = indexed[i] == target;
+        for (uint256 i = 0; i < indexedTargets.length && !found; i++) {
+            found = indexedTargets[i] == target;
         }
         if (!found) {
             return (false, abi.encodeWithSelector(AbsenceNotIndexed.selector, target));
