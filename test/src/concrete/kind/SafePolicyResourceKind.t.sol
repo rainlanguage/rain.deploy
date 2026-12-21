@@ -753,6 +753,17 @@ contract SafePolicyResourceKindTest is Test {
         );
     }
 
+    function testCheckRefusesDeployKeyAmongModulesUnderNoDeployKey() external view {
+        assertEq(
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(D)),
+                new Resource[](0),
+                data(list(A, B, C), 2, list(D), address(0))
+            ),
+            "deploy key holds authority"
+        );
+    }
+
     function testCheckAcceptsOwnersWithoutDeployKeyUnderNoDeployKey() external view {
         assertEq(
             kind.check(

@@ -109,7 +109,11 @@ contract SafePolicyResourceKind is IResourceKind {
         if (bytes(reason).length != 0) {
             return reason;
         }
-        return LibSafetyRule.checkNoDeployKey(rules, declaration.owners);
+        reason = LibSafetyRule.checkNoDeployKey(rules, declaration.owners);
+        if (bytes(reason).length != 0) {
+            return reason;
+        }
+        return LibSafetyRule.checkNoDeployKey(rules, declaration.modules);
     }
 
     function checkList(address[] memory list, string memory what, address sentinel)
