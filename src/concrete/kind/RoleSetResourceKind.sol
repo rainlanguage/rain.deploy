@@ -27,6 +27,7 @@ struct RoleSetDeclaration {
 }
 
 /// Enumerable targets are read whole, so undeclared holders are revoked.
+/// `AuthorityIsSafe` applies to the admin role (`bytes32(0)`) only.
 contract RoleSetResourceKind is IResourceKind {
     function resource(string memory label, RoleSetDeclaration memory declaration)
         external
@@ -87,6 +88,9 @@ contract RoleSetResourceKind is IResourceKind {
         string memory reason = LibSafetyRule.checkNoDeployKey(rules, declaration.members);
         if (bytes(reason).length != 0) {
             return reason;
+        }
+        if (declaration.role != bytes32(0)) {
+            return "";
         }
         return LibSafetyRule.checkAuthorityIsSafe(rules, declaration.members);
     }

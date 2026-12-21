@@ -527,29 +527,33 @@ contract RoleSetResourceKindTest is Test {
         );
     }
 
-    function testCheckRefusesAnyNonSafeMemberUnderAuthorityIsSafe() external {
-        address safe = address(new MockSafe(MockSafe.Mode.Gate, new address[](0), 1, ""));
-        assertEq(
-            kind.check(
-                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()),
-                data(address(target), members(safe, A, address(enumerable)))
-            ),
-            "authority is not a Safe"
-        );
-        assertEq(
-            kind.check(
-                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()),
-                data(address(target), members(safe, address(target), address(enumerable)))
-            ),
-            "authority is not a Safe"
+    function adminData(address[] memory list) internal view returns (bytes memory) {
+        return abi.encode(
+            RoleSetDeclaration({target: address(target), roleName: "DEFAULT_ADMIN", role: bytes32(0), members: list})
         );
     }
 
-    function testCheckAcceptsSafeMembersUnderAuthorityIsSafe() external {
+    function testCheckRefusesAnyNonSafeAdminUnderAuthorityIsSafe() external {
+        address safe = address(new MockSafe(MockSafe.Mode.Gate, new address[](0), 1, ""));
+        SafetyRule[] memory rules = LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe());
+        assertEq(kind.check(rules, adminData(members(safe, A, address(enumerable)))), "authority is not a Safe");
+        assertEq(
+            kind.check(rules, adminData(members(safe, address(target), address(enumerable)))), "authority is not a Safe"
+        );
+    }
+
+    function testCheckAcceptsSafeAdminsUnderAuthorityIsSafe() external {
         address safe = address(new MockSafe(MockSafe.Mode.Gate, new address[](0), 1, ""));
         assertEq(
+            kind.check(LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()), adminData(members(safe))), ""
+        );
+    }
+
+    function testCheckAcceptsNonSafeMembersOfNonAdminRoleUnderAuthorityIsSafe() external view {
+        assertEq(
             kind.check(
-                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()), data(address(target), members(safe))
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()),
+                data(address(target), members(A, address(target), address(enumerable)))
             ),
             ""
         );
