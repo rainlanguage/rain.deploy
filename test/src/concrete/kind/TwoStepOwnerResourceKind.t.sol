@@ -78,19 +78,19 @@ contract TwoStepOwnerResourceKindTest is Test {
     }
 
     function testCheckRefusesZeroTarget() external view {
-        assertEq(kind.check(new SafetyRule[](0), data(address(0), DECLARED)), "zero target");
+        assertEq(kind.check(new SafetyRule[](0), new Resource[](0), data(address(0), DECLARED)), "zero target");
     }
 
     function testCheckRefusesZeroOwner() external view {
-        assertEq(kind.check(new SafetyRule[](0), data(address(target), address(0))), "zero owner");
+        assertEq(kind.check(new SafetyRule[](0), new Resource[](0), data(address(target), address(0))), "zero owner");
     }
 
     function testCheckRefusesZeroTargetBeforeZeroOwner() external view {
-        assertEq(kind.check(new SafetyRule[](0), data(address(0), address(0))), "zero target");
+        assertEq(kind.check(new SafetyRule[](0), new Resource[](0), data(address(0), address(0))), "zero target");
     }
 
     function testCheckAcceptsNonZeroTargetAndOwner() external view {
-        assertEq(kind.check(new SafetyRule[](0), data(address(target), DECLARED)), "");
+        assertEq(kind.check(new SafetyRule[](0), new Resource[](0), data(address(target), DECLARED)), "");
     }
 
     function testPlanDeclaredOwnerAlreadyOwnerPlansNoCalls() external view {
@@ -253,7 +253,9 @@ contract TwoStepOwnerResourceKindTest is Test {
     function testCheckRefusesDeployKeyAsOwnerUnderNoDeployKey() external view {
         assertEq(
             kind.check(
-                LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(DECLARED)), data(address(target), DECLARED)
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(DECLARED)),
+                new Resource[](0),
+                data(address(target), DECLARED)
             ),
             "deploy key holds authority"
         );
@@ -262,7 +264,9 @@ contract TwoStepOwnerResourceKindTest is Test {
     function testCheckAcceptsOtherOwnerUnderNoDeployKey() external view {
         assertEq(
             kind.check(
-                LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(address(0xDE))), data(address(target), DECLARED)
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.noDeployKey(address(0xDE))),
+                new Resource[](0),
+                data(address(target), DECLARED)
             ),
             ""
         );
@@ -270,7 +274,11 @@ contract TwoStepOwnerResourceKindTest is Test {
 
     function testCheckRefusesCodelessOwnerUnderAuthorityIsSafe() external view {
         assertEq(
-            kind.check(LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()), data(address(target), DECLARED)),
+            kind.check(
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()),
+                new Resource[](0),
+                data(address(target), DECLARED)
+            ),
             "authority is not a Safe"
         );
     }
@@ -278,7 +286,9 @@ contract TwoStepOwnerResourceKindTest is Test {
     function testCheckRefusesNonSafeContractOwnerUnderAuthorityIsSafe() external view {
         assertEq(
             kind.check(
-                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()), data(address(target), address(target))
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()),
+                new Resource[](0),
+                data(address(target), address(target))
             ),
             "authority is not a Safe"
         );
@@ -287,7 +297,9 @@ contract TwoStepOwnerResourceKindTest is Test {
     function testCheckAcceptsSafeOwnerUnderAuthorityIsSafe() external {
         assertEq(
             kind.check(
-                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()), data(address(target), safeAuthority())
+                LibSafetyRuleBuild.only(LibSafetyRuleBuild.authorityIsSafe()),
+                new Resource[](0),
+                data(address(target), safeAuthority())
             ),
             ""
         );
@@ -298,10 +310,13 @@ contract TwoStepOwnerResourceKindTest is Test {
         rules[0] = LibSafetyRuleBuild.minSafeThreshold(type(uint256).max);
         rules[1] = LibSafetyRuleBuild.minTimelockDelay(type(uint256).max);
         rules[2] = LibSafetyRuleBuild.timelockExecutorOpen();
-        assertEq(kind.check(rules, data(address(target), DECLARED)), "");
+        assertEq(kind.check(rules, new Resource[](0), data(address(target), DECLARED)), "");
     }
 
     function testCheckRefusesZeroOwnerBeforeRules() external view {
-        assertEq(kind.check(LibSafetyRuleBuild.everyKind(address(0)), data(address(target), address(0))), "zero owner");
+        assertEq(
+            kind.check(LibSafetyRuleBuild.everyKind(address(0)), new Resource[](0), data(address(target), address(0))),
+            "zero owner"
+        );
     }
 }
