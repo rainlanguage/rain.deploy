@@ -90,7 +90,11 @@ contract TimelockResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(SafetyRule[] memory rules, bytes memory data) external view returns (string memory) {
+    function check(SafetyRule[] memory rules, Resource[] memory, bytes memory data)
+        external
+        view
+        returns (string memory)
+    {
         TimelockDeclaration memory declaration = decode(data);
         if (declaration.timelock == address(0)) {
             return "zero timelock";
