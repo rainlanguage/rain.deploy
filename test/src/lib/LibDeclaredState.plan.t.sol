@@ -464,9 +464,11 @@ contract LibDeclaredStatePlanTest is Test {
         resources[0] = cloneResource(cloneKind, proxy, declaredImplementation);
         resources[1] = cloneResource(cloneKind, SECOND_INDEXED_CLONE, declaredImplementation);
         resources[2] = beaconResource(declaredImplementation);
-        PlannedCall[] memory planned = this.externalPlanWith(
-                subgraph, DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources})
-            ).calls;
+        PlannedCall[] memory planned =
+        this.externalPlanWith(
+            subgraph, DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources})
+        )
+        .calls;
         assertEq(planned.length, 3);
     }
 

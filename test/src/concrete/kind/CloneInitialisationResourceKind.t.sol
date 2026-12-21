@@ -174,9 +174,7 @@ contract CloneInitialisationResourceKindTest is Test {
 
     function testPlanRefusesAnUndeclaredCloneWithCode() external {
         address other = Clones.clone(address(new MockInitializable()));
-        vm.expectRevert(
-            abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, BEACON, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, BEACON, other));
         planWith(sourced(address(clone), BEACON, IMPLEMENTATION), new bytes[](0), hinted(other));
     }
 
@@ -187,16 +185,15 @@ contract CloneInitialisationResourceKindTest is Test {
                 sourced(address(clone), BEACON, IMPLEMENTATION),
                 one(sourced(other, BEACON, address(0x2B))),
                 hinted(other)
-            ).length,
+            )
+            .length,
             1
         );
     }
 
     function testPlanRefusesACloneOnlyASiblingOfAnotherSourceDeclares() external {
         address other = Clones.clone(address(new MockInitializable()));
-        vm.expectRevert(
-            abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, BEACON, other)
-        );
+        vm.expectRevert(abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, BEACON, other));
         planWith(
             sourced(address(clone), BEACON, IMPLEMENTATION),
             one(sourced(other, address(0xB2), IMPLEMENTATION)),
@@ -211,7 +208,8 @@ contract CloneInitialisationResourceKindTest is Test {
                 sourced(address(clone), address(0), IMPLEMENTATION),
                 one(sourced(other, address(0), IMPLEMENTATION)),
                 hinted(other)
-            ).length,
+            )
+            .length,
             1
         );
         vm.expectRevert(
@@ -227,15 +225,14 @@ contract CloneInitialisationResourceKindTest is Test {
     function testPlanIgnoresACodelessHint() external view {
         assertEq(
             planWith(sourced(address(clone), BEACON, IMPLEMENTATION), new bytes[](0), hinted(address(0xC0DE1E55)))
-                .length,
+            .length,
             1
         );
     }
 
     function testPlanIgnoresItsOwnTargetAsAHint() external view {
         assertEq(
-            planWith(sourced(address(clone), BEACON, IMPLEMENTATION), new bytes[](0), hinted(address(clone))).length,
-            1
+            planWith(sourced(address(clone), BEACON, IMPLEMENTATION), new bytes[](0), hinted(address(clone))).length, 1
         );
     }
 
@@ -346,8 +343,10 @@ contract CloneInitialisationResourceKindTest is Test {
     function testPlanAddsNoGuardCheckForCloneInitialisation() external {
         Resource[] memory resources = new Resource[](1);
         resources[0] = kind.resource("clone", declaration(address(clone)));
-        DeclaredStatePlan memory planned =
-            this.externalPlan(Vm(address(new SubgraphSourceVm(SUBGRAPH))), DeclaredState({chainId: block.chainid, rootSafe: ROOT, resources: resources}));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            Vm(address(new SubgraphSourceVm(SUBGRAPH))),
+            DeclaredState({chainId: block.chainid, rootSafe: ROOT, resources: resources})
+        );
         assertInitCall(planned.calls);
         assertEq(planned.checks.length, 0);
     }

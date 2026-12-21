@@ -115,10 +115,14 @@ contract RoleSetResourceKindTest is Test {
         assertEq(kind.name(), "role-set");
     }
 
-    function observed(bytes memory declared, bytes32[] memory hints) internal view returns (ObservationResult[] memory) {
+    function observed(bytes memory declared, bytes32[] memory held)
+        internal
+        view
+        returns (ObservationResult[] memory)
+    {
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
         results[results.length - 2].success = true;
-        results[results.length - 2].returnData = abi.encode(hints);
+        results[results.length - 2].returnData = abi.encode(held);
         return results;
     }
 
@@ -158,7 +162,8 @@ contract RoleSetResourceKindTest is Test {
         for (uint256 i = 0; i < 7; i++) {
             assertEq(observations[i].target, address(target));
             assertEq(
-                uint256(observations[i].form), uint256(i == 5 ? ObservationForm.SubgraphSet : ObservationForm.StaticCall)
+                uint256(observations[i].form),
+                uint256(i == 5 ? ObservationForm.SubgraphSet : ObservationForm.StaticCall)
             );
         }
         assertEq(

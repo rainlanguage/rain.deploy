@@ -116,6 +116,8 @@ contract LibDeclaredStateSubgraphSetTest is Test {
         observations[0] = Observation({form: ObservationForm.SubgraphSet, target: NOT_INDEXED, data: abi.encode(KEY)});
         ObservationResult[] memory results = this.externalObserve(source(SUBGRAPH), observations);
         assertFalse(results[0].success);
-        assertEq(results[0].returnData, abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, NOT_INDEXED));
+        assertEq(
+            results[0].returnData, abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, NOT_INDEXED)
+        );
     }
 }

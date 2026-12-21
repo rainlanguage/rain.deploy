@@ -16,7 +16,8 @@ contract SubgraphSourceVm {
     }
 
     function envOr(string calldata name, string calldata defaultValue) external view returns (string memory) {
-        return keccak256(bytes(name)) == keccak256("DECLARED_STATE_SUBGRAPH") ? sSource : defaultValue;
+        if (keccak256(bytes(name)) == keccak256("DECLARED_STATE_SUBGRAPH")) return sSource;
+        return defaultValue;
     }
 
     function readFile(string calldata path) external view returns (string memory) {
@@ -27,11 +28,7 @@ contract SubgraphSourceVm {
         return VM.parseJsonUint(json, key);
     }
 
-    function parseJsonAddressArray(string calldata json, string calldata key)
-        external
-        pure
-        returns (address[] memory)
-    {
+    function parseJsonAddressArray(string calldata json, string calldata key) external pure returns (address[] memory) {
         return VM.parseJsonAddressArray(json, key);
     }
 
@@ -39,11 +36,7 @@ contract SubgraphSourceVm {
         return VM.keyExistsJson(json, key);
     }
 
-    function parseJsonBytes32Array(string calldata json, string calldata key)
-        external
-        pure
-        returns (bytes32[] memory)
-    {
+    function parseJsonBytes32Array(string calldata json, string calldata key) external pure returns (bytes32[] memory) {
         return VM.parseJsonBytes32Array(json, key);
     }
 
