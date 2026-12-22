@@ -19,6 +19,7 @@ import {ITimelockControllerState, LibTimelockController} from "../../lib/LibTime
 /// `executors` must contain `address(0)`: execution is open to anyone.
 struct TimelockDeclaration {
     address timelock;
+    bytes32 codehash;
     uint256 minDelay;
     address[] proposers;
     address[] executors;
@@ -94,6 +95,9 @@ contract TimelockResourceKind is IResourceKind {
         if (declaration.timelock == address(0)) {
             return "zero timelock";
         }
+        if (declaration.codehash == bytes32(0)) {
+            return "zero codehash";
+        }
         bool open = false;
         for (uint256 i = 0; i < declaration.executors.length; i++) {
             if (declaration.executors[i] == address(0)) open = true;
@@ -112,13 +116,17 @@ contract TimelockResourceKind is IResourceKind {
                 }
             }
         }
-        checkLiveRoles(declaration);
+        checkLive(declaration);
         return "";
     }
 
-    function checkLiveRoles(TimelockDeclaration memory declaration) internal view {
+    function checkLive(TimelockDeclaration memory declaration) internal view {
         address timelock = declaration.timelock;
         if (timelock.code.length == 0) revert LibTimelockController.TimelockNotDeployed(timelock);
+        bytes32 actualCodehash = timelock.codehash;
+        if (actualCodehash != declaration.codehash) {
+            revert LibTimelockController.TimelockCodehashMismatch(timelock, declaration.codehash, actualCodehash);
+        }
         ITimelockControllerState controller = ITimelockControllerState(timelock);
         IAccessControl acl = IAccessControl(timelock);
         bytes32 adminRole = controller.DEFAULT_ADMIN_ROLE();
@@ -218,6 +226,8 @@ contract TimelockResourceKind is IResourceKind {
         return string.concat(
             "\"timelock\":\"",
             Strings.toChecksumHexString(declaration.timelock),
+            "\",\"codehash\":\"",
+            Strings.toHexString(uint256(declaration.codehash), 32),
             "\",\"minDelay\":",
             Strings.toString(declaration.minDelay),
             ",\"proposers\":",
