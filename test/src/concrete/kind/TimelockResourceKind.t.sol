@@ -51,6 +51,7 @@ contract TimelockResourceKindTest is Test {
 
     function declaration(
         address timelockAddress,
+        bytes32 codehash,
         uint256 minDelay,
         address[] memory proposers,
         address[] memory executors,
@@ -58,11 +59,23 @@ contract TimelockResourceKindTest is Test {
     ) internal pure returns (TimelockDeclaration memory) {
         return TimelockDeclaration({
             timelock: timelockAddress,
+            codehash: codehash,
             minDelay: minDelay,
             proposers: proposers,
             executors: executors,
             cancellers: cancellers
         });
+    }
+
+    /// Declares the code hash of the timelock `setUp` deploys.
+    function declaration(
+        address timelockAddress,
+        uint256 minDelay,
+        address[] memory proposers,
+        address[] memory executors,
+        address[] memory cancellers
+    ) internal view returns (TimelockDeclaration memory) {
+        return declaration(timelockAddress, address(timelock).codehash, minDelay, proposers, executors, cancellers);
     }
 
     /// The deployed state: the Safe proposes and, through the constructor, cancels.

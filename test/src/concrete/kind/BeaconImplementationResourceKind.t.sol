@@ -38,13 +38,29 @@ contract BeaconImplementationResourceKindTest is Test {
         beacon = new UpgradeableBeacon(current, BEACON_OWNER);
     }
 
-    function data(address beaconAddress, address implementation) internal pure returns (bytes memory) {
-        return abi.encode(BeaconImplementationDeclaration({beacon: beaconAddress, implementation: implementation}));
+    function data(address beaconAddress, bytes32 beaconCodehash, address implementation)
+        internal
+        pure
+        returns (bytes memory)
+    {
+        return abi.encode(
+            BeaconImplementationDeclaration({
+                beacon: beaconAddress, beaconCodehash: beaconCodehash, implementation: implementation
+            })
+        );
+    }
+
+    /// Declares the code hash of the beacon `setUp` deploys.
+    function data(address beaconAddress, address implementation) internal view returns (bytes memory) {
+        return data(beaconAddress, address(beacon).codehash, implementation);
     }
 
     function testResourceWrapsDeclarationUnderThisKind() external view {
         Resource memory resource = kind.resource(
-            "vault-beacon", BeaconImplementationDeclaration({beacon: address(beacon), implementation: declared})
+            "vault-beacon",
+            BeaconImplementationDeclaration({
+                beacon: address(beacon), beaconCodehash: address(beacon).codehash, implementation: declared
+            })
         );
         assertEq(address(resource.kind), address(kind));
         assertEq(resource.label, "vault-beacon");
