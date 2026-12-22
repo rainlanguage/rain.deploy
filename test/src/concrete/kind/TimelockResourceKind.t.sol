@@ -15,6 +15,7 @@ import {
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibTimelockController} from "../../../../src/lib/LibTimelockController.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../../src/concrete/kind/TimelockResourceKind.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
@@ -306,6 +307,186 @@ contract TimelockResourceKindTest is Test {
             kind.check(abi.encode(declaration(address(0), DELAY, two(A, A), one(address(0)), one(address(0))))),
             "zero timelock"
         );
+    }
+
+    function grant(bytes32 role, address account) internal {
+        vm.prank(address(timelock));
+        timelock.grantRole(role, account);
+    }
+
+    function three(address first, address second, address third) internal pure returns (address[] memory) {
+        address[] memory list = new address[](3);
+        list[0] = first;
+        list[1] = second;
+        list[2] = third;
+        return list;
+    }
+
+    function testCheckAccountWithoutCodeRaisesTimelockNotDeployed(address account, uint256 balance) external {
+        vm.assume(account != address(0));
+        vm.assume(account.code.length == 0);
+        vm.deal(account, balance);
+        vm.expectRevert(abi.encodeWithSelector(LibTimelockController.TimelockNotDeployed.selector, account));
+        kind.check(abi.encode(declaration(account, DELAY, one(SAFE), one(address(0)), one(SAFE))));
+    }
+
+    function testCheckOnUndeployedTimelockReturnsEveryDeclarationRefusalBeforeTimelockNotDeployed() external {
+        address undeployed = makeAddr("undeployed");
+        assertEq(
+            kind.check(abi.encode(declaration(undeployed, DELAY, one(SAFE), two(A, B), one(SAFE)))), "executor not open"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(undeployed, DELAY, one(address(0)), one(address(0)), one(SAFE)))),
+            "zero address outside executors"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(undeployed, DELAY, one(SAFE), one(address(0)), one(address(0))))),
+            "zero address outside executors"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(undeployed, DELAY, two(A, A), one(address(0)), one(SAFE)))),
+            "duplicate member"
+        );
+        vm.expectRevert(abi.encodeWithSelector(LibTimelockController.TimelockNotDeployed.selector, undeployed));
+        kind.check(abi.encode(declaration(undeployed, DELAY, one(SAFE), one(address(0)), one(SAFE))));
+    }
+
+    function testCheckTimelockWithoutItsOwnAdminRoleRaisesTimelockMissingRole() external {
+        vm.prank(address(timelock));
+        timelock.renounceRole(bytes32(0), address(timelock));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockMissingRole.selector, address(timelock), bytes32(0), address(timelock)
+            )
+        );
+        kind.check(inState());
+    }
+
+    function testCheckZeroAddressHoldingAdminRaisesTimelockUnexpectedRole() external {
+        grant(bytes32(0), address(0));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), bytes32(0), address(0)
+            )
+        );
+        kind.check(inState());
+    }
+
+    function testCheckZeroAddressHoldingProposerRaisesTimelockUnexpectedRole() external {
+        grant(PROPOSER_ROLE, address(0));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), PROPOSER_ROLE, address(0)
+            )
+        );
+        kind.check(inState());
+    }
+
+    function testCheckZeroAddressHoldingCancellerRaisesTimelockUnexpectedRole() external {
+        grant(CANCELLER_ROLE, address(0));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), CANCELLER_ROLE, address(0)
+            )
+        );
+        kind.check(inState());
+    }
+
+    function testCheckDeclaredProposerHoldingAdminRaisesTimelockUnexpectedRole(uint256 count, uint256 index) external {
+        count = bound(count, 1, 8);
+        index = bound(index, 0, count - 1);
+        address[] memory proposers = new address[](count);
+        for (uint256 i = 0; i < count; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
+            proposers[i] = address(uint160(0x9000 + i));
+        }
+        bytes memory declared =
+            abi.encode(declaration(address(timelock), DELAY, proposers, one(address(0)), one(SAFE)));
+        assertEq(kind.check(declared), "");
+        grant(bytes32(0), proposers[index]);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), bytes32(0), proposers[index]
+            )
+        );
+        kind.check(declared);
+    }
+
+    function testCheckLastOfThreeDeclaredProposersHoldingAdminRaisesTimelockUnexpectedRole() external {
+        grant(bytes32(0), B);
+        vm.expectRevert(
+            abi.encodeWithSelector(LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), bytes32(0), B)
+        );
+        kind.check(abi.encode(declaration(address(timelock), DELAY, three(SAFE, A, B), one(address(0)), one(SAFE))));
+    }
+
+    function testCheckDeclarationRefusalsReturnBeforeLiveRoleChecks() external {
+        vm.prank(address(timelock));
+        timelock.renounceRole(bytes32(0), address(timelock));
+        assertEq(
+            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(A, B), one(SAFE)))),
+            "executor not open"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(address(timelock), DELAY, one(address(0)), one(address(0)), one(SAFE)))),
+            "zero address outside executors"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(address(timelock), DELAY, two(A, A), one(address(0)), one(SAFE)))),
+            "duplicate member"
+        );
+    }
+
+    function testCheckLiveRoleOrderIsOwnAdminThenZeroAdminProposerCancellerThenDeclaredProposers() external {
+        bytes memory declared =
+            abi.encode(declaration(address(timelock), DELAY, two(A, SAFE), one(address(0)), one(SAFE)));
+        grant(bytes32(0), B);
+        grant(bytes32(0), address(0));
+        grant(PROPOSER_ROLE, address(0));
+        grant(CANCELLER_ROLE, address(0));
+        grant(bytes32(0), A);
+        grant(bytes32(0), SAFE);
+        vm.prank(address(timelock));
+        timelock.renounceRole(bytes32(0), address(timelock));
+
+        bytes4 unexpected = LibTimelockController.TimelockUnexpectedRole.selector;
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockMissingRole.selector, address(timelock), bytes32(0), address(timelock)
+            )
+        );
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.grantRole(bytes32(0), address(timelock));
+        vm.expectRevert(abi.encodeWithSelector(unexpected, address(timelock), bytes32(0), address(0)));
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.revokeRole(bytes32(0), address(0));
+        vm.expectRevert(abi.encodeWithSelector(unexpected, address(timelock), PROPOSER_ROLE, address(0)));
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.revokeRole(PROPOSER_ROLE, address(0));
+        vm.expectRevert(abi.encodeWithSelector(unexpected, address(timelock), CANCELLER_ROLE, address(0)));
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.revokeRole(CANCELLER_ROLE, address(0));
+        vm.expectRevert(abi.encodeWithSelector(unexpected, address(timelock), bytes32(0), A));
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.revokeRole(bytes32(0), A);
+        vm.expectRevert(abi.encodeWithSelector(unexpected, address(timelock), bytes32(0), SAFE));
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.revokeRole(bytes32(0), SAFE);
+        vm.prank(B);
+        timelock.renounceRole(bytes32(0), B);
+        assertEq(kind.check(declared), "");
     }
 
     function testDescribeListsDelayAndRoleSets() external view {
