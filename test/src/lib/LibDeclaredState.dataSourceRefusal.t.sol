@@ -46,8 +46,9 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
     }
 
     function bothIndexed() internal pure returns (string memory) {
-        return
-            string.concat(LibSubgraphSnapshotFile.indexedTarget(DECLARED), ",", LibSubgraphSnapshotFile.indexedTarget(UNDECLARED));
+        return string.concat(
+            LibSubgraphSnapshotFile.indexedTarget(DECLARED), ",", LibSubgraphSnapshotFile.indexedTarget(UNDECLARED)
+        );
     }
 
     function bothSets() internal pure returns (string memory) {
