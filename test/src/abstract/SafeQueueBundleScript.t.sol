@@ -338,8 +338,9 @@ contract SafeQueueBundleScriptTest is Test {
     }
 
     function declaredMigration(Resource[] memory resources) internal view returns (bytes32) {
-        DeclaredState memory state =
-            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)});
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)
+        });
         return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
     }
 

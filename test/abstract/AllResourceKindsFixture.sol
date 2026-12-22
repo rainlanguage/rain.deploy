@@ -113,6 +113,8 @@ abstract contract AllResourceKindsFixture is Test {
         resources[1] = roleSetResource("token");
         resources[2] = bindingResource();
         resources[3] = beaconResource("vault-beacon");
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)});
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+        });
     }
 }

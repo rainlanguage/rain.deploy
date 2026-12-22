@@ -19,7 +19,12 @@ contract MultiChainDeclaredStates is DeclaredStates {
     function declaredStates() internal view override returns (DeclaredState[] memory) {
         DeclaredState[] memory states = new DeclaredState[](sChainIds.length);
         for (uint256 i = 0; i < sChainIds.length; i++) {
-            states[i] = DeclaredState({chainId: sChainIds[i], rootSafe: sRootSafes[i], resources: new Resource[](0), dataSources: new DataSource[](0)});
+            states[i] = DeclaredState({
+                chainId: sChainIds[i],
+                rootSafe: sRootSafes[i],
+                resources: new Resource[](0),
+                dataSources: new DataSource[](0)
+            });
         }
         return states;
     }

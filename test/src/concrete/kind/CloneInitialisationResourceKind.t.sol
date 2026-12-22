@@ -255,7 +255,9 @@ contract CloneInitialisationResourceKindTest is Test {
     function testPlanRefusesWhenTheSubgraphIsUnavailable() external {
         Resource[] memory resources = new Resource[](1);
         resources[0] = kind.resource("clone", declaration(address(clone)));
-        DeclaredState memory state = DeclaredState({chainId: block.chainid, rootSafe: ROOT, resources: resources, dataSources: new DataSource[](0)});
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT, resources: resources, dataSources: new DataSource[](0)
+        });
         Vm unavailable = Vm(address(new SubgraphSourceVm("")));
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -281,7 +283,8 @@ contract CloneInitialisationResourceKindTest is Test {
 
     function testObservingAnInitialisedCloneReadsVersionOne() external {
         clone.initialize(VALUE);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(data(address(clone))));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(data(address(clone))));
         assertTrue(results[0].success);
         assertEq(results[0].returnData, abi.encode(bytes32(uint256(1))));
     }
@@ -348,7 +351,9 @@ contract CloneInitialisationResourceKindTest is Test {
         resources[0] = kind.resource("clone", declaration(address(clone)));
         DeclaredStatePlan memory planned = this.externalPlan(
             Vm(address(new SubgraphSourceVm(SUBGRAPH))),
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT, resources: resources, dataSources: new DataSource[](0)})
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT, resources: resources, dataSources: new DataSource[](0)
+            })
         );
         assertInitCall(planned.calls);
         assertEq(planned.checks.length, 0);

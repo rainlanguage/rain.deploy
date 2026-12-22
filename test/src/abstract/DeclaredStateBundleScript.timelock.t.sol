@@ -135,7 +135,12 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         return keccak256(
             bytes(
                 LibDeclaredState.expectedStateJson(
-                    DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)})
+                    DeclaredState({
+                        chainId: block.chainid,
+                        rootSafe: address(sSafe),
+                        resources: resources,
+                        dataSources: new DataSource[](0)
+                    })
                 )
             )
         );

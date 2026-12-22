@@ -122,17 +122,23 @@ contract SafePolicyResourceKindTest is Test {
     }
 
     function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
-        return
-            kind.plan(
-                address(safe), "root", encoded, new bytes[](0), LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(encoded))
-            );
+        return kind.plan(
+            address(safe),
+            "root",
+            encoded,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(encoded))
+        );
     }
 
     function bundlePlan(bytes memory encoded) internal view returns (PlannedCall[] memory) {
         Resource[] memory resources = new Resource[](1);
         resources[0] = Resource({kind: kind, label: "root", data: encoded});
         return LibDeclaredState.plan(
-            vm, DeclaredState({chainId: block.chainid, rootSafe: address(safe), resources: resources, dataSources: new DataSource[](0)})
+            vm,
+            DeclaredState({
+                chainId: block.chainid, rootSafe: address(safe), resources: resources, dataSources: new DataSource[](0)
+            })
         )
         .calls;
     }
