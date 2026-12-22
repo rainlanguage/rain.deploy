@@ -32,7 +32,20 @@ contract LibDeclaredStatePlanChecksTest is Test {
         return LibDeclaredState.plan(vm, declared);
     }
 
+    function declaredState(address rootSafe, Resource[] memory resources) internal view returns (DeclaredState memory) {
+        Resource[] memory declared = new Resource[](resources.length + 1);
+        for (uint256 i = 0; i < resources.length; i++) {
+            declared[i] = resources[i];
+        }
+        declared[resources.length] = callsKind.declaringSafe("root safe", rootSafe);
+        return DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: declared});
+    }
+
     function declaredState() internal view returns (DeclaredState memory) {
+        return declaredState(ROOT_SAFE);
+    }
+
+    function declaredState(address rootSafe) internal view returns (DeclaredState memory) {
         Observation[] memory firstObservations = new Observation[](2);
         firstObservations[0] =
             Observation({form: ObservationForm.StaticCall, target: address(returning), data: hex"01"});
@@ -55,14 +68,13 @@ contract LibDeclaredStatePlanChecksTest is Test {
         resources[0] = echoKind.resource("first", firstObservations);
         resources[1] = callsKind.resource("unobserved", "", transfer);
         resources[2] = echoKind.resource("last", lastObservations);
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        return declaredState(rootSafe, resources);
     }
 
     function testPlanNoObservationsIsNoChecks() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = callsKind.resource("a", "", new PlannedCall[](0));
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+        DeclaredStatePlan memory planned = this.externalPlan(declaredState(ROOT_SAFE, resources));
         assertEq(planned.checks.length, 0);
     }
 
@@ -117,8 +129,7 @@ contract LibDeclaredStatePlanChecksTest is Test {
 
     function testPlanPassesTheDeclaredRootSafeToEveryKind(address rootSafe) external view {
         vm.assume(rootSafe != address(0));
-        DeclaredState memory declared = declaredState();
-        declared.rootSafe = rootSafe;
+        DeclaredState memory declared = declaredState(rootSafe);
         DeclaredStatePlan memory planned = this.externalPlan(declared);
         assertEq(planned.calls.length, 4);
         assertEq(planned.calls[2].target, address(0xE));
@@ -139,8 +150,7 @@ contract LibDeclaredStatePlanChecksTest is Test {
         Resource[] memory resources = new Resource[](1);
         resources[0] = echoKind.resource("mixed", observations);
 
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+        DeclaredStatePlan memory planned = this.externalPlan(declaredState(ROOT_SAFE, resources));
 
         assertEq(planned.checks.length, 2);
         assertEq(planned.checks[0].target, address(returning));
@@ -168,8 +178,7 @@ contract LibDeclaredStatePlanChecksTest is Test {
         resources[0] = echoKind.resource("reads", observations);
         resources[1] = echoKind.resource("more reads", observations);
 
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+        DeclaredStatePlan memory planned = this.externalPlan(declaredState(ROOT_SAFE, resources));
         assertEq(planned.calls.length, 4);
         assertEq(planned.checks.length, 0);
     }

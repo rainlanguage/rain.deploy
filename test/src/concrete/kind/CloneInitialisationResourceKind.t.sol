@@ -19,6 +19,7 @@ import {
     INITIALIZABLE_STORAGE
 } from "../../../../src/concrete/kind/CloneInitialisationResourceKind.sol";
 import {MockInitializable} from "../../../concrete/MockInitializable.sol";
+import {MockPlannedCallsResourceKind} from "../../../concrete/MockPlannedCallsResourceKind.sol";
 
 contract CloneInitialisationResourceKindTest is Test {
     uint256 internal constant VALUE = 7;
@@ -28,10 +29,12 @@ contract CloneInitialisationResourceKindTest is Test {
 
     CloneInitialisationResourceKind internal kind;
     MockInitializable internal clone;
+    MockPlannedCallsResourceKind internal mockKind;
 
     function setUp() public {
         kind = new CloneInitialisationResourceKind();
         clone = MockInitializable(Clones.clone(address(new MockInitializable())));
+        mockKind = new MockPlannedCallsResourceKind();
     }
 
     function initializeCall() internal pure returns (bytes memory) {
@@ -190,8 +193,9 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function testPlanAddsNoGuardCheckForCloneInitialisation() external view {
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = kind.resource("clone", declaration(address(clone)));
+        resources[1] = mockKind.declaringSafe("root safe", ROOT);
         DeclaredStatePlan memory planned =
             this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT, resources: resources}));
         assertInitCall(planned.calls);

@@ -98,8 +98,17 @@ contract LibDeclaredStatePlanDeclaredTimelocksTest is Test {
         return list;
     }
 
+    function declaredState(Resource[] memory declared) internal view returns (DeclaredState memory) {
+        Resource[] memory list = new Resource[](declared.length + 1);
+        for (uint256 i = 0; i < declared.length; i++) {
+            list[i] = declared[i];
+        }
+        list[declared.length] = mockKind.declaringSafe("root safe", rootSafe);
+        return DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: list});
+    }
+
     function planned(Resource[] memory declared) internal view returns (PlannedCall[] memory) {
-        return this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: declared})).calls;
+        return this.externalPlan(declaredState(declared)).calls;
     }
 
     function timelockDeclaration(TimelockController controller) internal view returns (TimelockDeclaration memory) {
@@ -170,7 +179,7 @@ contract LibDeclaredStatePlanDeclaredTimelocksTest is Test {
 
     function assertRefused(Resource[] memory declared, address controller, address target) internal {
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.TimelockNotDeclared.selector, controller, target));
-        this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: declared}));
+        this.externalPlan(declaredState(declared));
     }
 
     function assertCall(PlannedCall memory call, address controller, address target, bytes memory data) internal pure {
@@ -315,13 +324,13 @@ contract LibDeclaredStatePlanDeclaredTimelocksTest is Test {
         assertCall(afterwards[0], controller, target, data);
     }
 
-    function testCallBehindNoTimelockNeedsNoDeclaration(address target, bytes memory data) external view {
+    function testCallBehindNoTimelockNeedsNoTimelockDeclared(address target, bytes memory data) external view {
         PlannedCall[] memory calls = planned(resources(mockResource(mockCall(address(0), target, data))));
         assertEq(calls.length, 1);
         assertCall(calls[0], address(0), target, data);
     }
 
-    function testTimelockKindSelfCallsNeedNothingElseDeclared() external {
+    function testTimelockKindSelfCallsNeedNoOtherTimelockDeclared() external {
         address proposer = makeAddr("proposer");
         TimelockDeclaration memory declaration = timelockDeclaration(timelock);
         declaration.minDelay = DECLARED_DELAY;
