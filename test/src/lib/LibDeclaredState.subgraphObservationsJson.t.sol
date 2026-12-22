@@ -100,7 +100,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         return Observation({form: ObservationForm.SubgraphSet, target: target, data: abi.encode(key)});
     }
 
-    function entry(address target, bytes32 key, string memory kind) internal view returns (string memory) {
+    function entry(address target, bytes32 key, string memory kind) internal pure returns (string memory) {
         return string.concat(
             "{\"target\":\"", vm.toString(target), "\",\"key\":\"", vm.toString(key), "\",\"kind\":\"", kind, "\"}"
         );
@@ -108,7 +108,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
 
     function assertEntry(string memory json, uint256 index, address target, bytes32 key, string memory kind)
         internal
-        view
+        pure
     {
         string memory path = string.concat("[", vm.toString(index), "]");
         assertEq(vm.parseJsonKeys(json, path).length, 3);

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {Resource} from "../../src/interface/IResourceKind.sol";
 import {DeclaredStatePlanScript} from "../../src/abstract/DeclaredStatePlanScript.sol";
 import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 
@@ -10,14 +11,24 @@ import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 contract GivenStatesDeclaredStatePlanScript is DeclaredStatePlanScript {
     string public constant EXPECTED_STATE_DIR = "fixture-lib/given-states-declared-state-plan-script";
 
-    bytes internal sStates;
+    uint256[] internal sChainIds;
+    address[] internal sRootSafes;
+    bytes[] internal sResources;
 
-    constructor(DeclaredState[] memory states) {
-        sStates = abi.encode(states);
+    function declare(uint256 chainId, address rootSafe, Resource[] memory resources) external {
+        sChainIds.push(chainId);
+        sRootSafes.push(rootSafe);
+        sResources.push(abi.encode(resources));
     }
 
     function declaredStates() internal view override returns (DeclaredState[] memory) {
-        return abi.decode(sStates, (DeclaredState[]));
+        DeclaredState[] memory states = new DeclaredState[](sChainIds.length);
+        for (uint256 i = 0; i < sChainIds.length; i++) {
+            states[i] = DeclaredState({
+                chainId: sChainIds[i], rootSafe: sRootSafes[i], resources: abi.decode(sResources[i], (Resource[]))
+            });
+        }
+        return states;
     }
 
     function expectedStateDir() internal pure override returns (string memory) {

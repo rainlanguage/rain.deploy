@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Observation, ObservationForm, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredStates} from "../../../src/abstract/DeclaredStates.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {GivenStatesDeclaredStatePlanScript} from "../../concrete/GivenStatesDeclaredStatePlanScript.sol";
 import {MockObservationEchoResourceKind} from "../../concrete/MockObservationEchoResourceKind.sol";
 
@@ -31,36 +31,31 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
         return keccak256(abi.encode(chainId));
     }
 
-    /// A chain reading one subgraph set no other chain reads.
-    function readingState(uint256 chainId, address rootSafe) internal view returns (DeclaredState memory) {
+    /// One subgraph set no other chain reads.
+    function ownSet(uint256 chainId) internal view returns (Resource[] memory) {
         Observation[] memory observations = new Observation[](1);
         observations[0] = Observation({
             form: ObservationForm.SubgraphSet, target: setTarget(chainId), data: abi.encode(setKey(chainId))
         });
         Resource[] memory resources = new Resource[](1);
         resources[0] = kind.resource("set", observations);
-        return DeclaredState({chainId: chainId, rootSafe: rootSafe, resources: resources});
+        return resources;
     }
 
-    function three(DeclaredState memory a, DeclaredState memory b, DeclaredState memory c)
-        internal
-        pure
-        returns (DeclaredState[] memory)
-    {
-        DeclaredState[] memory states = new DeclaredState[](3);
-        states[0] = a;
-        states[1] = b;
-        states[2] = c;
-        return states;
-    }
-
-    function planScript(DeclaredState[] memory states) internal returns (GivenStatesDeclaredStatePlanScript) {
-        GivenStatesDeclaredStatePlanScript script = new GivenStatesDeclaredStatePlanScript(states);
+    function planScript() internal returns (GivenStatesDeclaredStatePlanScript) {
+        GivenStatesDeclaredStatePlanScript script = new GivenStatesDeclaredStatePlanScript();
         vm.createDir(script.EXPECTED_STATE_DIR(), true);
-        for (uint256 i = 0; i < states.length; i++) {
-            if (vm.exists(path(script, states[i].chainId))) vm.removeFile(path(script, states[i].chainId));
-        }
         return script;
+    }
+
+    function declare(
+        GivenStatesDeclaredStatePlanScript script,
+        uint256 chainId,
+        address rootSafe,
+        Resource[] memory resources
+    ) internal {
+        if (vm.exists(path(script, chainId))) vm.removeFile(path(script, chainId));
+        script.declare(chainId, rootSafe, resources);
     }
 
     function assertOwnSetWritten(GivenStatesDeclaredStatePlanScript script, uint256 chainId) internal view {
@@ -77,9 +72,10 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
     }
 
     function testWriteSubgraphObservationsWritesEachDeclaredChainItsOwnSetsFromAnUndeclaredChain() external {
-        GivenStatesDeclaredStatePlanScript script = planScript(
-            three(readingState(9501, ROOT_SAFE), readingState(9502, ROOT_SAFE), readingState(9503, ROOT_SAFE))
-        );
+        GivenStatesDeclaredStatePlanScript script = planScript();
+        declare(script, 9501, ROOT_SAFE, ownSet(9501));
+        declare(script, 9502, ROOT_SAFE, ownSet(9502));
+        declare(script, 9503, ROOT_SAFE, ownSet(9503));
         vm.chainId(9599);
         script.writeSubgraphObservations();
         assertOwnSetWritten(script, 9501);
@@ -88,13 +84,10 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
     }
 
     function testWriteSubgraphObservationsWritesAnEmptyListForAChainReadingNoSets() external {
-        GivenStatesDeclaredStatePlanScript script = planScript(
-            three(
-                readingState(9601, ROOT_SAFE),
-                DeclaredState({chainId: 9602, rootSafe: ROOT_SAFE, resources: new Resource[](0)}),
-                readingState(9603, ROOT_SAFE)
-            )
-        );
+        GivenStatesDeclaredStatePlanScript script = planScript();
+        declare(script, 9601, ROOT_SAFE, ownSet(9601));
+        declare(script, 9602, ROOT_SAFE, new Resource[](0));
+        declare(script, 9603, ROOT_SAFE, ownSet(9603));
         script.writeSubgraphObservations();
         assertOwnSetWritten(script, 9601);
         assertEq(vm.readFile(path(script, 9602)), "[]");
@@ -102,9 +95,10 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
     }
 
     function testWriteSubgraphObservationsRefusesADuplicateChainBeforeWriting() external {
-        GivenStatesDeclaredStatePlanScript script = planScript(
-            three(readingState(9701, ROOT_SAFE), readingState(9702, ROOT_SAFE), readingState(9701, ROOT_SAFE))
-        );
+        GivenStatesDeclaredStatePlanScript script = planScript();
+        declare(script, 9701, ROOT_SAFE, ownSet(9701));
+        declare(script, 9702, ROOT_SAFE, ownSet(9702));
+        declare(script, 9701, ROOT_SAFE, ownSet(9701));
         vm.expectRevert(abi.encodeWithSelector(DeclaredStates.DuplicateDeclaredStateForChain.selector, 9701));
         script.writeSubgraphObservations();
         assertFalse(vm.exists(path(script, 9701)));
@@ -112,9 +106,10 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
     }
 
     function testRunWritesEveryDeclaredChainsSubgraphObservationsBeforeThePlanRefuses() external {
-        GivenStatesDeclaredStatePlanScript script = planScript(
-            three(readingState(9801, ROOT_SAFE), readingState(9802, address(0)), readingState(9803, ROOT_SAFE))
-        );
+        GivenStatesDeclaredStatePlanScript script = planScript();
+        declare(script, 9801, ROOT_SAFE, ownSet(9801));
+        declare(script, 9802, address(0), ownSet(9802));
+        declare(script, 9803, ROOT_SAFE, ownSet(9803));
         vm.chainId(9802);
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ZeroRootSafe.selector));
         script.run();
