@@ -50,6 +50,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     IMigrationRegistryV5 internal sRegistry;
     OwnerResourceKind internal sOwnerKind;
     TimelockResourceKind internal sTimelockKind;
+    MockPlannedCallsResourceKind internal sMockKind;
     TimelockController internal sTimelockOne;
     TimelockController internal sTimelockTwo;
     MockOwnable internal sOwned;
@@ -80,6 +81,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sRegistry = IMigrationRegistryV5(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
         sOwnerKind = new OwnerResourceKind();
         sTimelockKind = new TimelockResourceKind();
+        sMockKind = new MockPlannedCallsResourceKind();
         sTimelockOne = new TimelockController(DELAY_ONE, one(address(sSafe)), one(address(0)), address(0));
         sTimelockTwo = new TimelockController(DELAY_TWO, one(address(sSafe)), one(address(0)), address(0));
         sOwned = new MockOwnable(address(sSafe));
@@ -132,11 +134,16 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function declare(Resource[] memory resources) internal returns (bytes32) {
-        sScript.setResources(resources);
+        Resource[] memory declared = new Resource[](resources.length + 1);
+        for (uint256 i = 0; i < resources.length; i++) {
+            declared[i] = resources[i];
+        }
+        declared[resources.length] = sMockKind.declaringSafe("root safe", address(sSafe));
+        sScript.setResources(declared);
         return keccak256(
             bytes(
                 LibDeclaredState.expectedStateJson(
-                    DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources})
+                    DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: declared})
                 )
             )
         );

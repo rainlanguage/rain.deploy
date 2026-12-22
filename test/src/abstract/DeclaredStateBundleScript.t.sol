@@ -37,6 +37,7 @@ contract DeclaredStateBundleScriptTest is Test {
     Safe internal sSafe;
     IMigrationRegistryV5 internal sRegistry;
     OwnerResourceKind internal sOwnerKind;
+    MockPlannedCallsResourceKind internal sMockKind;
     ExampleDeclaredStateBundleScript internal sScript;
     string internal sBundlePath;
     string internal sRecordPath;
@@ -59,6 +60,7 @@ contract DeclaredStateBundleScriptTest is Test {
         }
         sRegistry = IMigrationRegistryV5(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
         sOwnerKind = new OwnerResourceKind();
+        sMockKind = new MockPlannedCallsResourceKind();
         sScript = new ExampleDeclaredStateBundleScript(sSafe);
     }
 
@@ -75,9 +77,14 @@ contract DeclaredStateBundleScriptTest is Test {
         if (vm.exists(sRecordPath)) vm.removeFile(sRecordPath);
     }
 
+    function rootSafeDeclared() internal view returns (Resource memory) {
+        return sMockKind.declaringSafe("root safe", address(sSafe));
+    }
+
     function ownerResource(MockOwnable owned, address owner) internal view returns (Resource[] memory) {
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = sOwnerKind.resource("vault", OwnerDeclaration({target: address(owned), owner: owner}));
+        resources[1] = rootSafeDeclared();
         return resources;
     }
 
@@ -178,8 +185,9 @@ contract DeclaredStateBundleScriptTest is Test {
             creates: new bytes32[](0),
             destroys: new bytes32[](0)
         });
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = kind.resource("always", "", calls);
+        resources[1] = rootSafeDeclared();
         sScript.setResources(resources);
         writeStaleFiles();
 

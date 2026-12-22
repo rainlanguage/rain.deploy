@@ -45,6 +45,7 @@ import {MockAccessControl} from "../../concrete/MockAccessControl.sol";
 import {MockImplementation} from "../../concrete/MockImplementation.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
 import {MockOwnable2StepBeacon} from "../../concrete/MockOwnable2StepBeacon.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 
 /// `DeclaredStateBundleScript.run()` over targets whose owner is a real
@@ -63,6 +64,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     BeaconImplementationResourceKind internal sBeaconKind;
     RoleSetResourceKind internal sRoleSetKind;
     TimelockResourceKind internal sTimelockKind;
+    MockPlannedCallsResourceKind internal sMockKind;
     TimelockController internal sTimelockOne;
     TimelockController internal sTimelockTwo;
     ExampleTimelockBundleScript internal sScript;
@@ -116,6 +118,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         sBeaconKind = new BeaconImplementationResourceKind();
         sRoleSetKind = new RoleSetResourceKind();
         sTimelockKind = new TimelockResourceKind();
+        sMockKind = new MockPlannedCallsResourceKind();
         sTimelockOne = new TimelockController(DELAY_ONE, one(address(sSafe)), one(address(0)), address(0));
         sTimelockTwo = new TimelockController(DELAY_TWO, one(address(sSafe)), one(address(0)), address(0));
         sSafeOwned = new MockOwnable(address(sSafe));
@@ -219,6 +222,16 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
             list[i + 1] = dependents[i];
         }
         return list;
+    }
+
+    function declare(Resource[] memory resources) internal returns (Resource[] memory) {
+        Resource[] memory declared = new Resource[](resources.length + 1);
+        for (uint256 i = 0; i < resources.length; i++) {
+            declared[i] = resources[i];
+        }
+        declared[resources.length] = sMockKind.declaringSafe("root safe", address(sSafe));
+        sScript.setResources(declared);
+        return declared;
     }
 
     function declaredState(Resource[] memory resources) internal view returns (DeclaredState memory) {
@@ -409,7 +422,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         resources = behind(governance(timelock, delay), resources);
         expected.checks = concat(governanceChecks(timelock, delay), expected.checks);
         expected.batchChecks = concat(governanceChecks(timelock, delay), expected.batchChecks);
-        sScript.setResources(resources);
+        resources = declare(resources);
         bytes32 stateHash = keccak256(bytes(LibDeclaredState.expectedStateJson(declaredState(resources))));
         ExpectedBatch memory batch = expectedBatch(timelock, expected, stateHash);
         SafeTx[] memory txs = expectedTxs(timelock, delay, expected, batch, stateHash);
@@ -576,7 +589,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     }
 
     function assertRunRefusesAndWritesNothing(Resource[] memory resources, bytes memory refusal) internal {
-        sScript.setResources(resources);
+        declare(resources);
         uint256 nonce = sSafe.nonce();
 
         vm.expectRevert(refusal);

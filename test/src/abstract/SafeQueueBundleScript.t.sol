@@ -25,6 +25,7 @@ import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {ExampleDeclaredStateBundleScript} from "../../concrete/ExampleDeclaredStateBundleScript.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibSafe} from "../../../src/lib/LibSafe.sol";
 import {LibSafeFork} from "../../../src/lib/LibSafeFork.sol";
 import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
@@ -287,9 +288,10 @@ contract SafeQueueBundleScriptTest is Test {
             "declared: checker"
         );
         MockOwnable owned = new MockOwnable(address(sSafe));
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = new OwnerResourceKind()
             .resource("vault", OwnerDeclaration({target: address(owned), owner: makeAddr("next")}));
+        resources[1] = new MockPlannedCallsResourceKind().declaringSafe("root safe", address(sSafe));
         script.setResources(resources);
         vm.createDir(script.BUNDLE_DIR(), true);
         bytes32 queuedMigration = keccak256("queued migration");
