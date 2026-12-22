@@ -4,7 +4,9 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
+import {Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredStates} from "../../../src/abstract/DeclaredStates.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {MultiChainDeclaredStatePlanScript} from "../../concrete/MultiChainDeclaredStatePlanScript.sol";
 
 /// Each test declares its own chain ids, so no two tests share a file.
@@ -35,6 +37,14 @@ contract DeclaredStatePlanScriptTest is Test {
     }
 
     function assertEveryChainWritten(MultiChainDeclaredStatePlanScript script, uint256[] memory chainIds) internal {
+        assertEveryChainWritten(script, chainIds, "");
+    }
+
+    function assertEveryChainWritten(
+        MultiChainDeclaredStatePlanScript script,
+        uint256[] memory chainIds,
+        string memory resourcesJson
+    ) internal {
         for (uint256 i = 0; i < chainIds.length; i++) {
             assertEq(
                 vm.readFile(path(script, chainIds[i])),
@@ -43,10 +53,28 @@ contract DeclaredStatePlanScriptTest is Test {
                     vm.toString(chainIds[i]),
                     ",\"rootSafe\":\"",
                     Strings.toChecksumHexString(makeAddr(vm.toString(i))),
-                    "\",\"resources\":[]}"
+                    "\",\"resources\":[",
+                    resourcesJson,
+                    "]}"
                 )
             );
         }
+    }
+
+    /// The mock's JSON does not name the Safe, so every state's resource reads the same.
+    function declareRootSafes(MultiChainDeclaredStatePlanScript script, uint256 count)
+        internal
+        returns (string memory)
+    {
+        MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
+        Resource[] memory resources = new Resource[](1);
+        for (uint256 i = 0; i < count; i++) {
+            resources[0] = kind.declaringSafe("root safe", makeAddr(vm.toString(i)));
+            script.setResources(i, resources);
+        }
+        return string.concat(
+            "{\"label\":\"root safe\",\"kind\":\"", kind.name(), "\",", kind.emitJson(resources[0].data), "}"
+        );
     }
 
     function testWriteExpectedStatesWritesEveryDeclaredChainFromAnUndeclaredOne() external {
@@ -69,9 +97,10 @@ contract DeclaredStatePlanScriptTest is Test {
     function testRunWritesEveryDeclaredChainAndPlansTheCurrentOne() external {
         uint256[] memory chainIds = three(9301, 9302, 9303);
         MultiChainDeclaredStatePlanScript script = planScript(chainIds);
+        string memory resourcesJson = declareRootSafes(script, chainIds.length);
         vm.chainId(9302);
         script.run();
-        assertEveryChainWritten(script, chainIds);
+        assertEveryChainWritten(script, chainIds, resourcesJson);
     }
 
     function testRunRefusesAnUndeclaredChain() external {

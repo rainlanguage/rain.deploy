@@ -10,16 +10,27 @@ import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 contract MultiChainDeclaredStates is DeclaredStates {
     uint256[] internal sChainIds;
     address[] internal sRootSafes;
+    mapping(uint256 index => bytes resources) internal sResources;
 
     constructor(uint256[] memory chainIds, address[] memory rootSafes) {
         sChainIds = chainIds;
         sRootSafes = rootSafes;
     }
 
+    function setResources(uint256 index, Resource[] memory resources) external {
+        sResources[index] = abi.encode(resources);
+    }
+
+    function resourcesOf(uint256 index) internal view returns (Resource[] memory) {
+        bytes memory encoded = sResources[index];
+        if (encoded.length == 0) return new Resource[](0);
+        return abi.decode(encoded, (Resource[]));
+    }
+
     function declaredStates() internal view override returns (DeclaredState[] memory) {
         DeclaredState[] memory states = new DeclaredState[](sChainIds.length);
         for (uint256 i = 0; i < sChainIds.length; i++) {
-            states[i] = DeclaredState({chainId: sChainIds[i], rootSafe: sRootSafes[i], resources: new Resource[](0)});
+            states[i] = DeclaredState({chainId: sChainIds[i], rootSafe: sRootSafes[i], resources: resourcesOf(i)});
         }
         return states;
     }

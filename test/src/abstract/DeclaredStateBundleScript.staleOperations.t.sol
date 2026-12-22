@@ -14,6 +14,7 @@ import {LibBlockSearch} from "../../../src/lib/LibBlockSearch.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {ExampleTimelockBundleScript} from "../../concrete/ExampleTimelockBundleScript.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 
 /// Stale operations found from a live Base timelock's `CallScheduled` logs.
@@ -63,7 +64,7 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
         address[] memory executors = new address[](1);
         address[] memory cancellers = new address[](1);
         cancellers[0] = address(sSafe);
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = new TimelockResourceKind()
             .resource(
                 "governance",
@@ -76,6 +77,7 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
                 cancellers: cancellers
             })
             );
+        resources[1] = new MockPlannedCallsResourceKind().declaringSafe("root safe", address(sSafe));
         sScript.setResources(resources);
     }
 

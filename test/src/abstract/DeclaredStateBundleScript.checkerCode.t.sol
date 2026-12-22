@@ -19,6 +19,7 @@ import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "../../../src/lib/LibSafeTxBuilderJson.sol";
 import {ExampleTimelockBundleScript} from "../../concrete/ExampleTimelockBundleScript.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 
 /// `DeclaredStateBundleScript.run()` with a real Safe v1.4.1 and a real
@@ -33,6 +34,7 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
     IMigrationRegistryV5 internal sRegistry;
     OwnerResourceKind internal sOwnerKind;
     TimelockResourceKind internal sTimelockKind;
+    MockPlannedCallsResourceKind internal sMockKind;
     TimelockController internal sTimelock;
     MockOwnable internal sOwned;
     ExampleTimelockBundleScript internal sScript;
@@ -54,6 +56,7 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
         sRegistry = IMigrationRegistryV5(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
         sOwnerKind = new OwnerResourceKind();
         sTimelockKind = new TimelockResourceKind();
+        sMockKind = new MockPlannedCallsResourceKind();
         sTimelock = new TimelockController(DELAY, account(address(sSafe)), account(address(0)), address(0));
         sOwned = new MockOwnable(address(sSafe));
         sNext = makeAddr("next");
@@ -90,8 +93,9 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
     }
 
     function declare(Resource memory resource) internal {
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = resource;
+        resources[1] = sMockKind.declaringSafe("root safe", address(sSafe));
         sScript.setResources(resources);
     }
 
