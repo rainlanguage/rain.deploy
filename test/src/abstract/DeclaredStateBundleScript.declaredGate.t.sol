@@ -534,8 +534,9 @@ contract DeclaredStateBundleScriptDeclaredGateTest is Test {
     function testTwoDeclaredTimelocksBothAbleAreRefusedInDeclarationOrder() external {
         usePathName("gate-two-able");
         MockAccessControl token = new MockAccessControl(address(sTimelockOne));
+        bytes32 adminRole = token.DEFAULT_ADMIN_ROLE();
         vm.prank(address(sTimelockOne));
-        token.grantRole(token.DEFAULT_ADMIN_ROLE(), address(sTimelockTwo));
+        token.grantRole(adminRole, address(sTimelockTwo));
         Resource memory first = governance("one", sTimelockOne, DELAY_ONE);
         Resource memory second = governance("two", sTimelockTwo, DELAY_TWO);
 
