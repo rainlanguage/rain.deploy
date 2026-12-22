@@ -15,6 +15,7 @@ import {
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibRootSafeReach} from "../../../../src/lib/LibRootSafeReach.sol";
 import {
     TwoStepOwnerDeclaration,
     TwoStepOwnerResourceKind
@@ -167,7 +168,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         bytes memory declaration = data(address(target), DECLARED);
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
         vm.expectRevert(
-            abi.encodeWithSelector(TwoStepOwnerResourceKind.OwnerOutOfReach.selector, address(target), OTHER)
+            abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), OTHER)
         );
         kind.plan(ROOT, "beacon", declaration, results);
     }
@@ -182,7 +183,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         bytes memory declaration = data(address(target), DECLARED);
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
         vm.expectRevert(
-            abi.encodeWithSelector(TwoStepOwnerResourceKind.OwnerOutOfReach.selector, address(target), OTHER)
+            abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), OTHER)
         );
         kind.plan(ROOT, "beacon", declaration, results);
     }
