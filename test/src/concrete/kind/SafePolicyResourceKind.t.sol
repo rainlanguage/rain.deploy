@@ -35,15 +35,13 @@ contract SafePolicyResourceKindTest is Test {
     address internal constant M3 = address(0x1003);
 
     SafePolicyResourceKind internal kind;
-    Safe internal singleton;
-    SafeProxyFactory internal factory;
     Safe internal safe;
     uint256 internal saltNonce;
 
     function setUp() public {
         kind = new SafePolicyResourceKind();
-        singleton = new Safe();
-        factory = new SafeProxyFactory();
+        vm.etch(LibSafe.SAFE_V1_4_1_L2_SINGLETON, LibSafe.SAFE_V1_4_1_L2_SINGLETON_RUNTIME_CODE);
+        vm.etch(LibSafe.SAFE_V1_4_1_PROXY_FACTORY, LibSafe.SAFE_V1_4_1_PROXY_FACTORY_RUNTIME_CODE);
         safe = deploySafe(list(A, B), 1);
     }
 
@@ -51,7 +49,14 @@ contract SafePolicyResourceKindTest is Test {
         bytes memory setup = abi.encodeCall(
             Safe.setup, (owners, threshold, address(0), "", address(0), address(0), 0, payable(address(0)))
         );
-        return Safe(payable(address(factory.createProxyWithNonce(address(singleton), setup, saltNonce++))));
+        return Safe(
+            payable(
+                address(
+                    SafeProxyFactory(LibSafe.SAFE_V1_4_1_PROXY_FACTORY)
+                        .createProxyWithNonce(LibSafe.SAFE_V1_4_1_L2_SINGLETON, setup, saltNonce++)
+                )
+            )
+        );
     }
 
     function list() internal pure returns (address[] memory) {
