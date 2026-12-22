@@ -79,7 +79,7 @@ library LibDeclaredState {
     }
 
     /// A timelock's checks run only where a resource declares it.
-    function requireDeclaredTimelocks(DeclaredState memory state, PlannedCall[][] memory perResource) internal view {
+    function requireDeclaredTimelocks(DeclaredState memory state, PlannedCall[][] memory perResource) internal pure {
         for (uint256 i = 0; i < perResource.length; i++) {
             for (uint256 j = 0; j < perResource[i].length; j++) {
                 address timelock = perResource[i][j].timelock;
@@ -90,7 +90,7 @@ library LibDeclaredState {
         }
     }
 
-    function declaresTimelock(DeclaredState memory state, address timelock) internal view returns (bool) {
+    function declaresTimelock(DeclaredState memory state, address timelock) internal pure returns (bool) {
         for (uint256 i = 0; i < state.resources.length; i++) {
             // slither-disable-next-line calls-loop
             if (state.resources[i].kind.declaredTimelock(state.resources[i].data) == timelock) return true;
