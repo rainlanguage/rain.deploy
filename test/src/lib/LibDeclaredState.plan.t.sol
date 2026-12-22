@@ -196,7 +196,8 @@ contract LibDeclaredStatePlanTest is Test {
             creates: LibEdge.one(Y),
             destroys: LibEdge.two(X, Y)
         });
-        PlannedCall[] memory planned = this.externalPlan(state(kind.resource("a", "", calls(only)))).calls;
+        PlannedCall[] memory planned =
+        this.externalPlan(state(kind.resource("a", "", calls(only)), kind.declaring("timelock", only.timelock))).calls;
         assertEq(planned.length, 1);
         assertEq(planned[0].timelock, address(0x7100));
         assertEq(planned[0].target, address(0xABC));

@@ -102,6 +102,10 @@ contract CloneInitialisationResourceKindTest is Test {
         assertEq(kind.name(), "clone-initialisation");
     }
 
+    function testDeclaredTimelockIsZeroForAnyData(bytes memory data) external view {
+        assertEq(kind.declaredTimelock(data), address(0));
+    }
+
     function testObserveIsAStorageReadOfTheInitializableSlot() external view {
         Observation[] memory observations = kind.observe(data(address(clone)));
         assertEq(observations.length, 1);

@@ -111,6 +111,10 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(kind.name(), "registry-binding");
     }
 
+    function testDeclaredTimelockIsZeroForAnyData(bytes memory data) external view {
+        assertEq(kind.declaredTimelock(data), address(0));
+    }
+
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
         return kind.plan(ROOT_SAFE, label, declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
     }

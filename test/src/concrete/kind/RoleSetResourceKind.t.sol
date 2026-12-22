@@ -115,6 +115,10 @@ contract RoleSetResourceKindTest is Test {
         assertEq(kind.name(), "role-set");
     }
 
+    function testDeclaredTimelockIsZeroForAnyData(bytes memory data) external view {
+        assertEq(kind.declaredTimelock(data), address(0));
+    }
+
     function planObserved(string memory label, bytes memory declared) internal view returns (PlannedCall[] memory) {
         return kind.plan(ROOT_SAFE, label, declared, LibDeclaredState.observe(vm, kind.observe(declared)));
     }
