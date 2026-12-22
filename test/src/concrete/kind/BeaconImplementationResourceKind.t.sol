@@ -149,7 +149,46 @@ contract BeaconImplementationResourceKindTest is Test {
         assertEq(kind.check(data(address(0), address(0))), "zero beacon");
     }
 
-    function testCheckAcceptsNonZeroBeaconAndImplementation() external view {
+    function testCheckAcceptsImplementationWithCode() external view {
         assertEq(kind.check(data(address(beacon), declared)), "");
+    }
+
+    function testCheckAcceptsImplementationWithAnyCode(bytes memory code) external {
+        vm.assume(code.length > 0);
+        address implementation = makeAddr("implementation");
+        vm.etch(implementation, code);
+        assertEq(kind.check(data(address(beacon), implementation)), "");
+    }
+
+    function testCheckImplementationWithoutCodeRaisesImplementationNotDeployed(
+        address beaconAddress,
+        address implementation,
+        uint256 balance
+    ) external {
+        vm.assume(beaconAddress != address(0));
+        vm.assume(implementation != address(0));
+        vm.assume(implementation.code.length == 0);
+        vm.deal(implementation, balance);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationResourceKind.ImplementationNotDeployed.selector, beaconAddress, implementation
+            )
+        );
+        kind.check(data(beaconAddress, implementation));
+    }
+
+    function testCheckImplementationWithCodeRemovedRaisesImplementationNotDeployed() external {
+        assertEq(kind.check(data(address(beacon), declared)), "");
+        vm.etch(declared, "");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationResourceKind.ImplementationNotDeployed.selector, address(beacon), declared
+            )
+        );
+        kind.check(data(address(beacon), declared));
+    }
+
+    function testCheckRefusesZeroBeaconBeforeImplementationWithoutCode() external {
+        assertEq(kind.check(data(address(0), makeAddr("no code"))), "zero beacon");
     }
 }
