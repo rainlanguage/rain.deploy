@@ -45,7 +45,9 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     }
 
     function state(Resource[] memory resources) internal view returns (DeclaredState memory) {
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)});
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+        });
     }
 
     function ownerResource() internal view returns (Resource memory) {

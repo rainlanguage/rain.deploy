@@ -24,8 +24,10 @@ contract ConventionDeclaredStateBundleScript is DeclaredStateBundleScript {
     function declaredStates() internal view override returns (DeclaredState[] memory) {
         DeclaredState[] memory states = new DeclaredState[](1);
         states[0] = DeclaredState({
-            chainId: block.chainid, rootSafe: address(sSafe), resources: abi.decode(sResources, (Resource[])),
-                dataSources: new DataSource[](0)
+            chainId: block.chainid,
+            rootSafe: address(sSafe),
+            resources: abi.decode(sResources, (Resource[])),
+            dataSources: new DataSource[](0)
         });
         return states;
     }

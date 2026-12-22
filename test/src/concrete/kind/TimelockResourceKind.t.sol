@@ -70,10 +70,13 @@ contract TimelockResourceKindTest is Test {
     }
 
     function planObserved(bytes memory declared) internal view returns (PlannedCall[] memory) {
-        return
-            kind.plan(
-                SAFE, "governance", declared, new bytes[](0), LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared))
-            );
+        return kind.plan(
+            SAFE,
+            "governance",
+            declared,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared))
+        );
     }
 
     function testResourceWrapsDeclarationUnderThisKind() external view {

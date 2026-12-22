@@ -55,14 +55,19 @@ contract LibDeclaredStatePlanChecksTest is Test {
         resources[0] = echoKind.resource("first", firstObservations);
         resources[1] = callsKind.resource("unobserved", "", transfer);
         resources[2] = echoKind.resource("last", lastObservations);
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)});
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+        });
     }
 
     function testPlanNoObservationsIsNoChecks() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = callsKind.resource("a", "", new PlannedCall[](0));
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)}));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+            })
+        );
         assertEq(planned.checks.length, 0);
     }
 
@@ -139,8 +144,11 @@ contract LibDeclaredStatePlanChecksTest is Test {
         Resource[] memory resources = new Resource[](1);
         resources[0] = echoKind.resource("mixed", observations);
 
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)}));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+            })
+        );
 
         assertEq(planned.checks.length, 2);
         assertEq(planned.checks[0].target, address(returning));
@@ -168,8 +176,11 @@ contract LibDeclaredStatePlanChecksTest is Test {
         resources[0] = echoKind.resource("reads", observations);
         resources[1] = echoKind.resource("more reads", observations);
 
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)}));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+            })
+        );
         assertEq(planned.calls.length, 4);
         assertEq(planned.checks.length, 0);
     }

@@ -132,7 +132,8 @@ contract RegistryBindingResourceKindTest is Test {
         view
         returns (ObservationResult[] memory)
     {
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         results[1] = boundSet(hints);
         return results;
     }
@@ -253,7 +254,8 @@ contract RegistryBindingResourceKindTest is Test {
     }
 
     function testObservedUnboundIsNameNotRegisteredRevert() external view {
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(data(AUTHORITY, declared())));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(data(AUTHORITY, declared())));
         assertFalse(results[0].success);
         assertEq(
             results[0].returnData,
@@ -264,7 +266,8 @@ contract RegistryBindingResourceKindTest is Test {
     function testObservedBoundReadsValueMomentAndTypeHash() external {
         vm.warp(1000);
         bind(declared());
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(data(AUTHORITY, declared())));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(data(AUTHORITY, declared())));
         assertTrue(results[0].success);
         assertEq(results[0].returnData, abi.encode(abi.encode(DECLARED_VALUE), uint256(1000), keccak256("address")));
     }

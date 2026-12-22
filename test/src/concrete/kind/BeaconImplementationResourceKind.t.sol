@@ -57,7 +57,11 @@ contract BeaconImplementationResourceKindTest is Test {
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
         return kind.plan(
-            ROOT_SAFE, label, declaration, new bytes[](0), LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
+            ROOT_SAFE,
+            label,
+            declaration,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
         );
     }
 
@@ -73,7 +77,8 @@ contract BeaconImplementationResourceKindTest is Test {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declaration = data(address(reverting), declared);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,

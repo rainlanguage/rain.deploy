@@ -68,7 +68,9 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("vault \"main\"");
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)})
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+            })
         );
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "vault \"main\"");
         assertEq(vm.parseJsonAddress(json, ".resources[0].owner"), DECLARED_OWNER);
@@ -78,7 +80,9 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("{\"a\":1}");
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)})
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+            })
         );
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "{\"a\":1}");
     }
@@ -87,7 +91,9 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         Resource[] memory resources = new Resource[](1);
         resources[0] = ownerResource("42");
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)})
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+            })
         );
         assertEq(vm.parseJsonString(json, ".resources[0].label"), "42");
     }
@@ -99,14 +105,21 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
             RoleSetDeclaration({target: address(accessControl), roleName: "42", role: ROLE, members: members()})
         );
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)})
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+            })
         );
         assertEq(vm.parseJsonString(json, ".resources[0].role"), "42");
     }
 
     function testExpectedStateJsonNoResourcesIsEmptyArray() external view {
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: new Resource[](0), dataSources: new DataSource[](0)})
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: ROOT_SAFE,
+                resources: new Resource[](0),
+                dataSources: new DataSource[](0)
+            })
         );
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
         assertTrue(vm.keyExistsJson(json, ".resources"));
@@ -121,7 +134,12 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
 
     function testExpectedStateJsonNoResourcesIsExact(address rootSafe) external view {
         string memory json = LibDeclaredState.expectedStateJson(
-            DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: new Resource[](0), dataSources: new DataSource[](0)})
+            DeclaredState({
+                chainId: block.chainid,
+                rootSafe: rootSafe,
+                resources: new Resource[](0),
+                dataSources: new DataSource[](0)
+            })
         );
         assertEq(
             json,
