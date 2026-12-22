@@ -115,12 +115,7 @@ fn five_arguments_read_the_emitted_sources_file_against_the_extension() {
 fn four_arguments_are_refused_with_the_usage() {
     let own = Server::new();
     let observations = file("four-arguments-observations.json", "[]");
-    let output = run(&[
-        &own.url(),
-        &BLOCK.to_string(),
-        &observations,
-        &own.url(),
-    ]);
+    let output = run(&[&own.url(), &BLOCK.to_string(), &observations, &own.url()]);
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
     assert_eq!(

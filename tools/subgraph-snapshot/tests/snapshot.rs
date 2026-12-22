@@ -562,9 +562,8 @@ fn refuses_a_recorded_contract_without_its_first_indexed_block() {
 
 #[test]
 fn refuses_a_first_indexed_block_that_is_not_a_number() {
-    let error = declared_role_set(
-        json!({ "firstIndexedBlock": "fifty", "indexedFromCreation": true }),
-    )
-    .unwrap_err();
+    let error =
+        declared_role_set(json!({ "firstIndexedBlock": "fifty", "indexedFromCreation": true }))
+            .unwrap_err();
     assert!(matches!(error, Error::Shape(_)));
 }
