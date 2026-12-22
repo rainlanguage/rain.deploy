@@ -6,7 +6,9 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {DataSource} from "../../../src/lib/LibDeclaredState.sol";
 import {LibRainDeploy, SupportedNetwork} from "../../../src/lib/LibRainDeploy.sol";
 import {LibSubgraphManifest} from "../../../src/lib/LibSubgraphManifest.sol";
-import {GivenStatesDeclaredSubgraphManifestsScript} from "../../concrete/GivenStatesDeclaredSubgraphManifestsScript.sol";
+import {
+    GivenStatesDeclaredSubgraphManifestsScript
+} from "../../concrete/GivenStatesDeclaredSubgraphManifestsScript.sol";
 
 /// Each test uses catalogue entries no other test does, so no two tests share a manifest file.
 contract DeclaredSubgraphManifestsScriptWriteSubgraphManifestsTest is Test {
