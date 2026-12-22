@@ -106,6 +106,10 @@ contract TimelockResourceKindTest is Test {
         assertEq(kind.declaredTimelock(abi.encode(declared)), declared.timelock);
     }
 
+    function testDeclaredSafeIsZeroForAnyData(bytes memory anyData) external view {
+        assertEq(kind.declaredSafe(anyData), address(0));
+    }
+
     function testObserveIsMinDelayThenHasRolePerMemberProposersExecutorsCancellers() external view {
         Observation[] memory observations =
             kind.observe(abi.encode(declaration(address(timelock), DELAY, two(A, B), one(address(0)), one(SAFE))));

@@ -51,6 +51,10 @@ contract CodeResourceKindTest is Test {
         assertEq(kind.declaredTimelock(anyData), address(0));
     }
 
+    function testDeclaredSafeIsZeroForAnyData(bytes memory anyData) external view {
+        assertEq(kind.declaredSafe(anyData), address(0));
+    }
+
     function testObserveIsEmpty(address targetAddress, bytes32 codehash) external view {
         assertEq(kind.observe(data(targetAddress, codehash)).length, 0);
     }

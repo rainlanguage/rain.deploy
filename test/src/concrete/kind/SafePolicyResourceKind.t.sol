@@ -232,6 +232,10 @@ contract SafePolicyResourceKindTest is Test {
         assertEq(kind.declaredTimelock(anyData), address(0));
     }
 
+    function testDeclaredSafeIsTheDeclarationsSafe(SafePolicyDeclaration memory declared) external view {
+        assertEq(kind.declaredSafe(abi.encode(declared)), declared.safe);
+    }
+
     function testObserveReadsOwnersThresholdModulesGuardAndFallbackHandlerOnSafe() external view {
         Observation[] memory observations = kind.observe(data(list(A, B), 1, list(), address(0)));
         assertEq(observations.length, 5);
