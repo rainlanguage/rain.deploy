@@ -149,49 +149,81 @@ contract RoleSetResourceKind is IResourceKind {
         ObservationResult[] memory results
     ) external view returns (PlannedCall[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        ObservationResult memory admin = results[afterMembers(declaration, ADMIN)];
-        if (!admin.success) {
-            revert ObservationReverted(admin.target, admin.data, admin.returnData);
-        }
-        bytes32 adminRole = abi.decode(admin.returnData, (bytes32));
+        adminRoleIn(declaration, results);
         bool enumerable = isEnumerable(results[ENUMERABLE]);
         address[] memory held = enumerable
             ? enumerated(results[MEMBERS])
             : confirmed(declaration.target, declaration.role, results[afterMembers(declaration, HOLDERS)]);
         address[] memory grants = enumerable ? absentFrom(declaration, held) : unheld(declaration, results);
         address[] memory revokes = undeclared(declaration, held);
-        PlannedCall[] memory calls = new PlannedCall[](grants.length + revokes.length);
-        if (calls.length == 0) return calls;
-        address holder = adminHolder(rootSafe, declaration, adminRole, enumerable, results);
-        RoleAuthority memory authority = RoleAuthority({
+        if (grants.length + revokes.length == 0) return new PlannedCall[](0);
+        return calls(authorityOver(rootSafe, declaration, enumerable, results), label, declaration, grants, revokes);
+    }
+
+    function adminRoleIn(RoleSetDeclaration memory declaration, ObservationResult[] memory results)
+        internal
+        pure
+        returns (bytes32)
+    {
+        ObservationResult memory admin = results[afterMembers(declaration, ADMIN)];
+        if (!admin.success) {
+            revert ObservationReverted(admin.target, admin.data, admin.returnData);
+        }
+        return abi.decode(admin.returnData, (bytes32));
+    }
+
+    /// The root Safe when it holds the admin role, else the first holder it reaches.
+    function authorityOver(
+        address rootSafe,
+        RoleSetDeclaration memory declaration,
+        bool enumerable,
+        ObservationResult[] memory results
+    ) internal view returns (RoleAuthority memory) {
+        bytes32 adminRole = adminRoleIn(declaration, results);
+        address holder = rootSafe;
+        if (!IAccessControl(declaration.target).hasRole(adminRole, rootSafe)) {
+            holder = reached(
+                rootSafe,
+                declaration.target,
+                adminRole,
+                enumerable
+                    ? enumerated(results[afterMembers(declaration, ADMIN_MEMBERS)])
+                    : confirmed(declaration.target, adminRole, results[afterMembers(declaration, ADMIN_HOLDERS)])
+            );
+        }
+        return RoleAuthority({
             edge: LibEdge.controls(holder, declaration.target, adminRole),
             timelock: LibRootSafeReach.timelock(rootSafe, declaration.target, holder)
         });
-        for (uint256 i = 0; i < grants.length; i++) {
-            calls[i] = grant(authority, label, declaration, grants[i]);
-        }
-        for (uint256 i = 0; i < revokes.length; i++) {
-            calls[grants.length + i] = revoke(authority, label, declaration, revokes[i]);
-        }
-        return calls;
     }
 
-    /// The root Safe when it holds `adminRole`, else the first holder it reaches.
-    function adminHolder(
-        address rootSafe,
-        RoleSetDeclaration memory declaration,
-        bytes32 adminRole,
-        bool enumerable,
-        ObservationResult[] memory results
-    ) internal view returns (address) {
-        if (IAccessControl(declaration.target).hasRole(adminRole, rootSafe)) return rootSafe;
-        address[] memory holders = enumerable
-            ? enumerated(results[afterMembers(declaration, ADMIN_MEMBERS)])
-            : confirmed(declaration.target, adminRole, results[afterMembers(declaration, ADMIN_HOLDERS)]);
+    function reached(address rootSafe, address target, bytes32 adminRole, address[] memory holders)
+        internal
+        view
+        returns (address)
+    {
         for (uint256 i = 0; i < holders.length; i++) {
+            // slither-disable-next-line calls-loop
             if (LibRootSafeReach.reaches(rootSafe, holders[i])) return holders[i];
         }
-        revert AdminRoleOutOfReach(declaration.target, adminRole);
+        revert AdminRoleOutOfReach(target, adminRole);
+    }
+
+    function calls(
+        RoleAuthority memory authority,
+        string memory label,
+        RoleSetDeclaration memory declaration,
+        address[] memory grants,
+        address[] memory revokes
+    ) internal pure returns (PlannedCall[] memory) {
+        PlannedCall[] memory planned = new PlannedCall[](grants.length + revokes.length);
+        for (uint256 i = 0; i < grants.length; i++) {
+            planned[i] = grant(authority, label, declaration, grants[i]);
+        }
+        for (uint256 i = 0; i < revokes.length; i++) {
+            planned[grants.length + i] = revoke(authority, label, declaration, revokes[i]);
+        }
+        return planned;
     }
 
     function enumerated(ObservationResult memory result) internal pure returns (address[] memory) {
