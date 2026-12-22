@@ -109,6 +109,7 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
             "governance",
             TimelockDeclaration({
                 timelock: address(sTimelock),
+                codehash: address(sTimelock).codehash,
                 minDelay: DELAY,
                 proposers: proposers,
                 executors: account(address(0)),
