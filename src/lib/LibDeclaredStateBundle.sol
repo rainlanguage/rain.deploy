@@ -8,10 +8,10 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {ITimelockOperations} from "../interface/ITimelockOperations.sol";
 import {PlannedCall} from "../interface/IResourceKind.sol";
 import {IPreStateChecker} from "../interface/IPreStateChecker.sol";
-import {IMigrationRegistryV5, Prerequisite} from "../interface/IMigrationRegistryV5.sol";
 import {DeclaredStatePlan} from "./LibDeclaredState.sol";
 import {SafeTx} from "./LibSafeTx.sol";
-import {LibMigrationRegistryDeploy} from "../generated/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistry} from "./LibMigrationRegistry.sol";
+import {LibRegistryAuthority} from "./LibRegistryAuthority.sol";
 
 struct DeclaredStateBundle {
     SafeTx[] txs;
@@ -37,6 +37,7 @@ library LibDeclaredStateBundle {
     error CallGatedByOtherTimelock(uint256 index, address timelock, address gatedBy, address target, bytes data);
     error CallNotAuthorisedByRootSafe(uint256 index, address target, bytes data, bytes reason);
     error PlanSpansTwoTimelocks(address first, address second);
+    error RootLineWriterNotApproved(address rootSafe, bytes32 namespace);
 
     /// `staleOperations` are cancelled on `batch.timelock` before its schedule;
     /// a zero `batch.timelock` schedules nothing.
@@ -166,21 +167,18 @@ library LibDeclaredStateBundle {
         view
         returns (SafeTx memory)
     {
-        address registry = LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS;
-        Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] = Prerequisite({
-            writer: rootSafe,
-            namespace: namespace,
-            migration: IMigrationRegistryV5(registry).headV5(rootSafe, namespace)
-        });
-        return SafeTx({
-            to: registry,
-            value: 0,
-            data: abi.encodeCall(
-                IMigrationRegistryV5.applyMigrationV5, (rootSafe, namespace, migration, prerequisites, "")
-            ),
-            operation: Enum.Operation.Call
-        });
+        address writer = LibRegistryAuthority.ROOT_AUTHORITY;
+        if (!LibMigrationRegistry.approvedV5(writer, namespace, rootSafe)) {
+            revert RootLineWriterNotApproved(rootSafe, namespace);
+        }
+        (address registry, bytes memory data) = LibMigrationRegistry.applyMigrationV4Call(
+            writer,
+            namespace,
+            migration,
+            LibMigrationRegistry.onto(writer, namespace, LibMigrationRegistry.headV5(writer, namespace)),
+            ""
+        );
+        return SafeTx({to: registry, value: 0, data: data, operation: Enum.Operation.Call});
     }
 
     /// The guard comes first inside the batch so the pre-state is checked at

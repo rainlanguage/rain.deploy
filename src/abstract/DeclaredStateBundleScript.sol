@@ -21,9 +21,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
     error OperationDoneButPlanNotEmpty(bytes32 id);
     error TimelockExecuteFailed(bytes32 id, bytes reason);
 
-    function migrationNamespace() internal pure virtual returns (bytes32) {
-        return keccak256("rain.deploy.declared-state");
-    }
+    function migrationNamespace() internal pure virtual returns (bytes32);
 
     function bundleDir() internal pure virtual returns (string memory) {
         return "out";
