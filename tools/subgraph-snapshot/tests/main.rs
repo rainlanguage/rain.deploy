@@ -120,7 +120,7 @@ fn five_arguments_read_the_emitted_sources_file_against_the_extension_and_the_va
         .mock("POST", "/")
         .match_body(Matcher::PartialJson(json!({
             "method": "eth_getCode",
-            "params": [RECORDED, "0x1406f40"],
+            "params": [RECORDED, "0x1406f3f"],
         })))
         .with_body(json!({ "jsonrpc": "2.0", "id": 1, "result": "0x" }).to_string())
         .expect(1)
