@@ -24,7 +24,7 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
     }
 
     function setTarget(uint256 chainId) internal pure returns (address) {
-        return address(uint160(chainId));
+        return vm.addr(chainId);
     }
 
     function setKey(uint256 chainId) internal pure returns (bytes32) {
