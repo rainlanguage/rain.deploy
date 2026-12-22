@@ -10,13 +10,16 @@ import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/ext
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {IConfigRegistryV5} from "../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
-import {PlannedCall} from "../../../src/interface/IResourceKind.sol";
+import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration} from "../../../src/concrete/kind/OwnerResourceKind.sol";
+import {BeaconImplementationResourceKind} from "../../../src/concrete/kind/BeaconImplementationResourceKind.sol";
+import {CodeDeclaration, CodeResourceKind} from "../../../src/concrete/kind/CodeResourceKind.sol";
 import {AllResourceKindsFixture} from "../../abstract/AllResourceKindsFixture.sol";
+import {MockImplementation} from "../../concrete/MockImplementation.sol";
 
 contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
@@ -200,5 +203,67 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
             ownerKind.resource("vault", OwnerDeclaration({target: address(ownable), owner: address(0)}));
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "vault", "zero owner"));
         this.externalPlan(state);
+    }
+
+    function testPlanCodeResourceAloneHasNoCallsAndNoChecks() external view {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = codeResource("vault-code");
+        DeclaredStatePlan memory planned =
+            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+        assertEq(planned.calls.length, 0);
+        assertEq(planned.checks.length, 0);
+    }
+
+    function testPlanCodeResourceAddsNoCallsAndNoChecksToOtherKinds() external view {
+        DeclaredState memory withCode = driftedState();
+        assertEq(address(withCode.resources[4].kind), address(codeKind));
+        Resource[] memory others = new Resource[](4);
+        for (uint256 i = 0; i < 4; i++) {
+            others[i] = withCode.resources[i];
+        }
+        DeclaredStatePlan memory planned = this.externalPlan(withCode);
+        DeclaredStatePlan memory plannedOthers =
+            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: others}));
+        assertEq(abi.encode(planned.calls), abi.encode(plannedOthers.calls));
+        assertEq(abi.encode(planned.checks), abi.encode(plannedOthers.checks));
+    }
+
+    function testPlanReplacedCodeRevertsCodehashMismatch() external {
+        bytes memory replacement = hex"60006000fd";
+        this.externalPlan(driftedState());
+        vm.etch(codeTarget, replacement);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                CodeResourceKind.CodehashMismatch.selector,
+                codeTarget,
+                keccak256(type(MockImplementation).runtimeCode),
+                keccak256(replacement)
+            )
+        );
+        this.externalPlan(driftedState());
+    }
+
+    function testPlanUndeployedCodeTargetRevertsCodeNotDeployed() external {
+        address undeployed = makeAddr("undeployed");
+        DeclaredState memory state = driftedState();
+        state.resources[4] = codeKind.resource(
+            "vault-code",
+            CodeDeclaration({target: undeployed, codehash: keccak256(type(MockImplementation).runtimeCode)})
+        );
+        vm.expectRevert(abi.encodeWithSelector(CodeResourceKind.CodeNotDeployed.selector, undeployed));
+        this.externalPlan(state);
+    }
+
+    function testPlanImplementationWithCodeRemovedRevertsImplementationNotDeployed() external {
+        this.externalPlan(driftedState());
+        vm.etch(declaredImplementation, "");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationResourceKind.ImplementationNotDeployed.selector,
+                address(beacon),
+                declaredImplementation
+            )
+        );
+        this.externalPlan(driftedState());
     }
 }
