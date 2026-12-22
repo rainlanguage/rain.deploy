@@ -17,6 +17,7 @@ import {ModuleManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/ba
 import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/GuardManager.sol";
 import {FallbackManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/FallbackManager.sol";
 import {StorageAccessible} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/StorageAccessible.sol";
+import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {LibSafe} from "../../lib/LibSafe.sol";
 
 struct SafePolicyDeclaration {
@@ -80,7 +81,7 @@ contract SafePolicyResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(bytes memory data) external view returns (string memory) {
         SafePolicyDeclaration memory declaration = decode(data);
         if (declaration.safe == address(0)) {
             return "zero safe";
@@ -95,7 +96,12 @@ contract SafePolicyResourceKind is IResourceKind {
         if (bytes(reason).length != 0) {
             return reason;
         }
-        return checkList(declaration.modules, "module", LibSafe.SAFE_MODULES_SENTINEL);
+        reason = checkList(declaration.modules, "module", LibSafe.SAFE_MODULES_SENTINEL);
+        if (bytes(reason).length != 0) {
+            return reason;
+        }
+        LibSafe.assertIdentity(Safe(declaration.safe));
+        return "";
     }
 
     function checkList(address[] memory list, string memory what, address sentinel)

@@ -20,6 +20,8 @@ struct BeaconImplementationDeclaration {
 }
 
 contract BeaconImplementationResourceKind is IResourceKind {
+    error ImplementationNotDeployed(address beacon, address implementation);
+
     function resource(string memory label, BeaconImplementationDeclaration memory declaration)
         external
         view
@@ -46,13 +48,16 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(bytes memory data) external view returns (string memory) {
         BeaconImplementationDeclaration memory declaration = decode(data);
         if (declaration.beacon == address(0)) {
             return "zero beacon";
         }
         if (declaration.implementation == address(0)) {
             return "zero implementation";
+        }
+        if (declaration.implementation.code.length == 0) {
+            revert ImplementationNotDeployed(declaration.beacon, declaration.implementation);
         }
         return "";
     }

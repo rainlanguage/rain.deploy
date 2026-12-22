@@ -14,6 +14,7 @@ import {
     Resource
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
+import {ITimelockControllerState, LibTimelockController} from "../../lib/LibTimelockController.sol";
 
 /// `executors` must contain `address(0)`: execution is open to anyone.
 struct TimelockDeclaration {
@@ -88,7 +89,7 @@ contract TimelockResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(bytes memory data) external view returns (string memory) {
         TimelockDeclaration memory declaration = decode(data);
         if (declaration.timelock == address(0)) {
             return "zero timelock";
@@ -111,7 +112,25 @@ contract TimelockResourceKind is IResourceKind {
                 }
             }
         }
+        checkLiveRoles(declaration);
         return "";
+    }
+
+    /// The timelock is its own admin, no proposer is admin, and the zero address holds only the executor role.
+    function checkLiveRoles(TimelockDeclaration memory declaration) internal view {
+        address timelock = declaration.timelock;
+        if (timelock.code.length == 0) revert LibTimelockController.TimelockNotDeployed(timelock);
+        ITimelockControllerState controller = ITimelockControllerState(timelock);
+        IAccessControl acl = IAccessControl(timelock);
+        bytes32 adminRole = controller.DEFAULT_ADMIN_ROLE();
+        LibTimelockController.assertHasRole(acl, adminRole, timelock);
+        LibTimelockController.assertNotHeld(acl, adminRole, address(0));
+        LibTimelockController.assertNotHeld(acl, controller.PROPOSER_ROLE(), address(0));
+        LibTimelockController.assertNotHeld(acl, controller.CANCELLER_ROLE(), address(0));
+        for (uint256 i = 0; i < declaration.proposers.length; i++) {
+            // slither-disable-next-line calls-loop
+            LibTimelockController.assertNotHeld(acl, adminRole, declaration.proposers[i]);
+        }
     }
 
     /// Every change is a self-call, so every planned call is gated by the timelock itself.
