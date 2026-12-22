@@ -314,7 +314,7 @@ fn has_code_at(rpc_url: &str, target: Address, block: u64) -> Result<bool, Error
         .map_err(rpc_failure)?
         .into_json()
         .map_err(|_| Error::Rpc("unreadable response".to_string()))?;
-    if let Some(error) = response.get("error") {
+    if let Some(error) = response.get("error").filter(|error| !error.is_null()) {
         return Err(Error::Rpc(
             match error.get("code").and_then(Value::as_i64) {
                 Some(code) => format!("error code {code}"),
