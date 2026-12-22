@@ -23,6 +23,10 @@ contract MockPlannedCallsResourceKind is IResourceKind {
         return Resource({kind: this, label: label, data: abi.encode(reason, calls)});
     }
 
+    function gate(bytes memory) external pure returns (address) {
+        return address(0);
+    }
+
     function name() external pure returns (string memory) {
         return "mock-planned-calls";
     }
