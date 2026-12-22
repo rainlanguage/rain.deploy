@@ -9,11 +9,13 @@ import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 /// owned by `OTHER_OWNER`.
 contract MockOwnableWhileOtherOwnedBy is Ownable {
     error OtherOwnedBy(address held);
+    error ZeroOtherOwner();
 
     Ownable public immutable OTHER;
     address public immutable OTHER_OWNER;
 
     constructor(address initialOwner, Ownable other, address otherOwner) Ownable(initialOwner) {
+        if (otherOwner == address(0)) revert ZeroOtherOwner();
         OTHER = other;
         OTHER_OWNER = otherOwner;
     }
