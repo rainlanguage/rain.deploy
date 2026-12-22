@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: LicenseRef-DCL-1.0
+// SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
+pragma solidity =0.8.25;
+
+import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
+import {PlannedCall} from "../../../src/interface/IResourceKind.sol";
+import {PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
+import {
+    IMigrationRegistryV5,
+    MIGRATION_HEAD_GENESIS,
+    Prerequisite
+} from "../../../src/interface/IMigrationRegistryV5.sol";
+import {IRegistryDelegatesV3} from "../../../src/interface/IRegistryDelegatesV3.sol";
+import {DeclaredStatePlan} from "../../../src/lib/LibDeclaredState.sol";
+import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../../../src/lib/LibDeclaredStateBundle.sol";
+import {LibMigrationRegistry} from "../../../src/lib/LibMigrationRegistry.sol";
+import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
+import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "../../../src/lib/LibRegistryAuthority.sol";
+import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
+
+contract LibDeclaredStateBundleRootLineRecordTest is Test {
+    IMigrationRegistryV5 internal sRegistry;
+    address internal sSafe;
+
+    function setUp() public {
+        sRegistry = IMigrationRegistryV5(
+            LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"))
+        );
+        sSafe = makeAddr("safe");
+    }
+
+    function externalRegistryRecord(address rootSafe, bytes32 namespace, bytes32 migration)
+        external
+        view
+        returns (SafeTx memory)
+    {
+        return LibDeclaredStateBundle.registryRecord(rootSafe, namespace, migration);
+    }
+
+    function externalBuild(address rootSafe, bytes32 namespace, bytes32 stateHash, uint256 pinnedBlock)
+        external
+        view
+        returns (DeclaredStateBundle memory)
+    {
+        PlannedCall[] memory calls = new PlannedCall[](1);
+        calls[0] = PlannedCall({
+            timelock: address(0),
+            target: address(0xA1),
+            data: hex"aa01",
+            description: "call",
+            uses: new bytes32[](0),
+            creates: new bytes32[](0),
+            destroys: new bytes32[](0)
+        });
+        TimelockBatch memory noBatch;
+        return LibDeclaredStateBundle.build(
+            DeclaredStatePlan({calls: calls, checks: new PreStateCheck[](0)}),
+            address(0xC0FFEE),
+            rootSafe,
+            namespace,
+            stateHash,
+            pinnedBlock,
+            noBatch,
+            new bytes32[](0)
+        );
+    }
+
+    function assumeRecordable(bytes32 namespace, bytes32 migration) internal pure {
+        vm.assume(namespace != bytes32(0));
+        vm.assume(migration != bytes32(0) && migration != MIGRATION_HEAD_GENESIS);
+    }
+
+    function approveScoped(bytes32 namespace, address delegate) internal {
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        sRegistry.approveV5(namespace, delegate);
+    }
+
+    function rootLineCall(bytes32 namespace, bytes32 migration, bytes32 head) internal pure returns (bytes memory) {
+        Prerequisite[] memory prerequisites = new Prerequisite[](1);
+        prerequisites[0] =
+            Prerequisite({writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: namespace, migration: head});
+        return abi.encodeCall(
+            IMigrationRegistryV5.applyMigrationV5,
+            (LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration, prerequisites, "")
+        );
+    }
+
+    function assertRootLineRecord(SafeTx memory record, bytes32 namespace, bytes32 migration, bytes32 head)
+        internal
+        pure
+    {
+        assertEq(record.to, LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
+        assertEq(record.value, 0);
+        assertEq(uint8(record.operation), uint8(Enum.Operation.Call));
+        assertEq(record.data, rootLineCall(namespace, migration, head));
+    }
+
+    function send(address sender, SafeTx memory txn) internal {
+        vm.prank(sender);
+        (bool success, bytes memory reason) = txn.to.call(txn.data);
+        assertEq(reason, "");
+        assertTrue(success);
+    }
+
+    function checkBuildsARecordTheRegistryAccepts(address rootSafe, bytes32 namespace, bytes32 migration) internal {
+        SafeTx memory record = this.externalRegistryRecord(rootSafe, namespace, migration);
+        assertRootLineRecord(record, namespace, migration, MIGRATION_HEAD_GENESIS);
+        send(rootSafe, record);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), migration);
+        assertEq(sRegistry.appliedByV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration), rootSafe);
+    }
+
+    function testRecordIsTheRootLineCallOntoTheHeadAtAuthoring(bytes32 namespace, bytes32 migration) external {
+        assumeRecordable(namespace, migration);
+        approveScoped(namespace, sSafe);
+        assertRootLineRecord(
+            this.externalRegistryRecord(sSafe, namespace, migration), namespace, migration, MIGRATION_HEAD_GENESIS
+        );
+    }
+
+    function testBuildEndsWithTheRootLineRecordOfTheStateHashAndPinnedBlock(
+        bytes32 namespace,
+        bytes32 stateHash,
+        uint256 pinnedBlock
+    ) external {
+        vm.assume(namespace != bytes32(0));
+        approveScoped(namespace, sSafe);
+        DeclaredStateBundle memory bundle = this.externalBuild(sSafe, namespace, stateHash, pinnedBlock);
+        assertEq(bundle.txs.length, 3);
+        assertRootLineRecord(
+            bundle.txs[2], namespace, keccak256(abi.encode(stateHash, pinnedBlock)), MIGRATION_HEAD_GENESIS
+        );
+    }
+
+    function testExecutedRecordMovesTheRootLineHeadAndLeavesTheSafesLineUntouched(bytes32 namespace, bytes32 migration)
+        external
+    {
+        assumeRecordable(namespace, migration);
+        approveScoped(namespace, sSafe);
+        send(sSafe, this.externalRegistryRecord(sSafe, namespace, migration));
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), migration);
+        assertEq(sRegistry.appliedV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration), block.timestamp);
+        assertEq(
+            sRegistry.appliedOntoV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration), MIGRATION_HEAD_GENESIS
+        );
+        assertEq(sRegistry.appliedByV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration), sSafe);
+        assertEq(sRegistry.headV5(sSafe, namespace), MIGRATION_HEAD_GENESIS);
+        assertEq(sRegistry.appliedV5(sSafe, namespace, migration), 0);
+    }
+
+    function testUnapprovedSafeIsRefused(address rootSafe, bytes32 namespace, bytes32 migration) external {
+        vm.assume(rootSafe != address(0) && rootSafe != LibRegistryAuthority.ROOT_AUTHORITY);
+        assumeRecordable(namespace, migration);
+        vm.expectRevert(
+            abi.encodeWithSelector(LibDeclaredStateBundle.RootLineWriterNotApproved.selector, rootSafe, namespace)
+        );
+        this.externalRegistryRecord(rootSafe, namespace, migration);
+    }
+
+    function testBuildFromAnUnapprovedSafeIsRefused(bytes32 namespace, bytes32 stateHash, uint256 pinnedBlock)
+        external
+    {
+        vm.assume(namespace != bytes32(0));
+        vm.expectRevert(
+            abi.encodeWithSelector(LibDeclaredStateBundle.RootLineWriterNotApproved.selector, sSafe, namespace)
+        );
+        this.externalBuild(sSafe, namespace, stateHash, pinnedBlock);
+    }
+
+    function testApprovalScopedToTheNamespaceBuildsARecordTheRegistryAccepts(bytes32 namespace, bytes32 migration)
+        external
+    {
+        assumeRecordable(namespace, migration);
+        approveScoped(namespace, sSafe);
+        checkBuildsARecordTheRegistryAccepts(sSafe, namespace, migration);
+    }
+
+    function testUnscopedApprovalBuildsARecordTheRegistryAccepts(bytes32 namespace, bytes32 migration) external {
+        assumeRecordable(namespace, migration);
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        sRegistry.approveUnscopedV5(sSafe);
+        checkBuildsARecordTheRegistryAccepts(sSafe, namespace, migration);
+    }
+
+    function testRootAuthorityAsTheSafeBuildsARecordTheRegistryAccepts(bytes32 namespace, bytes32 migration) external {
+        assumeRecordable(namespace, migration);
+        checkBuildsARecordTheRegistryAccepts(LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration);
+    }
+
+    function testApprovalScopedToAnotherNamespaceIsRefused(bytes32 namespace, bytes32 other, bytes32 migration)
+        external
+    {
+        assumeRecordable(namespace, migration);
+        vm.assume(other != bytes32(0) && other != namespace);
+        approveScoped(other, sSafe);
+        vm.expectRevert(
+            abi.encodeWithSelector(LibDeclaredStateBundle.RootLineWriterNotApproved.selector, sSafe, namespace)
+        );
+        this.externalRegistryRecord(sSafe, namespace, migration);
+    }
+
+    function testSecondRecordChainsOntoTheFirst(bytes32 namespace, bytes32 first, bytes32 second) external {
+        assumeRecordable(namespace, first);
+        assumeRecordable(namespace, second);
+        vm.assume(first != second);
+        approveScoped(namespace, sSafe);
+        send(sSafe, this.externalRegistryRecord(sSafe, namespace, first));
+
+        SafeTx memory record = this.externalRegistryRecord(sSafe, namespace, second);
+        assertRootLineRecord(record, namespace, second, first);
+        send(sSafe, record);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), second);
+        assertEq(sRegistry.appliedOntoV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, second), first);
+    }
+
+    function testRecordChainsOntoTheRecordAnotherDelegateWroteFirst(bytes32 namespace, bytes32 prior, bytes32 migration)
+        external
+    {
+        assumeRecordable(namespace, prior);
+        assumeRecordable(namespace, migration);
+        vm.assume(prior != migration);
+        address other = makeAddr("other delegate");
+        approveScoped(namespace, other);
+        approveScoped(namespace, sSafe);
+        send(
+            other,
+            SafeTx({
+                to: address(sRegistry),
+                value: 0,
+                data: rootLineCall(namespace, prior, MIGRATION_HEAD_GENESIS),
+                operation: Enum.Operation.Call
+            })
+        );
+
+        SafeTx memory record = this.externalRegistryRecord(sSafe, namespace, migration);
+        assertRootLineRecord(record, namespace, migration, prior);
+        send(sSafe, record);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), migration);
+        assertEq(sRegistry.appliedOntoV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration), prior);
+        assertEq(sRegistry.appliedByV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, prior), other);
+        assertEq(sRegistry.appliedByV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration), sSafe);
+    }
+
+    function testNamespacesOverOneSafeHaveIndependentHeads(bytes32 a, bytes32 b, bytes32 inA, bytes32 inB) external {
+        assumeRecordable(a, inA);
+        assumeRecordable(b, inB);
+        vm.assume(a != b);
+        approveScoped(a, sSafe);
+        approveScoped(b, sSafe);
+        send(sSafe, this.externalRegistryRecord(sSafe, a, inA));
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, b), MIGRATION_HEAD_GENESIS);
+
+        SafeTx memory record = this.externalRegistryRecord(sSafe, b, inB);
+        assertRootLineRecord(record, b, inB, MIGRATION_HEAD_GENESIS);
+        send(sSafe, record);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, a), inA);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, b), inB);
+    }
+
+    function testRegistryAddressHoldingOtherCodeIsRefusedByTheRegistryCodeHashCheck(
+        bytes32 namespace,
+        bytes32 migration
+    ) external {
+        // Answers every call with the word 1: an approval, and a head.
+        bytes memory imposter = hex"600160005260206000f3";
+        vm.etch(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS, imposter);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibMigrationRegistry.UnexpectedMigrationRegistryCodeHash.selector,
+                LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_CODEHASH,
+                keccak256(imposter)
+            )
+        );
+        this.externalRegistryRecord(sSafe, namespace, migration);
+    }
+
+    function testZeroNamespaceIsRefusedByTheRegistry(bytes32 migration) external {
+        vm.expectRevert(abi.encodeWithSelector(IMigrationRegistryV5.ZeroNamespace.selector));
+        this.externalRegistryRecord(sSafe, bytes32(0), migration);
+    }
+
+    function testZeroSafeIsRefusedByTheRegistry(bytes32 namespace, bytes32 migration) external {
+        vm.assume(namespace != bytes32(0));
+        vm.expectRevert(abi.encodeWithSelector(IRegistryDelegatesV3.ZeroDelegate.selector));
+        this.externalRegistryRecord(address(0), namespace, migration);
+    }
+}
