@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
-import {Test, Vm} from "forge-std-1.17.0/src/Test.sol";
+import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {SafeProxyFactory} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxyFactory.sol";
 import {SafeProxy} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxy.sol";
@@ -1032,14 +1033,14 @@ contract SafePolicyResourceKindTest is Test {
     function codeReadsDuringCheck(address account, bytes memory encoded) internal returns (uint256) {
         vm.startStateDiffRecording();
         kind.check(encoded);
-        Vm.AccountAccess[] memory accesses = vm.stopAndReturnStateDiff();
+        VmSafe.AccountAccess[] memory accesses = vm.stopAndReturnStateDiff();
         uint256 reads = 0;
         for (uint256 i = 0; i < accesses.length; i++) {
             if (
                 accesses[i].account == account
-                    && (accesses[i].kind == Vm.AccountAccessKind.Extcodesize
-                        || accesses[i].kind == Vm.AccountAccessKind.Extcodehash
-                        || accesses[i].kind == Vm.AccountAccessKind.Extcodecopy)
+                    && (accesses[i].kind == VmSafe.AccountAccessKind.Extcodesize
+                        || accesses[i].kind == VmSafe.AccountAccessKind.Extcodehash
+                        || accesses[i].kind == VmSafe.AccountAccessKind.Extcodecopy)
             ) {
                 reads++;
             }
