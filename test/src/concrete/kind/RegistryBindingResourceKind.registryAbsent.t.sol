@@ -31,8 +31,7 @@ contract RegistryBindingResourceKindRegistryAbsentTest is Test {
     {
         return abi.encode(
             RegistryBindingDeclaration({
-                authority: authority,
-                binding: ConfigBinding({name: name, valueType: valueType, value: value, meta: ""})
+                authority: authority, binding: ConfigBinding({name: name, valueType: valueType, value: value, meta: ""})
             })
         );
     }
@@ -49,13 +48,9 @@ contract RegistryBindingResourceKindRegistryAbsentTest is Test {
 
     function testCheckReturnsEveryDeclarationRefusalWithRegistryAbsent() external view {
         assertEq(kind.check(data(address(0), NAME, "address", abi.encode(DECLARED_VALUE))), "zero authority");
-        assertEq(
-            kind.check(data(AUTHORITY, "Rain.Owner", "address", abi.encode(DECLARED_VALUE))), "non-canonical name"
-        );
+        assertEq(kind.check(data(AUTHORITY, "Rain.Owner", "address", abi.encode(DECLARED_VALUE))), "non-canonical name");
         assertEq(kind.check(data(AUTHORITY, NAME, "address", "")), "empty value");
-        assertEq(
-            kind.check(data(AUTHORITY, NAME, "address", abi.encodePacked(DECLARED_VALUE))), "non-canonical value"
-        );
+        assertEq(kind.check(data(AUTHORITY, NAME, "address", abi.encodePacked(DECLARED_VALUE))), "non-canonical value");
         assertEq(kind.check(data(AUTHORITY, NAME, "", abi.encode(DECLARED_VALUE))), "empty value type");
     }
 

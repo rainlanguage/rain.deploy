@@ -13,6 +13,11 @@ import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryD
 import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
+import {LibConfigRegistry} from "../../../src/lib/LibConfigRegistry.sol";
+import {LibSafe} from "../../../src/lib/LibSafe.sol";
+import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {SafeProxyFactory} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxyFactory.sol";
+import {SafePolicyDeclaration, SafePolicyResourceKind} from "../../../src/concrete/kind/SafePolicyResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration} from "../../../src/concrete/kind/OwnerResourceKind.sol";
@@ -289,6 +294,64 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
                 wrong,
                 keccak256(address(beacon).code)
             )
+        );
+        this.externalPlan(state);
+    }
+
+    function testPlanReplacedRegistryCodeRevertsUnexpectedConfigRegistryCodeHash() external {
+        DeclaredState memory state = driftedState();
+        this.externalPlan(state);
+        vm.etch(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS, hex"60006000fd");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibConfigRegistry.UnexpectedConfigRegistryCodeHash.selector,
+                LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_CODEHASH,
+                keccak256(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS.code)
+            )
+        );
+        this.externalPlan(state);
+    }
+
+    function testPlanWrongFallbackHandlerCodehashRevertsSafeCodehashMismatch() external {
+        address handler = LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER;
+        vm.etch(LibSafe.SAFE_V1_4_1_L2_SINGLETON, LibSafe.SAFE_V1_4_1_L2_SINGLETON_RUNTIME_CODE);
+        vm.etch(LibSafe.SAFE_V1_4_1_PROXY_FACTORY, LibSafe.SAFE_V1_4_1_PROXY_FACTORY_RUNTIME_CODE);
+        vm.etch(handler, LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER_RUNTIME_CODE);
+        address safe = address(
+            SafeProxyFactory(LibSafe.SAFE_V1_4_1_PROXY_FACTORY)
+                .createProxyWithNonce(
+                    LibSafe.SAFE_V1_4_1_L2_SINGLETON,
+                    abi.encodeCall(
+                        Safe.setup, (members(), 1, address(0), "", handler, address(0), 0, payable(address(0)))
+                    ),
+                    0
+                )
+        );
+        SafePolicyResourceKind safePolicyKind = new SafePolicyResourceKind();
+        SafePolicyDeclaration memory declaration = SafePolicyDeclaration({
+            safe: payable(safe),
+            owners: members(),
+            threshold: 1,
+            modules: new address[](0),
+            guard: address(0),
+            fallbackHandler: handler,
+            fallbackHandlerCodehash: LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER_CODEHASH
+        });
+
+        DeclaredState memory drifted = driftedState();
+        Resource[] memory resources = new Resource[](drifted.resources.length + 1);
+        for (uint256 i = 0; i < drifted.resources.length; i++) {
+            resources[i] = drifted.resources[i];
+        }
+        resources[drifted.resources.length] = safePolicyKind.resource("root", declaration);
+        DeclaredState memory state = DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        assertEq(abi.encode(this.externalPlan(state).calls), abi.encode(this.externalPlan(drifted).calls));
+
+        bytes32 wrong = keccak256(type(MockImplementation).runtimeCode);
+        declaration.fallbackHandlerCodehash = wrong;
+        state.resources[drifted.resources.length] = safePolicyKind.resource("root", declaration);
+        vm.expectRevert(
+            abi.encodeWithSelector(LibSafe.SafeCodehashMismatch.selector, handler, wrong, keccak256(handler.code))
         );
         this.externalPlan(state);
     }
