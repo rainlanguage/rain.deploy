@@ -46,9 +46,6 @@ struct Resource {
 interface IResourceKind {
     error ObservationReverted(address target, bytes data, bytes returnData);
 
-    /// The account the resource declares that the root Safe acts through, zero when it declares none.
-    function gate(bytes memory data) external view returns (address);
-
     function name() external pure returns (string memory);
 
     function check(bytes memory data) external view returns (string memory);

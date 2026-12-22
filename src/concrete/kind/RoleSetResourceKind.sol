@@ -34,10 +34,6 @@ contract RoleSetResourceKind is IResourceKind {
         return Resource({kind: this, label: label, data: abi.encode(declaration)});
     }
 
-    function gate(bytes memory) external pure returns (address) {
-        return address(0);
-    }
-
     function name() external pure returns (string memory) {
         return "role-set";
     }

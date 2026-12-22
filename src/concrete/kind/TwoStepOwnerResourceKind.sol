@@ -14,28 +14,23 @@ import {
     Resource
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
+import {LibRootSafeReach} from "../../lib/LibRootSafeReach.sol";
 
 struct TwoStepOwnerDeclaration {
     address target;
     address owner;
 }
 
-/// The root Safe executes the plan: it transfers while it owns `target` and
-/// accepts while it is the pending owner. A transfer pending to any other
+/// The owner transfers: the root Safe, or a timelock it proposes on. The root
+/// Safe accepts while it is the pending owner. A transfer pending to any other
 /// owner is in state; it awaits that owner's accept.
 contract TwoStepOwnerResourceKind is IResourceKind {
-    error OwnerOutOfReach(address target, address owner);
-
     function resource(string memory label, TwoStepOwnerDeclaration memory declaration)
         external
         view
         returns (Resource memory)
     {
         return Resource({kind: this, label: label, data: abi.encode(declaration)});
-    }
-
-    function gate(bytes memory) external pure returns (address) {
-        return address(0);
     }
 
     function name() external pure returns (string memory) {
@@ -70,7 +65,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
 
     function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
         external
-        pure
+        view
         returns (PlannedCall[] memory)
     {
         TwoStepOwnerDeclaration memory declaration = decode(data);
@@ -99,15 +94,12 @@ contract TwoStepOwnerResourceKind is IResourceKind {
             });
             return calls;
         }
-        if (owner != rootSafe) {
-            revert OwnerOutOfReach(declaration.target, owner);
-        }
         calls[0] = PlannedCall({
-            timelock: address(0),
+            timelock: LibRootSafeReach.timelock(rootSafe, declaration.target, owner),
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),
             description: describeOwner(label, declaration),
-            uses: LibEdge.one(LibEdge.controls(rootSafe, declaration.target, LibEdge.OWNER)),
+            uses: LibEdge.one(LibEdge.controls(owner, declaration.target, LibEdge.OWNER)),
             creates: LibEdge.one(LibEdge.controls(declaration.owner, declaration.target, LibEdge.PENDING_OWNER)),
             destroys: new bytes32[](0)
         });

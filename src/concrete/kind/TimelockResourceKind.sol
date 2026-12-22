@@ -37,10 +37,6 @@ contract TimelockResourceKind is IResourceKind {
         return Resource({kind: this, label: label, data: abi.encode(declaration)});
     }
 
-    function gate(bytes memory data) external pure returns (address) {
-        return decode(data).timelock;
-    }
-
     function name() external pure returns (string memory) {
         return "timelock";
     }
