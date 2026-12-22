@@ -28,6 +28,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     address internal constant AUTHORITY = address(0xA11CE);
     address internal constant CLONE = address(0xC1);
     address internal constant BEACON = address(0x2222);
+    string internal constant EMITTED = "test/fixture-subgraph/subgraph-sets.txt";
 
     OwnerResourceKind internal ownerKind;
     RoleSetResourceKind internal roleSetKind;
@@ -140,6 +141,11 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         );
         assertEntry(json, 2, BEACON, keccak256("clones"), "clone-initialisation");
         assertFalse(vm.keyExistsJson(json, "[3]"));
+    }
+
+    /// `tools/subgraph-snapshot/tests/observations.rs` parses the same file.
+    function testSubgraphObservationsJsonOfEverySetReadingKindIsTheFileTheSnapshotToolParses() external view {
+        assertEq(LibDeclaredState.subgraphObservationsJson(everySetReadingKind()), vm.readFile(EMITTED));
     }
 
     function testSubgraphObservationsJsonListsOnlyTheSubgraphSetObservations() external view {
