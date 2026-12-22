@@ -76,7 +76,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         PlannedCall[] memory calls = this.externalPlan(driftedState()).calls;
         vm.warp(1000);
         for (uint256 i = 0; i < calls.length; i++) {
-            vm.prank(calls[i].target == LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS ? AUTHORITY : ADMIN);
+            vm.prank(calls[i].target == LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS ? AUTHORITY : ROOT_SAFE);
             (bool success,) = calls[i].target.call(calls[i].data);
             assertTrue(success);
         }
@@ -116,11 +116,11 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
 
     function testPlanDriftedKindsChecksEveryObservationIncludingUnboundName() external view {
         PreStateCheck[] memory checks = this.externalPlan(driftedState()).checks;
-        assertEq(checks.length, 8);
+        assertEq(checks.length, 9);
 
         assertEq(checks[0].target, address(ownable));
         assertEq(checks[0].data, abi.encodeCall(Ownable.owner, ()));
-        assertEq(checks[0].expectedResultHash, keccak256(abi.encode(true, abi.encode(ADMIN))));
+        assertEq(checks[0].expectedResultHash, keccak256(abi.encode(true, abi.encode(ROOT_SAFE))));
 
         assertEq(checks[1].target, address(accessControl));
         assertEq(
@@ -159,6 +159,10 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         assertEq(checks[7].target, address(beacon));
         assertEq(checks[7].data, abi.encodeCall(UpgradeableBeacon.implementation, ()));
         assertEq(checks[7].expectedResultHash, keccak256(abi.encode(true, abi.encode(beacon.implementation()))));
+
+        assertEq(checks[8].target, address(beacon));
+        assertEq(checks[8].data, abi.encodeCall(Ownable.owner, ()));
+        assertEq(checks[8].expectedResultHash, keccak256(abi.encode(true, abi.encode(ROOT_SAFE))));
     }
 
     function testPlanDriftedKindsChecksPassUntilThePlanExecutes() external {
@@ -169,7 +173,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         vm.warp(1000);
         for (uint256 i = 0; i < planned.calls.length; i++) {
             vm.prank(
-                planned.calls[i].target == LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS ? AUTHORITY : ADMIN
+                planned.calls[i].target == LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS ? AUTHORITY : ROOT_SAFE
             );
             (bool success,) = planned.calls[i].target.call(planned.calls[i].data);
             assertTrue(success);

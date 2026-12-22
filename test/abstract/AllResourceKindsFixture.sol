@@ -28,7 +28,6 @@ import {MockImplementation} from "../concrete/MockImplementation.sol";
 /// @notice One local target per resource kind, every one drifted from the
 /// declaration `driftedState` makes, declared transfer first and upgrade last.
 abstract contract AllResourceKindsFixture is Test {
-    address internal constant ADMIN = address(0xAD);
     address internal constant ROOT_SAFE = address(0x5AFE);
     address internal constant AUTHORITY = address(0xA11CE);
     address internal constant DECLARED_OWNER = address(0xD0);
@@ -53,10 +52,10 @@ abstract contract AllResourceKindsFixture is Test {
         bindingKind = new RegistryBindingResourceKind();
         roleSetKind = new RoleSetResourceKind();
 
-        ownable = new MockOwnable(ADMIN);
-        beacon = new UpgradeableBeacon(address(new MockImplementation()), ADMIN);
+        ownable = new MockOwnable(ROOT_SAFE);
+        beacon = new UpgradeableBeacon(address(new MockImplementation()), ROOT_SAFE);
         declaredImplementation = address(new MockImplementation());
-        accessControl = new MockAccessControl(ADMIN);
+        accessControl = new MockAccessControl(ROOT_SAFE);
 
         LibRainDeploy.etchZoltuFactory(vm);
         assertEq(
