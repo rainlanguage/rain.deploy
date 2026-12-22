@@ -35,7 +35,7 @@ contract SafePolicyResourceKindTest is Test {
     address internal constant M1 = address(0x1001);
     address internal constant M2 = address(0x1002);
     address internal constant M3 = address(0x1003);
-    uint256 internal constant SEEDED_HANDLER_BASE = 0xF000;
+    uint160 internal constant SEEDED_HANDLER_BASE = 0xF000;
     address internal constant TEXT_SAFE = 0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed;
     address internal constant TEXT_OWNER = 0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB;
     address internal constant TEXT_GUARD = 0xD1220A0cf47c7B9Be7A2E6BA89F429762e7b9aDb;
@@ -786,8 +786,7 @@ contract SafePolicyResourceKindTest is Test {
             bound(seed.thresholdSeed, 1, owners.length),
             pick(pool(0xB000), seed.moduleMask & 63, 5 - rotation),
             seed.guarded ? guard : address(0),
-            // forge-lint: disable-next-line(unsafe-typecast)
-            seed.handlerSeed % 3 == 0 ? address(0) : address(uint160(SEEDED_HANDLER_BASE + seed.handlerSeed % 3))
+            seed.handlerSeed % 3 == 0 ? address(0) : address(SEEDED_HANDLER_BASE + seed.handlerSeed % 3)
         );
     }
 
@@ -797,8 +796,8 @@ contract SafePolicyResourceKindTest is Test {
         uint256 rotation
     ) external {
         address guard = address(new AcceptingGuard());
-        standUpHandler(address(uint160(SEEDED_HANDLER_BASE + 1)));
-        standUpHandler(address(uint160(SEEDED_HANDLER_BASE + 2)));
+        standUpHandler(address(SEEDED_HANDLER_BASE + 1));
+        standUpHandler(address(SEEDED_HANDLER_BASE + 2));
         SafePolicyDeclaration memory observed = seededPolicy(observedSeed, 0, guard);
         safe = deploySafe(observed.owners, observed.threshold);
         enableModules(observed.modules);

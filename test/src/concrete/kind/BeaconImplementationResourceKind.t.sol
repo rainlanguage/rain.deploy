@@ -175,6 +175,8 @@ contract BeaconImplementationResourceKindTest is Test {
 
     function testCheckAcceptsImplementationWithAnyCode(bytes memory code) external {
         vm.assume(code.length > 0);
+        // EIP-3541: no deployed code starts with 0xEF, and vm.etch refuses an 0xEF01 prefix.
+        vm.assume(code[0] != 0xEF);
         address implementation = makeAddr("implementation");
         vm.etch(implementation, code);
         assertEq(kind.check(data(address(beacon), implementation)), "");
