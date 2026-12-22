@@ -4,7 +4,9 @@
 use alloy_primitives::{Address, B256};
 use mockito::{Matcher, Mock, Server};
 use serde_json::{json, Value};
-use subgraph_snapshot::{snapshot, Deployment, Error, Observation, SetKind, PAGE};
+use subgraph_snapshot::{
+    snapshot, DataSource, Deployment, Error, Extension, Observation, SetKind, PAGE,
+};
 
 /// Checksum derived independently of this crate, with `cast to-check-sum-address`.
 const ROLE_TARGET: &str = "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a";
@@ -13,6 +15,7 @@ const ROLE: &str = "0x1111111111111111111111111111111111111111111111111111111111
 const ACCOUNT: &str = "0x00000000000000000000000000000000000000aa";
 const ACCOUNT_WORD: &str = "0x00000000000000000000000000000000000000000000000000000000000000aa";
 const BLOCK: u64 = 100;
+const START: u64 = 50;
 
 /// The query text as it appears inside the JSON request body.
 fn in_body(text: &str) -> Matcher {
@@ -258,4 +261,310 @@ fn pages_past_a_full_page_by_id() {
         .map(|i| B256::left_padding_from(&(i as u64).to_be_bytes()).to_string())
         .collect();
     assert_eq!(out["sets"][ROLE_TARGET_CHECKSUM][ROLE], json!(expected));
+}
+
+fn recorded(server: &mut Server, id: &str, contract: Value) -> Mock {
+    respond(
+        server,
+        &format!(
+            "contract(id: \"{id}\", block: {{ number: {BLOCK} }}) {{ firstIndexedBlock indexedFromCreation }}"
+        ),
+        json!({ "contract": contract }),
+    )
+}
+
+fn extension(server: &Server, target: &str) -> Extension {
+    Extension {
+        url: server.url(),
+        data_sources: vec![DataSource {
+            target: target.parse().unwrap(),
+            start_block: START,
+        }],
+    }
+}
+
+/// One role set on a declared target whose extension answers `contract` and holds no grants.
+fn declared_role_set(contract: Value) -> Result<Value, Error> {
+    let mut own = Server::new();
+    let mut extended = Server::new();
+    let _own_meta = meta(&mut own, BLOCK);
+    let _extended_meta = meta(&mut extended, BLOCK);
+    let _recorded = recorded(&mut extended, ROLE_TARGET, contract);
+    let _grants = respond(&mut extended, "roleGrants", json!({ "roleGrants": [] }));
+    snapshot(
+        &own.url(),
+        BLOCK,
+        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        Some(&extension(&extended, ROLE_TARGET)),
+    )
+}
+
+#[test]
+fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_other_sets_from_the_own_deployment(
+) {
+    let authority = "0x00000000000000000000000000000000000000d2";
+    let authority_key = "0x00000000000000000000000000000000000000000000000000000000000000d2";
+    let clones_key = "0x2222222222222222222222222222222222222222222222222222222222222222";
+    let timelock_key = "0x3333333333333333333333333333333333333333333333333333333333333333";
+    let operation = "0x4444444444444444444444444444444444444444444444444444444444444444";
+    let salt = "0x5555555555555555555555555555555555555555555555555555555555555555";
+    let name = "0x6666666666666666666666666666666666666666666666666666666666666666";
+    let clone = "0x00000000000000000000000000000000000000c2";
+
+    let mut own = Server::new();
+    let mut extended = Server::new();
+    let _own_meta = meta(&mut own, BLOCK);
+    let _extended_meta = meta(&mut extended, BLOCK);
+    let _recorded = recorded(
+        &mut extended,
+        ROLE_TARGET,
+        json!({ "firstIndexedBlock": START.to_string(), "indexedFromCreation": true }),
+    );
+    let _factories = respond(
+        &mut own,
+        "contracts(where: { kind: CLONE_FACTORY }",
+        json!({ "contracts": [{ "id": "0x03", "indexedFromCreation": true }] }),
+    );
+    let asked = [
+        respond(
+            &mut extended,
+            &format!("roleGrants(where: {{ contract: \"{ROLE_TARGET}\", role: \"{ROLE}\" }}"),
+            json!({ "roleGrants": [{ "id": "0x01", "account": ACCOUNT }] }),
+        )
+        .expect(1),
+        respond(
+            &mut extended,
+            &format!("timelockOperations(where: {{ contract: \"{ROLE_TARGET}\" }}"),
+            json!({ "timelockOperations": [{ "id": "0x02", "operationId": operation, "salt": salt }] }),
+        )
+        .expect(1),
+        contract(&mut own, ROLE_TARGET, Some(true)).expect(1),
+        respond(
+            &mut own,
+            &format!("clones(where: {{ source: \"{ROLE_TARGET}\" }}"),
+            json!({ "clones": [{ "id": "0x05", "clone": { "id": clone } }] }),
+        )
+        .expect(1),
+        respond(
+            &mut own,
+            &format!("configBindings(where: {{ registry: \"{ROLE_TARGET}\", authority: \"{authority}\" }}"),
+            json!({ "configBindings": [{ "id": "0x06", "name": name }] }),
+        )
+        .expect(1),
+    ];
+    let never_asked = [
+        respond(&mut own, "roleGrants", json!({ "roleGrants": [] })).expect(0),
+        respond(
+            &mut own,
+            "timelockOperations",
+            json!({ "timelockOperations": [] }),
+        )
+        .expect(0),
+        respond(&mut extended, "clones(where:", json!({ "clones": [] })).expect(0),
+        respond(
+            &mut extended,
+            "configBindings",
+            json!({ "configBindings": [] }),
+        )
+        .expect(0),
+    ];
+
+    let out = snapshot(
+        &own.url(),
+        BLOCK,
+        &[
+            observation(ROLE_TARGET, ROLE, SetKind::Role),
+            observation(ROLE_TARGET, timelock_key, SetKind::Timelock),
+            observation(ROLE_TARGET, clones_key, SetKind::Clone),
+            observation(ROLE_TARGET, authority_key, SetKind::Binding),
+        ],
+        Some(&extension(&extended, ROLE_TARGET)),
+    )
+    .unwrap();
+
+    for mock in asked.iter().chain(never_asked.iter()) {
+        mock.assert();
+    }
+    assert_eq!(
+        out["sets"][ROLE_TARGET_CHECKSUM],
+        json!({
+            ROLE: [ACCOUNT_WORD],
+            timelock_key: [operation, salt],
+            clones_key: ["0x00000000000000000000000000000000000000000000000000000000000000c2"],
+            authority_key: [name],
+        })
+    );
+}
+
+#[test]
+fn reads_an_undeclared_target_from_the_own_deployment_when_an_extension_is_given() {
+    let declared = "0x00000000000000000000000000000000000000e1";
+    let mut own = Server::new();
+    let mut extended = Server::new();
+    let _own_meta = meta(&mut own, BLOCK);
+    let _extended_meta = meta(&mut extended, BLOCK);
+    let _recorded = recorded(
+        &mut extended,
+        declared,
+        json!({ "firstIndexedBlock": START.to_string(), "indexedFromCreation": true }),
+    );
+    let own_contract = contract(&mut own, ROLE_TARGET, Some(true)).expect(1);
+    let own_grants = respond(
+        &mut own,
+        "roleGrants",
+        json!({ "roleGrants": [{ "id": "0x01", "account": ACCOUNT }] }),
+    )
+    .expect(1);
+    let extended_grants =
+        respond(&mut extended, "roleGrants", json!({ "roleGrants": [] })).expect(0);
+
+    let out = snapshot(
+        &own.url(),
+        BLOCK,
+        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        Some(&extension(&extended, declared)),
+    )
+    .unwrap();
+
+    own_contract.assert();
+    own_grants.assert();
+    extended_grants.assert();
+    assert_eq!(
+        out,
+        json!({
+            "block": BLOCK,
+            "indexed": [ROLE_TARGET_CHECKSUM],
+            "sets": { ROLE_TARGET_CHECKSUM: { ROLE: [ACCOUNT_WORD] } },
+            "dataSources": {
+                checksum(declared): { "startBlock": START, "indexedFromCreation": true }
+            },
+        })
+    );
+}
+
+#[test]
+fn indexes_a_declared_target_recorded_from_its_declared_start_with_no_code() {
+    let out = declared_role_set(
+        json!({ "firstIndexedBlock": START.to_string(), "indexedFromCreation": true }),
+    )
+    .unwrap();
+    assert_eq!(
+        out,
+        json!({
+            "block": BLOCK,
+            "indexed": [ROLE_TARGET_CHECKSUM],
+            "sets": {},
+            "dataSources": {
+                ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": true }
+            },
+        })
+    );
+}
+
+#[test]
+fn does_not_index_a_declared_target_recorded_from_another_block() {
+    let out = declared_role_set(
+        json!({ "firstIndexedBlock": (START + 1).to_string(), "indexedFromCreation": true }),
+    )
+    .unwrap();
+    assert_eq!(
+        out,
+        json!({
+            "block": BLOCK,
+            "indexed": [],
+            "sets": {},
+            "dataSources": {
+                ROLE_TARGET_CHECKSUM: { "startBlock": START + 1, "indexedFromCreation": true }
+            },
+        })
+    );
+}
+
+#[test]
+fn does_not_index_a_declared_target_that_had_code_at_its_start() {
+    let out = declared_role_set(
+        json!({ "firstIndexedBlock": START.to_string(), "indexedFromCreation": false }),
+    )
+    .unwrap();
+    assert_eq!(
+        out,
+        json!({
+            "block": BLOCK,
+            "indexed": [],
+            "sets": {},
+            "dataSources": {
+                ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": false }
+            },
+        })
+    );
+}
+
+#[test]
+fn does_not_index_or_list_a_declared_target_the_extension_has_no_contract_for() {
+    let out = declared_role_set(Value::Null).unwrap();
+    assert_eq!(
+        out,
+        json!({ "block": BLOCK, "indexed": [], "sets": {}, "dataSources": {} })
+    );
+}
+
+#[test]
+fn refuses_an_extension_behind_the_pinned_block() {
+    let mut own = Server::new();
+    let mut extended = Server::new();
+    let _own_meta = meta(&mut own, BLOCK);
+    let _extended_meta = meta(&mut extended, BLOCK - 1);
+    let error = snapshot(
+        &own.url(),
+        BLOCK,
+        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        Some(&extension(&extended, ROLE_TARGET)),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        Error::Behind {
+            deployment: Deployment::Extension,
+            indexed: 99,
+            pinned: BLOCK
+        }
+    ));
+}
+
+#[test]
+fn refuses_an_own_deployment_behind_the_pinned_block_ahead_of_its_extension() {
+    let mut own = Server::new();
+    let mut extended = Server::new();
+    let _own_meta = meta(&mut own, BLOCK - 1);
+    let _extended_meta = meta(&mut extended, BLOCK);
+    let error = snapshot(
+        &own.url(),
+        BLOCK,
+        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        Some(&extension(&extended, ROLE_TARGET)),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        Error::Behind {
+            deployment: Deployment::Own,
+            indexed: 99,
+            pinned: BLOCK
+        }
+    ));
+}
+
+#[test]
+fn refuses_a_recorded_contract_without_its_first_indexed_block() {
+    let error = declared_role_set(json!({ "indexedFromCreation": true })).unwrap_err();
+    assert!(matches!(error, Error::Shape(_)));
+}
+
+#[test]
+fn refuses_a_first_indexed_block_that_is_not_a_number() {
+    let error = declared_role_set(
+        json!({ "firstIndexedBlock": "fifty", "indexedFromCreation": true }),
+    )
+    .unwrap_err();
+    assert!(matches!(error, Error::Shape(_)));
 }
