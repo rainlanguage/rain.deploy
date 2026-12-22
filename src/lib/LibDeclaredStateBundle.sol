@@ -37,6 +37,7 @@ library LibDeclaredStateBundle {
     error CallGatedByOtherTimelock(uint256 index, address timelock, address gatedBy, address target, bytes data);
     error CallNotAuthorisedByRootSafe(uint256 index, address target, bytes data, bytes reason);
     error PlanSpansTwoTimelocks(address first, address second);
+    error PlanAuthorisedByTwoGates(address first, address second);
 
     /// `staleOperations` are cancelled on `batch.timelock` before its schedule;
     /// a zero `batch.timelock` schedules nothing.

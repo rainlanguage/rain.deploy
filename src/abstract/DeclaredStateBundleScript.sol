@@ -149,24 +149,25 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         return direct;
     }
 
-    /// The timelock a planned call names, else the one declared gate that makes every call the root Safe cannot.
+    /// The timelock a planned call names, else the one declared gate the whole plan replays through.
     function gate(DeclaredState memory state, DeclaredStatePlan memory planned) internal returns (address) {
         address named = LibDeclaredStateBundle.soleTimelock(planned);
         if (named != address(0)) return named;
+        (bool failed, uint256 index, bytes memory reason) = safeAloneFailure(state.rootSafe, planned);
+        if (!failed) return address(0);
         address[] memory gates = declaredGates(state);
-        bool[] memory unable = new bool[](gates.length);
-        bool failed = false;
-        uint256 snapshot = vm.snapshotState();
-        for (uint256 i = 0; i < planned.calls.length; i++) {
-            vm.prank(state.rootSafe);
-            // slither-disable-next-line calls-loop,low-level-calls
-            (bool success, bytes memory reason) = planned.calls[i].target.call(planned.calls[i].data);
-            if (success) continue;
-            failed = true;
-            narrowGates(gates, unable, planned.calls[i], i, reason);
+        address able = address(0);
+        for (uint256 g = 0; g < gates.length; g++) {
+            if (declaredEarlier(gates, g) || !replays(state.rootSafe, gates[g], planned)) continue;
+            if (able != address(0)) revert LibDeclaredStateBundle.PlanAuthorisedByTwoGates(able, gates[g]);
+            able = gates[g];
         }
-        vm.revertToStateAndDelete(snapshot);
-        return failed ? firstAbleGate(gates, unable) : address(0);
+        if (able == address(0)) {
+            revert LibDeclaredStateBundle.CallNotAuthorisedByRootSafe(
+                index, planned.calls[index].target, planned.calls[index].data, reason
+            );
+        }
+        return able;
     }
 
     function declaredGates(DeclaredState memory state) internal view returns (address[] memory) {
@@ -183,45 +184,54 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         return gates;
     }
 
-    function narrowGates(
-        address[] memory gates,
-        bool[] memory unable,
-        PlannedCall memory plannedCall,
-        uint256 index,
-        bytes memory reason
-    ) internal {
-        address earlier = firstAbleGate(gates, unable);
-        address able = address(0);
-        for (uint256 g = 0; g < gates.length; g++) {
-            if (!makes(gates[g], plannedCall)) {
-                unable[g] = true;
-            } else if (able == address(0)) {
-                able = gates[g];
-            }
+    function declaredEarlier(address[] memory gates, uint256 index) internal pure returns (bool) {
+        for (uint256 k = 0; k < index; k++) {
+            if (gates[k] == gates[index]) return true;
         }
-        if (able == address(0)) {
-            revert LibDeclaredStateBundle.CallNotAuthorisedByRootSafe(
-                index, plannedCall.target, plannedCall.data, reason
-            );
-        }
-        if (firstAbleGate(gates, unable) == address(0)) {
-            revert LibDeclaredStateBundle.PlanSpansTwoTimelocks(earlier, able);
-        }
+        return false;
     }
 
-    function firstAbleGate(address[] memory gates, bool[] memory unable) internal pure returns (address) {
-        for (uint256 g = 0; g < gates.length; g++) {
-            if (!unable[g]) return gates[g];
+    /// The first call the root Safe alone cannot make, the plan replayed in order.
+    function safeAloneFailure(address rootSafe, DeclaredStatePlan memory planned)
+        internal
+        returns (bool, uint256, bytes memory)
+    {
+        bool failed = false;
+        uint256 index = 0;
+        bytes memory reason;
+        uint256 snapshot = vm.snapshotState();
+        for (uint256 i = 0; i < planned.calls.length; i++) {
+            vm.prank(rootSafe);
+            // slither-disable-next-line calls-loop,low-level-calls
+            (bool success, bytes memory data) = planned.calls[i].target.call(planned.calls[i].data);
+            if (!success) {
+                failed = true;
+                index = i;
+                reason = data;
+                break;
+            }
         }
-        return address(0);
+        vm.revertToStateAndDelete(snapshot);
+        return (failed, index, reason);
+    }
+
+    /// Whether the plan replays whole in order, each call from the root Safe and else from `candidate`.
+    function replays(address rootSafe, address candidate, DeclaredStatePlan memory planned) internal returns (bool) {
+        bool whole = true;
+        uint256 snapshot = vm.snapshotState();
+        for (uint256 i = 0; i < planned.calls.length; i++) {
+            if (makes(rootSafe, planned.calls[i]) || makes(candidate, planned.calls[i])) continue;
+            whole = false;
+            break;
+        }
+        vm.revertToStateAndDelete(snapshot);
+        return whole;
     }
 
     function makes(address account, PlannedCall memory plannedCall) internal returns (bool) {
-        uint256 snapshot = vm.snapshotState();
         vm.prank(account);
         // slither-disable-next-line calls-loop,low-level-calls
         (bool success,) = plannedCall.target.call(plannedCall.data);
-        vm.revertToStateAndDelete(snapshot);
         return success;
     }
 
