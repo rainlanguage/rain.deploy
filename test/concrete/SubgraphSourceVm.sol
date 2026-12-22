@@ -28,6 +28,10 @@ contract SubgraphSourceVm {
         return VM.parseJsonUint(json, key);
     }
 
+    function parseJsonBool(string calldata json, string calldata key) external pure returns (bool) {
+        return VM.parseJsonBool(json, key);
+    }
+
     function parseJsonAddressArray(string calldata json, string calldata key) external pure returns (address[] memory) {
         return VM.parseJsonAddressArray(json, key);
     }

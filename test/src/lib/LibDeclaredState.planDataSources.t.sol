@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: LicenseRef-DCL-1.0
+// SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
+pragma solidity =0.8.25;
+
+import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
+import {IResourceKind, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {RoleSetDeclaration, RoleSetResourceKind} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
+import {MockAccessControl} from "../../concrete/MockAccessControl.sol";
+import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
+
+contract LibDeclaredStatePlanDataSourcesTest is Test {
+    address internal constant ROOT_SAFE = address(0x5AFE);
+    address internal constant ADMIN = address(0xAD);
+    address internal constant HOLDER = address(0xC3);
+    bytes32 internal constant ROLE = keccak256("MINTER");
+    uint256 internal constant INDEXED_BLOCK = 100;
+    uint256 internal constant START_BLOCK = 50;
+
+    RoleSetResourceKind internal kind;
+    MockAccessControl internal token;
+
+    function setUp() public {
+        kind = new RoleSetResourceKind();
+        token = new MockAccessControl(ADMIN);
+        vm.prank(ADMIN);
+        token.grantRole(ROLE, HOLDER);
+    }
+
+    function externalPlanWith(Vm source, DeclaredState memory declared)
+        external
+        view
+        returns (DeclaredStatePlan memory)
+    {
+        return LibDeclaredState.plan(source, declared);
+    }
+
+    function sources(address target, uint256 startBlock) internal pure returns (DataSource[] memory) {
+        DataSource[] memory dataSources = new DataSource[](1);
+        dataSources[0] = DataSource({target: target, startBlock: startBlock});
+        return dataSources;
+    }
+
+    function noResources(DataSource[] memory dataSources) internal view returns (DeclaredState memory) {
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: new Resource[](0), dataSources: dataSources
+        });
+    }
+
+    /// The token's role declared empty, so the only call a plan can hold is the revoke of the hinted holder.
+    function emptyRole(DataSource[] memory dataSources) internal view returns (DeclaredState memory) {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = kind.resource(
+            "token",
+            RoleSetDeclaration({target: address(token), roleName: "MINTER", role: ROLE, members: new address[](0)})
+        );
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: dataSources
+        });
+    }
+
+    function snapshot(string memory name, bool tokenIndexed, string memory dataSources) internal returns (Vm) {
+        bytes32[] memory holders = new bytes32[](1);
+        holders[0] = bytes32(uint256(uint160(HOLDER)));
+        return LibSubgraphSnapshotFile.write(
+            string.concat("plan-data-sources-", name),
+            INDEXED_BLOCK,
+            tokenIndexed ? LibSubgraphSnapshotFile.indexed(address(token)) : "",
+            LibSubgraphSnapshotFile.set(address(token), ROLE, holders),
+            dataSources
+        );
+    }
+
+    function assertRevokesTheHintedHolder(Vm source, DeclaredState memory declared) internal view {
+        PlannedCall[] memory planned = this.externalPlanWith(source, declared).calls;
+        assertEq(planned.length, 1);
+        assertEq(planned[0].target, address(token));
+        assertEq(planned[0].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, HOLDER)));
+    }
+
+    function assertHolderSetRefused(Vm source, bytes memory refusal) internal {
+        DeclaredState memory declared = emptyRole(sources(address(token), START_BLOCK));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector, address(token), abi.encode(ROLE), refusal
+            )
+        );
+        this.externalPlanWith(source, declared);
+    }
+
+    function testPlanRefusesARepeatedDataSourceTargetWhateverTheStartBlocks(
+        address target,
+        uint256 firstStart,
+        uint256 secondStart
+    ) external {
+        DataSource[] memory dataSources = new DataSource[](2);
+        dataSources[0] = DataSource({target: target, startBlock: firstStart});
+        dataSources[1] = DataSource({target: target, startBlock: secondStart});
+        vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DuplicateDataSource.selector, target));
+        this.externalPlanWith(vm, noResources(dataSources));
+    }
+
+    function testPlanRefusesADataSourceTargetRepeatedAfterAnother(address target, address between) external {
+        vm.assume(target != between);
+        DataSource[] memory dataSources = new DataSource[](3);
+        dataSources[0] = DataSource({target: target, startBlock: 1});
+        dataSources[1] = DataSource({target: between, startBlock: 2});
+        dataSources[2] = DataSource({target: target, startBlock: 3});
+        vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DuplicateDataSource.selector, target));
+        this.externalPlanWith(vm, noResources(dataSources));
+    }
+
+    function testPlanAcceptsDistinctDataSourceTargetsSharingAStartBlock(
+        address first,
+        address second,
+        uint256 startBlock
+    ) external view {
+        vm.assume(first != second);
+        DataSource[] memory dataSources = new DataSource[](2);
+        dataSources[0] = DataSource({target: first, startBlock: startBlock});
+        dataSources[1] = DataSource({target: second, startBlock: startBlock});
+        assertEq(this.externalPlanWith(vm, noResources(dataSources)).calls.length, 0);
+    }
+
+    function testPlanRoleSetOnADataSourceRecordedCorrectlyPlansFromTheHints() external {
+        assertRevokesTheHintedHolder(
+            snapshot("recorded", true, LibSubgraphSnapshotFile.dataSource(address(token), START_BLOCK, true)),
+            emptyRole(sources(address(token), START_BLOCK))
+        );
+    }
+
+    function testPlanRoleSetOnAnUndeclaredTargetPlansFromTheHintsWithoutARecord() external {
+        assertRevokesTheHintedHolder(snapshot("undeclared", true, ""), emptyRole(new DataSource[](0)));
+    }
+
+    function testPlanRoleSetOnADataSourceNeverRecordedRefusesAsNotDeployed() external {
+        assertHolderSetRefused(
+            snapshot("not-deployed", true, ""),
+            abi.encodeWithSelector(LibDeclaredState.DataSourceNotDeployed.selector, address(token))
+        );
+    }
+
+    function testPlanRoleSetOnADataSourceRecordedFromAnotherBlockRefusesAsStartMismatch() external {
+        assertHolderSetRefused(
+            snapshot("start-mismatch", true, LibSubgraphSnapshotFile.dataSource(address(token), START_BLOCK + 1, true)),
+            abi.encodeWithSelector(
+                LibDeclaredState.DataSourceStartMismatch.selector, address(token), START_BLOCK, START_BLOCK + 1
+            )
+        );
+    }
+
+    function testPlanRoleSetOnADataSourceWithCodeAtItsStartRefusesAsStartsAfterCreation() external {
+        assertHolderSetRefused(
+            snapshot(
+                "starts-after-creation", true, LibSubgraphSnapshotFile.dataSource(address(token), START_BLOCK, false)
+            ),
+            abi.encodeWithSelector(LibDeclaredState.DataSourceStartsAfterCreation.selector, address(token), START_BLOCK)
+        );
+    }
+
+    function testPlanRoleSetOnADataSourceRecordedCorrectlyButNotIndexedRefusesAsNotIndexed() external {
+        assertHolderSetRefused(
+            snapshot("not-indexed", false, LibSubgraphSnapshotFile.dataSource(address(token), START_BLOCK, true)),
+            abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, address(token))
+        );
+    }
+}

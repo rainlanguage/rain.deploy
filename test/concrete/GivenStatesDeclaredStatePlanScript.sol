@@ -14,11 +14,22 @@ contract GivenStatesDeclaredStatePlanScript is DeclaredStatePlanScript {
     uint256[] internal sChainIds;
     address[] internal sRootSafes;
     bytes[] internal sResources;
+    bytes[] internal sDataSources;
 
     function declare(uint256 chainId, address rootSafe, Resource[] memory resources) external {
+        declareWithDataSources(chainId, rootSafe, resources, new DataSource[](0));
+    }
+
+    function declareWithDataSources(
+        uint256 chainId,
+        address rootSafe,
+        Resource[] memory resources,
+        DataSource[] memory dataSources
+    ) public {
         sChainIds.push(chainId);
         sRootSafes.push(rootSafe);
         sResources.push(abi.encode(resources));
+        sDataSources.push(abi.encode(dataSources));
     }
 
     function declaredStates() internal view override returns (DeclaredState[] memory) {
@@ -28,7 +39,7 @@ contract GivenStatesDeclaredStatePlanScript is DeclaredStatePlanScript {
                 chainId: sChainIds[i],
                 rootSafe: sRootSafes[i],
                 resources: abi.decode(sResources[i], (Resource[])),
-                dataSources: new DataSource[](0)
+                dataSources: abi.decode(sDataSources[i], (DataSource[]))
             });
         }
         return states;
