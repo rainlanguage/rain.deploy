@@ -36,4 +36,17 @@ contract LibRainDeployNetworkOfChainIdTest is Test {
             }
         }
     }
+
+    function testEveryNetworkOfTheFrameworkSubgraphIsTheGraphNetworkOfExactlyOneCatalogueEntry() external view {
+        string[] memory networks = vm.parseJsonKeys(vm.readFile("subgraph/networks.json"), "$");
+        assertGt(networks.length, 0);
+        SupportedNetwork[] memory catalogue = LibRainDeploy.supportedNetworkConfigs();
+        for (uint256 i = 0; i < networks.length; i++) {
+            uint256 entries = 0;
+            for (uint256 j = 0; j < catalogue.length; j++) {
+                if (keccak256(bytes(catalogue[j].graphNetwork)) == keccak256(bytes(networks[i]))) entries++;
+            }
+            assertEq(entries, 1, networks[i]);
+        }
+    }
 }
