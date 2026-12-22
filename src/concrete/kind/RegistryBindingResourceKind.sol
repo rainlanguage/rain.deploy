@@ -31,6 +31,10 @@ contract RegistryBindingResourceKind is IResourceKind {
         return "registry-binding";
     }
 
+    function declaredTimelock(bytes memory) external pure returns (address) {
+        return address(0);
+    }
+
     function decode(bytes memory data) internal pure returns (RegistryBindingDeclaration memory) {
         return abi.decode(data, (RegistryBindingDeclaration));
     }

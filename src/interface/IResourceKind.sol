@@ -48,6 +48,10 @@ interface IResourceKind {
 
     function name() external pure returns (string memory);
 
+    /// The timelock this resource declares, zero when it declares none. A
+    /// planned call sits only behind a declared timelock.
+    function declaredTimelock(bytes memory data) external pure returns (address);
+
     function check(bytes memory data) external view returns (string memory);
 
     function observe(bytes memory data) external view returns (Observation[] memory);

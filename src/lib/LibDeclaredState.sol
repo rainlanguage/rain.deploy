@@ -25,6 +25,7 @@ library LibDeclaredState {
     error ResourceCheckFailed(string label, string reason);
     error ZeroRootSafe();
     error CallOrderCycle(string[] calls);
+    error TimelockNotDeclared(address timelock, address target);
 
     function observe(Vm vm, Observation[] memory observations) internal view returns (ObservationResult[] memory) {
         ObservationResult[] memory results = new ObservationResult[](observations.length);
@@ -73,7 +74,28 @@ library LibDeclaredState {
                 }
             }
         }
+        requireDeclaredTimelocks(state, perResource);
         return DeclaredStatePlan({calls: orderByEdges(perResource, total), checks: toChecks(observed, totalObserved)});
+    }
+
+    /// A timelock's checks run only where a resource declares it.
+    function requireDeclaredTimelocks(DeclaredState memory state, PlannedCall[][] memory perResource) internal view {
+        for (uint256 i = 0; i < perResource.length; i++) {
+            for (uint256 j = 0; j < perResource[i].length; j++) {
+                address timelock = perResource[i][j].timelock;
+                if (timelock != address(0) && !declaresTimelock(state, timelock)) {
+                    revert TimelockNotDeclared(timelock, perResource[i][j].target);
+                }
+            }
+        }
+    }
+
+    function declaresTimelock(DeclaredState memory state, address timelock) internal view returns (bool) {
+        for (uint256 i = 0; i < state.resources.length; i++) {
+            // slither-disable-next-line calls-loop
+            if (state.resources[i].kind.declaredTimelock(state.resources[i].data) == timelock) return true;
+        }
+        return false;
     }
 
     function toChecks(ObservationResult[][] memory observed, uint256 total)

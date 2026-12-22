@@ -43,6 +43,10 @@ contract TimelockResourceKind is IResourceKind {
         return "timelock";
     }
 
+    function declaredTimelock(bytes memory data) external pure returns (address) {
+        return decode(data).timelock;
+    }
+
     function decode(bytes memory data) internal pure returns (TimelockDeclaration memory) {
         return abi.decode(data, (TimelockDeclaration));
     }

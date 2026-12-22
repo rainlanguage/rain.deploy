@@ -27,6 +27,10 @@ contract MockPlannedCallsResourceKind is IResourceKind {
         return "mock-planned-calls";
     }
 
+    function declaredTimelock(bytes memory) external pure returns (address) {
+        return address(0);
+    }
+
     function check(bytes memory data) external pure returns (string memory) {
         (string memory reason,) = abi.decode(data, (string, PlannedCall[]));
         return reason;

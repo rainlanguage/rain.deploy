@@ -38,6 +38,10 @@ contract RoleSetResourceKind is IResourceKind {
         return "role-set";
     }
 
+    function declaredTimelock(bytes memory) external pure returns (address) {
+        return address(0);
+    }
+
     function decode(bytes memory data) internal pure returns (RoleSetDeclaration memory) {
         return abi.decode(data, (RoleSetDeclaration));
     }

@@ -50,6 +50,10 @@ contract SafePolicyResourceKind is IResourceKind {
         return "safe-policy";
     }
 
+    function declaredTimelock(bytes memory) external pure returns (address) {
+        return address(0);
+    }
+
     function decode(bytes memory data) internal pure returns (SafePolicyDeclaration memory) {
         return abi.decode(data, (SafePolicyDeclaration));
     }

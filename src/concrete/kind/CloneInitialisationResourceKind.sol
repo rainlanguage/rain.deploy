@@ -37,6 +37,10 @@ contract CloneInitialisationResourceKind is IResourceKind {
         return "clone-initialisation";
     }
 
+    function declaredTimelock(bytes memory) external pure returns (address) {
+        return address(0);
+    }
+
     function decode(bytes memory data) internal pure returns (CloneInitialisationDeclaration memory) {
         return abi.decode(data, (CloneInitialisationDeclaration));
     }

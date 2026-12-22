@@ -39,6 +39,10 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return "beacon-implementation";
     }
 
+    function declaredTimelock(bytes memory) external pure returns (address) {
+        return address(0);
+    }
+
     function decode(bytes memory data) internal pure returns (BeaconImplementationDeclaration memory) {
         return abi.decode(data, (BeaconImplementationDeclaration));
     }

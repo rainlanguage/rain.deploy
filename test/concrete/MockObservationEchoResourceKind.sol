@@ -23,6 +23,10 @@ contract MockObservationEchoResourceKind is IResourceKind {
         return "mock-observation-echo";
     }
 
+    function declaredTimelock(bytes memory) external pure returns (address) {
+        return address(0);
+    }
+
     function check(bytes memory) external pure returns (string memory) {
         return "";
     }
