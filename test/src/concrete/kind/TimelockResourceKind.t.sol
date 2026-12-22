@@ -400,8 +400,7 @@ contract TimelockResourceKindTest is Test {
             // forge-lint: disable-next-line(unsafe-typecast)
             proposers[i] = address(uint160(0x9000 + i));
         }
-        bytes memory declared =
-            abi.encode(declaration(address(timelock), DELAY, proposers, one(address(0)), one(SAFE)));
+        bytes memory declared = abi.encode(declaration(address(timelock), DELAY, proposers, one(address(0)), one(SAFE)));
         assertEq(kind.check(declared), "");
         grant(bytes32(0), proposers[index]);
         vm.expectRevert(
@@ -415,7 +414,9 @@ contract TimelockResourceKindTest is Test {
     function testCheckLastOfThreeDeclaredProposersHoldingAdminRaisesTimelockUnexpectedRole() external {
         grant(bytes32(0), B);
         vm.expectRevert(
-            abi.encodeWithSelector(LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), bytes32(0), B)
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), bytes32(0), B
+            )
         );
         kind.check(abi.encode(declaration(address(timelock), DELAY, three(SAFE, A, B), one(address(0)), one(SAFE))));
     }

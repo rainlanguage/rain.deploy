@@ -51,12 +51,10 @@ contract SafePolicyResourceKindTest is Test {
             Safe.setup, (owners, threshold, address(0), "", address(0), address(0), 0, payable(address(0)))
         );
         return Safe(
-            payable(
-                address(
+            payable(address(
                     SafeProxyFactory(LibSafe.SAFE_V1_4_1_PROXY_FACTORY)
                         .createProxyWithNonce(LibSafe.SAFE_V1_4_1_L2_SINGLETON, setup, saltNonce++)
-                )
-            )
+                ))
         );
     }
 
@@ -294,16 +292,15 @@ contract SafePolicyResourceKindTest is Test {
         assertEq(kind.check(data(list(A, B), 2, list(M1, M2), address(0xBEEF))), "");
     }
 
-    function dataFor(address account) internal pure returns (bytes memory) {
+    function dataFor(address account) internal view returns (bytes memory) {
         SafePolicyDeclaration memory d = declaration(list(A, B), 1, list(), address(0));
         d.safe = payable(account);
         return abi.encode(d);
     }
 
     function setupCall() internal pure returns (bytes memory) {
-        return abi.encodeCall(
-            Safe.setup, (list(A, B), 1, address(0), "", address(0), address(0), 0, payable(address(0)))
-        );
+        return
+            abi.encodeCall(Safe.setup, (list(A, B), 1, address(0), "", address(0), address(0), 0, payable(address(0))));
     }
 
     function testCheckAcceptsSafeOnL1Singleton() external {
@@ -365,7 +362,6 @@ contract SafePolicyResourceKindTest is Test {
         kind.check(dataFor(address(safe)));
     }
 
-    /// Each canonical singleton address is pinned to its own code, not to either.
     function testCheckL1SingletonAddressWithL2CodeRaisesSafeSingletonCodehashMismatch() external {
         vm.etch(LibSafe.SAFE_V1_4_1_L1_SINGLETON, LibSafe.SAFE_V1_4_1_L2_SINGLETON_RUNTIME_CODE);
         address proxy = address(
@@ -435,13 +431,10 @@ contract SafePolicyResourceKindTest is Test {
         d.modules = list(M1, M2, M1);
         assertEq(kind.check(abi.encode(d)), "duplicate module");
         d.modules = list(M1, M2);
-        vm.expectRevert(
-            abi.encodeWithSelector(LibSafe.SafeUnknownProxyCodehash.selector, notASafe, keccak256(hex"fe"))
-        );
+        vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnknownProxyCodehash.selector, notASafe, keccak256(hex"fe")));
         kind.check(abi.encode(d));
     }
 
-    /// An unknown proxy is refused before its singleton and version are read.
     function testCheckIdentityOrderIsProxySingletonCodeVersion() external {
         address compiled = address(new Safe());
         address proxy = address(
