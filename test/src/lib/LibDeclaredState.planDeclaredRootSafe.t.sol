@@ -94,7 +94,6 @@ contract LibDeclaredStatePlanDeclaredRootSafeTest is Test {
         );
     }
 
-    /// Declares `deployed` in the state `deploySafe` leaves it in.
     function safePolicyResource(Safe deployed) internal view returns (Resource memory) {
         return safePolicyKind.resource(
             "safe",
@@ -151,8 +150,6 @@ contract LibDeclaredStatePlanDeclaredRootSafeTest is Test {
         return mockKind.resource("call", "", calls);
     }
 
-    /// One resource of every kind but the Safe policy kind, each naming
-    /// `account` wherever its declaration takes an address.
     function everyOtherKind(address account) internal view returns (Resource[] memory) {
         Resource[] memory list = new Resource[](10);
         list[0] = ownerKind.resource("owner", OwnerDeclaration({target: account, owner: account}));
