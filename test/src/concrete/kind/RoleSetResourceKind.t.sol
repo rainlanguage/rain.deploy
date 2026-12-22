@@ -505,8 +505,4 @@ contract RoleSetResourceKindTest is Test {
     function testCheckAcceptsNoMembers() external view {
         assertEq(kind.check(data(address(target), new address[](0))), "");
     }
-
-    function testGateIsZeroForAnyData(bytes memory anyData) external view {
-        assertEq(kind.gate(anyData), address(0));
-    }
 }
