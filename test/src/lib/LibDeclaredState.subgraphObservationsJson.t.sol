@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {IResourceKind, Observation, ObservationForm, Resource} from "../../../src/interface/IResourceKind.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {ConfigBinding} from "../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
@@ -45,7 +45,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     }
 
     function state(Resource[] memory resources) internal view returns (DeclaredState memory) {
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)});
     }
 
     function ownerResource() internal view returns (Resource memory) {

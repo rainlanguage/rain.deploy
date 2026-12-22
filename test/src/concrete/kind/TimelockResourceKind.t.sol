@@ -13,7 +13,7 @@ import {
     PlannedCall,
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../../src/concrete/kind/TimelockResourceKind.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
@@ -72,7 +72,7 @@ contract TimelockResourceKindTest is Test {
     function planObserved(bytes memory declared) internal view returns (PlannedCall[] memory) {
         return
             kind.plan(
-                SAFE, "governance", declared, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declared))
+                SAFE, "governance", declared, new bytes[](0), LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared))
             );
     }
 
@@ -215,7 +215,7 @@ contract TimelockResourceKindTest is Test {
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declared =
             abi.encode(declaration(address(reverting), DELAY, one(SAFE), one(address(0)), one(SAFE)));
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -229,7 +229,7 @@ contract TimelockResourceKindTest is Test {
 
     function testPlanObservationRevertedCarriesTheRevertingRoleResult() external {
         bytes memory declared = inState();
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
         results[2] = ObservationResult({
             form: ObservationForm.StaticCall,
             target: address(0xBAD),

@@ -12,7 +12,7 @@ import {
     PlannedCall,
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../../src/concrete/kind/OwnerResourceKind.sol";
 import {MockOwnable} from "../../../concrete/MockOwnable.sol";
@@ -49,7 +49,7 @@ contract OwnerResourceKindTest is Test {
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
         return kind.plan(
-            ROOT_SAFE, label, declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
+            ROOT_SAFE, label, declaration, new bytes[](0), LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
         );
     }
 
@@ -65,7 +65,7 @@ contract OwnerResourceKindTest is Test {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declaration = data(address(reverting), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,

@@ -4,7 +4,7 @@
 use alloy_primitives::{Address, B256};
 use mockito::{Matcher, Mock, Server};
 use serde_json::{json, Value};
-use subgraph_snapshot::{snapshot, Error, Observation, SetKind, PAGE};
+use subgraph_snapshot::{snapshot, Deployment, Error, Observation, SetKind, PAGE};
 
 /// Checksum derived independently of this crate, with `cast to-check-sum-address`.
 const ROLE_TARGET: &str = "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a";
@@ -73,11 +73,13 @@ fn refuses_a_subgraph_behind_the_pinned_block() {
         &server.url(),
         BLOCK,
         &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        None,
     )
     .unwrap_err();
     assert!(matches!(
         error,
         Error::Behind {
+            deployment: Deployment::Own,
             indexed: 99,
             pinned: BLOCK
         }
@@ -98,6 +100,7 @@ fn refuses_graph_errors() {
         &server.url(),
         BLOCK,
         &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        None,
     )
     .unwrap_err();
     assert!(matches!(error, Error::Graph(_)));
@@ -160,6 +163,7 @@ fn writes_every_set_kind_at_the_pinned_block() {
             observation(source, clones_key, SetKind::Clone),
             observation(registry, authority_key, SetKind::Binding),
         ],
+        None,
     )
     .unwrap();
 
@@ -181,7 +185,8 @@ fn writes_every_set_kind_at_the_pinned_block() {
                     clones_key: ["0x00000000000000000000000000000000000000000000000000000000000000c2"]
                 },
                 checksum(registry): { authority_key: [name] },
-            }
+            },
+            "dataSources": {}
         })
     );
 }
@@ -205,9 +210,13 @@ fn clone_sets_are_unindexed_while_any_factory_is_not_from_creation() {
         &server.url(),
         BLOCK,
         &[observation(source, clones_key, SetKind::Clone)],
+        None,
     )
     .unwrap();
-    assert_eq!(out, json!({ "block": BLOCK, "indexed": [], "sets": {} }));
+    assert_eq!(
+        out,
+        json!({ "block": BLOCK, "indexed": [], "sets": {}, "dataSources": {} })
+    );
 }
 
 #[test]
@@ -239,6 +248,7 @@ fn pages_past_a_full_page_by_id() {
         &server.url(),
         BLOCK,
         &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        None,
     )
     .unwrap();
     first_page.assert();

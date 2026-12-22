@@ -20,7 +20,7 @@ import {
 import {MigrationRegistry} from "../../../src/concrete/MigrationRegistry.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {ExampleDeclaredStateBundleScript} from "../../concrete/ExampleDeclaredStateBundleScript.sol";
@@ -339,7 +339,7 @@ contract SafeQueueBundleScriptTest is Test {
 
     function declaredMigration(Resource[] memory resources) internal view returns (bytes32) {
         DeclaredState memory state =
-            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)});
         return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
     }
 

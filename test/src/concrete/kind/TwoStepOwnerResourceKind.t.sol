@@ -13,7 +13,7 @@ import {
     PlannedCall,
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {
     TwoStepOwnerDeclaration,
@@ -43,7 +43,7 @@ contract TwoStepOwnerResourceKindTest is Test {
     function planObserved(address rootSafe, address owner) internal view returns (PlannedCall[] memory) {
         bytes memory declaration = data(address(target), owner);
         return kind.plan(
-            rootSafe, "beacon", declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
+            rootSafe, "beacon", declaration, new bytes[](0), LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
         );
     }
 
@@ -167,7 +167,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         vm.prank(OTHER);
         target.acceptOwnership();
         bytes memory declaration = data(address(target), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(TwoStepOwnerResourceKind.OwnerOutOfReach.selector, address(target), OTHER)
         );
@@ -182,7 +182,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         vm.prank(OTHER);
         target.transferOwnership(ROOT);
         bytes memory declaration = data(address(target), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(TwoStepOwnerResourceKind.OwnerOutOfReach.selector, address(target), OTHER)
         );
@@ -193,7 +193,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declaration = data(address(reverting), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,

@@ -20,7 +20,7 @@ import {
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
@@ -135,7 +135,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         return keccak256(
             bytes(
                 LibDeclaredState.expectedStateJson(
-                    DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources})
+                    DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)})
                 )
             )
         );

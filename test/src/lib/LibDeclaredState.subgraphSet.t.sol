@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Observation, ObservationForm, ObservationResult} from "../../../src/interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
 
 contract LibDeclaredStateSubgraphSetTest is Test {
@@ -25,7 +25,7 @@ contract LibDeclaredStateSubgraphSetTest is Test {
         view
         returns (bool, bytes memory)
     {
-        return LibDeclaredState.subgraphSet(subgraphVm, target, key);
+        return LibDeclaredState.subgraphSet(subgraphVm, new DataSource[](0), target, key);
     }
 
     function externalObserve(Vm subgraphVm, Observation[] memory observations)
@@ -33,7 +33,7 @@ contract LibDeclaredStateSubgraphSetTest is Test {
         view
         returns (ObservationResult[] memory)
     {
-        return LibDeclaredState.observe(subgraphVm, observations);
+        return LibDeclaredState.observe(subgraphVm, new DataSource[](0), observations);
     }
 
     function assertRefused(Vm subgraphVm, address target, bytes32 key, bytes memory refusal) internal view {

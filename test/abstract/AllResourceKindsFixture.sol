@@ -10,7 +10,7 @@ import {LibConfigRegistryDeploy} from "../../src/generated/LibConfigRegistryDepl
 import {ConfigBinding} from "../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {Resource} from "../../src/interface/IResourceKind.sol";
-import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../src/concrete/kind/OwnerResourceKind.sol";
 import {
     BeaconImplementationDeclaration,
@@ -113,6 +113,6 @@ abstract contract AllResourceKindsFixture is Test {
         resources[1] = roleSetResource("token");
         resources[2] = bindingResource();
         resources[3] = beaconResource("vault-beacon");
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)});
     }
 }

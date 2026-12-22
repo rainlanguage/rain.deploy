@@ -15,7 +15,7 @@ import {
     PlannedCall,
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {MockAccessControl} from "../../../concrete/MockAccessControl.sol";
@@ -116,7 +116,7 @@ contract RoleSetResourceKindTest is Test {
     }
 
     function observed(bytes memory declared, bytes32[] memory held) internal view returns (ObservationResult[] memory) {
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
         results[results.length - 2].success = true;
         results[results.length - 2].returnData = abi.encode(held);
         return results;
@@ -338,7 +338,7 @@ contract RoleSetResourceKindTest is Test {
 
     function testPlanPlainAccessControlFailedHolderSetRaisesObservationReverted(bytes memory returnData) external {
         bytes memory declared = data(address(target), members(A));
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
         results[results.length - 2].success = false;
         results[results.length - 2].returnData = returnData;
         vm.expectRevert(
@@ -352,7 +352,7 @@ contract RoleSetResourceKindTest is Test {
     function testPlanEnumerableIgnoresAFailedHolderSet() external {
         grantEnumerable(C);
         bytes memory declared = data(address(enumerable), new address[](0));
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
         results[results.length - 2].success = false;
         PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results);
         assertEq(calls.length, 1);
@@ -540,7 +540,7 @@ contract RoleSetResourceKindTest is Test {
 
     function testPlanPlainAccessControlReportsNotEnumerable() external view {
         Observation[] memory observations = kind.observe(data(address(target), new address[](0)));
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, observations);
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), observations);
         assertTrue(results[0].success);
         assertEq(results[0].returnData, abi.encode(false));
         assertFalse(results[1].success);

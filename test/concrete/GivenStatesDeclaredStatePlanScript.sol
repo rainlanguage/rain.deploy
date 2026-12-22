@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Resource} from "../../src/interface/IResourceKind.sol";
 import {DeclaredStatePlanScript} from "../../src/abstract/DeclaredStatePlanScript.sol";
-import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 
 /// A `DeclaredStatePlanScript` declaring exactly the states it is given,
 /// writing under a test fixture dir of its own.
@@ -25,7 +25,8 @@ contract GivenStatesDeclaredStatePlanScript is DeclaredStatePlanScript {
         DeclaredState[] memory states = new DeclaredState[](sChainIds.length);
         for (uint256 i = 0; i < sChainIds.length; i++) {
             states[i] = DeclaredState({
-                chainId: sChainIds[i], rootSafe: sRootSafes[i], resources: abi.decode(sResources[i], (Resource[]))
+                chainId: sChainIds[i], rootSafe: sRootSafes[i], resources: abi.decode(sResources[i], (Resource[])),
+                dataSources: new DataSource[](0)
             });
         }
         return states;
