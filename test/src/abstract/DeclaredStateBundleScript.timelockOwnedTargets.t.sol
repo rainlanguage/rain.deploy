@@ -175,8 +175,12 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     }
 
     function implementationOf(address beacon) internal view returns (Resource memory) {
-        return
-            sBeaconKind.resource("beacon", BeaconImplementationDeclaration({beacon: beacon, implementation: sDeclared}));
+        return sBeaconKind.resource(
+            "beacon",
+            BeaconImplementationDeclaration({
+                beacon: beacon, beaconCodehash: beacon.codehash, implementation: sDeclared
+            })
+        );
     }
 
     function safeOwnedHandover() internal view returns (Resource memory) {
