@@ -52,7 +52,8 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonString(json, ".resources[2].label"), BINDING_NAME);
         assertEq(vm.parseJsonString(json, ".resources[2].kind"), "registry-binding");
         assertEq(
-            vm.parseJsonAddress(json, ".resources[2].registry"), LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS
+            vm.parseJsonAddress(json, ".resources[2].registry"),
+            LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS
         );
         assertEq(vm.parseJsonAddress(json, ".resources[2].authority"), AUTHORITY);
         assertEq(vm.parseJsonString(json, ".resources[2].name"), BINDING_NAME);
