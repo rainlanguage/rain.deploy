@@ -94,9 +94,8 @@ contract RoleSetResourceKind is IResourceKind {
             target: declaration.target,
             data: abi.encodeCall(IAccessControl.getRoleAdmin, (declaration.role))
         });
-        observations[afterMembers(declaration, ADMIN_HOLDERS)] = Observation({
-            form: ObservationForm.SubgraphSet, target: declaration.target, data: abi.encode(adminRole)
-        });
+        observations[afterMembers(declaration, ADMIN_HOLDERS)] =
+            Observation({form: ObservationForm.SubgraphSet, target: declaration.target, data: abi.encode(adminRole)});
         observations[afterMembers(declaration, ADMIN_MEMBERS)] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.target,
