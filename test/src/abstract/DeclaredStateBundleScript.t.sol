@@ -7,7 +7,7 @@ import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
-import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {Observation, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -16,6 +16,7 @@ import {
 } from "../../../src/interface/IMigrationRegistryV5.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
+import {SafePolicyDeclaration, SafePolicyResourceKind} from "../../../src/concrete/kind/SafePolicyResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibRootSafeReach} from "../../../src/lib/LibRootSafeReach.sol";
@@ -34,7 +35,10 @@ import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 /// `DeclaredStateBundleScript.run()` driven against a real Safe v1.4.1 on a
 /// Base fork.
 contract DeclaredStateBundleScriptTest is Test {
+    uint256 internal constant THRESHOLD = 2;
+
     Safe internal sSafe;
+    address[] internal sOwners;
     IMigrationRegistryV5 internal sRegistry;
     OwnerResourceKind internal sOwnerKind;
     MockPlannedCallsResourceKind internal sMockKind;
@@ -47,7 +51,8 @@ contract DeclaredStateBundleScriptTest is Test {
         address[] memory owners = new address[](2);
         owners[0] = makeAddr("owner0");
         owners[1] = makeAddr("owner1");
-        sSafe = LibForkSafe.deploy(owners, 2);
+        sOwners = owners;
+        sSafe = LibForkSafe.deploy(owners, THRESHOLD);
         if (LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.code.length == 0) {
             LibRainDeploy.etchAndDeployZoltu(vm, type(PreStateChecker).creationCode);
         }
@@ -311,5 +316,126 @@ contract DeclaredStateBundleScriptTest is Test {
         (bool success,) = txs[2].to.call(txs[2].data);
         assertTrue(success);
         assertEq(sRegistry.headV5(address(sSafe), namespace), migration);
+    }
+
+    function safeAsDeployed() internal returns (Resource memory) {
+        return new SafePolicyResourceKind()
+            .resource(
+                "root safe",
+                SafePolicyDeclaration({
+                safe: payable(address(sSafe)),
+                owners: sOwners,
+                threshold: THRESHOLD,
+                modules: new address[](0),
+                guard: address(0),
+                fallbackHandler: address(0),
+                fallbackHandlerCodehash: bytes32(0)
+            })
+            );
+    }
+
+    function ownerCheck(MockOwnable owned, address owner) internal pure returns (PreStateCheck memory) {
+        return PreStateCheck({
+            target: address(owned),
+            data: abi.encodeCall(Ownable.owner, ()),
+            expectedResultHash: keccak256(abi.encode(true, abi.encode(owner)))
+        });
+    }
+
+    /// What `resource` observes, as the chain answers now, followed by `last`.
+    function observedThen(Resource memory resource, PreStateCheck memory last)
+        internal
+        view
+        returns (PreStateCheck[] memory)
+    {
+        Observation[] memory observations = resource.kind.observe(resource.data);
+        PreStateCheck[] memory checks = new PreStateCheck[](observations.length + 1);
+        for (uint256 i = 0; i < observations.length; i++) {
+            (bool success, bytes memory returnData) = observations[i].target.staticcall(observations[i].data);
+            checks[i] = PreStateCheck({
+                target: observations[i].target,
+                data: observations[i].data,
+                expectedResultHash: keccak256(abi.encode(success, returnData))
+            });
+        }
+        checks[observations.length] = last;
+        return checks;
+    }
+
+    function callTx(address to, bytes memory data) internal pure returns (SafeTx memory) {
+        return SafeTx({to: to, value: 0, data: data, operation: Enum.Operation.Call});
+    }
+
+    function recordTx(bytes32 migration) internal view returns (SafeTx memory) {
+        Prerequisite[] memory prerequisites = new Prerequisite[](1);
+        prerequisites[0] =
+            Prerequisite({writer: address(sSafe), namespace: sScript.NAMESPACE(), migration: MIGRATION_HEAD_GENESIS});
+        return callTx(
+            address(sRegistry),
+            abi.encodeCall(
+                IMigrationRegistryV5.applyMigrationV5,
+                (address(sSafe), sScript.NAMESPACE(), migration, prerequisites, "")
+            )
+        );
+    }
+
+    function testRunUndeclaredRootSafeRefusesAndWritesNothing() external {
+        useChain(84528);
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = sOwnerKind.resource("vault", OwnerDeclaration({target: address(owned), owner: makeAddr("next")}));
+        sScript.setResources(resources);
+        writeStaleFiles();
+        uint256 nonce = sSafe.nonce();
+
+        vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.RootSafeNotDeclared.selector, address(sSafe)));
+        sScript.run();
+
+        assertNoFiles();
+        assertEq(owned.owner(), address(sSafe));
+        assertEq(sSafe.nonce(), nonce);
+        assertEq(sRegistry.headV5(address(sSafe), sScript.NAMESPACE()), MIGRATION_HEAD_GENESIS);
+    }
+
+    function testRunRootSafeDeclaredAsDeployedByTheSafePolicyKindExecutesAndWritesThePlannedChange() external {
+        useChain(84527);
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        address next = makeAddr("next");
+        Resource[] memory resources = new Resource[](2);
+        resources[0] = safeAsDeployed();
+        resources[1] = sOwnerKind.resource("vault", OwnerDeclaration({target: address(owned), owner: next}));
+        sScript.setResources(resources);
+        writeStaleFiles();
+
+        bytes32 stateHash = keccak256(
+            bytes(
+                LibDeclaredState.expectedStateJson(
+                    DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources})
+                )
+            )
+        );
+        bytes32 migration = keccak256(abi.encode(stateHash, block.number));
+        SafeTx[] memory expected = new SafeTx[](3);
+        expected[0] = callTx(
+            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
+            abi.encodeCall(IPreStateChecker.check, (observedThen(resources[0], ownerCheck(owned, address(sSafe)))))
+        );
+        expected[1] = callTx(address(owned), abi.encodeCall(Ownable.transferOwnership, (next)));
+        expected[2] = recordTx(migration);
+        uint256 nonce = sSafe.nonce();
+        bytes32 expectedHash = LibSafeTx.bundleSafeTxHash(sSafe, expected, nonce);
+
+        assertEq(sScript.run(), expectedHash);
+
+        assertEq(owned.owner(), next);
+        assertEq(sSafe.nonce(), nonce + 1);
+        assertEq(sSafe.getOwners(), sOwners);
+        assertEq(sSafe.getThreshold(), THRESHOLD);
+        assertEq(sRegistry.headV5(address(sSafe), sScript.NAMESPACE()), migration);
+        LibSafeTxBuilderJson.requireMatches(vm, vm.readFile(sBundlePath), address(sSafe), expected);
+        string memory recordJson = vm.readFile(sRecordPath);
+        assertEq(vm.parseJsonBytes32(recordJson, ".bundleHash"), expectedHash);
+        assertEq(vm.parseJsonBytes32(recordJson, ".expectedStateHash"), stateHash);
+        assertEq(vm.parseJsonBytes32(recordJson, ".migration"), migration);
     }
 }
