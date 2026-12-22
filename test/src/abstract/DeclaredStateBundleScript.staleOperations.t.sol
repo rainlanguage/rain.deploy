@@ -69,6 +69,7 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
                 "governance",
                 TimelockDeclaration({
                 timelock: address(TIMELOCK),
+                codehash: address(TIMELOCK).codehash,
                 minDelay: DELAY,
                 proposers: proposers,
                 executors: executors,

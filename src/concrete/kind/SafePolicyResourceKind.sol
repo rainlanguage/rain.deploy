@@ -17,6 +17,7 @@ import {ModuleManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/ba
 import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/GuardManager.sol";
 import {FallbackManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/FallbackManager.sol";
 import {StorageAccessible} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/StorageAccessible.sol";
+import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {LibSafe} from "../../lib/LibSafe.sol";
 
 struct SafePolicyDeclaration {
@@ -26,6 +27,7 @@ struct SafePolicyDeclaration {
     address[] modules;
     address guard;
     address fallbackHandler;
+    bytes32 fallbackHandlerCodehash;
 }
 
 /// Every planned call is a Safe self-call: target is the Safe itself.
@@ -34,6 +36,7 @@ contract SafePolicyResourceKind is IResourceKind {
     /// proves undeclared modules exist beyond the declared ones.
     uint256 internal constant MODULE_PAGE_SIZE = 64;
     error TooManyModules(address safe);
+    error FallbackHandlerNotDeployed(address safe, address fallbackHandler);
 
     function resource(string memory label, SafePolicyDeclaration memory declaration)
         external
@@ -80,7 +83,7 @@ contract SafePolicyResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(bytes memory data) external view returns (string memory) {
         SafePolicyDeclaration memory declaration = decode(data);
         if (declaration.safe == address(0)) {
             return "zero safe";
@@ -95,7 +98,24 @@ contract SafePolicyResourceKind is IResourceKind {
         if (bytes(reason).length != 0) {
             return reason;
         }
-        return checkList(declaration.modules, "module", LibSafe.SAFE_MODULES_SENTINEL);
+        reason = checkList(declaration.modules, "module", LibSafe.SAFE_MODULES_SENTINEL);
+        if (bytes(reason).length != 0) {
+            return reason;
+        }
+        if (declaration.fallbackHandler == address(0) && declaration.fallbackHandlerCodehash != bytes32(0)) {
+            return "codehash of no fallback handler";
+        }
+        if (declaration.fallbackHandler != address(0) && declaration.fallbackHandlerCodehash == bytes32(0)) {
+            return "zero fallback handler codehash";
+        }
+        LibSafe.assertIdentity(Safe(declaration.safe));
+        if (declaration.fallbackHandler != address(0)) {
+            if (declaration.fallbackHandler.code.length == 0) {
+                revert FallbackHandlerNotDeployed(declaration.safe, declaration.fallbackHandler);
+            }
+            LibSafe.assertCodehash(declaration.fallbackHandler, declaration.fallbackHandlerCodehash);
+        }
+        return "";
     }
 
     function checkList(address[] memory list, string memory what, address sentinel)
@@ -386,6 +406,8 @@ contract SafePolicyResourceKind is IResourceKind {
             Strings.toChecksumHexString(declaration.guard),
             "\",\"fallbackHandler\":\"",
             Strings.toChecksumHexString(declaration.fallbackHandler),
+            "\",\"fallbackHandlerCodehash\":\"",
+            Strings.toHexString(uint256(declaration.fallbackHandlerCodehash), 32),
             "\""
         );
     }

@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProxy.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
+import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
@@ -20,6 +21,8 @@ import {
     CloneInitialisationResourceKind
 } from "../../../src/concrete/kind/CloneInitialisationResourceKind.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
+import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
+import {LibTimelockController} from "../../../src/lib/LibTimelockController.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {MockAccessControlEnumerable} from "../../concrete/MockAccessControlEnumerable.sol";
 import {MockImplementation} from "../../concrete/MockImplementation.sol";
@@ -27,6 +30,7 @@ import {MockInitializable} from "../../concrete/MockInitializable.sol";
 
 contract LibDeclaredStatePlanTest is Test {
     address internal constant ROOT_SAFE = address(0x5AFE);
+    uint256 internal constant TIMELOCK_DELAY = 1 days;
     bytes32 internal constant X = keccak256("x");
     bytes32 internal constant Y = keccak256("y");
 
@@ -373,7 +377,11 @@ contract LibDeclaredStatePlanTest is Test {
             new BeaconImplementationResourceKind()
                 .resource(
                     "beacon",
-                    BeaconImplementationDeclaration({beacon: address(beacon), implementation: declaredImplementation})
+                    BeaconImplementationDeclaration({
+                    beacon: address(beacon),
+                    beaconCodehash: address(beacon).codehash,
+                    implementation: declaredImplementation
+                })
                 )
         );
         PlannedCall[] memory planned = this.externalPlan(declared).calls;
@@ -406,7 +414,11 @@ contract LibDeclaredStatePlanTest is Test {
             new BeaconImplementationResourceKind()
                 .resource(
                     "beacon",
-                    BeaconImplementationDeclaration({beacon: address(beacon), implementation: declaredImplementation})
+                    BeaconImplementationDeclaration({
+                    beacon: address(beacon),
+                    beaconCodehash: address(beacon).codehash,
+                    implementation: declaredImplementation
+                })
                 )
         );
         PlannedCall[] memory planned = this.externalPlan(declared).calls;
@@ -418,5 +430,46 @@ contract LibDeclaredStatePlanTest is Test {
         execute(planned);
         assertEq(MockInitializable(proxy).value(), 7);
         assertEq(this.externalPlan(declared).calls.length, 0);
+    }
+
+    function testPlanWrongTimelockCodehashRevertsTimelockCodehashMismatch() external {
+        address declaredImplementation = address(new MockImplementation());
+        UpgradeableBeacon beacon = new UpgradeableBeacon(address(new MockImplementation()), ROOT_SAFE);
+        Resource memory upgrade = new BeaconImplementationResourceKind()
+            .resource(
+                "beacon",
+                BeaconImplementationDeclaration({
+                beacon: address(beacon),
+                beaconCodehash: address(beacon).codehash,
+                implementation: declaredImplementation
+            })
+            );
+        address[] memory proposers = new address[](1);
+        proposers[0] = ROOT_SAFE;
+        address[] memory executors = new address[](1);
+        TimelockController timelock = new TimelockController(TIMELOCK_DELAY, proposers, executors, address(0));
+        TimelockResourceKind timelockKind = new TimelockResourceKind();
+        TimelockDeclaration memory declaration = TimelockDeclaration({
+            timelock: address(timelock),
+            codehash: address(timelock).codehash,
+            minDelay: TIMELOCK_DELAY,
+            proposers: proposers,
+            executors: executors,
+            cancellers: proposers
+        });
+        assertEq(this.externalPlan(state(upgrade, timelockKind.resource("governance", declaration))).calls.length, 1);
+
+        bytes32 wrong = address(beacon).codehash;
+        declaration.codehash = wrong;
+        DeclaredState memory declared = state(upgrade, timelockKind.resource("governance", declaration));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockCodehashMismatch.selector,
+                address(timelock),
+                wrong,
+                keccak256(address(timelock).code)
+            )
+        );
+        this.externalPlan(declared);
     }
 }
