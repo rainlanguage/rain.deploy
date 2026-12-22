@@ -406,7 +406,9 @@ contract DeclaredStateBundleScriptDeclaredGateTest is Test {
         MockOwnable direct = new MockOwnable(address(sSafe));
         MockOwnable deferred = new MockOwnable(address(sTimelockOne));
         bytes32 stateHash = declare(
-            three(governance("governance", sTimelockOne, DELAY_ONE), owned("direct", direct), owned("deferred", deferred))
+            three(
+                governance("governance", sTimelockOne, DELAY_ONE), owned("direct", direct), owned("deferred", deferred)
+            )
         );
         PreStateCheck[] memory governed = governanceChecks(sTimelockOne, DELAY_ONE);
         PreStateCheck[] memory deferredCheck = ownerCheck(deferred, address(sTimelockOne));
@@ -446,7 +448,8 @@ contract DeclaredStateBundleScriptDeclaredGateTest is Test {
         bytes32 stateHash = declare(two(governance("governance", sTimelockOne, DELAY_ONE), owned("vault", vault)));
         SafeTx[] memory expected = new SafeTx[](3);
         expected[0] = callTx(
-            address(sChecker), guard(concat(governanceChecks(sTimelockOne, DELAY_ONE), ownerCheck(vault, address(sSafe))))
+            address(sChecker),
+            guard(concat(governanceChecks(sTimelockOne, DELAY_ONE), ownerCheck(vault, address(sSafe))))
         );
         expected[1] = callTx(address(vault), handover());
         expected[2] = recordTx(stateHash);
@@ -490,7 +493,9 @@ contract DeclaredStateBundleScriptDeclaredGateTest is Test {
         usePathName("gate-second-unmade");
         MockOwnable vault = new MockOwnable(address(sTimelockOne));
         MockOwnableWhileOtherOwnedBy foreign = new MockOwnableWhileOtherOwnedBy(sStranger, vault, sNext);
-        declare(three(governance("governance", sTimelockOne, DELAY_ONE), owned("vault", vault), owned("foreign", foreign)));
+        declare(
+            three(governance("governance", sTimelockOne, DELAY_ONE), owned("vault", vault), owned("foreign", foreign))
+        );
 
         vm.expectRevert(
             refused(
@@ -558,7 +563,11 @@ contract DeclaredStateBundleScriptDeclaredGateTest is Test {
         usePathName("gate-one-of-two-able");
         MockOwnable vault = new MockOwnable(address(sTimelockTwo));
         bytes32 stateHash = declare(
-            three(governance("one", sTimelockOne, DELAY_ONE), governance("two", sTimelockTwo, DELAY_TWO), owned("vault", vault))
+            three(
+                governance("one", sTimelockOne, DELAY_ONE),
+                governance("two", sTimelockTwo, DELAY_TWO),
+                owned("vault", vault)
+            )
         );
         PreStateCheck[] memory checks = concat(
             concat(governanceChecks(sTimelockOne, DELAY_ONE), governanceChecks(sTimelockTwo, DELAY_TWO)),
@@ -581,7 +590,11 @@ contract DeclaredStateBundleScriptDeclaredGateTest is Test {
         usePathName("gate-declared-twice");
         MockOwnable vault = new MockOwnable(address(sTimelockOne));
         bytes32 stateHash = declare(
-            three(governance("one", sTimelockOne, DELAY_ONE), governance("again", sTimelockOne, DELAY_ONE), owned("vault", vault))
+            three(
+                governance("one", sTimelockOne, DELAY_ONE),
+                governance("again", sTimelockOne, DELAY_ONE),
+                owned("vault", vault)
+            )
         );
         PreStateCheck[] memory checks = concat(
             concat(governanceChecks(sTimelockOne, DELAY_ONE), governanceChecks(sTimelockOne, DELAY_ONE)),
@@ -602,10 +615,11 @@ contract DeclaredStateBundleScriptDeclaredGateTest is Test {
     function testDeferredCallThatNeedsAnEarlierDeferredCallIsScheduledAfterIt() external {
         usePathName("gate-deferred-after-deferred");
         MockOwnable vault = new MockOwnable(address(sTimelockOne));
-        MockOwnableWhileOtherOwnedBy dependent =
-            new MockOwnableWhileOtherOwnedBy(address(sTimelockOne), vault, sNext);
+        MockOwnableWhileOtherOwnedBy dependent = new MockOwnableWhileOtherOwnedBy(address(sTimelockOne), vault, sNext);
         bytes32 stateHash = declare(
-            three(governance("governance", sTimelockOne, DELAY_ONE), owned("vault", vault), owned("dependent", dependent))
+            three(
+                governance("governance", sTimelockOne, DELAY_ONE), owned("vault", vault), owned("dependent", dependent)
+            )
         );
         PreStateCheck[] memory checks = concat(
             concat(governanceChecks(sTimelockOne, DELAY_ONE), ownerCheck(vault, address(sTimelockOne))),
