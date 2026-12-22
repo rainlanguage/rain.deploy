@@ -46,7 +46,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         if (vm.exists(recordPath())) vm.removeFile(recordPath());
         DeclaredState memory state = declaredState();
         DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, state);
-        address timelock = LibDeclaredStateBundle.soleTimelock(planned);
+        address timelock = gate(state, planned);
         if (timelock != address(0)) {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
             ITimelockOperations.OperationState status = ITimelockOperations(timelock).getOperationState(batch.id);
@@ -78,7 +78,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
     function assertPostState() internal override {
         DeclaredState memory state = declaredState();
         DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, state);
-        address timelock = LibDeclaredStateBundle.soleTimelock(planned);
+        address timelock = gate(state, planned);
         if (timelock != address(0)) {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
             if (directCount(planned) != 0) revert ReplanNotEmpty(planned.calls.length);
@@ -109,7 +109,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
     function declaredBundle() internal returns (DeclaredStateBundle memory) {
         DeclaredState memory state = declaredState();
         DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, state);
-        address timelock = LibDeclaredStateBundle.soleTimelock(planned);
+        address timelock = gate(state, planned);
         TimelockBatch memory batch;
         bytes32[] memory stale = new bytes32[](0);
         if (timelock != address(0)) {
@@ -147,6 +147,82 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
             if (planned.calls[i].timelock == address(0)) direct[cursor++] = planned.calls[i];
         }
         return direct;
+    }
+
+    /// The timelock a planned call names, else the one declared gate that makes every call the root Safe cannot.
+    function gate(DeclaredState memory state, DeclaredStatePlan memory planned) internal returns (address) {
+        address named = LibDeclaredStateBundle.soleTimelock(planned);
+        if (named != address(0)) return named;
+        address[] memory gates = declaredGates(state);
+        bool[] memory unable = new bool[](gates.length);
+        bool failed = false;
+        uint256 snapshot = vm.snapshotState();
+        for (uint256 i = 0; i < planned.calls.length; i++) {
+            vm.prank(state.rootSafe);
+            // slither-disable-next-line calls-loop,low-level-calls
+            (bool success, bytes memory reason) = planned.calls[i].target.call(planned.calls[i].data);
+            if (success) continue;
+            failed = true;
+            narrowGates(gates, unable, planned.calls[i], i, reason);
+        }
+        vm.revertToStateAndDelete(snapshot);
+        return failed ? firstAbleGate(gates, unable) : address(0);
+    }
+
+    function declaredGates(DeclaredState memory state) internal view returns (address[] memory) {
+        address[] memory gates = new address[](state.resources.length);
+        uint256 count = 0;
+        for (uint256 i = 0; i < state.resources.length; i++) {
+            // slither-disable-next-line calls-loop
+            address declared = state.resources[i].kind.gate(state.resources[i].data);
+            if (declared != address(0)) gates[count++] = declared;
+        }
+        assembly ("memory-safe") {
+            mstore(gates, count)
+        }
+        return gates;
+    }
+
+    function narrowGates(
+        address[] memory gates,
+        bool[] memory unable,
+        PlannedCall memory plannedCall,
+        uint256 index,
+        bytes memory reason
+    ) internal {
+        address earlier = firstAbleGate(gates, unable);
+        address able = address(0);
+        for (uint256 g = 0; g < gates.length; g++) {
+            if (!makes(gates[g], plannedCall)) {
+                unable[g] = true;
+            } else if (able == address(0)) {
+                able = gates[g];
+            }
+        }
+        if (able == address(0)) {
+            revert LibDeclaredStateBundle.CallNotAuthorisedByRootSafe(
+                index, plannedCall.target, plannedCall.data, reason
+            );
+        }
+        if (firstAbleGate(gates, unable) == address(0)) {
+            revert LibDeclaredStateBundle.PlanSpansTwoTimelocks(earlier, able);
+        }
+    }
+
+    function firstAbleGate(address[] memory gates, bool[] memory unable) internal pure returns (address) {
+        for (uint256 g = 0; g < gates.length; g++) {
+            if (!unable[g]) return gates[g];
+        }
+        return address(0);
+    }
+
+    function makes(address account, PlannedCall memory plannedCall) internal returns (bool) {
+        uint256 snapshot = vm.snapshotState();
+        vm.prank(account);
+        // slither-disable-next-line calls-loop,low-level-calls
+        (bool success,) = plannedCall.target.call(plannedCall.data);
+        vm.revertToStateAndDelete(snapshot);
+        return success;
     }
 
     /// Ready: executed and written out for anyone to send. Waiting: logged.
