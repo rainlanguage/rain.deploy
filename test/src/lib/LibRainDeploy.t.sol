@@ -222,9 +222,9 @@ contract LibRainDeployTest is Test {
     /// `networkChainIds` gives each network's chain id in the networks' order, repeats included, and none for none.
     function testNetworkChainIdsFollowTheNetworks() external pure {
         SupportedNetwork[] memory networks = new SupportedNetwork[](3);
-        networks[0] = SupportedNetwork({name: "b", chainId: 7, explorerUrl: "", defaultRpcUrl: ""});
-        networks[1] = SupportedNetwork({name: "a", chainId: 3, explorerUrl: "", defaultRpcUrl: ""});
-        networks[2] = SupportedNetwork({name: "c", chainId: 7, explorerUrl: "", defaultRpcUrl: ""});
+        networks[0] = SupportedNetwork({name: "b", chainId: 7, explorerUrl: "", defaultRpcUrl: "", graphNetwork: ""});
+        networks[1] = SupportedNetwork({name: "a", chainId: 3, explorerUrl: "", defaultRpcUrl: "", graphNetwork: ""});
+        networks[2] = SupportedNetwork({name: "c", chainId: 7, explorerUrl: "", defaultRpcUrl: "", graphNetwork: ""});
         uint256[] memory chainIds = LibRainDeploy.networkChainIds(networks);
         assertEq(chainIds.length, 3);
         assertEq(chainIds[0], 7);

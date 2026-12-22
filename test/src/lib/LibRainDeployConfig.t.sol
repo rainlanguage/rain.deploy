@@ -45,12 +45,12 @@ contract LibRainDeployConfigTest is Test {
     function fixtureRoster() internal pure returns (SupportedNetwork[] memory) {
         SupportedNetwork[] memory networks = new SupportedNetwork[](3);
         networks[0] =
-            SupportedNetwork({name: "alpha", chainId: 11, explorerUrl: "", defaultRpcUrl: "https://alpha.example"});
+            SupportedNetwork({name: "alpha", chainId: 11, explorerUrl: "", defaultRpcUrl: "https://alpha.example", graphNetwork: ""});
         networks[1] = SupportedNetwork({
-            name: "beta", chainId: 22, explorerUrl: "https://beta.example/api", defaultRpcUrl: "https://beta.example"
+            name: "beta", chainId: 22, explorerUrl: "https://beta.example/api", defaultRpcUrl: "https://beta.example", graphNetwork: ""
         });
         networks[2] =
-            SupportedNetwork({name: "gamma", chainId: 33, explorerUrl: "", defaultRpcUrl: "https://gamma.example"});
+            SupportedNetwork({name: "gamma", chainId: 33, explorerUrl: "", defaultRpcUrl: "https://gamma.example", graphNetwork: ""});
         return networks;
     }
 
@@ -60,7 +60,7 @@ contract LibRainDeployConfigTest is Test {
     /// @return The roster.
     function singleRoster(string memory name, uint256 chainId) internal pure returns (SupportedNetwork[] memory) {
         SupportedNetwork[] memory networks = new SupportedNetwork[](1);
-        networks[0] = SupportedNetwork({name: name, chainId: chainId, explorerUrl: "", defaultRpcUrl: "https://one"});
+        networks[0] = SupportedNetwork({name: name, chainId: chainId, explorerUrl: "", defaultRpcUrl: "https://one", graphNetwork: ""});
         return networks;
     }
 

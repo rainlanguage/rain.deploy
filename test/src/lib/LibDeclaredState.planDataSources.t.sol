@@ -56,9 +56,8 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
             "token",
             RoleSetDeclaration({target: address(token), roleName: "MINTER", role: ROLE, members: new address[](0)})
         );
-        return DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: dataSources
-        });
+        return
+            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: dataSources});
     }
 
     function snapshot(string memory name, bool tokenIndexed, string memory dataSources) internal returns (Vm) {
@@ -67,7 +66,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         return LibSubgraphSnapshotFile.write(
             string.concat("plan-data-sources-", name),
             INDEXED_BLOCK,
-            tokenIndexed ? LibSubgraphSnapshotFile.indexed(address(token)) : "",
+            tokenIndexed ? LibSubgraphSnapshotFile.indexedTarget(address(token)) : "",
             LibSubgraphSnapshotFile.set(address(token), ROLE, holders),
             dataSources
         );

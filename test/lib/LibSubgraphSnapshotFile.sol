@@ -12,7 +12,7 @@ library LibSubgraphSnapshotFile {
 
     string internal constant DIR = "fixture-lib/subgraph-snapshot-file";
 
-    function indexed(address target) internal pure returns (string memory) {
+    function indexedTarget(address target) internal pure returns (string memory) {
         return string.concat("\"", VM.toString(target), "\"");
     }
 

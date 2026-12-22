@@ -46,7 +46,8 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
     }
 
     function bothIndexed() internal pure returns (string memory) {
-        return string.concat(LibSubgraphSnapshotFile.indexed(DECLARED), ",", LibSubgraphSnapshotFile.indexed(UNDECLARED));
+        return
+            string.concat(LibSubgraphSnapshotFile.indexedTarget(DECLARED), ",", LibSubgraphSnapshotFile.indexedTarget(UNDECLARED));
     }
 
     function bothSets() internal pure returns (string memory) {
@@ -109,9 +110,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
     function testDeclaredTargetWithCodeAtItsStartRefusesAsStartsAfterCreation() external {
         assertRefused(
             snapshot(
-                "starts-after-creation",
-                bothIndexed(),
-                LibSubgraphSnapshotFile.dataSource(DECLARED, START_BLOCK, false)
+                "starts-after-creation", bothIndexed(), LibSubgraphSnapshotFile.dataSource(DECLARED, START_BLOCK, false)
             ),
             declared(),
             DECLARED,
@@ -123,7 +122,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
         assertRefused(
             snapshot(
                 "correct-not-indexed",
-                LibSubgraphSnapshotFile.indexed(UNDECLARED),
+                LibSubgraphSnapshotFile.indexedTarget(UNDECLARED),
                 LibSubgraphSnapshotFile.dataSource(DECLARED, START_BLOCK, true)
             ),
             declared(),
@@ -134,9 +133,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
 
     function testDeclaredTargetRecordedCorrectlyAndIndexedReadsTheHints() external {
         assertHints(
-            snapshot(
-                "correct-indexed", bothIndexed(), LibSubgraphSnapshotFile.dataSource(DECLARED, START_BLOCK, true)
-            ),
+            snapshot("correct-indexed", bothIndexed(), LibSubgraphSnapshotFile.dataSource(DECLARED, START_BLOCK, true)),
             declared(),
             DECLARED
         );
@@ -173,7 +170,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
     }
 
     function testEachDataSourceReasonRefusesBeforeNotIndexed() external {
-        string memory unindexed = LibSubgraphSnapshotFile.indexed(UNDECLARED);
+        string memory unindexed = LibSubgraphSnapshotFile.indexedTarget(UNDECLARED);
         assertRefused(
             snapshot("unindexed-not-deployed", unindexed, ""),
             declared(),
@@ -218,7 +215,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
         assertRefused(
             snapshot(
                 "undeclared-unindexed",
-                LibSubgraphSnapshotFile.indexed(DECLARED),
+                LibSubgraphSnapshotFile.indexedTarget(DECLARED),
                 LibSubgraphSnapshotFile.dataSource(UNDECLARED, START_BLOCK, true)
             ),
             declared(),
