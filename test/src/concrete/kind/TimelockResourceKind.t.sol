@@ -448,7 +448,7 @@ contract TimelockResourceKindTest is Test {
         kind.check(declared);
     }
 
-    function testCheckCodehashMismatchOnContractWithoutRoleReads() external {
+    function testCheckWrongCodehashOnContractWithoutRoleFunctionsRaisesTimelockCodehashMismatch() external {
         bytes32 timelockHash = keccak256(address(timelock).code);
         vm.expectRevert(
             abi.encodeWithSelector(
