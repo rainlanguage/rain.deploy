@@ -13,6 +13,7 @@ import {
     Resource
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
+import {LibRootSafeReach} from "../../lib/LibRootSafeReach.sol";
 
 struct OwnerDeclaration {
     address target;
@@ -61,23 +62,25 @@ contract OwnerResourceKind is IResourceKind {
         bytes memory data,
         bytes[] memory,
         ObservationResult[] memory results
-    ) external pure returns (PlannedCall[] memory) {
+    ) external view returns (PlannedCall[] memory) {
         OwnerDeclaration memory declaration = decode(data);
         if (!results[0].success) {
             revert ObservationReverted(results[0].target, results[0].data, results[0].returnData);
         }
-        if (abi.decode(results[0].returnData, (address)) == declaration.owner) {
+        address holder = abi.decode(results[0].returnData, (address));
+        if (holder == declaration.owner) {
             return new PlannedCall[](0);
         }
+        bytes32 authority = LibEdge.controls(holder, declaration.target, LibEdge.OWNER);
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = PlannedCall({
-            timelock: address(0),
+            timelock: LibRootSafeReach.timelock(rootSafe, declaration.target, holder),
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),
             description: describeOwner(label, declaration),
-            uses: LibEdge.one(LibEdge.controls(rootSafe, declaration.target, LibEdge.OWNER)),
+            uses: LibEdge.one(authority),
             creates: LibEdge.one(LibEdge.controls(declaration.owner, declaration.target, LibEdge.OWNER)),
-            destroys: LibEdge.one(LibEdge.controls(rootSafe, declaration.target, LibEdge.OWNER))
+            destroys: LibEdge.one(authority)
         });
         return calls;
     }

@@ -18,6 +18,7 @@ import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
 import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {LibRootSafeReach} from "../../../src/lib/LibRootSafeReach.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
@@ -211,7 +212,7 @@ contract DeclaredStateBundleScriptTest is Test {
         writeStaleFiles();
         uint256 nonce = sSafe.nonce();
 
-        vm.expectRevert(bytes("GS013"));
+        vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(owned), other));
         sScript.run();
         assertNoFiles();
         assertEq(owned.owner(), other);

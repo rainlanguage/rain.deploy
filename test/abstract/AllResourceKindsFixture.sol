@@ -30,7 +30,6 @@ import {SubgraphSourceVm} from "../concrete/SubgraphSourceVm.sol";
 /// @notice One local target per resource kind, every one drifted from the
 /// declaration `driftedState` makes, declared transfer first and upgrade last.
 abstract contract AllResourceKindsFixture is Test {
-    address internal constant ADMIN = address(0xAD);
     address internal constant ROOT_SAFE = address(0x5AFE);
     address internal constant AUTHORITY = address(0xA11CE);
     address internal constant DECLARED_OWNER = address(0xD0);
@@ -58,10 +57,10 @@ abstract contract AllResourceKindsFixture is Test {
         bindingKind = new RegistryBindingResourceKind();
         roleSetKind = new RoleSetResourceKind();
 
-        ownable = new MockOwnable(ADMIN);
-        beacon = new UpgradeableBeacon(address(new MockImplementation()), ADMIN);
+        ownable = new MockOwnable(ROOT_SAFE);
+        beacon = new UpgradeableBeacon(address(new MockImplementation()), ROOT_SAFE);
         declaredImplementation = address(new MockImplementation());
-        deployCodeTo("MockAccessControl.sol:MockAccessControl", abi.encode(ADMIN), ACCESS_CONTROL);
+        deployCodeTo("MockAccessControl.sol:MockAccessControl", abi.encode(ROOT_SAFE), ACCESS_CONTROL);
         accessControl = MockAccessControl(ACCESS_CONTROL);
         subgraphVm = Vm(address(new SubgraphSourceVm(SUBGRAPH)));
 
