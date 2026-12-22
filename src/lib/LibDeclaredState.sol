@@ -26,6 +26,7 @@ library LibDeclaredState {
     error ZeroRootSafe();
     error CallOrderCycle(string[] calls);
     error TimelockNotDeclared(address timelock, address target);
+    error RootSafeNotDeclared(address rootSafe);
 
     function observe(Vm vm, Observation[] memory observations) internal view returns (ObservationResult[] memory) {
         ObservationResult[] memory results = new ObservationResult[](observations.length);
@@ -58,6 +59,7 @@ library LibDeclaredState {
         if (state.rootSafe == address(0)) {
             revert ZeroRootSafe();
         }
+        requireDeclaredRootSafe(state);
         PlannedCall[][] memory perResource = new PlannedCall[][](state.resources.length);
         ObservationResult[][] memory observed = new ObservationResult[][](state.resources.length);
         uint256 total = 0;
@@ -76,6 +78,15 @@ library LibDeclaredState {
         }
         requireDeclaredTimelocks(state, perResource);
         return DeclaredStatePlan({calls: orderByEdges(perResource, total), checks: toChecks(observed, totalObserved)});
+    }
+
+    /// The root Safe's checks run only where a resource declares it.
+    function requireDeclaredRootSafe(DeclaredState memory state) internal pure {
+        for (uint256 i = 0; i < state.resources.length; i++) {
+            // slither-disable-next-line calls-loop
+            if (state.resources[i].kind.declaredSafe(state.resources[i].data) == state.rootSafe) return;
+        }
+        revert RootSafeNotDeclared(state.rootSafe);
     }
 
     /// A timelock's checks run only where a resource declares it.

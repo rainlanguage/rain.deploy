@@ -54,6 +54,10 @@ contract SafePolicyResourceKind is IResourceKind {
         return address(0);
     }
 
+    function declaredSafe(bytes memory data) external pure returns (address) {
+        return decode(data).safe;
+    }
+
     function decode(bytes memory data) internal pure returns (SafePolicyDeclaration memory) {
         return abi.decode(data, (SafePolicyDeclaration));
     }

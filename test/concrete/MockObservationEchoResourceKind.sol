@@ -27,6 +27,10 @@ contract MockObservationEchoResourceKind is IResourceKind {
         return address(0);
     }
 
+    function declaredSafe(bytes memory) external pure returns (address) {
+        return address(0);
+    }
+
     function check(bytes memory) external pure returns (string memory) {
         return "";
     }

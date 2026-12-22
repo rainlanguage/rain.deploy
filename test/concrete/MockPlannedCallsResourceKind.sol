@@ -40,6 +40,10 @@ contract MockPlannedCallsResourceKind is IResourceKind {
         return timelock;
     }
 
+    function declaredSafe(bytes memory) external pure returns (address) {
+        return address(0);
+    }
+
     function check(bytes memory data) external pure returns (string memory) {
         (string memory reason,,) = decode(data);
         return reason;

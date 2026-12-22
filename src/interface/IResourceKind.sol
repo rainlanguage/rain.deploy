@@ -52,6 +52,10 @@ interface IResourceKind {
     /// planned call sits only behind a declared timelock.
     function declaredTimelock(bytes memory data) external pure returns (address);
 
+    /// The Safe whose policy this resource declares, zero when it declares
+    /// none. A plan runs only as a declared root Safe.
+    function declaredSafe(bytes memory data) external pure returns (address);
+
     function check(bytes memory data) external view returns (string memory);
 
     function observe(bytes memory data) external view returns (Observation[] memory);
