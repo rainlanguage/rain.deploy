@@ -649,7 +649,11 @@ fn reads_the_code_of_a_chain_response_with_a_null_error_beside_its_result() {
         )
         .unwrap();
         answered.assert();
-        let indexed: &[&str] = if no_code { &[ROLE_TARGET_CHECKSUM] } else { &[] };
+        let indexed: &[&str] = if no_code {
+            &[ROLE_TARGET_CHECKSUM]
+        } else {
+            &[]
+        };
         assert_eq!(
             out,
             json!({
