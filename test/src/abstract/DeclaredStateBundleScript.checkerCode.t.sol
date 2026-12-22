@@ -8,7 +8,6 @@ import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {Resource} from "../../../src/interface/IResourceKind.sol";
 import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS} from "../../../src/interface/IMigrationRegistryV5.sol";
-import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {LibPreStateChecker} from "../../../src/lib/LibPreStateChecker.sol";
@@ -217,7 +216,7 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
     /// deployed.
     function scheduleWithTheCheckerDeployed() internal returns (bytes32) {
         if (LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.code.length == 0) {
-            LibRainDeploy.etchAndDeployZoltu(vm, type(PreStateChecker).creationCode);
+            LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/PreStateChecker.sol/PreStateChecker.json"));
         }
         declare(governance());
         uint256 snapshot = vm.snapshotState();
