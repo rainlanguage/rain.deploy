@@ -141,4 +141,8 @@ contract OwnerResourceKindTest is Test {
     function testCheckAcceptsNonZeroTargetAndOwner() external view {
         assertEq(kind.check(data(address(target), DECLARED)), "");
     }
+
+    function testGateIsZeroForAnyData(bytes memory anyData) external view {
+        assertEq(kind.gate(anyData), address(0));
+    }
 }

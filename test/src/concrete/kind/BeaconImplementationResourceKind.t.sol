@@ -152,4 +152,8 @@ contract BeaconImplementationResourceKindTest is Test {
     function testCheckAcceptsNonZeroBeaconAndImplementation() external view {
         assertEq(kind.check(data(address(beacon), declared)), "");
     }
+
+    function testGateIsZeroForAnyData(bytes memory anyData) external view {
+        assertEq(kind.gate(anyData), address(0));
+    }
 }

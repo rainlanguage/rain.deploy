@@ -351,4 +351,8 @@ contract TimelockResourceKindTest is Test {
         assertEq(vm.parseJsonAddressArray(json, ".executors").length, 0);
         assertEq(vm.parseJsonAddressArray(json, ".cancellers").length, 0);
     }
+
+    function testGateIsTheDeclaredTimelock(TimelockDeclaration memory declaration) external view {
+        assertEq(kind.gate(abi.encode(declaration)), declaration.timelock);
+    }
 }

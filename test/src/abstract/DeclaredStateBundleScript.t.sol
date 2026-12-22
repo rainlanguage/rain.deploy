@@ -18,6 +18,7 @@ import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
@@ -210,7 +211,15 @@ contract DeclaredStateBundleScriptTest is Test {
         writeStaleFiles();
         uint256 nonce = sSafe.nonce();
 
-        vm.expectRevert(bytes("GS013"));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibDeclaredStateBundle.CallNotAuthorisedByRootSafe.selector,
+                0,
+                address(owned),
+                abi.encodeCall(Ownable.transferOwnership, (next)),
+                abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(sSafe))
+            )
+        );
         sScript.run();
         assertNoFiles();
         assertEq(owned.owner(), other);

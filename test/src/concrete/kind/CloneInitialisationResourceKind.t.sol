@@ -245,4 +245,8 @@ contract CloneInitialisationResourceKindTest is Test {
             )
         );
     }
+
+    function testGateIsZeroForAnyData(bytes memory anyData) external view {
+        assertEq(kind.gate(anyData), address(0));
+    }
 }

@@ -371,4 +371,8 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(calls[0].creates.length, 0);
         assertEq(calls[0].destroys.length, 0);
     }
+
+    function testGateIsZeroForAnyData(bytes memory anyData) external view {
+        assertEq(kind.gate(anyData), address(0));
+    }
 }

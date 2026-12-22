@@ -242,4 +242,8 @@ contract TwoStepOwnerResourceKindTest is Test {
             string.concat("\"target\":\"", vm.toString(address(target)), "\",\"owner\":\"", vm.toString(DECLARED), "\"")
         );
     }
+
+    function testGateIsZeroForAnyData(bytes memory anyData) external view {
+        assertEq(kind.gate(anyData), address(0));
+    }
 }
