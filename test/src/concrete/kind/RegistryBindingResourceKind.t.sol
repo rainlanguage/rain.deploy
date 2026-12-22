@@ -397,6 +397,8 @@ contract RegistryBindingResourceKindTest is Test {
 
     function testCheckRegistryWithOtherCodeRaisesUnexpectedConfigRegistryCodeHash(bytes memory code) external {
         vm.assume(code.length != 0);
+        // EIP-3541: no deployed code starts with 0xEF, and vm.etch refuses an 0xEF01 prefix.
+        vm.assume(code[0] != 0xEF);
         vm.assume(keccak256(code) != LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_CODEHASH);
         vm.etch(address(registry), code);
         expectUnexpectedRegistryCode(keccak256(address(registry).code));
