@@ -149,22 +149,36 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         return direct;
     }
 
-    /// The timelock a planned call names, else the one declared gate the whole plan replays through.
+    /// The timelock a planned call names, else the one declared gate that makes every call the root Safe cannot.
     function gate(DeclaredState memory state, DeclaredStatePlan memory planned) internal returns (address) {
         address named = LibDeclaredStateBundle.soleTimelock(planned);
         if (named != address(0)) return named;
-        (bool failed, uint256 index, bytes memory reason) = safeAloneFailure(state.rootSafe, planned);
-        if (!failed) return address(0);
+        uint256 snapshot = vm.snapshotState();
+        (bool[] memory deferred, bytes[] memory reasons) = directPass(state.rootSafe, planned);
+        uint256 stuck = firstDeferred(deferred);
+        if (stuck == deferred.length) {
+            vm.revertToStateAndDelete(snapshot);
+            return address(0);
+        }
         address[] memory gates = declaredGates(state);
         address able = address(0);
-        for (uint256 g = 0; g < gates.length; g++) {
-            if (declaredEarlier(gates, g) || !replays(state.rootSafe, gates[g], planned)) continue;
-            if (able != address(0)) revert LibDeclaredStateBundle.PlanAuthorisedByTwoGates(able, gates[g]);
-            able = gates[g];
+        address second = address(0);
+        for (uint256 g = 0; g < gates.length && second == address(0); g++) {
+            if (declaredEarlier(gates, g)) continue;
+            uint256 unmade = firstUnmade(gates[g], planned, deferred);
+            if (unmade != deferred.length) {
+                if (unmade > stuck) stuck = unmade;
+            } else if (able == address(0)) {
+                able = gates[g];
+            } else {
+                second = gates[g];
+            }
         }
+        vm.revertToStateAndDelete(snapshot);
+        if (second != address(0)) revert LibDeclaredStateBundle.PlanAuthorisedByTwoGates(able, second);
         if (able == address(0)) {
             revert LibDeclaredStateBundle.CallNotAuthorisedByRootSafe(
-                index, planned.calls[index].target, planned.calls[index].data, reason
+                stuck, planned.calls[stuck].target, planned.calls[stuck].data, reasons[stuck]
             );
         }
         return able;
@@ -191,41 +205,47 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         return false;
     }
 
-    /// The first call the root Safe alone cannot make, the plan replayed in order.
-    function safeAloneFailure(address rootSafe, DeclaredStatePlan memory planned)
+    /// Each call naming no timelock, made as the root Safe in plan order and left applied: which failed, and why.
+    function directPass(address rootSafe, DeclaredStatePlan memory planned)
         internal
-        returns (bool, uint256, bytes memory)
+        returns (bool[] memory, bytes[] memory)
     {
-        bool failed = false;
-        uint256 index = 0;
-        bytes memory reason;
-        uint256 snapshot = vm.snapshotState();
+        bool[] memory deferred = new bool[](planned.calls.length);
+        bytes[] memory reasons = new bytes[](planned.calls.length);
         for (uint256 i = 0; i < planned.calls.length; i++) {
+            if (planned.calls[i].timelock != address(0)) continue;
             vm.prank(rootSafe);
             // slither-disable-next-line calls-loop,low-level-calls
-            (bool success, bytes memory data) = planned.calls[i].target.call(planned.calls[i].data);
+            (bool success, bytes memory reason) = planned.calls[i].target.call(planned.calls[i].data);
             if (!success) {
-                failed = true;
-                index = i;
-                reason = data;
-                break;
+                deferred[i] = true;
+                reasons[i] = reason;
             }
         }
-        vm.revertToStateAndDelete(snapshot);
-        return (failed, index, reason);
+        return (deferred, reasons);
     }
 
-    /// Whether the plan replays whole in order, each call from the root Safe and else from `candidate`.
-    function replays(address rootSafe, address candidate, DeclaredStatePlan memory planned) internal returns (bool) {
-        bool whole = true;
+    function firstDeferred(bool[] memory deferred) internal pure returns (uint256) {
+        for (uint256 i = 0; i < deferred.length; i++) {
+            if (deferred[i]) return i;
+        }
+        return deferred.length;
+    }
+
+    /// The first deferred call `account` cannot make after the ones before it, else the plan's length.
+    function firstUnmade(address account, DeclaredStatePlan memory planned, bool[] memory deferred)
+        internal
+        returns (uint256)
+    {
+        uint256 unmade = deferred.length;
         uint256 snapshot = vm.snapshotState();
-        for (uint256 i = 0; i < planned.calls.length; i++) {
-            if (makes(rootSafe, planned.calls[i]) || makes(candidate, planned.calls[i])) continue;
-            whole = false;
+        for (uint256 i = 0; i < deferred.length; i++) {
+            if (!deferred[i] || makes(account, planned.calls[i])) continue;
+            unmade = i;
             break;
         }
         vm.revertToStateAndDelete(snapshot);
-        return whole;
+        return unmade;
     }
 
     function makes(address account, PlannedCall memory plannedCall) internal returns (bool) {
@@ -262,18 +282,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         returns (TimelockBatch memory)
     {
         uint256 snapshot = vm.snapshotState();
-        bool[] memory deferred = new bool[](planned.calls.length);
-        bytes[] memory reasons = new bytes[](planned.calls.length);
-        for (uint256 i = 0; i < planned.calls.length; i++) {
-            if (planned.calls[i].timelock != address(0)) continue;
-            vm.prank(state.rootSafe);
-            // slither-disable-next-line calls-loop,low-level-calls
-            (bool success, bytes memory reason) = planned.calls[i].target.call(planned.calls[i].data);
-            if (!success) {
-                deferred[i] = true;
-                reasons[i] = reason;
-            }
-        }
+        (bool[] memory deferred, bytes[] memory reasons) = directPass(state.rootSafe, planned);
         TimelockBatch memory batch = LibDeclaredStateBundle.timelockBatch(
             timelock,
             LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
