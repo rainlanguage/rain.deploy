@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibConfigRegistryDeploy} from "../../generated/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistry} from "../../lib/LibConfigRegistry.sol";
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
 import {
@@ -48,7 +49,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(bytes memory data) external view returns (string memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
         if (declaration.authority == address(0)) {
             return "zero authority";
@@ -66,6 +67,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         if (refusal == BindingRefusal.EmptyValueType) {
             return "empty value type";
         }
+        LibConfigRegistry.checkCodeHash();
         return "";
     }
 
