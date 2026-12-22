@@ -313,9 +313,11 @@ contract LibDeclaredStatePlanDeclaredRootSafeTest is Test {
         PlannedCall[] memory calls = this.externalPlan(stateOf(rootSafe, declared)).calls;
 
         assertEq(calls.length, count);
+        uint160 expected = 0;
         for (uint256 i = 0; i < count; i++) {
-            assertEq(calls[i].target, address(uint160(i + 1)));
-            assertEq(calls[i].data, abi.encode(uint160(i + 1)));
+            expected++;
+            assertEq(calls[i].target, address(expected));
+            assertEq(calls[i].data, abi.encode(expected));
         }
     }
 }
