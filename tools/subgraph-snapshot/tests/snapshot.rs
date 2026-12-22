@@ -634,6 +634,37 @@ fn does_not_index_a_declared_target_that_had_code_before_its_start() {
 }
 
 #[test]
+fn reads_the_code_of_a_chain_response_with_a_null_error_beside_its_result() {
+    for (result, no_code) in [(NO_CODE, true), ("0x6080", false)] {
+        let mut rpc = Server::new();
+        let answered = code_request(&mut rpc)
+            .with_body(
+                json!({ "jsonrpc": "2.0", "id": 1, "result": result, "error": null }).to_string(),
+            )
+            .expect(1)
+            .create();
+        let out = declared_role_set(
+            json!({ "firstIndexedBlock": START.to_string() }),
+            &rpc_url(&rpc),
+        )
+        .unwrap();
+        answered.assert();
+        let indexed: &[&str] = if no_code { &[ROLE_TARGET_CHECKSUM] } else { &[] };
+        assert_eq!(
+            out,
+            json!({
+                "block": BLOCK,
+                "indexed": indexed,
+                "sets": {},
+                "dataSources": {
+                    ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": no_code }
+                },
+            })
+        );
+    }
+}
+
+#[test]
 fn does_not_index_list_or_ask_the_chain_about_a_declared_target_the_extension_has_no_contract_for()
 {
     let mut rpc = Server::new();
