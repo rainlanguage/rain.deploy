@@ -294,7 +294,7 @@ fn recorded_start(url: &str, block: u64, target: Address) -> Result<Option<u64>,
         .map_err(|e: std::num::ParseIntError| Error::Shape(e.to_string()))
 }
 
-/// The endpoint's address carries a key, so a failure never quotes it.
+/// The endpoint's address carries a key, so a failure never quotes it or any text the endpoint returned.
 fn rpc_failure(error: ureq::Error) -> Error {
     Error::Rpc(match error {
         ureq::Error::Status(status, _) => format!("status {status}"),
@@ -315,7 +315,12 @@ fn has_code_at(rpc_url: &str, target: Address, block: u64) -> Result<bool, Error
         .into_json()
         .map_err(|_| Error::Rpc("unreadable response".to_string()))?;
     if let Some(error) = response.get("error") {
-        return Err(Error::Rpc(error.to_string()));
+        return Err(Error::Rpc(
+            match error.get("code").and_then(Value::as_i64) {
+                Some(code) => format!("error code {code}"),
+                None => "error without a code".to_string(),
+            },
+        ));
     }
     let code = response
         .get("result")
