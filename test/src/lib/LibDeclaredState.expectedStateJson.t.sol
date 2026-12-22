@@ -6,18 +6,19 @@ import {Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {RoleSetDeclaration} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {AllResourceKindsFixture} from "../../abstract/AllResourceKindsFixture.sol";
+import {MockImplementation} from "../../concrete/MockImplementation.sol";
 
 contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
     function testExpectedStateJsonParsesChainIdAndEveryResource() external view {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
-        assertTrue(vm.keyExistsJson(json, ".resources[3]"));
-        assertFalse(vm.keyExistsJson(json, ".resources[4]"));
+        assertTrue(vm.keyExistsJson(json, ".resources[4]"));
+        assertFalse(vm.keyExistsJson(json, ".resources[5]"));
     }
 
     function testExpectedStateJsonResourcesAreObjects() external view {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
-        for (uint256 i = 0; i < 4; i++) {
+        for (uint256 i = 0; i < 5; i++) {
             string memory path = string.concat(".resources[", vm.toString(i), "]");
             assertGt(vm.parseJsonKeys(json, path).length, 2);
             assertTrue(vm.keyExistsJson(json, string.concat(path, ".label")));
@@ -62,6 +63,18 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonString(json, ".resources[3].kind"), "beacon-implementation");
         assertEq(vm.parseJsonAddress(json, ".resources[3].beacon"), address(beacon));
         assertEq(vm.parseJsonAddress(json, ".resources[3].implementation"), declaredImplementation);
+    }
+
+    function testExpectedStateJsonCodeResourceFields() external view {
+        string memory json = LibDeclaredState.expectedStateJson(driftedState());
+        bytes32 codehash = keccak256(type(MockImplementation).runtimeCode);
+        assertEq(vm.parseJsonKeys(json, ".resources[4]").length, 4);
+        assertEq(vm.parseJsonString(json, ".resources[4].label"), "vault-code");
+        assertEq(vm.parseJsonString(json, ".resources[4].kind"), "code");
+        assertEq(vm.parseJsonAddress(json, ".resources[4].target"), codeTarget);
+        assertEq(vm.parseJsonString(json, ".resources[4].target"), vm.toString(codeTarget));
+        assertEq(vm.parseJsonBytes32(json, ".resources[4].codehash"), codehash);
+        assertEq(vm.parseJsonString(json, ".resources[4].codehash"), vm.toString(codehash));
     }
 
     function testExpectedStateJsonLabelWithQuoteRoundTrips() external view {
