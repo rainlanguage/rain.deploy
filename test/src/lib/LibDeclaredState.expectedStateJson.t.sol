@@ -62,6 +62,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonString(json, ".resources[3].label"), "vault-beacon");
         assertEq(vm.parseJsonString(json, ".resources[3].kind"), "beacon-implementation");
         assertEq(vm.parseJsonAddress(json, ".resources[3].beacon"), address(beacon));
+        assertEq(vm.parseJsonBytes32(json, ".resources[3].beaconCodehash"), keccak256(address(beacon).code));
         assertEq(vm.parseJsonAddress(json, ".resources[3].implementation"), declaredImplementation);
     }
 

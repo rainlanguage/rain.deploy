@@ -26,6 +26,10 @@ contract BeaconImplementationResourceKindTest is Test {
 
     address internal constant BEACON_OWNER = address(0xB0);
 
+    address internal constant TEXT_BEACON = 0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed;
+    address internal constant TEXT_IMPLEMENTATION = 0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359;
+    bytes32 internal constant LEADING_ZERO_HASH = 0x000000000000000000000000000000000000000000000000000000000000c0de;
+
     BeaconImplementationResourceKind internal kind;
     UpgradeableBeacon internal beacon;
     address internal current;
@@ -181,9 +185,15 @@ contract BeaconImplementationResourceKindTest is Test {
         address implementation,
         uint256 balance
     ) external {
+        assumeNotPrecompile(beaconAddress);
+        assumeNotForgeAddress(beaconAddress);
         vm.assume(beaconAddress != address(0));
+        vm.assume(beaconAddress != address(kind));
+        vm.assume(beaconAddress != address(this));
         vm.assume(implementation != address(0));
+        vm.assume(implementation != beaconAddress);
         vm.assume(implementation.code.length == 0);
+        vm.etch(beaconAddress, address(beacon).code);
         vm.deal(implementation, balance);
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -191,6 +201,130 @@ contract BeaconImplementationResourceKindTest is Test {
             )
         );
         kind.check(data(beaconAddress, implementation));
+    }
+
+    function testCheckRefusesZeroBeaconCodehash() external view {
+        assertEq(kind.check(data(address(beacon), bytes32(0), declared)), "zero beacon codehash");
+    }
+
+    function testCheckRefusesZeroBeaconBeforeZeroBeaconCodehash() external view {
+        assertEq(kind.check(data(address(0), bytes32(0), declared)), "zero beacon");
+        assertEq(kind.check(data(address(0), bytes32(0), address(0))), "zero beacon");
+    }
+
+    function testCheckRefusesZeroBeaconCodehashBeforeZeroImplementation() external view {
+        assertEq(kind.check(data(address(beacon), bytes32(0), address(0))), "zero beacon codehash");
+    }
+
+    function testCheckDeclarationRefusalsReturnBeforeLiveBeaconChecks() external {
+        address undeployed = makeAddr("undeployed beacon");
+        assertEq(kind.check(data(undeployed, bytes32(0), declared)), "zero beacon codehash");
+        assertEq(kind.check(data(undeployed, address(0))), "zero implementation");
+        assertEq(kind.check(data(address(beacon), keccak256(address(kind).code), address(0))), "zero implementation");
+    }
+
+    function testCheckBeaconWithoutCodeRaisesBeaconNotDeployed(
+        address beaconAddress,
+        bytes32 beaconCodehash,
+        uint256 balance
+    ) external {
+        vm.assume(beaconAddress != address(0));
+        vm.assume(beaconAddress.code.length == 0);
+        vm.assume(beaconCodehash != bytes32(0));
+        vm.deal(beaconAddress, balance);
+        vm.expectRevert(
+            abi.encodeWithSelector(BeaconImplementationResourceKind.BeaconNotDeployed.selector, beaconAddress)
+        );
+        kind.check(data(beaconAddress, beaconCodehash, declared));
+    }
+
+    function testCheckFundedAccountDeclaredAtEmptyCodeHashRaisesBeaconNotDeployed() external {
+        address account = makeAddr("funded");
+        vm.deal(account, 1);
+        assertEq(account.codehash, keccak256(""));
+        vm.expectRevert(abi.encodeWithSelector(BeaconImplementationResourceKind.BeaconNotDeployed.selector, account));
+        kind.check(data(account, keccak256(""), declared));
+    }
+
+    function testCheckBeaconWithCodeRemovedRaisesBeaconNotDeployed() external {
+        bytes memory declaration = data(address(beacon), declared);
+        assertEq(kind.check(declaration), "");
+        vm.etch(address(beacon), "");
+        vm.expectRevert(
+            abi.encodeWithSelector(BeaconImplementationResourceKind.BeaconNotDeployed.selector, address(beacon))
+        );
+        kind.check(declaration);
+    }
+
+    function testCheckAcceptsCodehashOfTheDeployedBeaconCode() external view {
+        assertEq(kind.check(data(address(beacon), keccak256(address(beacon).code), declared)), "");
+    }
+
+    function testCheckWrongBeaconCodehashRaisesBeaconCodehashMismatch(bytes32 wrong) external {
+        bytes32 actual = keccak256(address(beacon).code);
+        vm.assume(wrong != bytes32(0));
+        vm.assume(wrong != actual);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationResourceKind.BeaconCodehashMismatch.selector, address(beacon), wrong, actual
+            )
+        );
+        kind.check(data(address(beacon), wrong, declared));
+    }
+
+    function testCheckBeaconWithCodeReplacedRaisesBeaconCodehashMismatch() external {
+        bytes memory declaration = data(address(beacon), declared);
+        bytes32 original = keccak256(address(beacon).code);
+        bytes memory replacement = address(kind).code;
+        assertEq(kind.check(declaration), "");
+        vm.etch(address(beacon), replacement);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationResourceKind.BeaconCodehashMismatch.selector,
+                address(beacon),
+                original,
+                keccak256(replacement)
+            )
+        );
+        kind.check(declaration);
+    }
+
+    function testCheckLiveOrderIsBeaconNotDeployedThenCodehashMismatchThenImplementationNotDeployed() external {
+        address beaconAddress = makeAddr("beacon");
+        address implementation = makeAddr("implementation");
+        bytes memory beaconCode = address(beacon).code;
+        bytes32 beaconHash = keccak256(beaconCode);
+        bytes32 otherHash = keccak256(address(kind).code);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(BeaconImplementationResourceKind.BeaconNotDeployed.selector, beaconAddress)
+        );
+        kind.check(data(beaconAddress, otherHash, implementation));
+
+        vm.etch(beaconAddress, beaconCode);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationResourceKind.BeaconCodehashMismatch.selector, beaconAddress, otherHash, beaconHash
+            )
+        );
+        kind.check(data(beaconAddress, otherHash, implementation));
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationResourceKind.ImplementationNotDeployed.selector, beaconAddress, implementation
+            )
+        );
+        kind.check(data(beaconAddress, beaconHash, implementation));
+
+        vm.etch(implementation, declared.code);
+        assertEq(kind.check(data(beaconAddress, beaconHash, implementation)), "");
+    }
+
+    function testEmitJsonIsChecksummedBeaconThenPaddedBeaconCodehashThenChecksummedImplementation() external view {
+        assertEq(
+            kind.emitJson(data(TEXT_BEACON, LEADING_ZERO_HASH, TEXT_IMPLEMENTATION)),
+            "\"beacon\":\"0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed\",\"beaconCodehash\":\"0x000000000000000000000000000000000000000000000000000000000000c0de\",\"implementation\":\"0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359\""
+        );
     }
 
     function testCheckImplementationWithCodeRemovedRaisesImplementationNotDeployed() external {

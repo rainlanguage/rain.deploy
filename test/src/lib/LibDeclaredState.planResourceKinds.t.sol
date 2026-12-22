@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
+import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {IERC165} from "@openzeppelin-contracts-5.7.0/utils/introspection/IERC165.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
@@ -16,12 +17,19 @@ import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration} from "../../../src/concrete/kind/OwnerResourceKind.sol";
-import {BeaconImplementationResourceKind} from "../../../src/concrete/kind/BeaconImplementationResourceKind.sol";
+import {
+    BeaconImplementationDeclaration,
+    BeaconImplementationResourceKind
+} from "../../../src/concrete/kind/BeaconImplementationResourceKind.sol";
+import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
+import {LibTimelockController} from "../../../src/lib/LibTimelockController.sol";
 import {CodeDeclaration, CodeResourceKind} from "../../../src/concrete/kind/CodeResourceKind.sol";
 import {AllResourceKindsFixture} from "../../abstract/AllResourceKindsFixture.sol";
 import {MockImplementation} from "../../concrete/MockImplementation.sol";
 
 contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
+    uint256 internal constant TIMELOCK_DELAY = 1 days;
+
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
         return LibDeclaredState.plan(vm, state);
     }
@@ -264,6 +272,65 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
                 BeaconImplementationResourceKind.ImplementationNotDeployed.selector,
                 address(beacon),
                 declaredImplementation
+            )
+        );
+        this.externalPlan(state);
+    }
+
+    function testPlanWrongBeaconCodehashRevertsBeaconCodehashMismatch() external {
+        DeclaredState memory state = driftedState();
+        this.externalPlan(state);
+        bytes32 wrong = keccak256(type(MockImplementation).runtimeCode);
+        state.resources[3] = beaconKind.resource(
+            "vault-beacon",
+            BeaconImplementationDeclaration({
+                beacon: address(beacon), beaconCodehash: wrong, implementation: declaredImplementation
+            })
+        );
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                BeaconImplementationResourceKind.BeaconCodehashMismatch.selector,
+                address(beacon),
+                wrong,
+                keccak256(address(beacon).code)
+            )
+        );
+        this.externalPlan(state);
+    }
+
+    function testPlanWrongTimelockCodehashRevertsTimelockCodehashMismatch() external {
+        TimelockResourceKind timelockKind = new TimelockResourceKind();
+        address[] memory proposers = new address[](1);
+        proposers[0] = ROOT_SAFE;
+        address[] memory executors = new address[](1);
+        TimelockController timelock = new TimelockController(TIMELOCK_DELAY, proposers, executors, address(0));
+        TimelockDeclaration memory declaration = TimelockDeclaration({
+            timelock: address(timelock),
+            codehash: address(timelock).codehash,
+            minDelay: TIMELOCK_DELAY,
+            proposers: proposers,
+            executors: executors,
+            cancellers: proposers
+        });
+        DeclaredState memory drifted = driftedState();
+        uint256 last = drifted.resources.length;
+        Resource[] memory resources = new Resource[](last + 1);
+        for (uint256 i = 0; i < last; i++) {
+            resources[i] = drifted.resources[i];
+        }
+        resources[last] = timelockKind.resource("governance", declaration);
+        DeclaredState memory state = DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        this.externalPlan(state);
+
+        bytes32 wrong = keccak256(type(MockImplementation).runtimeCode);
+        declaration.codehash = wrong;
+        state.resources[last] = timelockKind.resource("governance", declaration);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockCodehashMismatch.selector,
+                address(timelock),
+                wrong,
+                keccak256(address(timelock).code)
             )
         );
         this.externalPlan(state);

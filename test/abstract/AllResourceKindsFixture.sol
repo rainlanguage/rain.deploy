@@ -103,7 +103,12 @@ abstract contract AllResourceKindsFixture is Test {
 
     function beaconResource(string memory label) internal view returns (Resource memory) {
         return beaconKind.resource(
-            label, BeaconImplementationDeclaration({beacon: address(beacon), beaconCodehash: address(beacon).codehash, implementation: declaredImplementation})
+            label,
+            BeaconImplementationDeclaration({
+                beacon: address(beacon),
+                beaconCodehash: address(beacon).codehash,
+                implementation: declaredImplementation
+            })
         );
     }
 

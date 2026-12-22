@@ -373,7 +373,11 @@ contract LibDeclaredStatePlanTest is Test {
             new BeaconImplementationResourceKind()
                 .resource(
                     "beacon",
-                    BeaconImplementationDeclaration({beacon: address(beacon), beaconCodehash: address(beacon).codehash, implementation: declaredImplementation})
+                    BeaconImplementationDeclaration({
+                    beacon: address(beacon),
+                    beaconCodehash: address(beacon).codehash,
+                    implementation: declaredImplementation
+                })
                 )
         );
         PlannedCall[] memory planned = this.externalPlan(declared).calls;
@@ -406,7 +410,11 @@ contract LibDeclaredStatePlanTest is Test {
             new BeaconImplementationResourceKind()
                 .resource(
                     "beacon",
-                    BeaconImplementationDeclaration({beacon: address(beacon), beaconCodehash: address(beacon).codehash, implementation: declaredImplementation})
+                    BeaconImplementationDeclaration({
+                    beacon: address(beacon),
+                    beaconCodehash: address(beacon).codehash,
+                    implementation: declaredImplementation
+                })
                 )
         );
         PlannedCall[] memory planned = this.externalPlan(declared).calls;
