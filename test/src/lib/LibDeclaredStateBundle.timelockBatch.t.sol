@@ -152,7 +152,13 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         });
         return abi.encodeCall(
             IMigrationRegistryV5.applyMigrationV5,
-            (LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE, keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)), prerequisites, "")
+            (
+                LibRegistryAuthority.ROOT_AUTHORITY,
+                NAMESPACE,
+                keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)),
+                prerequisites,
+                ""
+            )
         );
     }
 

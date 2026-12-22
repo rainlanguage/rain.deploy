@@ -180,8 +180,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         vm.prank(other);
         (bool success,) = address(sRegistry).call(priorCall);
         assertTrue(success);
-        Resource[] memory resources =
-            one(ownerResource("vault", new MockOwnable(address(sSafe)), makeAddr("next")));
+        Resource[] memory resources = one(ownerResource("vault", new MockOwnable(address(sSafe)), makeAddr("next")));
         sScript.setResources(resources);
         bytes32 migration = migrationOf(resources);
 
