@@ -5,6 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin-contracts-5.7.0/access/Ownable2Step.sol";
+import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {
     IResourceKind,
     Observation,
@@ -25,6 +26,7 @@ import {MockImplementation} from "../../../concrete/MockImplementation.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract TwoStepOwnerResourceKindTest is Test {
+    uint256 internal constant DELAY = 2 days;
     address internal constant ROOT = address(0xA0);
     address internal constant OTHER = address(0xB0);
     address internal constant DECLARED = address(0xD0);
@@ -158,6 +160,42 @@ contract TwoStepOwnerResourceKindTest is Test {
         execute(ROOT, calls[0]);
         assertEq(target.owner(), ROOT);
         assertEq(planObserved(ROOT, ROOT).length, 0);
+    }
+
+    function proposedOnBy(address proposer) internal returns (TimelockController) {
+        address[] memory proposers = new address[](1);
+        proposers[0] = proposer;
+        return new TimelockController(DELAY, proposers, new address[](0), address(0));
+    }
+
+    function testPlanTimelockOwnedTransfersThroughTheTimelock() external {
+        address timelock = address(proposedOnBy(ROOT));
+        MockOwnable2StepBeacon owned = new MockOwnable2StepBeacon(address(new MockImplementation()), timelock);
+        bytes memory declaration = data(address(owned), DECLARED);
+        PlannedCall[] memory calls =
+            kind.plan(ROOT, "beacon", declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].timelock, timelock);
+        assertEq(calls[0].target, address(owned));
+        assertEq(calls[0].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED)));
+        assertEq(calls[0].description, "transfer ownership of beacon to 0x00000000000000000000000000000000000000d0");
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(timelock, address(owned), LibEdge.OWNER)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.controls(DECLARED, address(owned), LibEdge.PENDING_OWNER)));
+        assertEq(calls[0].destroys.length, 0);
+
+        execute(timelock, calls[0]);
+        assertEq(owned.owner(), timelock);
+        assertEq(owned.pendingOwner(), DECLARED);
+        assertEq(kind.plan(ROOT, "beacon", declaration, LibDeclaredState.observe(vm, kind.observe(declaration))).length, 0);
+    }
+
+    function testPlanOwnerTimelockTheRootDoesNotProposeOnIsOutOfReach() external {
+        address timelock = address(proposedOnBy(OTHER));
+        MockOwnable2StepBeacon owned = new MockOwnable2StepBeacon(address(new MockImplementation()), timelock);
+        bytes memory declaration = data(address(owned), DECLARED);
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(owned), timelock));
+        kind.plan(ROOT, "beacon", declaration, results);
     }
 
     function testPlanOwnerOutOfReachReverts() external {

@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
+import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {
     IResourceKind,
     Observation,
@@ -14,11 +15,13 @@ import {
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibRootSafeReach} from "../../../../src/lib/LibRootSafeReach.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../../src/concrete/kind/OwnerResourceKind.sol";
 import {MockOwnable} from "../../../concrete/MockOwnable.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract OwnerResourceKindTest is Test {
+    uint256 internal constant DELAY = 2 days;
     address internal constant ROOT_SAFE = address(0x5AFE);
 
     address internal constant CURRENT = address(0xC0);
@@ -34,6 +37,12 @@ contract OwnerResourceKindTest is Test {
 
     function data(address targetAddress, address owner) internal pure returns (bytes memory) {
         return abi.encode(OwnerDeclaration({target: targetAddress, owner: owner}));
+    }
+
+    function proposedOnBy(address proposer) internal returns (TimelockController) {
+        address[] memory proposers = new address[](1);
+        proposers[0] = proposer;
+        return new TimelockController(DELAY, proposers, new address[](0), address(0));
     }
 
     function testResourceWrapsDeclarationUnderThisKind() external view {
@@ -98,25 +107,65 @@ contract OwnerResourceKindTest is Test {
         assertEq(planObserved("vault", data(address(target), CURRENT)).length, 0);
     }
 
-    function testPlanDriftedOwnerPlansOneTransfer() external view {
-        PlannedCall[] memory calls = planObserved("vault", data(address(target), DECLARED));
+    function testPlanRootSafeOwnedPlansOneDirectTransfer() external {
+        MockOwnable owned = new MockOwnable(ROOT_SAFE);
+        PlannedCall[] memory calls = planObserved("vault", data(address(owned), DECLARED));
         assertEq(calls.length, 1);
         assertEq(calls[0].timelock, address(0));
-        assertEq(calls[0].target, address(target));
+        assertEq(calls[0].target, address(owned));
         assertEq(calls[0].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED)));
         assertEq(calls[0].description, "transfer ownership of vault to 0x00000000000000000000000000000000000000d0");
-        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(target), LibEdge.OWNER)));
-        assertEq(calls[0].creates, LibEdge.one(LibEdge.controls(DECLARED, address(target), LibEdge.OWNER)));
-        assertEq(calls[0].destroys, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(target), LibEdge.OWNER)));
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(owned), LibEdge.OWNER)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.controls(DECLARED, address(owned), LibEdge.OWNER)));
+        assertEq(calls[0].destroys, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(owned), LibEdge.OWNER)));
     }
 
-    function testPlannedTransferConvergesToNoCalls() external {
-        PlannedCall[] memory calls = planObserved("vault", data(address(target), DECLARED));
-        vm.prank(CURRENT);
+    function testPlanTimelockOwnedPlansOneTransferThroughTheTimelock() external {
+        address timelock = address(proposedOnBy(ROOT_SAFE));
+        MockOwnable owned = new MockOwnable(timelock);
+        PlannedCall[] memory calls = planObserved("vault", data(address(owned), DECLARED));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].timelock, timelock);
+        assertEq(calls[0].target, address(owned));
+        assertEq(calls[0].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED)));
+        assertEq(calls[0].description, "transfer ownership of vault to 0x00000000000000000000000000000000000000d0");
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(timelock, address(owned), LibEdge.OWNER)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.controls(DECLARED, address(owned), LibEdge.OWNER)));
+        assertEq(calls[0].destroys, LibEdge.one(LibEdge.controls(timelock, address(owned), LibEdge.OWNER)));
+    }
+
+    function testPlanOwnerWithoutCodeIsOutOfReach() external {
+        bytes memory declaration = data(address(target), DECLARED);
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), CURRENT));
+        kind.plan(ROOT_SAFE, "vault", declaration, results);
+    }
+
+    function testPlanOwnerTimelockTheRootSafeDoesNotProposeOnIsOutOfReach() external {
+        address timelock = address(proposedOnBy(CURRENT));
+        MockOwnable owned = new MockOwnable(timelock);
+        bytes memory declaration = data(address(owned), DECLARED);
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(owned), timelock));
+        kind.plan(ROOT_SAFE, "vault", declaration, results);
+    }
+
+    function assertPlannedTransferConverges(address holder) internal {
+        MockOwnable owned = new MockOwnable(holder);
+        PlannedCall[] memory calls = planObserved("vault", data(address(owned), DECLARED));
+        vm.prank(holder);
         (bool success,) = calls[0].target.call(calls[0].data);
         assertTrue(success);
-        assertEq(target.owner(), DECLARED);
-        assertEq(planObserved("vault", data(address(target), DECLARED)).length, 0);
+        assertEq(owned.owner(), DECLARED);
+        assertEq(planObserved("vault", data(address(owned), DECLARED)).length, 0);
+    }
+
+    function testPlannedDirectTransferConvergesToNoCalls() external {
+        assertPlannedTransferConverges(ROOT_SAFE);
+    }
+
+    function testPlannedTimelockTransferConvergesToNoCalls() external {
+        assertPlannedTransferConverges(address(proposedOnBy(ROOT_SAFE)));
     }
 
     function testDescribeIsTransferDescription() external view {
