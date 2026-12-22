@@ -97,9 +97,8 @@ library LibDeclaredState {
             );
         }
         if (!vm.parseJsonBool(json, string.concat(path, ".indexedFromCreation"))) {
-            return abi.encodeWithSelector(
-                DataSourceStartsAfterCreation.selector, dataSource.target, dataSource.startBlock
-            );
+            return
+                abi.encodeWithSelector(DataSourceStartsAfterCreation.selector, dataSource.target, dataSource.startBlock);
         }
         return "";
     }
