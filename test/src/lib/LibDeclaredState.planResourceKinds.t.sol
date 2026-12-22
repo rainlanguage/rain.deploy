@@ -229,8 +229,9 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     }
 
     function testPlanReplacedCodeRevertsCodehashMismatch() external {
+        DeclaredState memory state = driftedState();
         bytes memory replacement = hex"60006000fd";
-        this.externalPlan(driftedState());
+        this.externalPlan(state);
         vm.etch(codeTarget, replacement);
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -240,7 +241,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
                 keccak256(replacement)
             )
         );
-        this.externalPlan(driftedState());
+        this.externalPlan(state);
     }
 
     function testPlanUndeployedCodeTargetRevertsCodeNotDeployed() external {
@@ -255,7 +256,8 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     }
 
     function testPlanImplementationWithCodeRemovedRevertsImplementationNotDeployed() external {
-        this.externalPlan(driftedState());
+        DeclaredState memory state = driftedState();
+        this.externalPlan(state);
         vm.etch(declaredImplementation, "");
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -264,6 +266,6 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
                 declaredImplementation
             )
         );
-        this.externalPlan(driftedState());
+        this.externalPlan(state);
     }
 }
