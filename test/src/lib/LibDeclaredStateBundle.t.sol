@@ -15,6 +15,7 @@ import {DeclaredStatePlan} from "../../../src/lib/LibDeclaredState.sol";
 import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "../../../src/lib/LibRegistryAuthority.sol";
 import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
 
 contract LibDeclaredStateBundleTest is Test {
@@ -31,6 +32,8 @@ contract LibDeclaredStateBundleTest is Test {
             LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"))
         );
         root = makeAddr("root");
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        registry.approveV5(NAMESPACE, root);
     }
 
     function externalBuild(DeclaredStatePlan memory planned) external view returns (DeclaredStateBundle memory) {
@@ -66,12 +69,13 @@ contract LibDeclaredStateBundleTest is Test {
         return DeclaredStatePlan({calls: calls, checks: checks});
     }
 
-    function expectedRegistryData(bytes32 head) internal view returns (bytes memory) {
+    function expectedRegistryData(bytes32 head) internal pure returns (bytes memory) {
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] = Prerequisite({writer: root, namespace: NAMESPACE, migration: head});
+        prerequisites[0] =
+            Prerequisite({writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: NAMESPACE, migration: head});
         return abi.encodeCall(
             IMigrationRegistryV5.applyMigrationV5,
-            (root, NAMESPACE, keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)), prerequisites, "")
+            (LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE, keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)), prerequisites, "")
         );
     }
 
@@ -113,25 +117,27 @@ contract LibDeclaredStateBundleTest is Test {
     function testBuildPrerequisiteIsLiveLineHead() external {
         bytes32 prior = keccak256("prior migration");
         Prerequisite[] memory genesis = new Prerequisite[](1);
-        genesis[0] = Prerequisite({writer: root, namespace: NAMESPACE, migration: MIGRATION_HEAD_GENESIS});
-        vm.prank(root);
-        registry.applyMigrationV5(root, NAMESPACE, prior, genesis, "");
-        assertEq(registry.headV5(root, NAMESPACE), prior);
+        genesis[0] = Prerequisite({
+            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: NAMESPACE, migration: MIGRATION_HEAD_GENESIS
+        });
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        registry.applyMigrationV5(LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE, prior, genesis, "");
+        assertEq(registry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE), prior);
 
         DeclaredStateBundle memory bundle = this.externalBuild(twoCallPlan());
         assertEq(bundle.txs[3].data, expectedRegistryData(prior));
     }
 
-    function testBuildRegistryRecordAppliesFromRoot() external {
+    function testBuildRegistryRecordAppliesFromRootSafeOnRootLine() external {
         DeclaredStateBundle memory bundle = this.externalBuild(twoCallPlan());
         vm.prank(root);
         (bool success, bytes memory reason) = bundle.txs[3].to.call(bundle.txs[3].data);
         assertEq(reason, "");
         assertTrue(success);
         bytes32 migration = keccak256(abi.encode(STATE_HASH, PINNED_BLOCK));
-        assertEq(registry.headV5(root, NAMESPACE), migration);
-        assertEq(registry.appliedV5(root, NAMESPACE, migration), block.timestamp);
-        assertEq(registry.appliedByV5(root, NAMESPACE, migration), root);
+        assertEq(registry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE), migration);
+        assertEq(registry.appliedV5(LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE, migration), block.timestamp);
+        assertEq(registry.appliedByV5(LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE, migration), root);
     }
 
     function testBuildNoCallsIsGuardAndRegistryRecordOnly() external view {

@@ -15,6 +15,7 @@ import {
 import {DeclaredStatePlan} from "../../../src/lib/LibDeclaredState.sol";
 import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "../../../src/lib/LibRegistryAuthority.sol";
 import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
 
 contract LibDeclaredStateBundleTimelockBatchTest is Test {
@@ -35,6 +36,8 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
             LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"))
         );
         root = makeAddr("root");
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        registry.approveV5(NAMESPACE, root);
         address[] memory proposers = new address[](1);
         proposers[0] = root;
         address[] memory executors = new address[](1);
@@ -142,12 +145,14 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         );
     }
 
-    function registryData() internal view returns (bytes memory) {
+    function registryData() internal pure returns (bytes memory) {
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] = Prerequisite({writer: root, namespace: NAMESPACE, migration: MIGRATION_HEAD_GENESIS});
+        prerequisites[0] = Prerequisite({
+            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: NAMESPACE, migration: MIGRATION_HEAD_GENESIS
+        });
         return abi.encodeCall(
             IMigrationRegistryV5.applyMigrationV5,
-            (root, NAMESPACE, keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)), prerequisites, "")
+            (LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE, keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)), prerequisites, "")
         );
     }
 

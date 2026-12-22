@@ -26,6 +26,7 @@ import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "../../../src/lib/LibRegistryAuthority.sol";
 import {LibSafeFork} from "../../../src/lib/LibSafeFork.sol";
 import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "../../../src/lib/LibSafeTxBuilderJson.sol";
@@ -86,6 +87,9 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sNext = makeAddr("next");
         sNewProposer = makeAddr("newProposer");
         sScript = new ExampleTimelockBundleScript(sSafe);
+        bytes32 namespace = sScript.NAMESPACE();
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        sRegistry.approveV5(namespace, address(sSafe));
         vm.createDir(sScript.BUNDLE_DIR(), true);
     }
 
@@ -252,13 +256,22 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
 
     function recordTx(bytes32 stateHash) internal view returns (SafeTx memory) {
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] =
-            Prerequisite({writer: address(sSafe), namespace: sScript.NAMESPACE(), migration: MIGRATION_HEAD_GENESIS});
+        prerequisites[0] = Prerequisite({
+            writer: LibRegistryAuthority.ROOT_AUTHORITY,
+            namespace: sScript.NAMESPACE(),
+            migration: MIGRATION_HEAD_GENESIS
+        });
         return callTx(
             address(sRegistry),
             abi.encodeCall(
                 IMigrationRegistryV5.applyMigrationV5,
-                (address(sSafe), sScript.NAMESPACE(), keccak256(abi.encode(stateHash, block.number)), prerequisites, "")
+                (
+                    LibRegistryAuthority.ROOT_AUTHORITY,
+                    sScript.NAMESPACE(),
+                    keccak256(abi.encode(stateHash, block.number)),
+                    prerequisites,
+                    ""
+                )
             )
         );
     }

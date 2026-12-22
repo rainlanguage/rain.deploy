@@ -11,7 +11,9 @@ import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/k
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibBlockSearch} from "../../../src/lib/LibBlockSearch.sol";
+import {LibMigrationRegistry} from "../../../src/lib/LibMigrationRegistry.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "../../../src/lib/LibRegistryAuthority.sol";
 import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {ExampleTimelockBundleScript} from "../../concrete/ExampleTimelockBundleScript.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
@@ -55,6 +57,9 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
         vm.stopPrank();
         sNewProposer = makeAddr("newProposer");
         sScript = new ExampleTimelockBundleScript(sSafe);
+        bytes32 namespace = sScript.NAMESPACE();
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        LibMigrationRegistry.approveV5(namespace, address(sSafe));
         vm.createDir(sScript.BUNDLE_DIR(), true);
         sScript.setPathName("stale-operations");
         address[] memory proposers = new address[](2);
