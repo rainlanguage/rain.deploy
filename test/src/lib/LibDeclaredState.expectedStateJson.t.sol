@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
 import {Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {RoleSetDeclaration} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
@@ -50,6 +51,9 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonString(json, ".resources[2].label"), BINDING_NAME);
         assertEq(vm.parseJsonString(json, ".resources[2].kind"), "registry-binding");
+        assertEq(
+            vm.parseJsonAddress(json, ".resources[2].registry"), LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS
+        );
         assertEq(vm.parseJsonAddress(json, ".resources[2].authority"), AUTHORITY);
         assertEq(vm.parseJsonString(json, ".resources[2].name"), BINDING_NAME);
         assertEq(vm.parseJsonString(json, ".resources[2].valueType"), "address");

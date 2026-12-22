@@ -271,6 +271,52 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(kind.describe(NAME, data(AUTHORITY, declared())), expectedDescription());
     }
 
+    function testEmitJsonIsRegistryThenAuthorityNameValueTypeAndValue() external view {
+        assertEq(
+            kind.emitJson(data(AUTHORITY, declared())),
+            string.concat(
+                "\"registry\":\"",
+                vm.toString(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS),
+                "\",\"authority\":\"",
+                vm.toString(AUTHORITY),
+                "\",\"name\":\"rain.declared-owner\",\"valueType\":\"address\",\"value\":\"",
+                vm.toString(abi.encode(DECLARED_VALUE)),
+                "\""
+            )
+        );
+    }
+
+    function testEmitJsonRegistryIsChecksummedRegistryConstant() external view {
+        string memory checksummed = vm.toString(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
+        assertNotEq(checksummed, vm.toLowercase(checksummed));
+        string memory json = string.concat("{", kind.emitJson(data(AUTHORITY, declared())), "}");
+        assertEq(vm.parseJsonString(json, ".registry"), checksummed);
+    }
+
+    function testEmitJsonRegistryIsFirstMember(
+        address authority,
+        string memory name,
+        string memory valueType,
+        bytes memory value
+    ) external view {
+        string memory emitted = kind.emitJson(data(authority, binding(name, valueType, value)));
+        assertEq(
+            vm.indexOf(
+                emitted,
+                string.concat(
+                    "\"registry\":\"", vm.toString(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS), "\","
+                )
+            ),
+            0
+        );
+    }
+
+    function testEmitJsonRegistryIsTheObservationTarget(address authority) external view {
+        bytes memory declaration = data(authority, declared());
+        string memory json = string.concat("{", kind.emitJson(declaration), "}");
+        assertEq(vm.parseJsonAddress(json, ".registry"), kind.observe(declaration)[0].target);
+    }
+
     function testCheckRefusesZeroAuthority() external view {
         assertEq(kind.check(data(address(0), declared())), "zero authority");
     }
