@@ -186,7 +186,9 @@ contract TwoStepOwnerResourceKindTest is Test {
         execute(timelock, calls[0]);
         assertEq(owned.owner(), timelock);
         assertEq(owned.pendingOwner(), DECLARED);
-        assertEq(kind.plan(ROOT, "beacon", declaration, LibDeclaredState.observe(vm, kind.observe(declaration))).length, 0);
+        assertEq(
+            kind.plan(ROOT, "beacon", declaration, LibDeclaredState.observe(vm, kind.observe(declaration))).length, 0
+        );
     }
 
     function testPlanOwnerTimelockTheRootDoesNotProposeOnIsOutOfReach() external {
@@ -205,9 +207,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         target.acceptOwnership();
         bytes memory declaration = data(address(target), DECLARED);
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
-        vm.expectRevert(
-            abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), OTHER)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), OTHER));
         kind.plan(ROOT, "beacon", declaration, results);
     }
 
@@ -220,9 +220,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         target.transferOwnership(ROOT);
         bytes memory declaration = data(address(target), DECLARED);
         ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
-        vm.expectRevert(
-            abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), OTHER)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), OTHER));
         kind.plan(ROOT, "beacon", declaration, results);
     }
 

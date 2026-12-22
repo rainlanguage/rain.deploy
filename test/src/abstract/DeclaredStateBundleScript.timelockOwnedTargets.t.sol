@@ -26,9 +26,13 @@ import {
 } from "../../../src/concrete/kind/BeaconImplementationResourceKind.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
-import {TwoStepOwnerDeclaration, TwoStepOwnerResourceKind} from "../../../src/concrete/kind/TwoStepOwnerResourceKind.sol";
+import {
+    TwoStepOwnerDeclaration,
+    TwoStepOwnerResourceKind
+} from "../../../src/concrete/kind/TwoStepOwnerResourceKind.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
+import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
@@ -171,9 +175,8 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     }
 
     function implementationOf(address beacon) internal view returns (Resource memory) {
-        return sBeaconKind.resource(
-            "beacon", BeaconImplementationDeclaration({beacon: beacon, implementation: sDeclared})
-        );
+        return
+            sBeaconKind.resource("beacon", BeaconImplementationDeclaration({beacon: beacon, implementation: sDeclared}));
     }
 
     function safeOwnedHandover() internal view returns (Resource memory) {
@@ -182,7 +185,8 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
 
     function mintersOf(address token) internal view returns (Resource memory) {
         return sRoleSetKind.resource(
-            "token", RoleSetDeclaration({target: token, roleName: "MINTER_ROLE", role: MINTER_ROLE, members: one(sNext)})
+            "token",
+            RoleSetDeclaration({target: token, roleName: "MINTER_ROLE", role: MINTER_ROLE, members: one(sNext)})
         );
     }
 
@@ -552,5 +556,18 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         );
         assertEq(ownedOne.owner(), address(sTimelockOne));
         assertEq(ownedTwo.owner(), address(sTimelockTwo));
+    }
+
+    /// The timelock's transfer leaves the Safe pending owner, and its accept
+    /// cannot be in the round that schedules the transfer.
+    function testTimelockOwnedTwoStepTargetDeclaredToTheSafeRefusesAndWritesNothing() external {
+        usePathName("two-step-back-under-safe");
+        MockOwnable2StepBeacon owned = new MockOwnable2StepBeacon(sCurrent, address(sTimelockOne));
+        assertRunRefusesAndWritesNothing(
+            one(twoStepOwnerOf(address(owned), address(sSafe))),
+            abi.encodeWithSelector(DeclaredStateBundleScript.ReplanNotEmpty.selector, 1)
+        );
+        assertEq(owned.owner(), address(sTimelockOne));
+        assertEq(owned.pendingOwner(), address(0));
     }
 }

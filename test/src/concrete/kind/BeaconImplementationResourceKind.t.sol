@@ -71,7 +71,11 @@ contract BeaconImplementationResourceKindTest is Test {
 
     function answered(bytes memory callData, bytes memory returnData) internal view returns (ObservationResult memory) {
         return ObservationResult({
-            form: ObservationForm.StaticCall, target: address(beacon), data: callData, success: true, returnData: returnData
+            form: ObservationForm.StaticCall,
+            target: address(beacon),
+            data: callData,
+            success: true,
+            returnData: returnData
         });
     }
 
