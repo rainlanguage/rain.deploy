@@ -9,10 +9,17 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Observation, ObservationForm, ObservationResult, PlannedCall, Resource} from "../interface/IResourceKind.sol";
 import {PreStateCheck} from "../interface/IPreStateChecker.sol";
 
+/// A contract the consumer's own subgraph deployment indexes, from the end of `startBlock`.
+struct DataSource {
+    address target;
+    uint256 startBlock;
+}
+
 struct DeclaredState {
     uint256 chainId;
     address rootSafe;
     Resource[] resources;
+    DataSource[] dataSources;
 }
 
 struct DeclaredStatePlan {
@@ -27,18 +34,31 @@ library LibDeclaredState {
     error CallOrderCycle(string[] calls);
     error AbsenceNotIndexed(address target);
     error SubgraphBehind(uint256 indexedBlock, uint256 pinnedBlock);
+    error DuplicateDataSource(address target);
+    error DataSourceNotDeployed(address target);
+    error DataSourceStartMismatch(address target, uint256 declaredStartBlock, uint256 indexedStartBlock);
+    error DataSourceStartsAfterCreation(address target, uint256 startBlock);
 
-    /// The JSON at `DECLARED_STATE_SUBGRAPH` holds the subgraph's `block`, the `indexed` contracts and `sets`, keyed
-    /// by checksummed target then set key, each a list of bytes32 hints.
+    /// The JSON at `DECLARED_STATE_SUBGRAPH` holds the subgraph's `block`, the `indexed` contracts, `sets` keyed
+    /// by checksummed target then set key, each a list of bytes32 hints, and `dataSources` keyed by checksummed
+    /// target, each the `startBlock` and `indexedFromCreation` the consumer's deployment recorded.
     /// Fails with the refusal as return data rather than reverting, so only a kind that needs the set refuses.
-    function subgraphSet(Vm vm, address target, bytes32 key) internal view returns (bool, bytes memory) {
-        bytes memory refusal = subgraphRefusal(vm, target);
+    function subgraphSet(Vm vm, DataSource[] memory dataSources, address target, bytes32 key)
+        internal
+        view
+        returns (bool, bytes memory)
+    {
+        bytes memory refusal = subgraphRefusal(vm, dataSources, target);
         bool refused = refusal.length > 0;
         return (!refused, refused ? refusal : abi.encode(subgraphHints(vm, target, key)));
     }
 
     /// Empty when the subgraph is present, at or past the pinned block, and indexes `target`.
-    function subgraphRefusal(Vm vm, address target) internal view returns (bytes memory) {
+    function subgraphRefusal(Vm vm, DataSource[] memory dataSources, address target)
+        internal
+        view
+        returns (bytes memory)
+    {
         string memory source = vm.envOr("DECLARED_STATE_SUBGRAPH", string(""));
         if (bytes(source).length == 0) {
             return abi.encodeWithSelector(AbsenceNotIndexed.selector, target);
@@ -48,11 +68,40 @@ library LibDeclaredState {
         if (indexedBlock < block.number) {
             return abi.encodeWithSelector(SubgraphBehind.selector, indexedBlock, block.number);
         }
+        for (uint256 i = 0; i < dataSources.length; i++) {
+            if (dataSources[i].target != target) continue;
+            bytes memory refusal = dataSourceRefusal(vm, json, dataSources[i]);
+            if (refusal.length > 0) return refusal;
+        }
         address[] memory indexedTargets = vm.parseJsonAddressArray(json, ".indexed");
         for (uint256 i = 0; i < indexedTargets.length; i++) {
             if (indexedTargets[i] == target) return "";
         }
         return abi.encodeWithSelector(AbsenceNotIndexed.selector, target);
+    }
+
+    /// Empty when the consumer's deployment indexes `dataSource` from the declared block and found no code there.
+    function dataSourceRefusal(Vm vm, string memory json, DataSource memory dataSource)
+        internal
+        view
+        returns (bytes memory)
+    {
+        string memory path = string.concat(".dataSources[\"", Strings.toChecksumHexString(dataSource.target), "\"]");
+        if (!vm.keyExistsJson(json, path)) {
+            return abi.encodeWithSelector(DataSourceNotDeployed.selector, dataSource.target);
+        }
+        uint256 indexedStartBlock = vm.parseJsonUint(json, string.concat(path, ".startBlock"));
+        if (indexedStartBlock != dataSource.startBlock) {
+            return abi.encodeWithSelector(
+                DataSourceStartMismatch.selector, dataSource.target, dataSource.startBlock, indexedStartBlock
+            );
+        }
+        if (!vm.parseJsonBool(json, string.concat(path, ".indexedFromCreation"))) {
+            return abi.encodeWithSelector(
+                DataSourceStartsAfterCreation.selector, dataSource.target, dataSource.startBlock
+            );
+        }
+        return "";
     }
 
     function subgraphHints(Vm vm, address target, bytes32 key) internal view returns (bytes32[] memory) {
@@ -64,7 +113,11 @@ library LibDeclaredState {
         return vm.parseJsonBytes32Array(json, path);
     }
 
-    function observe(Vm vm, Observation[] memory observations) internal view returns (ObservationResult[] memory) {
+    function observe(Vm vm, DataSource[] memory dataSources, Observation[] memory observations)
+        internal
+        view
+        returns (ObservationResult[] memory)
+    {
         ObservationResult[] memory results = new ObservationResult[](observations.length);
         for (uint256 i = 0; i < observations.length; i++) {
             Observation memory observation = observations[i];
@@ -74,7 +127,8 @@ library LibDeclaredState {
                 success = true;
                 returnData = abi.encode(vm.load(observation.target, abi.decode(observation.data, (bytes32))));
             } else if (observation.form == ObservationForm.SubgraphSet) {
-                (success, returnData) = subgraphSet(vm, observation.target, abi.decode(observation.data, (bytes32)));
+                (success, returnData) =
+                    subgraphSet(vm, dataSources, observation.target, abi.decode(observation.data, (bytes32)));
             } else {
                 // slither-disable-next-line calls-loop,low-level-calls
                 (success, returnData) = observation.target.staticcall(observation.data);
@@ -97,6 +151,13 @@ library LibDeclaredState {
         if (state.rootSafe == address(0)) {
             revert ZeroRootSafe();
         }
+        for (uint256 i = 0; i < state.dataSources.length; i++) {
+            for (uint256 j = 0; j < i; j++) {
+                if (state.dataSources[i].target == state.dataSources[j].target) {
+                    revert DuplicateDataSource(state.dataSources[i].target);
+                }
+            }
+        }
         PlannedCall[][] memory perResource = new PlannedCall[][](state.resources.length);
         ObservationResult[][] memory observed = new ObservationResult[][](state.resources.length);
         uint256 total = 0;
@@ -104,7 +165,7 @@ library LibDeclaredState {
         for (uint256 i = 0; i < state.resources.length; i++) {
             check(state.resources[i]);
             Resource memory resource = state.resources[i];
-            observed[i] = observe(vm, resource.kind.observe(resource.data));
+            observed[i] = observe(vm, state.dataSources, resource.kind.observe(resource.data));
             perResource[i] = resource.kind
                 .plan(state.rootSafe, resource.label, resource.data, siblings(state.resources, i), observed[i]);
             total += perResource[i].length;
@@ -266,6 +327,24 @@ library LibDeclaredState {
                 );
                 first = false;
             }
+        }
+        return string.concat("[", LibStringList.join(entries), "]");
+    }
+
+    /// The declared data sources: the `subgraph-snapshot` tool's second input.
+    function subgraphDataSourcesJson(DeclaredState memory state) internal pure returns (string memory) {
+        StringList entries = StringList.wrap(0);
+        for (uint256 i = 0; i < state.dataSources.length; i++) {
+            entries = LibStringList.append(
+                entries,
+                string.concat(
+                    i == 0 ? "{\"target\":\"" : ",{\"target\":\"",
+                    Strings.toChecksumHexString(state.dataSources[i].target),
+                    "\",\"startBlock\":",
+                    Strings.toString(state.dataSources[i].startBlock),
+                    "}"
+                )
+            );
         }
         return string.concat("[", LibStringList.join(entries), "]");
     }

@@ -22,6 +22,13 @@ pub enum SetKind {
     Binding,
 }
 
+impl SetKind {
+    /// Whether a declared data source carries the set: clone and binding sets come from factories and registries.
+    fn on_data_source(self) -> bool {
+        matches!(self, SetKind::Role | SetKind::Timelock)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct Observation {
     pub target: Address,
@@ -29,12 +36,45 @@ pub struct Observation {
     pub kind: SetKind,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataSource {
+    pub target: Address,
+    pub start_block: u64,
+}
+
+/// The consumer's own deployment and the contracts it was taught.
+#[derive(Clone, Debug)]
+pub struct Extension {
+    pub url: String,
+    pub data_sources: Vec<DataSource>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deployment {
+    Own,
+    Extension,
+}
+
+impl fmt::Display for Deployment {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Deployment::Own => write!(f, "rain.deploy subgraph"),
+            Deployment::Extension => write!(f, "extension subgraph"),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum Error {
     Http(String),
     Graph(Value),
     Shape(String),
-    Behind { indexed: u64, pinned: u64 },
+    Behind {
+        deployment: Deployment,
+        indexed: u64,
+        pinned: u64,
+    },
 }
 
 impl fmt::Display for Error {
@@ -43,10 +83,14 @@ impl fmt::Display for Error {
             Error::Http(e) => write!(f, "subgraph request failed: {e}"),
             Error::Graph(errors) => write!(f, "subgraph returned errors: {errors}"),
             Error::Shape(e) => write!(f, "unexpected subgraph response: {e}"),
-            Error::Behind { indexed, pinned } => {
+            Error::Behind {
+                deployment,
+                indexed,
+                pinned,
+            } => {
                 write!(
                     f,
-                    "subgraph indexed to block {indexed}, behind pinned block {pinned}"
+                    "{deployment} indexed to block {indexed}, behind pinned block {pinned}"
                 )
             }
         }
@@ -226,26 +270,108 @@ fn set(url: &str, block: u64, observation: &Observation) -> Result<Vec<B256>, Er
     }
 }
 
-/// The file `LibDeclaredState` reads at `DECLARED_STATE_SUBGRAPH`. A target is
-/// `indexed` only when every set observed on it is indexed from creation.
-pub fn snapshot(url: &str, block: u64, observations: &[Observation]) -> Result<Value, Error> {
+struct Recorded {
+    start_block: u64,
+    indexed_from_creation: bool,
+}
+
+/// What a deployment's start handler recorded for a declared data source.
+fn recorded(url: &str, block: u64, target: Address) -> Result<Option<Recorded>, Error> {
+    let data = query(
+        url,
+        &format!(
+            "{{ contract(id: \"{}\", block: {{ number: {block} }}) {{ firstIndexedBlock indexedFromCreation }} }}",
+            hex(target.as_slice())
+        ),
+    )?;
+    let Some(contract) = data.get("contract").filter(|contract| !contract.is_null()) else {
+        return Ok(None);
+    };
+    let start_block = contract
+        .get("firstIndexedBlock")
+        .and_then(Value::as_str)
+        .ok_or_else(|| shape("contract without firstIndexedBlock"))?
+        .parse()
+        .map_err(|e: std::num::ParseIntError| Error::Shape(e.to_string()))?;
+    let indexed_from_creation = contract
+        .get("indexedFromCreation")
+        .and_then(Value::as_bool)
+        .ok_or_else(|| shape("contract without indexedFromCreation"))?;
+    Ok(Some(Recorded {
+        start_block,
+        indexed_from_creation,
+    }))
+}
+
+fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error> {
     let indexed = indexed_block(url)?;
     if indexed < block {
         return Err(Error::Behind {
+            deployment,
             indexed,
             pinned: block,
         });
     }
+    Ok(())
+}
+
+/// The file `LibDeclaredState` reads at `DECLARED_STATE_SUBGRAPH`. A target is
+/// `indexed` only when every set observed on it is indexed from creation. The
+/// role and timelock sets of a declared data source are read from the
+/// extension; every other set from rain.deploy's own deployment.
+pub fn snapshot(
+    url: &str,
+    block: u64,
+    observations: &[Observation],
+    extension: Option<&Extension>,
+) -> Result<Value, Error> {
+    at_or_past(Deployment::Own, url, block)?;
+    let mut declared: BTreeMap<Address, bool> = BTreeMap::new();
+    let mut data_sources: BTreeMap<String, Value> = BTreeMap::new();
+    if let Some(extension) = extension {
+        at_or_past(Deployment::Extension, &extension.url, block)?;
+        for source in &extension.data_sources {
+            let found = recorded(&extension.url, block, source.target)?;
+            declared.insert(
+                source.target,
+                found.as_ref().is_some_and(|found| {
+                    found.indexed_from_creation && found.start_block == source.start_block
+                }),
+            );
+            if let Some(found) = found {
+                data_sources.insert(
+                    source.target.to_checksum(None),
+                    json!({
+                        "startBlock": found.start_block,
+                        "indexedFromCreation": found.indexed_from_creation,
+                    }),
+                );
+            }
+        }
+    }
     let mut verdicts: BTreeMap<Address, bool> = BTreeMap::new();
     let mut sets: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
     for observation in observations {
-        let from_creation = match observation.kind {
-            SetKind::Clone => clone_factories_indexed(url, block)?,
-            _ => contract_indexed(url, block, observation.target)?,
+        let on_extension = extension
+            .filter(|_| observation.kind.on_data_source())
+            .and_then(|extension| {
+                declared
+                    .get(&observation.target)
+                    .map(|complete| (extension.url.as_str(), *complete))
+            });
+        let (source, from_creation) = match on_extension {
+            Some(routed) => routed,
+            None => (
+                url,
+                match observation.kind {
+                    SetKind::Clone => clone_factories_indexed(url, block)?,
+                    _ => contract_indexed(url, block, observation.target)?,
+                },
+            ),
         };
         let verdict = verdicts.entry(observation.target).or_insert(true);
         *verdict = *verdict && from_creation;
-        let hints = set(url, block, observation)?;
+        let hints = set(source, block, observation)?;
         if hints.is_empty() {
             continue;
         }
@@ -261,5 +387,10 @@ pub fn snapshot(url: &str, block: u64, observations: &[Observation]) -> Result<V
         .filter(|(_, verdict)| *verdict)
         .map(|(target, _)| target.to_checksum(None))
         .collect();
-    Ok(json!({ "block": block, "indexed": indexed, "sets": sets }))
+    Ok(json!({
+        "block": block,
+        "indexed": indexed,
+        "sets": sets,
+        "dataSources": data_sources,
+    }))
 }

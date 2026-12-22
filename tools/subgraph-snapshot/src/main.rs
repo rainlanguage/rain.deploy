@@ -1,20 +1,37 @@
 // SPDX-License-Identifier: LicenseRef-DCL-1.0
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 
-//! `subgraph-snapshot <subgraph-url> <pinned-block> <observations.json>`
-//! prints the `DECLARED_STATE_SUBGRAPH` file. `observations.json` is the list
-//! `DeclaredStatePlanScript.writeSubgraphObservations` writes: `{"target",
-//! "key", "kind"}`, `kind` the name of the resource kind that reads the set.
+//! `subgraph-snapshot <subgraph-url> <pinned-block> <observations.json>
+//! [<extension-url> <sources.json>]` prints the `DECLARED_STATE_SUBGRAPH` file.
+//! `observations.json` is the list `DeclaredStatePlanScript.writeSubgraphObservations`
+//! writes: `{"target", "key", "kind"}`, `kind` the name of the resource kind that
+//! reads the set. `sources.json` is the list `writeSubgraphDataSources` writes:
+//! `{"target", "startBlock"}`, read from the deploy repo's own deployment at
+//! `extension-url`.
 
 use std::process::ExitCode;
 
-use subgraph_snapshot::{snapshot, Observation};
+use subgraph_snapshot::{snapshot, DataSource, Extension, Observation};
+
+const USAGE: &str = "usage: subgraph-snapshot <subgraph-url> <pinned-block> <observations.json> [<extension-url> <sources.json>]";
 
 fn run(args: &[String]) -> Result<String, Box<dyn std::error::Error>> {
-    let [url, block, observations] = args else {
-        return Err(
-            "usage: subgraph-snapshot <subgraph-url> <pinned-block> <observations.json>".into(),
-        );
+    let (url, block, observations, extension) = match args {
+        [url, block, observations] => (url, block, observations, None),
+        [url, block, observations, extension_url, sources] => {
+            let data_sources: Vec<DataSource> =
+                serde_json::from_str(&std::fs::read_to_string(sources)?)?;
+            (
+                url,
+                block,
+                observations,
+                Some(Extension {
+                    url: extension_url.clone(),
+                    data_sources,
+                }),
+            )
+        }
+        _ => return Err(USAGE.into()),
     };
     let block: u64 = block.parse()?;
     let observations: Vec<Observation> =
@@ -23,6 +40,7 @@ fn run(args: &[String]) -> Result<String, Box<dyn std::error::Error>> {
         url,
         block,
         &observations,
+        extension.as_ref(),
     )?)?)
 }
 
