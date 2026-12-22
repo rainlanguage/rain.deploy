@@ -16,6 +16,7 @@ import {
     Resource
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
+import {LibRootSafeReach} from "../../lib/LibRootSafeReach.sol";
 
 struct RoleSetDeclaration {
     address target;
@@ -24,9 +25,26 @@ struct RoleSetDeclaration {
     address[] members;
 }
 
+struct RoleAuthority {
+    bytes32 edge;
+    address timelock;
+}
+
 /// Enumerable targets are read whole; other targets' holders come from the subgraph, confirmed by `hasRole`.
-/// Undeclared holders are revoked either way.
+/// Undeclared holders are revoked either way. Calls run as the admin role's holder the root Safe reaches.
 contract RoleSetResourceKind is IResourceKind {
+    error AdminRoleOutOfReach(address target, bytes32 adminRole);
+
+    uint256 internal constant ENUMERABLE = 0;
+    uint256 internal constant MEMBERS = 1;
+    uint256 internal constant FIRST_MEMBER = 2;
+    /// Offsets past the per-member observations.
+    uint256 internal constant HOLDERS = 0;
+    uint256 internal constant ADMIN = 1;
+    uint256 internal constant ADMIN_HOLDERS = 2;
+    uint256 internal constant ADMIN_MEMBERS = 3;
+    uint256 internal constant AFTER_MEMBERS = 4;
+
     function resource(string memory label, RoleSetDeclaration memory declaration)
         external
         view
@@ -43,35 +61,57 @@ contract RoleSetResourceKind is IResourceKind {
         return abi.decode(data, (RoleSetDeclaration));
     }
 
-    function observe(bytes memory data) external pure returns (Observation[] memory) {
+    function afterMembers(RoleSetDeclaration memory declaration, uint256 offset) internal pure returns (uint256) {
+        return FIRST_MEMBER + declaration.members.length + offset;
+    }
+
+    function observe(bytes memory data) external view returns (Observation[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        Observation[] memory observations = new Observation[](declaration.members.length + 4);
-        observations[0] = Observation({
+        bytes32 adminRole = adminRoleOf(declaration);
+        Observation[] memory observations = new Observation[](afterMembers(declaration, AFTER_MEMBERS));
+        observations[ENUMERABLE] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.target,
             data: abi.encodeCall(IERC165.supportsInterface, (type(IAccessControlEnumerable).interfaceId))
         });
-        observations[1] = Observation({
+        observations[MEMBERS] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.target,
             data: abi.encodeCall(AccessControlEnumerable.getRoleMembers, (declaration.role))
         });
         for (uint256 i = 0; i < declaration.members.length; i++) {
-            observations[i + 2] = Observation({
+            observations[FIRST_MEMBER + i] = Observation({
                 form: ObservationForm.StaticCall,
                 target: declaration.target,
                 data: abi.encodeCall(IAccessControl.hasRole, (declaration.role, declaration.members[i]))
             });
         }
-        observations[declaration.members.length + 2] = Observation({
+        observations[afterMembers(declaration, HOLDERS)] = Observation({
             form: ObservationForm.SubgraphSet, target: declaration.target, data: abi.encode(declaration.role)
         });
-        observations[declaration.members.length + 3] = Observation({
+        observations[afterMembers(declaration, ADMIN)] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.target,
             data: abi.encodeCall(IAccessControl.getRoleAdmin, (declaration.role))
         });
+        observations[afterMembers(declaration, ADMIN_HOLDERS)] = Observation({
+            form: ObservationForm.SubgraphSet, target: declaration.target, data: abi.encode(adminRole)
+        });
+        observations[afterMembers(declaration, ADMIN_MEMBERS)] = Observation({
+            form: ObservationForm.StaticCall,
+            target: declaration.target,
+            data: abi.encodeCall(AccessControlEnumerable.getRoleMembers, (adminRole))
+        });
         return observations;
+    }
+
+    /// Zero when the target does not answer: `plan` refuses on the admin observation before any use of it.
+    function adminRoleOf(RoleSetDeclaration memory declaration) internal view returns (bytes32) {
+        // slither-disable-next-line low-level-calls
+        (bool success, bytes memory returnData) =
+            declaration.target.staticcall(abi.encodeCall(IAccessControl.getRoleAdmin, (declaration.role)));
+        if (!success || returnData.length != 32) return bytes32(0);
+        return abi.decode(returnData, (bytes32));
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -108,78 +148,64 @@ contract RoleSetResourceKind is IResourceKind {
         ObservationResult[] memory results
     ) external view returns (PlannedCall[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        ObservationResult memory admin = results[results.length - 1];
+        ObservationResult memory admin = results[afterMembers(declaration, ADMIN)];
         if (!admin.success) {
             revert ObservationReverted(admin.target, admin.data, admin.returnData);
         }
-        bytes32 authority = LibEdge.controls(rootSafe, declaration.target, abi.decode(admin.returnData, (bytes32)));
-        if (isEnumerable(results[0])) {
-            return planWholeSet(authority, label, declaration, results[1]);
+        bytes32 adminRole = abi.decode(admin.returnData, (bytes32));
+        bool enumerable = isEnumerable(results[ENUMERABLE]);
+        address[] memory held = enumerable
+            ? enumerated(results[MEMBERS])
+            : confirmed(declaration.target, declaration.role, results[afterMembers(declaration, HOLDERS)]);
+        address[] memory grants = enumerable ? absentFrom(declaration, held) : unheld(declaration, results);
+        address[] memory revokes = undeclared(declaration, held);
+        PlannedCall[] memory calls = new PlannedCall[](grants.length + revokes.length);
+        if (calls.length == 0) return calls;
+        address holder = adminHolder(rootSafe, declaration, adminRole, enumerable, results);
+        RoleAuthority memory authority = RoleAuthority({
+            edge: LibEdge.controls(holder, declaration.target, adminRole),
+            timelock: LibRootSafeReach.timelock(rootSafe, declaration.target, holder)
+        });
+        for (uint256 i = 0; i < grants.length; i++) {
+            calls[i] = grant(authority, label, declaration, grants[i]);
         }
-        return planPresence(authority, label, declaration, results, subgraphHolders(declaration, results));
+        for (uint256 i = 0; i < revokes.length; i++) {
+            calls[grants.length + i] = revoke(authority, label, declaration, revokes[i]);
+        }
+        return calls;
     }
 
-    function planWholeSet(
-        bytes32 authority,
-        string memory label,
+    /// The root Safe when it holds `adminRole`, else the first holder it reaches.
+    function adminHolder(
+        address rootSafe,
         RoleSetDeclaration memory declaration,
-        ObservationResult memory result
-    ) internal pure returns (PlannedCall[] memory) {
+        bytes32 adminRole,
+        bool enumerable,
+        ObservationResult[] memory results
+    ) internal view returns (address) {
+        if (IAccessControl(declaration.target).hasRole(adminRole, rootSafe)) return rootSafe;
+        address[] memory holders = enumerable
+            ? enumerated(results[afterMembers(declaration, ADMIN_MEMBERS)])
+            : confirmed(declaration.target, adminRole, results[afterMembers(declaration, ADMIN_HOLDERS)]);
+        for (uint256 i = 0; i < holders.length; i++) {
+            if (LibRootSafeReach.reaches(rootSafe, holders[i])) return holders[i];
+        }
+        revert AdminRoleOutOfReach(declaration.target, adminRole);
+    }
+
+    function enumerated(ObservationResult memory result) internal pure returns (address[] memory) {
         if (!result.success) {
             revert ObservationReverted(result.target, result.data, result.returnData);
         }
-        address[] memory held = abi.decode(result.returnData, (address[]));
-        PlannedCall[] memory calls = new PlannedCall[](declaration.members.length + held.length);
-        uint256 cursor = 0;
-        for (uint256 i = 0; i < declaration.members.length; i++) {
-            if (contains(held, declaration.members[i])) continue;
-            calls[cursor++] = grant(authority, label, declaration, declaration.members[i]);
-        }
-        for (uint256 i = 0; i < held.length; i++) {
-            address holder = held[i];
-            if (contains(declaration.members, holder)) continue;
-            calls[cursor++] = revoke(authority, label, declaration, holder);
-        }
-        assembly ("memory-safe") {
-            mstore(calls, cursor)
-        }
-        return calls;
+        return abi.decode(result.returnData, (address[]));
     }
 
-    function planPresence(
-        bytes32 authority,
-        string memory label,
-        RoleSetDeclaration memory declaration,
-        ObservationResult[] memory results,
-        address[] memory held
-    ) internal pure returns (PlannedCall[] memory) {
-        PlannedCall[] memory calls = new PlannedCall[](declaration.members.length + held.length);
-        uint256 cursor = 0;
-        for (uint256 i = 0; i < declaration.members.length; i++) {
-            ObservationResult memory result = results[i + 2];
-            if (!result.success) {
-                revert ObservationReverted(result.target, result.data, result.returnData);
-            }
-            if (abi.decode(result.returnData, (bool))) continue;
-            calls[cursor++] = grant(authority, label, declaration, declaration.members[i]);
-        }
-        for (uint256 i = 0; i < held.length; i++) {
-            if (contains(declaration.members, held[i])) continue;
-            calls[cursor++] = revoke(authority, label, declaration, held[i]);
-        }
-        assembly ("memory-safe") {
-            mstore(calls, cursor)
-        }
-        return calls;
-    }
-
-    /// Subgraph holders still holding the role at the pinned block.
-    function subgraphHolders(RoleSetDeclaration memory declaration, ObservationResult[] memory results)
+    /// Subgraph holders still holding `role` at the pinned block.
+    function confirmed(address target, bytes32 role, ObservationResult memory set)
         internal
         view
         returns (address[] memory)
     {
-        ObservationResult memory set = results[declaration.members.length + 2];
         if (!set.success) {
             revert ObservationReverted(set.target, set.data, set.returnData);
         }
@@ -190,7 +216,7 @@ contract RoleSetResourceKind is IResourceKind {
             address hint = address(uint160(uint256(hints[i])));
             if (listed(held, cursor, hint)) continue;
             // slither-disable-next-line calls-loop
-            if (IAccessControl(declaration.target).hasRole(declaration.role, hint)) held[cursor++] = hint;
+            if (IAccessControl(target).hasRole(role, hint)) held[cursor++] = hint;
         }
         assembly ("memory-safe") {
             mstore(held, cursor)
@@ -205,37 +231,91 @@ contract RoleSetResourceKind is IResourceKind {
         return false;
     }
 
-    function revoke(bytes32 authority, string memory label, RoleSetDeclaration memory declaration, address holder)
+    function absentFrom(RoleSetDeclaration memory declaration, address[] memory held)
         internal
         pure
-        returns (PlannedCall memory)
+        returns (address[] memory)
     {
+        address[] memory absent = new address[](declaration.members.length);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < declaration.members.length; i++) {
+            if (!contains(held, declaration.members[i])) absent[cursor++] = declaration.members[i];
+        }
+        assembly ("memory-safe") {
+            mstore(absent, cursor)
+        }
+        return absent;
+    }
+
+    function unheld(RoleSetDeclaration memory declaration, ObservationResult[] memory results)
+        internal
+        pure
+        returns (address[] memory)
+    {
+        address[] memory absent = new address[](declaration.members.length);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < declaration.members.length; i++) {
+            ObservationResult memory result = results[FIRST_MEMBER + i];
+            if (!result.success) {
+                revert ObservationReverted(result.target, result.data, result.returnData);
+            }
+            if (!abi.decode(result.returnData, (bool))) absent[cursor++] = declaration.members[i];
+        }
+        assembly ("memory-safe") {
+            mstore(absent, cursor)
+        }
+        return absent;
+    }
+
+    function undeclared(RoleSetDeclaration memory declaration, address[] memory held)
+        internal
+        pure
+        returns (address[] memory)
+    {
+        address[] memory extra = new address[](held.length);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < held.length; i++) {
+            if (!contains(declaration.members, held[i])) extra[cursor++] = held[i];
+        }
+        assembly ("memory-safe") {
+            mstore(extra, cursor)
+        }
+        return extra;
+    }
+
+    function revoke(
+        RoleAuthority memory authority,
+        string memory label,
+        RoleSetDeclaration memory declaration,
+        address holder
+    ) internal pure returns (PlannedCall memory) {
         return PlannedCall({
-            timelock: address(0),
+            timelock: authority.timelock,
             target: declaration.target,
             data: abi.encodeCall(IAccessControl.revokeRole, (declaration.role, holder)),
             description: string.concat(
                 "revoke ", declaration.roleName, " on ", label, " from ", Strings.toHexString(holder)
             ),
-            uses: LibEdge.two(authority, LibEdge.initialised(declaration.target)),
+            uses: LibEdge.two(authority.edge, LibEdge.initialised(declaration.target)),
             creates: new bytes32[](0),
             destroys: LibEdge.one(LibEdge.controls(holder, declaration.target, declaration.role))
         });
     }
 
-    function grant(bytes32 authority, string memory label, RoleSetDeclaration memory declaration, address member)
-        internal
-        pure
-        returns (PlannedCall memory)
-    {
+    function grant(
+        RoleAuthority memory authority,
+        string memory label,
+        RoleSetDeclaration memory declaration,
+        address member
+    ) internal pure returns (PlannedCall memory) {
         return PlannedCall({
-            timelock: address(0),
+            timelock: authority.timelock,
             target: declaration.target,
             data: abi.encodeCall(IAccessControl.grantRole, (declaration.role, member)),
             description: string.concat(
                 "grant ", declaration.roleName, " on ", label, " to ", Strings.toHexString(member)
             ),
-            uses: LibEdge.two(authority, LibEdge.initialised(declaration.target)),
+            uses: LibEdge.two(authority.edge, LibEdge.initialised(declaration.target)),
             creates: LibEdge.one(LibEdge.controls(member, declaration.target, declaration.role)),
             destroys: new bytes32[](0)
         });
