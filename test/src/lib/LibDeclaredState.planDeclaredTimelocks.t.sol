@@ -178,8 +178,9 @@ contract LibDeclaredStatePlanDeclaredTimelocksTest is Test {
     }
 
     function assertRefused(Resource[] memory declared, address controller, address target) internal {
+        DeclaredState memory state = declaredState(declared);
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.TimelockNotDeclared.selector, controller, target));
-        this.externalPlan(declaredState(declared));
+        this.externalPlan(state);
     }
 
     function assertCall(PlannedCall memory call, address controller, address target, bytes memory data) internal pure {
