@@ -105,9 +105,7 @@ contract CodeResourceKindTest is Test {
     function testCheckRevertsCodehashMismatchWithDeclaredThenLiveHash(bytes32 declared) external {
         vm.assume(declared != bytes32(0));
         vm.assume(declared != expected);
-        vm.expectRevert(
-            abi.encodeWithSelector(CodeResourceKind.CodehashMismatch.selector, target, declared, expected)
-        );
+        vm.expectRevert(abi.encodeWithSelector(CodeResourceKind.CodehashMismatch.selector, target, declared, expected));
         kind.check(data(target, declared));
     }
 
