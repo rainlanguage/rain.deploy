@@ -66,8 +66,8 @@ contract TwoStepOwnerResourceKindTest is Test {
         assertEq(kind.name(), "two-step-owner");
     }
 
-    function testDeclaredTimelockIsZeroForAnyData(bytes memory data) external view {
-        assertEq(kind.declaredTimelock(data), address(0));
+    function testDeclaredTimelockIsZeroForAnyData(bytes memory anyData) external view {
+        assertEq(kind.declaredTimelock(anyData), address(0));
     }
 
     function testObserveReadsOwnerThenPendingOwnerOnTarget() external view {

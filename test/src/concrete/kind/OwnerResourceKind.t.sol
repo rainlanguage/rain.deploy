@@ -56,8 +56,8 @@ contract OwnerResourceKindTest is Test {
         assertEq(kind.name(), "owner");
     }
 
-    function testDeclaredTimelockIsZeroForAnyData(bytes memory data) external view {
-        assertEq(kind.declaredTimelock(data), address(0));
+    function testDeclaredTimelockIsZeroForAnyData(bytes memory anyData) external view {
+        assertEq(kind.declaredTimelock(anyData), address(0));
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
