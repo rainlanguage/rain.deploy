@@ -447,11 +447,11 @@ contract SafePolicyResourceKindTest is Test {
         address proxy = address(
             SafeProxyFactory(LibSafe.SAFE_V1_4_1_PROXY_FACTORY).createProxyWithNonce(compiled, setupCall(), saltNonce++)
         );
-        vm.mockCall(proxy, abi.encodeCall(Safe.VERSION, ()), abi.encode("9.9.9"));
+        vm.mockCall(proxy, abi.encodeCall(safe.VERSION, ()), abi.encode("9.9.9"));
         vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnknownSingleton.selector, proxy, compiled));
         kind.check(dataFor(proxy));
 
-        vm.mockCall(address(safe), abi.encodeCall(Safe.VERSION, ()), abi.encode("9.9.9"));
+        vm.mockCall(address(safe), abi.encodeCall(safe.VERSION, ()), abi.encode("9.9.9"));
         vm.etch(LibSafe.SAFE_V1_4_1_L2_SINGLETON, hex"fe");
         vm.expectRevert(
             abi.encodeWithSelector(
