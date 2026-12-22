@@ -15,6 +15,7 @@ import {
 } from "../../../../src/interface/IResourceKind.sol";
 import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibTimelockController} from "../../../../src/lib/LibTimelockController.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../../src/concrete/kind/TimelockResourceKind.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
@@ -23,6 +24,8 @@ contract TimelockResourceKindTest is Test {
     address internal constant A = address(0xA1);
     address internal constant B = address(0xB2);
     uint256 internal constant DELAY = 2 days;
+    address internal constant TEXT_TIMELOCK = 0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed;
+    bytes32 internal constant LEADING_ZERO_HASH = 0x000000000000000000000000000000000000000000000000000000000000c0de;
     bytes32 internal constant PROPOSER_ROLE = keccak256("PROPOSER_ROLE");
     bytes32 internal constant EXECUTOR_ROLE = keccak256("EXECUTOR_ROLE");
     bytes32 internal constant CANCELLER_ROLE = keccak256("CANCELLER_ROLE");
@@ -50,6 +53,7 @@ contract TimelockResourceKindTest is Test {
 
     function declaration(
         address timelockAddress,
+        bytes32 codehash,
         uint256 minDelay,
         address[] memory proposers,
         address[] memory executors,
@@ -57,11 +61,23 @@ contract TimelockResourceKindTest is Test {
     ) internal pure returns (TimelockDeclaration memory) {
         return TimelockDeclaration({
             timelock: timelockAddress,
+            codehash: codehash,
             minDelay: minDelay,
             proposers: proposers,
             executors: executors,
             cancellers: cancellers
         });
+    }
+
+    /// Declares the code hash of the timelock `setUp` deploys.
+    function declaration(
+        address timelockAddress,
+        uint256 minDelay,
+        address[] memory proposers,
+        address[] memory executors,
+        address[] memory cancellers
+    ) internal view returns (TimelockDeclaration memory) {
+        return declaration(timelockAddress, address(timelock).codehash, minDelay, proposers, executors, cancellers);
     }
 
     /// The deployed state: the Safe proposes and, through the constructor, cancels.
@@ -308,6 +324,354 @@ contract TimelockResourceKindTest is Test {
         );
     }
 
+    function grant(bytes32 role, address account) internal {
+        vm.prank(address(timelock));
+        timelock.grantRole(role, account);
+    }
+
+    function three(address first, address second, address third) internal pure returns (address[] memory) {
+        address[] memory list = new address[](3);
+        list[0] = first;
+        list[1] = second;
+        list[2] = third;
+        return list;
+    }
+
+    function testCheckAccountWithoutCodeRaisesTimelockNotDeployed(address account, bytes32 codehash, uint256 balance)
+        external
+    {
+        vm.assume(account != address(0));
+        vm.assume(account.code.length == 0);
+        vm.assume(codehash != bytes32(0));
+        vm.deal(account, balance);
+        vm.expectRevert(abi.encodeWithSelector(LibTimelockController.TimelockNotDeployed.selector, account));
+        kind.check(abi.encode(declaration(account, codehash, DELAY, one(SAFE), one(address(0)), one(SAFE))));
+    }
+
+    function testCheckFundedAccountDeclaredAtEmptyCodeHashRaisesTimelockNotDeployed() external {
+        address account = makeAddr("funded");
+        vm.deal(account, 1);
+        assertEq(account.codehash, keccak256(""));
+        vm.expectRevert(abi.encodeWithSelector(LibTimelockController.TimelockNotDeployed.selector, account));
+        kind.check(abi.encode(declaration(account, keccak256(""), DELAY, one(SAFE), one(address(0)), one(SAFE))));
+    }
+
+    function testCheckRefusesZeroCodehash() external view {
+        assertEq(
+            kind.check(
+                abi.encode(declaration(address(timelock), bytes32(0), DELAY, one(SAFE), one(address(0)), one(SAFE)))
+            ),
+            "zero codehash"
+        );
+    }
+
+    function testCheckRefusesZeroTimelockBeforeZeroCodehash() external view {
+        assertEq(
+            kind.check(abi.encode(declaration(address(0), bytes32(0), DELAY, one(SAFE), one(address(0)), one(SAFE)))),
+            "zero timelock"
+        );
+    }
+
+    function testCheckRefusesZeroCodehashBeforeExecutorsAndMembers() external view {
+        assertEq(
+            kind.check(abi.encode(declaration(address(timelock), bytes32(0), DELAY, one(SAFE), one(A), one(SAFE)))),
+            "zero codehash"
+        );
+        assertEq(
+            kind.check(
+                abi.encode(
+                    declaration(address(timelock), bytes32(0), DELAY, one(address(0)), one(address(0)), one(SAFE))
+                )
+            ),
+            "zero codehash"
+        );
+        assertEq(
+            kind.check(
+                abi.encode(declaration(address(timelock), bytes32(0), DELAY, two(A, A), one(address(0)), one(SAFE)))
+            ),
+            "zero codehash"
+        );
+    }
+
+    function testCheckRefusesZeroCodehashBeforeAnyLiveCheck(address account) external view {
+        vm.assume(account != address(0));
+        assertEq(
+            kind.check(abi.encode(declaration(account, bytes32(0), DELAY, one(SAFE), one(address(0)), one(SAFE)))),
+            "zero codehash"
+        );
+    }
+
+    function testCheckAcceptsCodehashOfTheDeployedCode() external view {
+        assertEq(
+            kind.check(
+                abi.encode(
+                    declaration(
+                        address(timelock),
+                        keccak256(address(timelock).code),
+                        DELAY,
+                        one(SAFE),
+                        one(address(0)),
+                        one(SAFE)
+                    )
+                )
+            ),
+            ""
+        );
+    }
+
+    function testCheckWrongCodehashRaisesTimelockCodehashMismatch(bytes32 wrong) external {
+        bytes32 actual = keccak256(address(timelock).code);
+        vm.assume(wrong != bytes32(0));
+        vm.assume(wrong != actual);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockCodehashMismatch.selector, address(timelock), wrong, actual
+            )
+        );
+        kind.check(abi.encode(declaration(address(timelock), wrong, DELAY, one(SAFE), one(address(0)), one(SAFE))));
+    }
+
+    function testCheckTimelockWithCodeReplacedRaisesTimelockCodehashMismatch() external {
+        bytes memory declared = inState();
+        bytes32 original = keccak256(address(timelock).code);
+        bytes memory replacement = address(kind).code;
+        assertEq(kind.check(declared), "");
+        vm.etch(address(timelock), replacement);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockCodehashMismatch.selector,
+                address(timelock),
+                original,
+                keccak256(replacement)
+            )
+        );
+        kind.check(declared);
+    }
+
+    function testCheckWrongCodehashOnContractWithoutRoleFunctionsRaisesTimelockCodehashMismatch() external {
+        bytes32 timelockHash = keccak256(address(timelock).code);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockCodehashMismatch.selector,
+                address(kind),
+                timelockHash,
+                keccak256(address(kind).code)
+            )
+        );
+        kind.check(abi.encode(declaration(address(kind), timelockHash, DELAY, one(SAFE), one(address(0)), one(SAFE))));
+    }
+
+    function testCheckCodehashMismatchIsRaisedBeforeEveryRoleRefusal() external {
+        bytes32 otherHash = keccak256(address(kind).code);
+        grant(bytes32(0), address(0));
+        grant(PROPOSER_ROLE, address(0));
+        grant(CANCELLER_ROLE, address(0));
+        grant(bytes32(0), SAFE);
+        vm.prank(address(timelock));
+        timelock.renounceRole(bytes32(0), address(timelock));
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockCodehashMismatch.selector,
+                address(timelock),
+                otherHash,
+                keccak256(address(timelock).code)
+            )
+        );
+        kind.check(abi.encode(declaration(address(timelock), otherHash, DELAY, one(SAFE), one(address(0)), one(SAFE))));
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockMissingRole.selector, address(timelock), bytes32(0), address(timelock)
+            )
+        );
+        kind.check(inState());
+    }
+
+    function testCheckLiveOrderIsNotDeployedThenCodehashMismatchThenRoles() external {
+        address account = makeAddr("account");
+        bytes memory timelockCode = address(timelock).code;
+        bytes32 timelockHash = keccak256(timelockCode);
+        bytes32 otherHash = keccak256(address(kind).code);
+        bytes memory wrong = abi.encode(declaration(account, otherHash, DELAY, one(SAFE), one(address(0)), one(SAFE)));
+
+        vm.expectRevert(abi.encodeWithSelector(LibTimelockController.TimelockNotDeployed.selector, account));
+        kind.check(wrong);
+
+        vm.etch(account, timelockCode);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockCodehashMismatch.selector, account, otherHash, timelockHash
+            )
+        );
+        kind.check(wrong);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(LibTimelockController.TimelockMissingRole.selector, account, bytes32(0), account)
+        );
+        kind.check(abi.encode(declaration(account, timelockHash, DELAY, one(SAFE), one(address(0)), one(SAFE))));
+    }
+
+    function testCheckOnUndeployedTimelockReturnsEveryDeclarationRefusalBeforeTimelockNotDeployed() external {
+        address undeployed = makeAddr("undeployed");
+        assertEq(
+            kind.check(abi.encode(declaration(undeployed, DELAY, one(SAFE), two(A, B), one(SAFE)))), "executor not open"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(undeployed, DELAY, one(address(0)), one(address(0)), one(SAFE)))),
+            "zero address outside executors"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(undeployed, DELAY, one(SAFE), one(address(0)), one(address(0))))),
+            "zero address outside executors"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(undeployed, DELAY, two(A, A), one(address(0)), one(SAFE)))),
+            "duplicate member"
+        );
+        vm.expectRevert(abi.encodeWithSelector(LibTimelockController.TimelockNotDeployed.selector, undeployed));
+        kind.check(abi.encode(declaration(undeployed, DELAY, one(SAFE), one(address(0)), one(SAFE))));
+    }
+
+    function testCheckTimelockWithoutItsOwnAdminRoleRaisesTimelockMissingRole() external {
+        vm.prank(address(timelock));
+        timelock.renounceRole(bytes32(0), address(timelock));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockMissingRole.selector, address(timelock), bytes32(0), address(timelock)
+            )
+        );
+        kind.check(inState());
+    }
+
+    function testCheckZeroAddressHoldingAdminRaisesTimelockUnexpectedRole() external {
+        grant(bytes32(0), address(0));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), bytes32(0), address(0)
+            )
+        );
+        kind.check(inState());
+    }
+
+    function testCheckZeroAddressHoldingProposerRaisesTimelockUnexpectedRole() external {
+        grant(PROPOSER_ROLE, address(0));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), PROPOSER_ROLE, address(0)
+            )
+        );
+        kind.check(inState());
+    }
+
+    function testCheckZeroAddressHoldingCancellerRaisesTimelockUnexpectedRole() external {
+        grant(CANCELLER_ROLE, address(0));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), CANCELLER_ROLE, address(0)
+            )
+        );
+        kind.check(inState());
+    }
+
+    function testCheckDeclaredProposerHoldingAdminRaisesTimelockUnexpectedRole(uint256 count, uint256 index) external {
+        count = bound(count, 1, 8);
+        index = bound(index, 0, count - 1);
+        address[] memory proposers = new address[](count);
+        for (uint256 i = 0; i < count; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
+            proposers[i] = address(uint160(0x9000 + i));
+        }
+        bytes memory declared = abi.encode(declaration(address(timelock), DELAY, proposers, one(address(0)), one(SAFE)));
+        assertEq(kind.check(declared), "");
+        grant(bytes32(0), proposers[index]);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), bytes32(0), proposers[index]
+            )
+        );
+        kind.check(declared);
+    }
+
+    function testCheckLastOfThreeDeclaredProposersHoldingAdminRaisesTimelockUnexpectedRole() external {
+        grant(bytes32(0), B);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockUnexpectedRole.selector, address(timelock), bytes32(0), B
+            )
+        );
+        kind.check(abi.encode(declaration(address(timelock), DELAY, three(SAFE, A, B), one(address(0)), one(SAFE))));
+    }
+
+    function testCheckDeclarationRefusalsReturnBeforeLiveRoleChecks() external {
+        vm.prank(address(timelock));
+        timelock.renounceRole(bytes32(0), address(timelock));
+        assertEq(
+            kind.check(abi.encode(declaration(address(timelock), DELAY, one(SAFE), two(A, B), one(SAFE)))),
+            "executor not open"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(address(timelock), DELAY, one(address(0)), one(address(0)), one(SAFE)))),
+            "zero address outside executors"
+        );
+        assertEq(
+            kind.check(abi.encode(declaration(address(timelock), DELAY, two(A, A), one(address(0)), one(SAFE)))),
+            "duplicate member"
+        );
+    }
+
+    function testCheckLiveRoleOrderIsOwnAdminThenZeroAdminProposerCancellerThenDeclaredProposers() external {
+        bytes memory declared =
+            abi.encode(declaration(address(timelock), DELAY, two(A, SAFE), one(address(0)), one(SAFE)));
+        grant(bytes32(0), B);
+        grant(bytes32(0), address(0));
+        grant(PROPOSER_ROLE, address(0));
+        grant(CANCELLER_ROLE, address(0));
+        grant(bytes32(0), A);
+        grant(bytes32(0), SAFE);
+        vm.prank(address(timelock));
+        timelock.renounceRole(bytes32(0), address(timelock));
+
+        bytes4 unexpected = LibTimelockController.TimelockUnexpectedRole.selector;
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibTimelockController.TimelockMissingRole.selector, address(timelock), bytes32(0), address(timelock)
+            )
+        );
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.grantRole(bytes32(0), address(timelock));
+        vm.expectRevert(abi.encodeWithSelector(unexpected, address(timelock), bytes32(0), address(0)));
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.revokeRole(bytes32(0), address(0));
+        vm.expectRevert(abi.encodeWithSelector(unexpected, address(timelock), PROPOSER_ROLE, address(0)));
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.revokeRole(PROPOSER_ROLE, address(0));
+        vm.expectRevert(abi.encodeWithSelector(unexpected, address(timelock), CANCELLER_ROLE, address(0)));
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.revokeRole(CANCELLER_ROLE, address(0));
+        vm.expectRevert(abi.encodeWithSelector(unexpected, address(timelock), bytes32(0), A));
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.revokeRole(bytes32(0), A);
+        vm.expectRevert(abi.encodeWithSelector(unexpected, address(timelock), bytes32(0), SAFE));
+        kind.check(declared);
+
+        vm.prank(B);
+        timelock.revokeRole(bytes32(0), SAFE);
+        vm.prank(B);
+        timelock.renounceRole(bytes32(0), B);
+        assertEq(kind.check(declared), "");
+    }
+
     function testDescribeListsDelayAndRoleSets() external view {
         assertEq(
             kind.describe(
@@ -325,6 +689,7 @@ contract TimelockResourceKindTest is Test {
             declaration(address(timelock), DELAY, two(SAFE, A), one(address(0)), one(SAFE));
         string memory json = string.concat("{", kind.emitJson(abi.encode(declared)), "}");
         assertEq(vm.parseJsonAddress(json, ".timelock"), address(timelock));
+        assertEq(vm.parseJsonBytes32(json, ".codehash"), keccak256(address(timelock).code));
         assertEq(vm.parseJsonUint(json, ".minDelay"), DELAY);
         address[] memory proposers = vm.parseJsonAddressArray(json, ".proposers");
         assertEq(proposers.length, 2);
@@ -336,6 +701,17 @@ contract TimelockResourceKindTest is Test {
         address[] memory cancellers = vm.parseJsonAddressArray(json, ".cancellers");
         assertEq(cancellers.length, 1);
         assertEq(cancellers[0], SAFE);
+    }
+
+    function testEmitJsonIsChecksummedTimelockThenPaddedCodehashThenDelayAndRoleSets() external view {
+        assertEq(
+            kind.emitJson(
+                abi.encode(
+                    declaration(TEXT_TIMELOCK, LEADING_ZERO_HASH, DELAY, two(SAFE, A), one(address(0)), one(SAFE))
+                )
+            ),
+            "\"timelock\":\"0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed\",\"codehash\":\"0x000000000000000000000000000000000000000000000000000000000000c0de\",\"minDelay\":172800,\"proposers\":[\"0x0000000000000000000000000000000000005aFE\",\"0x00000000000000000000000000000000000000A1\"],\"executors\":[\"0x0000000000000000000000000000000000000000\"],\"cancellers\":[\"0x0000000000000000000000000000000000005aFE\"]"
+        );
     }
 
     function testEmitJsonEmptyRoleSetsAreEmptyArrays() external view {

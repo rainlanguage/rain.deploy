@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {ConfigRegistry} from "../../../../src/concrete/ConfigRegistry.sol";
 import {IConfigRegistryV5} from "../../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistryDeploy} from "../../../../src/generated/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistry} from "../../../../src/lib/LibConfigRegistry.sol";
 import {
     BindingRefusal,
     ConfigBinding,
@@ -370,5 +371,58 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, AUTHORITY, LibEdge.REGISTRY_BIND)));
         assertEq(calls[0].creates.length, 0);
         assertEq(calls[0].destroys.length, 0);
+    }
+
+    function expectUnexpectedRegistryCode(bytes32 actual) internal {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibConfigRegistry.UnexpectedConfigRegistryCodeHash.selector,
+                LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_CODEHASH,
+                actual
+            )
+        );
+    }
+
+    function testCheckAcceptsBindingWhileRegistryHoldsPinnedCode() external view {
+        assertEq(keccak256(address(registry).code), LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_CODEHASH);
+        assertEq(kind.check(data(AUTHORITY, declared())), "");
+    }
+
+    function testCheckRegistryWithCodeRemovedRaisesUnexpectedConfigRegistryCodeHash() external {
+        assertEq(kind.check(data(AUTHORITY, declared())), "");
+        vm.etch(address(registry), "");
+        expectUnexpectedRegistryCode(keccak256(address(registry).code));
+        kind.check(data(AUTHORITY, declared()));
+    }
+
+    function testCheckRegistryWithOtherCodeRaisesUnexpectedConfigRegistryCodeHash(bytes memory code) external {
+        vm.assume(code.length != 0);
+        // EIP-3541: no deployed code starts with 0xEF, and vm.etch refuses an 0xEF01 prefix.
+        vm.assume(code[0] != 0xEF);
+        vm.assume(keccak256(code) != LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_CODEHASH);
+        vm.etch(address(registry), code);
+        expectUnexpectedRegistryCode(keccak256(address(registry).code));
+        kind.check(data(AUTHORITY, declared()));
+    }
+
+    function testCheckReturnsTheDeclarationRefusalBeforeReadingReplacedRegistryCode(
+        address authority,
+        bytes memory nameSeed,
+        bool emptyValueType,
+        uint8 valueLength
+    ) external {
+        ConfigBinding memory configBinding =
+            binding(nameFrom(nameSeed), emptyValueType ? "" : "address", new bytes(valueLength));
+        BindingRefusal refusal = LibConfigRegistryRegister.bindingRefusal(configBinding);
+        vm.etch(address(registry), hex"fe");
+        if (authority != address(0) && refusal == BindingRefusal.None) {
+            expectUnexpectedRegistryCode(keccak256(address(registry).code));
+            kind.check(data(authority, configBinding));
+        } else {
+            assertEq(
+                kind.check(data(authority, configBinding)),
+                authority == address(0) ? "zero authority" : reasonFor(refusal)
+            );
+        }
     }
 }

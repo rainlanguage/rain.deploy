@@ -20,13 +20,16 @@ import {
     RegistryBindingResourceKind
 } from "../../src/concrete/kind/RegistryBindingResourceKind.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../src/concrete/kind/RoleSetResourceKind.sol";
+import {CodeDeclaration, CodeResourceKind} from "../../src/concrete/kind/CodeResourceKind.sol";
 import {MockOwnable} from "../concrete/MockOwnable.sol";
 import {MockAccessControl} from "../concrete/MockAccessControl.sol";
 import {MockImplementation} from "../concrete/MockImplementation.sol";
 
 /// @title AllResourceKindsFixture
-/// @notice One local target per resource kind, every one drifted from the
-/// declaration `driftedState` makes, declared transfer first and upgrade last.
+/// @notice One local target per resource kind. Every target a plan can change
+/// is drifted from the declaration `driftedState` makes, declared transfer
+/// first and upgrade last; the code resource follows them, matching its
+/// declaration.
 abstract contract AllResourceKindsFixture is Test {
     address internal constant ADMIN = address(0xAD);
     address internal constant ROOT_SAFE = address(0x5AFE);
@@ -41,22 +44,26 @@ abstract contract AllResourceKindsFixture is Test {
     BeaconImplementationResourceKind internal beaconKind;
     RegistryBindingResourceKind internal bindingKind;
     RoleSetResourceKind internal roleSetKind;
+    CodeResourceKind internal codeKind;
 
     MockOwnable internal ownable;
     UpgradeableBeacon internal beacon;
     MockAccessControl internal accessControl;
     address internal declaredImplementation;
+    address internal codeTarget;
 
     function setUp() public virtual {
         ownerKind = new OwnerResourceKind();
         beaconKind = new BeaconImplementationResourceKind();
         bindingKind = new RegistryBindingResourceKind();
         roleSetKind = new RoleSetResourceKind();
+        codeKind = new CodeResourceKind();
 
         ownable = new MockOwnable(ADMIN);
         beacon = new UpgradeableBeacon(address(new MockImplementation()), ADMIN);
         declaredImplementation = address(new MockImplementation());
         accessControl = new MockAccessControl(ADMIN);
+        codeTarget = address(new MockImplementation());
 
         LibRainDeploy.etchZoltuFactory(vm);
         assertEq(
@@ -96,16 +103,28 @@ abstract contract AllResourceKindsFixture is Test {
 
     function beaconResource(string memory label) internal view returns (Resource memory) {
         return beaconKind.resource(
-            label, BeaconImplementationDeclaration({beacon: address(beacon), implementation: declaredImplementation})
+            label,
+            BeaconImplementationDeclaration({
+                beacon: address(beacon),
+                beaconCodehash: address(beacon).codehash,
+                implementation: declaredImplementation
+            })
+        );
+    }
+
+    function codeResource(string memory label) internal view returns (Resource memory) {
+        return codeKind.resource(
+            label, CodeDeclaration({target: codeTarget, codehash: keccak256(type(MockImplementation).runtimeCode)})
         );
     }
 
     function driftedState() internal view returns (DeclaredState memory) {
-        Resource[] memory resources = new Resource[](4);
+        Resource[] memory resources = new Resource[](5);
         resources[0] = ownerResource("vault");
         resources[1] = roleSetResource("token");
         resources[2] = bindingResource();
         resources[3] = beaconResource("vault-beacon");
+        resources[4] = codeResource("vault-code");
         return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
     }
 }
