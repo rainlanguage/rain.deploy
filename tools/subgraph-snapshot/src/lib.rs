@@ -303,7 +303,7 @@ fn rpc_failure(error: ureq::Error) -> Error {
 }
 
 /// Whether `target` has code at the end of `block`.
-fn has_code(rpc_url: &str, target: Address, block: u64) -> Result<bool, Error> {
+fn has_code_at(rpc_url: &str, target: Address, block: u64) -> Result<bool, Error> {
     let response: Value = ureq::post(rpc_url)
         .send_json(json!({
             "jsonrpc": "2.0",
@@ -324,6 +324,14 @@ fn has_code(rpc_url: &str, target: Address, block: u64) -> Result<bool, Error> {
     Ok(code != "0x")
 }
 
+/// Whether `target` had code before `block`. Nothing precedes block 0.
+fn has_code_before(rpc_url: &str, target: Address, block: u64) -> Result<bool, Error> {
+    match block.checked_sub(1) {
+        Some(previous) => has_code_at(rpc_url, target, previous),
+        None => Ok(false),
+    }
+}
+
 fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error> {
     let indexed = indexed_block(url)?;
     if indexed < block {
@@ -340,7 +348,7 @@ fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error
 /// `indexed` only when every set observed on it is indexed from creation. The
 /// role and timelock sets of a declared data source are read from the
 /// extension, and are from creation when the chain holds no code at the
-/// address at the block the extension started from; every other set is read
+/// address before the block the extension started from; every other set is read
 /// from rain.deploy's own deployment.
 pub fn snapshot(
     url: &str,
@@ -358,7 +366,7 @@ pub fn snapshot(
                 declared.insert(source.target, false);
                 continue;
             };
-            let from_creation = !has_code(&extension.rpc_url, source.target, start_block)?;
+            let from_creation = !has_code_before(&extension.rpc_url, source.target, start_block)?;
             declared.insert(
                 source.target,
                 from_creation && start_block == source.start_block,
