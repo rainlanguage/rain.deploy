@@ -43,10 +43,11 @@ pub struct DataSource {
     pub start_block: u64,
 }
 
-/// The consumer's own deployment and the contracts it was taught.
+/// The consumer's own deployment, the contracts it was taught, and the chain's RPC endpoint.
 #[derive(Clone, Debug)]
 pub struct Extension {
     pub url: String,
+    pub rpc_url: String,
     pub data_sources: Vec<DataSource>,
 }
 
@@ -70,6 +71,7 @@ pub enum Error {
     Http(String),
     Graph(Value),
     Shape(String),
+    Rpc(String),
     Behind {
         deployment: Deployment,
         indexed: u64,
@@ -83,6 +85,7 @@ impl fmt::Display for Error {
             Error::Http(e) => write!(f, "subgraph request failed: {e}"),
             Error::Graph(errors) => write!(f, "subgraph returned errors: {errors}"),
             Error::Shape(e) => write!(f, "unexpected subgraph response: {e}"),
+            Error::Rpc(e) => write!(f, "chain request failed: {e}"),
             Error::Behind {
                 deployment,
                 indexed,
@@ -270,37 +273,55 @@ fn set(url: &str, block: u64, observation: &Observation) -> Result<Vec<B256>, Er
     }
 }
 
-struct Recorded {
-    start_block: u64,
-    indexed_from_creation: bool,
-}
-
-/// What a deployment's start handler recorded for a declared data source.
-fn recorded(url: &str, block: u64, target: Address) -> Result<Option<Recorded>, Error> {
+/// The block a deployment's start handler recorded for a declared data source.
+fn recorded_start(url: &str, block: u64, target: Address) -> Result<Option<u64>, Error> {
     let data = query(
         url,
         &format!(
-            "{{ contract(id: \"{}\", block: {{ number: {block} }}) {{ firstIndexedBlock indexedFromCreation }} }}",
+            "{{ contract(id: \"{}\", block: {{ number: {block} }}) {{ firstIndexedBlock }} }}",
             hex(target.as_slice())
         ),
     )?;
     let Some(contract) = data.get("contract").filter(|contract| !contract.is_null()) else {
         return Ok(None);
     };
-    let start_block = contract
+    contract
         .get("firstIndexedBlock")
         .and_then(Value::as_str)
         .ok_or_else(|| shape("contract without firstIndexedBlock"))?
         .parse()
-        .map_err(|e: std::num::ParseIntError| Error::Shape(e.to_string()))?;
-    let indexed_from_creation = contract
-        .get("indexedFromCreation")
-        .and_then(Value::as_bool)
-        .ok_or_else(|| shape("contract without indexedFromCreation"))?;
-    Ok(Some(Recorded {
-        start_block,
-        indexed_from_creation,
-    }))
+        .map(Some)
+        .map_err(|e: std::num::ParseIntError| Error::Shape(e.to_string()))
+}
+
+/// The endpoint's address carries a key, so a failure never quotes it.
+fn rpc_failure(error: ureq::Error) -> Error {
+    Error::Rpc(match error {
+        ureq::Error::Status(status, _) => format!("status {status}"),
+        ureq::Error::Transport(transport) => transport.kind().to_string(),
+    })
+}
+
+/// Whether `target` has code at the end of `block`.
+fn has_code(rpc_url: &str, target: Address, block: u64) -> Result<bool, Error> {
+    let response: Value = ureq::post(rpc_url)
+        .send_json(json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "eth_getCode",
+            "params": [hex(target.as_slice()), format!("0x{block:x}")],
+        }))
+        .map_err(rpc_failure)?
+        .into_json()
+        .map_err(|_| Error::Rpc("unreadable response".to_string()))?;
+    if let Some(error) = response.get("error") {
+        return Err(Error::Rpc(error.to_string()));
+    }
+    let code = response
+        .get("result")
+        .and_then(Value::as_str)
+        .ok_or_else(|| Error::Rpc("no result".to_string()))?;
+    Ok(code != "0x")
 }
 
 fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error> {
@@ -318,7 +339,9 @@ fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error
 /// The file `LibDeclaredState` reads at `DECLARED_STATE_SUBGRAPH`. A target is
 /// `indexed` only when every set observed on it is indexed from creation. The
 /// role and timelock sets of a declared data source are read from the
-/// extension; every other set from rain.deploy's own deployment.
+/// extension, and are from creation when the chain holds no code at the
+/// address at the block the extension started from; every other set is read
+/// from rain.deploy's own deployment.
 pub fn snapshot(
     url: &str,
     block: u64,
@@ -331,22 +354,22 @@ pub fn snapshot(
     if let Some(extension) = extension {
         at_or_past(Deployment::Extension, &extension.url, block)?;
         for source in &extension.data_sources {
-            let found = recorded(&extension.url, block, source.target)?;
+            let Some(start_block) = recorded_start(&extension.url, block, source.target)? else {
+                declared.insert(source.target, false);
+                continue;
+            };
+            let from_creation = !has_code(&extension.rpc_url, source.target, start_block)?;
             declared.insert(
                 source.target,
-                found.as_ref().is_some_and(|found| {
-                    found.indexed_from_creation && found.start_block == source.start_block
+                from_creation && start_block == source.start_block,
+            );
+            data_sources.insert(
+                source.target.to_checksum(None),
+                json!({
+                    "startBlock": start_block,
+                    "indexedFromCreation": from_creation,
                 }),
             );
-            if let Some(found) = found {
-                data_sources.insert(
-                    source.target.to_checksum(None),
-                    json!({
-                        "startBlock": found.start_block,
-                        "indexedFromCreation": found.indexed_from_creation,
-                    }),
-                );
-            }
         }
     }
     let mut verdicts: BTreeMap<Address, bool> = BTreeMap::new();

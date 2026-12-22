@@ -7,11 +7,15 @@
 //! writes: `{"target", "key", "kind"}`, `kind` the name of the resource kind that
 //! reads the set. `sources.json` is the list `writeSubgraphDataSources` writes:
 //! `{"target", "startBlock"}`, read from the deploy repo's own deployment at
-//! `extension-url`.
+//! `extension-url`. With an extension the chain's endpoint is read from
+//! `ETH_RPC_URL`: the tool asks it whether each data source had code at the
+//! block its deployment started from.
 
 use std::process::ExitCode;
 
 use subgraph_snapshot::{snapshot, DataSource, Extension, Observation};
+
+const RPC_URL_VAR: &str = "ETH_RPC_URL";
 
 const USAGE: &str = "usage: subgraph-snapshot <subgraph-url> <pinned-block> <observations.json> [<extension-url> <sources.json>]";
 
@@ -27,6 +31,8 @@ fn run(args: &[String]) -> Result<String, Box<dyn std::error::Error>> {
                 observations,
                 Some(Extension {
                     url: extension_url.clone(),
+                    rpc_url: std::env::var(RPC_URL_VAR)
+                        .map_err(|_| format!("{RPC_URL_VAR} is required with an extension"))?,
                     data_sources,
                 }),
             )

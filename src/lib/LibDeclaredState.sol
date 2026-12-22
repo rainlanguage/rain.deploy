@@ -41,7 +41,8 @@ library LibDeclaredState {
 
     /// The JSON at `DECLARED_STATE_SUBGRAPH` holds the subgraph's `block`, the `indexed` contracts, `sets` keyed
     /// by checksummed target then set key, each a list of bytes32 hints, and `dataSources` keyed by checksummed
-    /// target, each the `startBlock` and `indexedFromCreation` the consumer's deployment recorded.
+    /// target, each the `startBlock` the consumer's deployment recorded and `indexedFromCreation`, whether the chain
+    /// holds no code at the target at that block.
     /// Fails with the refusal as return data rather than reverting, so only a kind that needs the set refuses.
     function subgraphSet(Vm vm, DataSource[] memory dataSources, address target, bytes32 key)
         internal

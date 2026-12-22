@@ -14,12 +14,12 @@ export {
   handleCancelled,
 } from "./watched";
 
-/** Runs once, at the data source's start block: the sets are complete only if the address has no code yet. */
+/** Runs once, at the data source's start block. Whether the address had code then is the reader's check against the chain. */
 export function handleStart(block: ethereum.Block): void {
   let address = dataSource.address();
   let contract = new Contract(address);
   contract.kind = ContractKind.WATCHED;
   contract.firstIndexedBlock = block.number;
-  contract.indexedFromCreation = !ethereum.hasCode(address).inner;
+  contract.indexedFromCreation = false;
   contract.save();
 }
