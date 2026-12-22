@@ -3,13 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {
-    IResourceKind,
-    Observation,
-    ObservationResult,
-    PlannedCall,
-    Resource
-} from "../../interface/IResourceKind.sol";
+import {IResourceKind, Observation, ObservationResult, PlannedCall, Resource} from "../../interface/IResourceKind.sol";
 
 struct CodeDeclaration {
     address target;

@@ -116,7 +116,6 @@ contract TimelockResourceKind is IResourceKind {
         return "";
     }
 
-    /// The timelock is its own admin, no proposer is admin, and the zero address holds only the executor role.
     function checkLiveRoles(TimelockDeclaration memory declaration) internal view {
         address timelock = declaration.timelock;
         if (timelock.code.length == 0) revert LibTimelockController.TimelockNotDeployed(timelock);
