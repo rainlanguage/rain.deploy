@@ -1,4 +1,12 @@
-// SPDX-License-Identifier: LicenseRef-DCL-1.0
+    function adminRoleOf(RoleSetDeclaration memory declaration) internal view returns (bytes32) {
+        bytes memory data = abi.encodeCall(IAccessControl.getRoleAdmin, (declaration.role));
+        // slither-disable-next-line low-level-calls
+        (bool success, bytes memory returnData) = declaration.target.staticcall(data);
+        if (!success || returnData.length != 32) {
+            revert ObservationReverted(declaration.target, data, returnData);
+        }
+        return abi.decode(returnData, (bytes32));
+    }// SPDX-License-Identifier: LicenseRef-DCL-1.0
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
