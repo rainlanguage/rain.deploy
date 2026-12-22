@@ -141,7 +141,9 @@ contract RegistryBindingResourceKind is IResourceKind {
     function emitJson(bytes memory data) external pure returns (string memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
         return string.concat(
-            "\"authority\":\"",
+            "\"registry\":\"",
+            Strings.toChecksumHexString(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS),
+            "\",\"authority\":\"",
             Strings.toChecksumHexString(declaration.authority),
             "\",\"name\":\"",
             Strings.escapeJSON(declaration.binding.name),
