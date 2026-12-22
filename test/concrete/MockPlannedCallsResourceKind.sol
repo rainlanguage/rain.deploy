@@ -12,7 +12,7 @@ import {
 } from "../../src/interface/IResourceKind.sol";
 
 /// @title MockPlannedCallsResourceKind
-/// @notice A kind whose check reason, planned calls and declared timelock are
+/// @notice A kind whose check reason, planned calls, declared timelock and declared Safe are
 /// whatever its resource data says, so the engine can be driven with any edges.
 contract MockPlannedCallsResourceKind is IResourceKind {
     function resource(string memory label, string memory reason, PlannedCall[] memory calls)
@@ -20,15 +20,19 @@ contract MockPlannedCallsResourceKind is IResourceKind {
         view
         returns (Resource memory)
     {
-        return Resource({kind: this, label: label, data: abi.encode(reason, calls, address(0))});
+        return Resource({kind: this, label: label, data: abi.encode(reason, calls, address(0), address(0))});
     }
 
     function declaring(string memory label, address timelock) external view returns (Resource memory) {
-        return Resource({kind: this, label: label, data: abi.encode("", new PlannedCall[](0), timelock)});
+        return Resource({kind: this, label: label, data: abi.encode("", new PlannedCall[](0), timelock, address(0))});
     }
 
-    function decode(bytes memory data) internal pure returns (string memory, PlannedCall[] memory, address) {
-        return abi.decode(data, (string, PlannedCall[], address));
+    function declaringSafe(string memory label, address safe) external view returns (Resource memory) {
+        return Resource({kind: this, label: label, data: abi.encode("", new PlannedCall[](0), address(0), safe)});
+    }
+
+    function decode(bytes memory data) internal pure returns (string memory, PlannedCall[] memory, address, address) {
+        return abi.decode(data, (string, PlannedCall[], address, address));
     }
 
     function name() external pure returns (string memory) {
@@ -36,16 +40,17 @@ contract MockPlannedCallsResourceKind is IResourceKind {
     }
 
     function declaredTimelock(bytes memory data) external pure returns (address) {
-        (,, address timelock) = decode(data);
+        (,, address timelock,) = decode(data);
         return timelock;
     }
 
-    function declaredSafe(bytes memory) external pure returns (address) {
-        return address(0);
+    function declaredSafe(bytes memory data) external pure returns (address) {
+        (,,, address safe) = decode(data);
+        return safe;
     }
 
     function check(bytes memory data) external pure returns (string memory) {
-        (string memory reason,,) = decode(data);
+        (string memory reason,,,) = decode(data);
         return reason;
     }
 
@@ -58,7 +63,7 @@ contract MockPlannedCallsResourceKind is IResourceKind {
         pure
         returns (PlannedCall[] memory)
     {
-        (, PlannedCall[] memory calls,) = decode(data);
+        (, PlannedCall[] memory calls,,) = decode(data);
         return calls;
     }
 
@@ -67,7 +72,7 @@ contract MockPlannedCallsResourceKind is IResourceKind {
     }
 
     function emitJson(bytes memory data) external pure returns (string memory) {
-        (, PlannedCall[] memory calls,) = decode(data);
+        (, PlannedCall[] memory calls,,) = decode(data);
         return string.concat("\"calls\":", Strings.toString(calls.length));
     }
 }
