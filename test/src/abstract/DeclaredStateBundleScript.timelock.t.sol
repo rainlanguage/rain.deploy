@@ -875,4 +875,74 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         assertEq(rootLineWriterOf(migration), address(sTimelockOne));
         assertEq(sScript.bundle().length, 0);
     }
+
+    function testTimelockedRoundChainsOntoTheRecordTheSafeWrote() external {
+        usePathName("safe-then-timelock");
+        Resource[] memory vaultOnly = new Resource[](1);
+        vaultOnly[0] = vault();
+        bytes32 first = keccak256(abi.encode(declare(vaultOnly), MIGRATION_HEAD_GENESIS));
+
+        sScript.run();
+
+        assertEq(rootLineHead(), first);
+        assertEq(rootLineWriterOf(first), address(sSafe));
+
+        bytes32 stateHash = governanceAndVault();
+        ExpectedBatch memory batch = expectedBatchOnto(sTimelockOne, governanceAndVaultBatchChecks(), stateHash, first);
+        bytes32 second = keccak256(abi.encode(stateHash, first));
+        SafeTx[] memory expected = new SafeTx[](2);
+        expected[0] = callTx(address(sChecker), batch.payloads[0]);
+        expected[1] = scheduleTx(sTimelockOne, batch, DELAY_ONE);
+        assertTxs(sScript.bundle(), expected);
+
+        sScript.run();
+
+        string memory record = vm.readFile(sRecordPath);
+        assertEq(vm.parseJsonBytes32(record, ".operation.operationId"), batch.id);
+        assertEq(vm.parseJsonBytes32(record, ".migration"), second);
+        assertTrue(sTimelockOne.isOperationDone(batch.id));
+        assertEq(rootLineHead(), second);
+        assertEq(rootLinePriorOf(second), first);
+        assertEq(rootLineWriterOf(second), address(sTimelockOne));
+        assertEq(rootLineWriterOf(first), address(sSafe));
+    }
+
+    function testSafeRoundChainsOntoTheRecordTheTimelockWrote() external {
+        usePathName("timelock-then-safe");
+        Resource[] memory governanceOnly = new Resource[](1);
+        governanceOnly[0] = governance("governance", sTimelockOne, DELAY_ONE);
+        bytes32 first = keccak256(abi.encode(declare(governanceOnly), MIGRATION_HEAD_GENESIS));
+
+        sScript.run();
+
+        assertEq(rootLineHead(), first);
+        assertEq(rootLineWriterOf(first), address(sTimelockOne));
+
+        bytes32 stateHash = governanceAndVault();
+        bytes32 second = keccak256(abi.encode(stateHash, first));
+        PreStateCheck[] memory checks = governanceChecks(sTimelockOne, DELAY_ONE);
+        checks[2] = observed(
+            address(sTimelockOne),
+            abi.encodeCall(IAccessControl.hasRole, (PROPOSER_ROLE, sNewProposer)),
+            abi.encode(true)
+        );
+        SafeTx[] memory expected = new SafeTx[](3);
+        expected[0] = callTx(
+            address(sChecker),
+            abi.encodeCall(IPreStateChecker.check, (concat(checks, single(vaultCheck(address(sSafe))))))
+        );
+        expected[1] = callTx(address(sOwned), abi.encodeCall(Ownable.transferOwnership, (sNext)));
+        expected[2] = callTx(address(sRegistry), recordData(stateHash, first));
+        assertTxs(sScript.bundle(), expected);
+
+        sScript.run();
+
+        string memory record = vm.readFile(sRecordPath);
+        assertEq(vm.parseJsonBytes32(record, ".migration"), second);
+        assertEq(sOwned.owner(), sNext);
+        assertEq(rootLineHead(), second);
+        assertEq(rootLinePriorOf(second), first);
+        assertEq(rootLineWriterOf(second), address(sSafe));
+        assertEq(rootLineWriterOf(first), address(sTimelockOne));
+    }
 }
