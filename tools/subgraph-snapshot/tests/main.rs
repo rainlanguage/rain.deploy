@@ -87,7 +87,7 @@ fn code(rpc: &mut Server, target: &str, block: &str, code: &str) -> Mock {
 fn role_observation(name: &str) -> String {
     file(
         name,
-        &json!([{ "target": OBSERVED_CHECKSUM, "key": ROLE, "collection": "roleGrants", "filter": format!("contract: \"{OBSERVED}\", role: \"{ROLE}\""), "fields": ["account"], "onDataSource": true }]).to_string(),
+        &json!([{ "target": OBSERVED_CHECKSUM, "key": ROLE, "collection": "roleGrants", "filter": format!("contract: \"{OBSERVED}\", role: \"{ROLE}\""), "fields": ["account"], "subgraph": "", "declared": true }]).to_string(),
     )
 }
 
@@ -99,13 +99,13 @@ fn three_arguments_snapshot_the_own_deployment_alone_with_no_rpc_endpoint_variab
     let output = run(&[&own.url(), &BLOCK.to_string(), &observations], None);
     assert_eq!(
         printed(&output),
-        json!({ "block": BLOCK, "indexed": [], "sets": {}, "dataSources": {} })
+        json!({ "block": BLOCK, "indexed": [], "sets": {}, "dataSources": {}, "subgraphs": {} })
     );
 }
 
 #[test]
-fn five_arguments_read_the_emitted_sources_file_against_the_extension_and_the_variable_s_endpoint()
-{
+fn five_arguments_read_the_emitted_sources_file_against_the_deploy_repo_s_own_deployment_and_the_variable_s_endpoint(
+) {
     let mut own = Server::new();
     let mut extended = Server::new();
     let mut rpc = Server::new();
@@ -122,8 +122,8 @@ fn five_arguments_read_the_emitted_sources_file_against_the_extension_and_the_va
             &own.url(),
             &BLOCK.to_string(),
             &observations,
-            &extended.url(),
             SOURCES,
+            &format!("={}", extended.url()),
         ],
         Some(&rpc.url()),
     );
@@ -131,12 +131,13 @@ fn five_arguments_read_the_emitted_sources_file_against_the_extension_and_the_va
         printed(&output),
         json!({
             "block": BLOCK,
-            "indexed": [OBSERVED_CHECKSUM],
+            "indexed": [],
             "sets": {},
             "dataSources": {
                 OBSERVED_CHECKSUM: { "startBlock": 21000000, "indexedFromCreation": true },
                 UNOBSERVED_CHECKSUM: { "startBlock": 7, "indexedFromCreation": false },
             },
+            "subgraphs": {},
         })
     );
     for mock in asked.iter() {
@@ -145,7 +146,7 @@ fn five_arguments_read_the_emitted_sources_file_against_the_extension_and_the_va
 }
 
 #[test]
-fn an_extension_without_the_rpc_endpoint_variable_is_refused_naming_the_variable() {
+fn a_sources_file_without_the_rpc_endpoint_variable_is_refused_naming_the_variable() {
     let own = Server::new();
     let extended = Server::new();
     let observations = file("no-rpc-variable-observations.json", "[]");
@@ -154,8 +155,8 @@ fn an_extension_without_the_rpc_endpoint_variable_is_refused_naming_the_variable
             &own.url(),
             &BLOCK.to_string(),
             &observations,
-            &extended.url(),
             SOURCES,
+            &format!("={}", extended.url()),
         ],
         None,
     );
@@ -186,8 +187,8 @@ fn a_failing_rpc_endpoint_is_not_printed() {
             &own.url(),
             &BLOCK.to_string(),
             &observations,
-            &extended.url(),
             SOURCES,
+            &format!("={}", extended.url()),
         ],
         Some(&rpc_url),
     );
@@ -201,11 +202,17 @@ fn a_failing_rpc_endpoint_is_not_printed() {
 }
 
 #[test]
-fn four_arguments_are_refused_with_the_usage() {
+fn a_trailing_argument_without_an_equals_sign_is_refused_with_the_usage() {
     let own = Server::new();
-    let observations = file("four-arguments-observations.json", "[]");
+    let observations = file("trailing-argument-observations.json", "[]");
     let output = run(
-        &[&own.url(), &BLOCK.to_string(), &observations, &own.url()],
+        &[
+            &own.url(),
+            &BLOCK.to_string(),
+            &observations,
+            SOURCES,
+            &own.url(),
+        ],
         None,
     );
     assert!(!output.status.success());

@@ -17,9 +17,9 @@ struct PlannedCall {
 /// `StorageRead` reads the slot `abi.decode(data, (bytes32))` off-chain and is not guarded on chain.
 /// `SubgraphSet` reads the subgraph set `abi.decode(data, (SubgraphSetQuery))` asks for on `target` as
 /// `abi.encode(bytes32[])`;
-/// its members are every entry the set held at any block up to the subgraph's, as hints the kind confirms on chain,
-/// and it is not guarded on chain. It fails when the subgraph does not index `target` or lags the pinned block, so a
-/// kind asserting absence refuses rather than assume it complete.
+/// its members are the stated fields of every matching entity at the snapshot's block, as hints the kind confirms on
+/// chain, and it is not guarded on chain. It fails when the answering subgraph does not index `target` from creation
+/// or lags the pinned block, so a kind asserting absence refuses rather than assume it complete.
 enum ObservationForm {
     StaticCall,
     StorageRead,
