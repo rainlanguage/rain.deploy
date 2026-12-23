@@ -4,12 +4,12 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Observation, ObservationForm, ObservationResult} from "../../../src/interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {MockScriptedAnswer} from "../../concrete/MockScriptedAnswer.sol";
 
 contract LibDeclaredStateObserveTest is Test {
     function externalObserve(Observation[] memory observations) external view returns (ObservationResult[] memory) {
-        return LibDeclaredState.observe(vm, observations);
+        return LibDeclaredState.observe(vm, new DataSource[](0), observations);
     }
 
     function testObserveNoObservationsIsNoResults() external view {

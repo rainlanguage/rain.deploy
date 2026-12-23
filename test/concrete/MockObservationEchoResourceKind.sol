@@ -36,17 +36,22 @@ contract MockObservationEchoResourceKind is IResourceKind {
         return abi.decode(data, (Observation[]));
     }
 
-    function plan(address rootSafe, string memory label, bytes memory, ObservationResult[] memory results)
-        external
-        pure
-        returns (PlannedCall[] memory)
-    {
+    function plan(
+        address rootSafe,
+        bytes32 expectedStateHash,
+        string memory label,
+        bytes memory,
+        bytes[] memory,
+        ObservationResult[] memory results
+    ) external pure returns (PlannedCall[] memory) {
         PlannedCall[] memory calls = new PlannedCall[](results.length);
         for (uint256 i = 0; i < results.length; i++) {
             calls[i] = PlannedCall({
                 timelock: address(0),
                 target: results[i].target,
-                data: abi.encode(rootSafe, results[i].data, results[i].success, results[i].returnData),
+                data: abi.encode(
+                    rootSafe, expectedStateHash, results[i].data, results[i].success, results[i].returnData
+                ),
                 description: label,
                 uses: new bytes32[](0),
                 creates: new bytes32[](0),

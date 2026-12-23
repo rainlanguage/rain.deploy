@@ -15,15 +15,33 @@ struct PlannedCall {
 }
 
 /// `StorageRead` reads the slot `abi.decode(data, (bytes32))` off-chain and is not guarded on chain.
+/// `SubgraphSet` reads the subgraph set `abi.decode(data, (SubgraphSetQuery))` asks for on `target` as
+/// `abi.encode(bytes32[])`;
+/// its members are the stated fields of every matching entity at the snapshot's block, as hints the kind confirms on
+/// chain, and it is not guarded on chain. It fails when the answering subgraph does not index `target` from creation
+/// or lags the pinned block, so a kind asserting absence refuses rather than assume it complete.
 enum ObservationForm {
     StaticCall,
-    StorageRead
+    StorageRead,
+    SubgraphSet
 }
 
 struct Observation {
     ObservationForm form;
     address target;
     bytes data;
+}
+
+/// Every entity of `collection` matching `filter`, the body of its `where` argument, each giving `fields` in order,
+/// one word each. `subgraph` names the subgraph asked, by the name the snapshot tool is given its URL under; empty
+/// is rain.deploy's subgraph code. `onDataSource`: for rain.deploy's code, the deploy repo's own deployment answers
+/// for a `target` its declaration lists without a subgraph name.
+struct SubgraphSetQuery {
+    string subgraph;
+    string collection;
+    string filter;
+    string[] fields;
+    bool onDataSource;
 }
 
 /// A reverting staticcall is an observed state, not an error. A storage read
@@ -61,12 +79,18 @@ interface IResourceKind {
 
     function observe(bytes memory data) external view returns (Observation[] memory);
 
+    /// `siblings` are the data of every other declared resource of this kind.
     /// `results` are the outcomes of `observe(data)`'s observations, in order.
     /// `rootSafe` is the chain's root Safe the bundle runs as.
-    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
-        external
-        view
-        returns (PlannedCall[] memory);
+    /// `expectedStateHash` is the hash of the declared state, and the salt of every batch the bundle schedules.
+    function plan(
+        address rootSafe,
+        bytes32 expectedStateHash,
+        string memory label,
+        bytes memory data,
+        bytes[] memory siblings,
+        ObservationResult[] memory results
+    ) external view returns (PlannedCall[] memory);
 
     function describe(string memory label, bytes memory data) external view returns (string memory);
 

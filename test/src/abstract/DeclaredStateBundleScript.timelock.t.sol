@@ -3,14 +3,13 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {Vm, VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
-import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {Observation, ObservationForm, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -20,7 +19,7 @@ import {
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
@@ -60,6 +59,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     string internal sBundlePath;
     string internal sRecordPath;
     string internal sExecutePath;
+    string internal sSubgraphPath;
 
     function setUp() public {
         vm.createSelectFork(LibRainDeploy.BASE);
@@ -97,15 +97,55 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sBundlePath = string.concat(base, ".json");
         sRecordPath = string.concat(base, ".record.json");
         sExecutePath = string.concat(base, ".execute.json");
+        sSubgraphPath = string.concat(base, ".subgraph.json");
         vm.writeFile(sBundlePath, "stale");
         vm.writeFile(sRecordPath, "stale");
         vm.writeFile(sExecutePath, "stale");
+        sScript.setSubgraph(sSubgraphPath);
+        writeSubgraph(twoAccounts(address(sTimelockOne), address(sTimelockTwo)), new bytes32[](0));
     }
 
     function one(address account) internal pure returns (address[] memory) {
         address[] memory list = new address[](1);
         list[0] = account;
         return list;
+    }
+
+    /// The key of the set request the kind states for `sTimelockOne`.
+    function pendingSetKey() internal view returns (bytes32) {
+        Observation[] memory observations = sTimelockKind.observe(governance("", sTimelockOne, DELAY_ONE).data);
+        for (uint256 i = 0; i < observations.length; i++) {
+            if (observations[i].form == ObservationForm.SubgraphSet) return keccak256(observations[i].data);
+        }
+        revert("no set");
+    }
+
+    /// The subgraph at the fork block, indexing `indexedTargets`, with `pending` as `sTimelockOne`'s pending set.
+    function writeSubgraph(address[] memory indexedTargets, bytes32[] memory pending) internal {
+        string memory targets = "";
+        for (uint256 i = 0; i < indexedTargets.length; i++) {
+            targets = string.concat(targets, i == 0 ? "\"" : ",\"", vm.toString(indexedTargets[i]), "\"");
+        }
+        string memory hints = "";
+        for (uint256 i = 0; i < pending.length; i++) {
+            hints = string.concat(hints, i == 0 ? "\"" : ",\"", vm.toString(pending[i]), "\"");
+        }
+        vm.writeFile(
+            sSubgraphPath,
+            string.concat(
+                "{\"block\":",
+                vm.toString(block.number),
+                ",\"indexed\":[",
+                targets,
+                "],\"sets\":{\"",
+                vm.toString(address(sTimelockOne)),
+                "\":{\"",
+                vm.toString(pendingSetKey()),
+                "\":[",
+                hints,
+                "]}}}"
+            )
+        );
     }
 
     function governance(string memory label, TimelockController timelock, uint256 delay)
@@ -143,7 +183,12 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         return keccak256(
             bytes(
                 LibDeclaredState.expectedStateJson(
-                    DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: declared})
+                    DeclaredState({
+                        chainId: block.chainid,
+                        rootSafe: address(sSafe),
+                        resources: declared,
+                        dataSources: new DataSource[](0)
+                    })
                 )
             )
         );
@@ -447,28 +492,6 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sScript.run();
     }
 
-    function scheduledLogs(Vm.Log[] memory recorded, address timelock)
-        internal
-        pure
-        returns (VmSafe.EthGetLogs[] memory)
-    {
-        VmSafe.EthGetLogs[] memory logs = new VmSafe.EthGetLogs[](recorded.length);
-        uint256 count = 0;
-        for (uint256 i = 0; i < recorded.length; i++) {
-            if (recorded[i].emitter != timelock || recorded[i].topics[0] != TimelockController.CallScheduled.selector) {
-                continue;
-            }
-            logs[count].emitter = recorded[i].emitter;
-            logs[count].topics = recorded[i].topics;
-            logs[count].data = recorded[i].data;
-            count++;
-        }
-        assembly ("memory-safe") {
-            mstore(logs, count)
-        }
-        return logs;
-    }
-
     function assertTxEq(SafeTx memory actual, SafeTx memory expected) internal pure {
         assertEq(actual.to, expected.to);
         assertEq(actual.value, expected.value);
@@ -477,34 +500,35 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     /// The declaration changes while the generator's operation is waiting: the
-    /// bundle cancels it before scheduling the new batch.
-    function testChangedDeclarationCancelsTheStaleOperationBeforeTheSchedule() external {
-        usePathName("stale-cancel");
-        governanceAndVault();
-        vm.recordLogs();
+    /// bundle cancels it, a stray under the new salt, before scheduling the new batch.
+    function testChangedDeclarationCancelsTheStrayOperationBeforeTheSchedule() external {
+        usePathName("stray-cancel");
+        bytes32 strayHash = governanceAndVault();
         scheduleThroughScript();
-        VmSafe.EthGetLogs[] memory logs = scheduledLogs(vm.getRecordedLogs(), address(sTimelockOne));
-        bytes32 staleId = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
-        assertTrue(sTimelockOne.isOperationPending(staleId));
+        bytes32 strayId = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
+        assertTrue(sTimelockOne.isOperationPending(strayId));
         Resource[] memory resources = new Resource[](1);
         resources[0] = governance("governance", sTimelockOne, DELAY_ONE);
         bytes32 stateHash = declare(resources);
         ExpectedBatch memory batch = expectedBatch(sTimelockOne, governanceChecks(sTimelockOne, DELAY_ONE), stateHash);
-        assertTrue(batch.id != staleId);
-        sScript.setScheduledLogs(logs);
+        assertTrue(batch.id != strayId);
+        bytes32[] memory pending = new bytes32[](2);
+        pending[0] = strayId;
+        pending[1] = strayHash;
+        writeSubgraph(twoAccounts(address(sTimelockOne), address(sTimelockTwo)), pending);
 
         SafeTx[] memory txs = sScript.bundle();
 
         assertEq(txs.length, 4);
         assertTxEq(txs[0], callTx(address(sChecker), batch.payloads[0]));
-        assertTxEq(txs[1], callTx(address(sTimelockOne), abi.encodeCall(TimelockController.cancel, (staleId))));
+        assertTxEq(txs[1], callTx(address(sTimelockOne), abi.encodeCall(TimelockController.cancel, (strayId))));
         assertTxEq(txs[2], scheduleTx(sTimelockOne, batch, DELAY_ONE));
         assertEq(txs[3].to, address(sRegistry));
         assertEq(bytes4(txs[3].data), IMigrationRegistryV5.applyMigrationV5.selector);
 
         LibSafeFork.executeBundle(vm, sSafe, txs);
 
-        assertFalse(sTimelockOne.isOperation(staleId));
+        assertFalse(sTimelockOne.isOperation(strayId));
         assertTrue(sTimelockOne.isOperationPending(batch.id));
     }
 
@@ -533,6 +557,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         usePathName("not-proposer");
         TimelockController foreign =
             new TimelockController(DELAY_ONE, one(makeAddr("stranger")), one(address(0)), address(0));
+        writeSubgraph(one(address(foreign)), new bytes32[](0));
         address[] memory proposers = one(sNewProposer);
         Resource[] memory resources = new Resource[](1);
         resources[0] = sTimelockKind.resource(

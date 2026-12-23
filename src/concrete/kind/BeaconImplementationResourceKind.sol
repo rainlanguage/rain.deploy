@@ -83,11 +83,14 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
-        external
-        view
-        returns (PlannedCall[] memory)
-    {
+    function plan(
+        address rootSafe,
+        bytes32,
+        string memory label,
+        bytes memory data,
+        bytes[] memory,
+        ObservationResult[] memory results
+    ) external view returns (PlannedCall[] memory) {
         BeaconImplementationDeclaration memory declaration = decode(data);
         if (!results[0].success) {
             revert ObservationReverted(results[0].target, results[0].data, results[0].returnData);

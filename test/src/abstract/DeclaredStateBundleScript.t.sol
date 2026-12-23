@@ -18,7 +18,7 @@ import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {SafePolicyDeclaration, SafePolicyResourceKind} from "../../../src/concrete/kind/SafePolicyResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibRootSafeReach} from "../../../src/lib/LibRootSafeReach.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
@@ -111,8 +111,9 @@ contract DeclaredStateBundleScriptTest is Test {
         sScript.setResources(resources);
         writeStaleFiles();
 
-        DeclaredState memory state =
-            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)
+        });
         bytes32 stateHash = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
         bytes32 migration = keccak256(abi.encode(stateHash, block.number));
         PreStateCheck[] memory checks = new PreStateCheck[](1);
@@ -295,8 +296,9 @@ contract DeclaredStateBundleScriptTest is Test {
         vm.prank(address(sSafe));
         sRegistry.applyMigrationV5(address(sSafe), namespace, prior, genesis, "");
 
-        DeclaredState memory state =
-            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)
+        });
         bytes32 migration =
             keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
@@ -410,7 +412,12 @@ contract DeclaredStateBundleScriptTest is Test {
         bytes32 stateHash = keccak256(
             bytes(
                 LibDeclaredState.expectedStateJson(
-                    DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources})
+                    DeclaredState({
+                        chainId: block.chainid,
+                        rootSafe: address(sSafe),
+                        resources: resources,
+                        dataSources: new DataSource[](0)
+                    })
                 )
             )
         );

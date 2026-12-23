@@ -15,7 +15,7 @@ import {
     PlannedCall,
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {LibRootSafeReach} from "../../../../src/lib/LibRootSafeReach.sol";
 import {
@@ -27,6 +27,7 @@ import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract BeaconImplementationResourceKindTest is Test {
     uint256 internal constant DELAY = 2 days;
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant ROOT_SAFE = address(0x5AFE);
 
     address internal constant BEACON_OWNER = address(0xB0);
@@ -87,7 +88,14 @@ contract BeaconImplementationResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT_SAFE, label, declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
+        return kind.plan(
+            ROOT_SAFE,
+            STATE_HASH,
+            label,
+            declaration,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
+        );
     }
 
     function proposedOnBy(address proposer) internal returns (TimelockController) {
@@ -138,7 +146,8 @@ contract BeaconImplementationResourceKindTest is Test {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declaration = data(address(reverting), declared);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -147,7 +156,7 @@ contract BeaconImplementationResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT_SAFE, "vault-beacon", declaration, results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanRevertedImplementationReadCarriesThePassedResult(
@@ -167,7 +176,7 @@ contract BeaconImplementationResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan(ROOT_SAFE, "vault-beacon", data(address(beacon), declared), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", data(address(beacon), declared), new bytes[](0), results);
     }
 
     function testPlanRevertedOwnerReadRefusesWhenAnUpgradeIsPlanned(
@@ -179,7 +188,7 @@ contract BeaconImplementationResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan(ROOT_SAFE, "vault-beacon", data(address(beacon), declared), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", data(address(beacon), declared), new bytes[](0), results);
     }
 
     function testPlanRevertedOwnerReadPlansNoCallsWhenImplementationMatches(
@@ -188,7 +197,7 @@ contract BeaconImplementationResourceKindTest is Test {
         bytes memory returnData
     ) external view {
         ObservationResult[] memory results = implementationThenFailedOwnerRead(resultTarget, resultData, returnData);
-        assertEq(kind.plan(ROOT_SAFE, "vault-beacon", data(address(beacon), current), results).length, 0);
+        assertEq(kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", data(address(beacon), current), new bytes[](0), results).length, 0);
     }
 
     function testPlanRevertingOwnerOnBeaconRefusesOnlyWhenAnUpgradeIsPlanned() external {
@@ -196,7 +205,7 @@ contract BeaconImplementationResourceKindTest is Test {
         assertEq(planObserved("vault-beacon", data(address(beacon), current)).length, 0);
 
         bytes memory declaration = data(address(beacon), declared);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -205,7 +214,7 @@ contract BeaconImplementationResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT_SAFE, "vault-beacon", declaration, results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanMatchedImplementationPlansNoCalls() external view {
@@ -244,9 +253,9 @@ contract BeaconImplementationResourceKindTest is Test {
     function assertOutOfReach(address holder) internal {
         UpgradeableBeacon owned = new UpgradeableBeacon(current, holder);
         bytes memory declaration = data(address(owned), declared);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(owned), holder));
-        kind.plan(ROOT_SAFE, "vault-beacon", declaration, results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanOwnerWithoutCodeIsOutOfReach() external {

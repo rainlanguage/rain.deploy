@@ -60,7 +60,7 @@ contract CodeResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(address, string memory, bytes memory, ObservationResult[] memory)
+    function plan(address, bytes32, string memory, bytes memory, bytes[] memory, ObservationResult[] memory)
         external
         pure
         returns (PlannedCall[] memory)

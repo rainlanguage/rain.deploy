@@ -11,8 +11,8 @@ bytes32 constant FIXTURE_LINE_NAMESPACE = keccak256("fixture-namespace");
 
 function fixtureLineNetworks() pure returns (SupportedNetwork[] memory) {
     SupportedNetwork[] memory networks = new SupportedNetwork[](2);
-    networks[0] = SupportedNetwork({name: "one", chainId: 1, explorerUrl: "", defaultRpcUrl: ""});
-    networks[1] = SupportedNetwork({name: "two", chainId: 2, explorerUrl: "", defaultRpcUrl: ""});
+    networks[0] = SupportedNetwork({name: "one", chainId: 1, explorerUrl: "", defaultRpcUrl: "", graphNetwork: ""});
+    networks[1] = SupportedNetwork({name: "two", chainId: 2, explorerUrl: "", defaultRpcUrl: "", graphNetwork: ""});
     return networks;
 }
 

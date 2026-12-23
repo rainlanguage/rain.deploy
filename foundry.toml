@@ -93,6 +93,10 @@ fs_permissions = [
   { access = "read", path = "./cache/solidity-files-cache.json" },
   # RegistryDeploySuitesTest holds the dispatch options to the candidate keys.
   { access = "read", path = "./.github/workflows/manual-sol-artifacts.yaml" },
+  # The manifest render tests read the real fragments, and the framework manifest and network list they must agree with.
+  { access = "read", path = "./subgraph/declared" },
+  { access = "read", path = "./subgraph/subgraph.yaml" },
+  { access = "read", path = "./subgraph/networks.json" },
 ]
 
 [dependencies]
