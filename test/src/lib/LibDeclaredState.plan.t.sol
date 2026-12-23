@@ -442,10 +442,8 @@ contract LibDeclaredStatePlanTest is Test {
             .resource(
                 "beacon",
                 BeaconImplementationDeclaration({
-                    beacon: INDEXED_BEACON,
-                    beaconCodehash: INDEXED_BEACON.codehash,
-                    implementation: declaredImplementation
-                })
+                beacon: INDEXED_BEACON, beaconCodehash: INDEXED_BEACON.codehash, implementation: declaredImplementation
+            })
             );
     }
 
