@@ -22,7 +22,7 @@ contract LibSubgraphManifestRenderTest is Test {
         return string.concat(
             string.concat("- name: Declared", target, "\n  network: matic\n  source:\n    address: \"", target),
             string.concat("\"\n    startBlock: ", start, "\n  abi: ", FRAMEWORK, "/abis/Watched.json\n"),
-            string.concat("  file: ", FRAMEWORK, "/src/declared.ts\n")
+            string.concat("  file: ", FRAMEWORK, "/src/watched.ts\n")
         );
     }
 
