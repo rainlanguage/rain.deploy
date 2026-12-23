@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {Resource} from "../../../src/interface/IResourceKind.sol";
 import {
     IMigrationRegistryV5,
@@ -12,6 +13,7 @@ import {
 } from "../../../src/interface/IMigrationRegistryV5.sol";
 import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
+import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
@@ -233,5 +235,82 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
             )
         );
         otherBinding.bundle();
+    }
+
+    function accounts(address account) internal pure returns (address[] memory) {
+        address[] memory list = new address[](1);
+        list[0] = account;
+        return list;
+    }
+
+    function safeTimelock() internal returns (TimelockController) {
+        return new TimelockController(2 days, accounts(address(sSafe)), accounts(address(0)), address(0));
+    }
+
+    /// `timelock` declared with one more proposer: the plan is one timelocked grant.
+    function timelockedGrant(TimelockController timelock, address proposer) internal returns (Resource[] memory) {
+        address[] memory proposers = new address[](2);
+        proposers[0] = address(sSafe);
+        proposers[1] = proposer;
+        return one(
+            new TimelockResourceKind()
+                .resource(
+                    "governance",
+                    TimelockDeclaration({
+                    timelock: address(timelock),
+                    codehash: address(timelock).codehash,
+                    minDelay: timelock.getMinDelay(),
+                    proposers: proposers,
+                    executors: accounts(address(0)),
+                    cancellers: accounts(address(sSafe))
+                })
+                )
+        );
+    }
+
+    function testTimelockedPlanIsRefusedUntilTheTimelockItselfIsApprovedAndWritesNothing() external {
+        useChain(84607);
+        bytes32 namespace = sScript.NAMESPACE();
+        TimelockController timelock = safeTimelock();
+        address proposer = makeAddr("new proposer");
+        sScript.setResources(timelockedGrant(timelock, proposer));
+        uint256 nonce = sSafe.nonce();
+        bytes memory refusal = abi.encodeWithSelector(
+            LibDeclaredStateBundle.RootLineWriterNotApproved.selector, address(timelock), namespace
+        );
+
+        vm.expectRevert(refusal);
+        sScript.bundle();
+        approve(namespace, address(sSafe));
+        vm.expectRevert(refusal);
+        sScript.bundle();
+        vm.expectRevert(refusal);
+        sScript.run();
+        assertNoFiles();
+        assertEq(sSafe.nonce(), nonce);
+        assertFalse(timelock.hasRole(timelock.PROPOSER_ROLE(), proposer));
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), MIGRATION_HEAD_GENESIS);
+    }
+
+    function testTimelockedPlanFromAnUnapprovedSafeIsNotRefusedAndRecordsAsTheTimelock() external {
+        useChain(84608);
+        bytes32 namespace = sScript.NAMESPACE();
+        TimelockController timelock = safeTimelock();
+        address proposer = makeAddr("new proposer");
+        Resource[] memory resources = timelockedGrant(timelock, proposer);
+        sScript.setResources(resources);
+        approve(namespace, address(timelock));
+        bytes32 migration = migrationOf(resources, MIGRATION_HEAD_GENESIS);
+
+        SafeTx[] memory txs = sScript.bundle();
+        assertEq(txs.length, 2);
+        for (uint256 i = 0; i < txs.length; i++) {
+            assertTrue(txs[i].to != address(sRegistry));
+        }
+        sScript.run();
+
+        assertTrue(timelock.hasRole(timelock.PROPOSER_ROLE(), proposer));
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), migration);
+        assertEq(sRegistry.appliedByV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration), address(timelock));
     }
 }
