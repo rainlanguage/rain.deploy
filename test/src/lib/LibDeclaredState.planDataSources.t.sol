@@ -123,25 +123,25 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         assertEq(this.externalPlanWith(vm, noResources(dataSources)).calls.length, 0);
     }
 
-    function testPlanRoleSetOnADataSourceRecordedCorrectlyPlansFromTheHints() external {
+    function testPlanRoleSetWithASnapshotTakenForTheDeclaredStartBlockPlansFromTheHints() external {
         assertRevokesTheHintedHolder(
-            snapshot("recorded", true, LibSubgraphSnapshotFile.dataSource(address(token), START_BLOCK, true)),
+            snapshot("declared-start", true, LibSubgraphSnapshotFile.dataSource(address(token), START_BLOCK, true)),
             emptyRole(sources(address(token), START_BLOCK))
         );
     }
 
-    function testPlanRoleSetOnAnUndeclaredTargetPlansFromTheHintsWithoutARecord() external {
+    function testPlanRoleSetOnAnUndeclaredTargetPlansFromTheHintsWithoutADataSourceEntry() external {
         assertRevokesTheHintedHolder(snapshot("undeclared", true, ""), emptyRole(new DataSource[](0)));
     }
 
-    function testPlanRoleSetOnADataSourceNeverRecordedRefusesAsNotDeployed() external {
+    function testPlanRoleSetOnADataSourceMissingFromTheSnapshotRefusesAsNotInSnapshot() external {
         assertHolderSetRefused(
-            snapshot("not-deployed", true, ""),
+            snapshot("not-in-snapshot", true, ""),
             abi.encodeWithSelector(LibDeclaredState.DataSourceNotInSnapshot.selector, address(token))
         );
     }
 
-    function testPlanRoleSetOnADataSourceRecordedFromAnotherBlockRefusesAsStartMismatch() external {
+    function testPlanRoleSetWithASnapshotTakenForAnotherStartBlockRefusesAsStartMismatch() external {
         assertHolderSetRefused(
             snapshot("start-mismatch", true, LibSubgraphSnapshotFile.dataSource(address(token), START_BLOCK + 1, true)),
             abi.encodeWithSelector(
@@ -159,7 +159,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         );
     }
 
-    function testPlanRoleSetOnADataSourceRecordedCorrectlyButNotIndexedRefusesAsNotIndexed() external {
+    function testPlanRoleSetWithASnapshotTakenForTheDeclaredStartBlockButNotIndexedRefusesAsNotIndexed() external {
         assertHolderSetRefused(
             snapshot("not-indexed", false, LibSubgraphSnapshotFile.dataSource(address(token), START_BLOCK, true)),
             abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, address(token))

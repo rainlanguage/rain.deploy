@@ -83,27 +83,27 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
         assertEq(returnData, abi.encode(hints()));
     }
 
-    function testDeclaredTargetTheDeploymentNeverRecordedRefusesAsNotDeployed() external {
+    function testDeclaredTargetMissingFromTheSnapshotRefusesAsNotInSnapshot() external {
         assertRefused(
-            snapshot("not-deployed", bothIndexed(), ""),
+            snapshot("not-in-snapshot", bothIndexed(), ""),
             declared(),
             DECLARED,
             abi.encodeWithSelector(LibDeclaredState.DataSourceNotInSnapshot.selector, DECLARED)
         );
     }
 
-    function testDeclaredTargetRecordedFromAnotherBlockRefusesAsStartMismatch(uint64 indexedStartBlock) external {
-        vm.assume(indexedStartBlock != START_BLOCK);
+    function testSnapshotTakenForAnotherStartBlockRefusesAsStartMismatch(uint64 snapshotStartBlock) external {
+        vm.assume(snapshotStartBlock != START_BLOCK);
         assertRefused(
             snapshot(
-                string.concat("start-mismatch-", vm.toString(indexedStartBlock)),
+                string.concat("start-mismatch-", vm.toString(snapshotStartBlock)),
                 bothIndexed(),
-                LibSubgraphSnapshotFile.dataSource(DECLARED, indexedStartBlock, true)
+                LibSubgraphSnapshotFile.dataSource(DECLARED, snapshotStartBlock, true)
             ),
             declared(),
             DECLARED,
             abi.encodeWithSelector(
-                LibDeclaredState.DataSourceStartMismatch.selector, DECLARED, START_BLOCK, uint256(indexedStartBlock)
+                LibDeclaredState.DataSourceStartMismatch.selector, DECLARED, START_BLOCK, uint256(snapshotStartBlock)
             )
         );
     }
@@ -119,7 +119,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
         );
     }
 
-    function testDeclaredTargetRecordedCorrectlyButNotIndexedRefusesAsNotIndexed() external {
+    function testSnapshotTakenForTheDeclaredStartBlockButNotIndexedRefusesAsNotIndexed() external {
         assertRefused(
             snapshot(
                 "correct-not-indexed",
@@ -132,7 +132,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
         );
     }
 
-    function testDeclaredTargetRecordedCorrectlyAndIndexedReadsTheHints() external {
+    function testSnapshotTakenForTheDeclaredStartBlockAndIndexedReadsTheHints() external {
         assertHints(
             snapshot("correct-indexed", bothIndexed(), LibSubgraphSnapshotFile.dataSource(DECLARED, START_BLOCK, true)),
             declared(),
@@ -141,7 +141,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
     }
 
     function testLaggingSnapshotRefusesAsBehindBeforeEachDataSourceReason() external {
-        Vm notDeployed = snapshot("behind-not-deployed", "", "");
+        Vm notInSnapshot = snapshot("behind-not-in-snapshot", "", "");
         Vm startMismatch =
             snapshot("behind-start-mismatch", "", LibSubgraphSnapshotFile.dataSource(DECLARED, START_BLOCK + 1, true));
         Vm startsAfterCreation = snapshot(
@@ -150,7 +150,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
         vm.roll(INDEXED_BLOCK + 1);
         bytes memory behind =
             abi.encodeWithSelector(LibDeclaredState.SubgraphBehind.selector, INDEXED_BLOCK, INDEXED_BLOCK + 1);
-        assertRefused(notDeployed, declared(), DECLARED, behind);
+        assertRefused(notInSnapshot, declared(), DECLARED, behind);
         assertRefused(startMismatch, declared(), DECLARED, behind);
         assertRefused(startsAfterCreation, declared(), DECLARED, behind);
     }
@@ -173,7 +173,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
     function testEachDataSourceReasonRefusesBeforeNotIndexed() external {
         string memory unindexed = LibSubgraphSnapshotFile.indexedTarget(UNDECLARED);
         assertRefused(
-            snapshot("unindexed-not-deployed", unindexed, ""),
+            snapshot("unindexed-not-in-snapshot", unindexed, ""),
             declared(),
             DECLARED,
             abi.encodeWithSelector(LibDeclaredState.DataSourceNotInSnapshot.selector, DECLARED)
@@ -239,7 +239,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
         observations[0] = Observation({form: ObservationForm.SubgraphSet, target: DECLARED, data: abi.encode(KEY)});
         observations[1] = Observation({form: ObservationForm.SubgraphSet, target: UNDECLARED, data: abi.encode(KEY)});
         ObservationResult[] memory results =
-            this.externalObserve(snapshot("observe-not-deployed", bothIndexed(), ""), declared(), observations);
+            this.externalObserve(snapshot("observe-not-in-snapshot", bothIndexed(), ""), declared(), observations);
         assertFalse(results[0].success);
         assertEq(
             results[0].returnData, abi.encodeWithSelector(LibDeclaredState.DataSourceNotInSnapshot.selector, DECLARED)
