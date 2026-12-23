@@ -951,13 +951,10 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         approveOnRootLine(other);
         bytes32 namespace = sScript.NAMESPACE();
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] = Prerequisite({
-            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: namespace, migration: head
-        });
+        prerequisites[0] =
+            Prerequisite({writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: namespace, migration: head});
         vm.prank(other);
-        sRegistry.applyMigrationV5(
-            LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration, prerequisites, ""
-        );
+        sRegistry.applyMigrationV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration, prerequisites, "");
     }
 
     function testPendingOperationWhoseLineHeadMovedCannotExecuteAndTheNextRunCancelsItAndSchedulesAnew() external {
