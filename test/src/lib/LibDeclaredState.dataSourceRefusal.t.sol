@@ -137,16 +137,15 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
         );
     }
 
-    function testSnapshotTakenForTheDeclaredStartBlockButNotIndexedRefusesAsNotIndexed() external {
-        assertRefused(
+    function testSnapshotTakenForTheDeclaredStartBlockButNotIndexedReadsTheHints() external {
+        assertHints(
             snapshot(
                 "correct-not-indexed",
                 LibSubgraphSnapshotFile.indexedTarget(UNDECLARED),
                 LibSubgraphSnapshotFile.dataSource(DECLARED, START_BLOCK, true)
             ),
             declared(),
-            DECLARED,
-            abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, DECLARED)
+            DECLARED
         );
     }
 

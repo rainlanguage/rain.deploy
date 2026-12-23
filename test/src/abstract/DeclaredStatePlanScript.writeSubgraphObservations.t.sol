@@ -78,9 +78,9 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
                 vm.toString(setTarget(chainId)),
                 "\",\"key\":\"",
                 vm.toString(setKey(chainId)),
-                "\",\"collection\":\"ledgerEntries\",\"filter\":\"chain: ",
+                "\",\"subgraph\":\"\",\"declared\":false,\"collection\":\"ledgerEntries\",\"filter\":\"chain: ",
                 vm.toString(chainId),
-                "\",\"fields\":[\"entryId\"],\"onDataSource\":true}]"
+                "\",\"fields\":[\"entryId\"]}]"
             )
         );
     }

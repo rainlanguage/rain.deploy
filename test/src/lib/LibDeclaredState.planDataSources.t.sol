@@ -174,10 +174,10 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         );
     }
 
-    function testPlanRoleSetWithASnapshotTakenForTheDeclaredStartBlockButNotIndexedRefusesAsNotIndexed() external {
-        assertHolderSetRefused(
+    function testPlanRoleSetWithASnapshotTakenForTheDeclaredStartBlockButNotIndexedPlansFromTheHints() external {
+        assertRevokesTheHintedHolder(
             snapshot("not-indexed", false, LibSubgraphSnapshotFile.dataSource(address(token), START_BLOCK, true)),
-            abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, address(token))
+            emptyRole(sources(address(token), START_BLOCK))
         );
     }
 }

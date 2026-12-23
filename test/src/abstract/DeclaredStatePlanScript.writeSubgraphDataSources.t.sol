@@ -52,7 +52,7 @@ contract DeclaredStatePlanScriptWriteSubgraphDataSourcesTest is Test {
                 vm.toString(sourceTarget(chainId)),
                 "\",\"startBlock\":",
                 vm.toString(sourceStart(chainId)),
-                "}]"
+                ",\"subgraph\":\"\"}]"
             )
         );
     }
