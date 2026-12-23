@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {Observation, ObservationForm, Resource} from "../../../src/interface/IResourceKind.sol";
+import {Observation, ObservationForm, Resource, SubgraphSetQuery} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredStates} from "../../../src/abstract/DeclaredStates.sol";
 import {LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {GivenStatesDeclaredStatePlanScript} from "../../concrete/GivenStatesDeclaredStatePlanScript.sol";
@@ -28,14 +28,25 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
     }
 
     function setKey(uint256 chainId) internal pure returns (bytes32) {
-        return keccak256(abi.encode(chainId));
+        return keccak256(abi.encode(setQuery(chainId)));
+    }
+
+    function setQuery(uint256 chainId) internal pure returns (SubgraphSetQuery memory) {
+        string[] memory fields = new string[](1);
+        fields[0] = "entryId";
+        return SubgraphSetQuery({
+            collection: "ledgerEntries",
+            filter: string.concat("chain: ", vm.toString(chainId)),
+            fields: fields,
+            onDataSource: true
+        });
     }
 
     /// One subgraph set no other chain reads.
     function ownSet(uint256 chainId) internal view returns (Resource[] memory) {
         Observation[] memory observations = new Observation[](1);
         observations[0] = Observation({
-            form: ObservationForm.SubgraphSet, target: setTarget(chainId), data: abi.encode(setKey(chainId))
+            form: ObservationForm.SubgraphSet, target: setTarget(chainId), data: abi.encode(setQuery(chainId))
         });
         Resource[] memory resources = new Resource[](1);
         resources[0] = kind.resource("set", observations);
@@ -66,7 +77,9 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
                 vm.toString(setTarget(chainId)),
                 "\",\"key\":\"",
                 vm.toString(setKey(chainId)),
-                "\",\"kind\":\"mock-observation-echo\"}]"
+                "\",\"collection\":\"ledgerEntries\",\"filter\":\"chain: ",
+                vm.toString(chainId),
+                "\",\"fields\":[\"entryId\"],\"onDataSource\":true}]"
             )
         );
     }

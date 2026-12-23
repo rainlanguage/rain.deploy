@@ -22,6 +22,8 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {SubgraphSetQuery} from "../../../../src/interface/IResourceKind.sol";
+import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {
     RegistryBindingDeclaration,
@@ -113,11 +115,30 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(kind.name(), "registry-binding");
     }
 
+    function boundNameSetQuery() internal pure returns (bytes memory) {
+        string[] memory fields = new string[](1);
+        fields[0] = "name";
+        return abi.encode(
+            SubgraphSetQuery({
+                collection: "configBindings",
+                filter: string.concat(
+                    "registry: \"",
+                    Strings.toHexString(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS),
+                    "\", authority: \"",
+                    Strings.toHexString(AUTHORITY),
+                    "\""
+                ),
+                fields: fields,
+                onDataSource: false
+            })
+        );
+    }
+
     function boundSet(bytes32[] memory hints) internal pure returns (ObservationResult memory) {
         return ObservationResult({
             form: ObservationForm.SubgraphSet,
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
-            data: abi.encode(bytes32(uint256(uint160(AUTHORITY)))),
+            data: boundNameSetQuery(),
             success: true,
             returnData: abi.encode(hints)
         });
@@ -183,7 +204,7 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(observations[0].data, getV5Call());
         assertEq(uint256(observations[1].form), uint256(ObservationForm.SubgraphSet));
         assertEq(observations[1].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
-        assertEq(observations[1].data, abi.encode(bytes32(uint256(uint160(AUTHORITY)))));
+        assertEq(observations[1].data, boundNameSetQuery());
     }
 
     function planWith(bytes[] memory siblings, bytes32[] memory hints) internal view returns (PlannedCall[] memory) {
@@ -251,7 +272,7 @@ contract RegistryBindingResourceKindTest is Test {
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
                 LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
-                abi.encode(bytes32(uint256(uint160(AUTHORITY)))),
+                boundNameSetQuery(),
                 returnData
             )
         );

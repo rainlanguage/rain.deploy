@@ -7,6 +7,7 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Observation, ObservationForm, ObservationResult} from "../../../src/interface/IResourceKind.sol";
 import {DataSource, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
+import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
 
 contract LibDeclaredStateSubgraphSetTest is Test {
     string internal constant SUBGRAPH = "test/fixture-subgraph/subgraph.json";
@@ -99,10 +100,17 @@ contract LibDeclaredStateSubgraphSetTest is Test {
         assertSet(source(SUBGRAPH), WITH_SET, bytes32(uint256(0x5e8)), new bytes32[](0));
     }
 
-    function testObserveSubgraphSetRecordsTheSetRead() external {
+    function testObserveSubgraphSetRecordsTheSetKeyedByTheHashOfItsData() external {
         Observation[] memory observations = new Observation[](1);
         observations[0] = Observation({form: ObservationForm.SubgraphSet, target: WITH_SET, data: abi.encode(KEY)});
-        ObservationResult[] memory results = this.externalObserve(source(SUBGRAPH), observations);
+        Vm subgraphVm = LibSubgraphSnapshotFile.write(
+            "observe-set-read",
+            block.number,
+            LibSubgraphSnapshotFile.indexedTarget(WITH_SET),
+            LibSubgraphSnapshotFile.set(WITH_SET, keccak256(observations[0].data), fixtureHints()),
+            ""
+        );
+        ObservationResult[] memory results = this.externalObserve(subgraphVm, observations);
         assertEq(results.length, 1);
         assertEq(uint256(results[0].form), uint256(ObservationForm.SubgraphSet));
         assertEq(results[0].target, WITH_SET);

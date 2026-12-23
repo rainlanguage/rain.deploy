@@ -14,7 +14,8 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
     uint256 internal constant START_BLOCK = 50;
     address internal constant DECLARED = 0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9;
     address internal constant UNDECLARED = 0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A;
-    bytes32 internal constant KEY = bytes32(uint256(0x5e7));
+    bytes internal constant SET_DATA = abi.encode(bytes32(uint256(0x5e7)));
+    bytes32 internal constant KEY = keccak256(SET_DATA);
 
     function externalSubgraphSet(Vm subgraphVm, DataSource[] memory dataSources, address target, bytes32 key)
         external
@@ -236,8 +237,8 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
 
     function testObserveRecordsTheDataSourceRefusalOfADeclaredTarget() external {
         Observation[] memory observations = new Observation[](2);
-        observations[0] = Observation({form: ObservationForm.SubgraphSet, target: DECLARED, data: abi.encode(KEY)});
-        observations[1] = Observation({form: ObservationForm.SubgraphSet, target: UNDECLARED, data: abi.encode(KEY)});
+        observations[0] = Observation({form: ObservationForm.SubgraphSet, target: DECLARED, data: SET_DATA});
+        observations[1] = Observation({form: ObservationForm.SubgraphSet, target: UNDECLARED, data: SET_DATA});
         ObservationResult[] memory results =
             this.externalObserve(snapshot("observe-not-in-snapshot", bothIndexed(), ""), declared(), observations);
         assertFalse(results[0].success);

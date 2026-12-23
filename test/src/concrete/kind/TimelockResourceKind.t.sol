@@ -15,6 +15,8 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {SubgraphSetQuery} from "../../../../src/interface/IResourceKind.sol";
+import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {LibTimelockController} from "../../../../src/lib/LibTimelockController.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../../src/concrete/kind/TimelockResourceKind.sol";
@@ -153,7 +155,21 @@ contract TimelockResourceKindTest is Test {
         assertEq(observations[3].data, abi.encodeCall(IAccessControl.hasRole, (EXECUTOR_ROLE, address(0))));
         assertEq(observations[4].data, abi.encodeCall(IAccessControl.hasRole, (CANCELLER_ROLE, SAFE)));
         assertEq(uint256(observations[5].form), uint256(ObservationForm.SubgraphSet));
-        assertEq(observations[5].data, abi.encode(keccak256("pending")));
+        assertEq(observations[5].data, pendingSetQuery(address(timelock)));
+    }
+
+    function pendingSetQuery(address timelockAddress) internal pure returns (bytes memory) {
+        string[] memory fields = new string[](2);
+        fields[0] = "operationId";
+        fields[1] = "salt";
+        return abi.encode(
+            SubgraphSetQuery({
+                collection: "timelockOperations",
+                filter: string.concat("contract: \"", Strings.toHexString(timelockAddress), "\""),
+                fields: fields,
+                onDataSource: true
+            })
+        );
     }
 
     function testObserveNoMembersIsMinDelayThenPendingSet() external view {
@@ -164,7 +180,7 @@ contract TimelockResourceKindTest is Test {
         assertEq(observations[0].data, abi.encodeCall(TimelockController.getMinDelay, ()));
         assertEq(uint256(observations[1].form), uint256(ObservationForm.SubgraphSet));
         assertEq(observations[1].target, address(timelock));
-        assertEq(observations[1].data, abi.encode(keccak256("pending")));
+        assertEq(observations[1].data, pendingSetQuery(address(timelock)));
     }
 
     function testPlanPendingStrayPlansDirectCancelFromRootSafe() external {
@@ -251,7 +267,7 @@ contract TimelockResourceKindTest is Test {
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
                 address(timelock),
-                abi.encode(keccak256("pending")),
+                pendingSetQuery(address(timelock)),
                 abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, address(timelock))
             )
         );
