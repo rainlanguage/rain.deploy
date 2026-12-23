@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
@@ -42,6 +43,7 @@ import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "../../../src/lib/LibSafeTxBuilderJson.sol";
 import {ExampleTimelockBundleScript} from "../../concrete/ExampleTimelockBundleScript.sol";
 import {MockAccessControl} from "../../concrete/MockAccessControl.sol";
+import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
 import {MockImplementation} from "../../concrete/MockImplementation.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
 import {MockOwnable2StepBeacon} from "../../concrete/MockOwnable2StepBeacon.sol";
@@ -76,6 +78,8 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     string internal sBundlePath;
     string internal sRecordPath;
     string internal sExecutePath;
+    string internal sSubgraphPath;
+    Vm internal sSubgraph;
 
     /// `checks` guard the bundle and `direct` follow them; `batchChecks` guard
     /// the batch, whose calls are `payloads` on `targets`.
@@ -139,20 +143,23 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         vm.writeFile(sBundlePath, "stale");
         vm.writeFile(sRecordPath, "stale");
         vm.writeFile(sExecutePath, "stale");
-        string memory subgraphPath = string.concat(base, ".subgraph.json");
+        sSubgraphPath = string.concat(base, ".subgraph.json");
+        writeSubgraph(new address[](0));
+        sScript.setSubgraph(sSubgraphPath);
+        sSubgraph = Vm(address(new SubgraphSourceVm(sSubgraphPath)));
+    }
+
+    /// The subgraph at the current block, indexing both timelocks and `others`.
+    function writeSubgraph(address[] memory others) internal {
+        string memory targets =
+            string.concat("\"", vm.toString(address(sTimelockOne)), "\",\"", vm.toString(address(sTimelockTwo)), "\"");
+        for (uint256 i = 0; i < others.length; i++) {
+            targets = string.concat(targets, ",\"", vm.toString(others[i]), "\"");
+        }
         vm.writeFile(
-            subgraphPath,
-            string.concat(
-                "{\"block\":",
-                vm.toString(block.number),
-                ",\"indexed\":[\"",
-                vm.toString(address(sTimelockOne)),
-                "\",\"",
-                vm.toString(address(sTimelockTwo)),
-                "\"],\"sets\":{}}"
-            )
+            sSubgraphPath,
+            string.concat("{\"block\":", vm.toString(block.number), ",\"indexed\":[", targets, "],\"sets\":{}}")
         );
-        sScript.setSubgraph(subgraphPath);
     }
 
     function assertNoFiles() internal view {
@@ -456,7 +463,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         assertFalse(vm.exists(sExecutePath));
         assertEq(sSafe.nonce(), nonce + 1);
         assertTrue(timelock.isOperationDone(batch.id));
-        assertEq(LibDeclaredState.plan(vm, declaredState(resources)).calls.length, 0);
+        assertEq(LibDeclaredState.plan(sSubgraph, declaredState(resources)).calls.length, 0);
     }
 
     /// `resource` plans one call the timelock makes; with `besideDirect` it is
@@ -584,6 +591,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     function testRoleGrantAdministeredByTheTimelockIsCarriedByTheBeaconUpgradeBatch() external {
         usePathName("role-grant-beside-beacon-upgrade");
         MockAccessControl token = new MockAccessControl(address(sTimelockOne));
+        writeSubgraph(one(address(token)));
         UpgradeableBeacon beacon = new UpgradeableBeacon(sCurrent, address(sTimelockOne));
         Expected memory expected;
         expected.checks =
