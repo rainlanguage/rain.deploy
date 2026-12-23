@@ -6,7 +6,14 @@ import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStri
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
-import {Observation, ObservationForm, ObservationResult, PlannedCall, Resource} from "../interface/IResourceKind.sol";
+import {
+    Observation,
+    ObservationForm,
+    ObservationResult,
+    PlannedCall,
+    Resource,
+    SubgraphSetQuery
+} from "../interface/IResourceKind.sol";
 import {PreStateCheck} from "../interface/IPreStateChecker.sol";
 
 /// A contract the consumer's own subgraph deployment indexes from `startBlock`, its creation block or earlier.
@@ -40,9 +47,9 @@ library LibDeclaredState {
     error DataSourceStartsAfterCreation(address target, uint256 startBlock);
 
     /// The JSON at `DECLARED_STATE_SUBGRAPH` holds the subgraph's `block`, the `indexed` contracts, `sets` keyed
-    /// by checksummed target then set key, each a list of bytes32 hints, and `dataSources` keyed by checksummed
-    /// target, each the `startBlock` the snapshot was taken for and `indexedFromCreation`, whether the chain
-    /// holds no code at the target before that block.
+    /// by checksummed target then the hash of the set's encoded query, each a list of bytes32 hints, and
+    /// `dataSources` keyed by checksummed target, each the `startBlock` the snapshot was taken for and
+    /// `indexedFromCreation`, whether the chain holds no code at the target before that block.
     /// Fails with the refusal as return data rather than reverting, so only a kind that needs the set refuses.
     function subgraphSet(Vm vm, DataSource[] memory dataSources, address target, bytes32 key)
         internal
@@ -127,8 +134,7 @@ library LibDeclaredState {
                 success = true;
                 returnData = abi.encode(vm.load(observation.target, abi.decode(observation.data, (bytes32))));
             } else if (observation.form == ObservationForm.SubgraphSet) {
-                (success, returnData) =
-                    subgraphSet(vm, dataSources, observation.target, abi.decode(observation.data, (bytes32)));
+                (success, returnData) = subgraphSet(vm, dataSources, observation.target, keccak256(observation.data));
             } else {
                 // slither-disable-next-line calls-loop,low-level-calls
                 (success, returnData) = observation.target.staticcall(observation.data);
@@ -317,21 +323,39 @@ library LibDeclaredState {
             for (uint256 j = 0; j < observations.length; j++) {
                 if (observations[j].form != ObservationForm.SubgraphSet) continue;
                 entries = LibStringList.append(
-                    entries,
-                    string.concat(
-                        first ? "{\"target\":\"" : ",{\"target\":\"",
-                        Strings.toChecksumHexString(observations[j].target),
-                        "\",\"key\":\"",
-                        Strings.toHexString(uint256(abi.decode(observations[j].data, (bytes32))), 32),
-                        "\",\"kind\":\"",
-                        Strings.escapeJSON(resource.kind.name()),
-                        "\"}"
-                    )
+                    entries, string.concat(first ? "" : ",", subgraphObservationJson(observations[j]))
                 );
                 first = false;
             }
         }
         return string.concat("[", LibStringList.join(entries), "]");
+    }
+
+    function subgraphObservationJson(Observation memory observation) internal pure returns (string memory) {
+        SubgraphSetQuery memory query = abi.decode(observation.data, (SubgraphSetQuery));
+        return string.concat(
+            "{\"target\":\"",
+            Strings.toChecksumHexString(observation.target),
+            "\",\"key\":\"",
+            Strings.toHexString(uint256(keccak256(observation.data)), 32),
+            "\",\"collection\":\"",
+            Strings.escapeJSON(query.collection),
+            "\",\"filter\":\"",
+            Strings.escapeJSON(query.filter),
+            "\",\"fields\":",
+            fieldsJson(query.fields),
+            ",\"onDataSource\":",
+            query.onDataSource ? "true" : "false",
+            "}"
+        );
+    }
+
+    function fieldsJson(string[] memory fields) internal pure returns (string memory) {
+        string memory json = "[";
+        for (uint256 i = 0; i < fields.length; i++) {
+            json = string.concat(json, i == 0 ? "\"" : ",\"", Strings.escapeJSON(fields[i]), "\"");
+        }
+        return string.concat(json, "]");
     }
 
     /// The declared data sources: the `subgraph-snapshot` tool's second input.
