@@ -101,7 +101,10 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         resources[2] = bindingResource();
         resources[3] = timelockResource();
         resources[4] = ownSetKind.resource("ledger", LEDGER);
-        return state(resources);
+        DeclaredState memory declared = state(resources);
+        declared.dataSources = new DataSource[](1);
+        declared.dataSources[0] = DataSource({target: LEDGER, startBlock: 17, subgraph: ownSetKind.SUBGRAPH()});
+        return declared;
     }
 
     function echoState(Observation[] memory observations) internal view returns (DeclaredState memory) {
@@ -156,7 +159,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         revert("no set");
     }
 
-    function assertEntry(string memory json, uint256 index, Observation memory stated) internal pure {
+    function assertEntry(string memory json, uint256 index, Observation memory stated, bool declared) internal pure {
         SubgraphSetQuery memory expected = abi.decode(stated.data, (SubgraphSetQuery));
         string memory path = string.concat("[", vm.toString(index), "]");
         assertEq(vm.parseJsonKeys(json, path).length, 7);
@@ -166,7 +169,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         assertEq(vm.parseJsonString(json, string.concat(path, ".filter")), expected.filter);
         assertEq(vm.parseJsonStringArray(json, string.concat(path, ".fields")), expected.fields);
         assertEq(vm.parseJsonString(json, string.concat(path, ".subgraph")), expected.subgraph);
-        assertFalse(vm.parseJsonBool(json, string.concat(path, ".declared")));
+        assertEq(vm.parseJsonBool(json, string.concat(path, ".declared")), declared);
     }
 
     function testSubgraphObservationsJsonNoResourcesIsAnEmptyList() external view {
@@ -184,7 +187,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         DeclaredState memory declared = everySetReadingKind();
         string memory json = LibDeclaredState.subgraphObservationsJson(declared);
         for (uint256 i = 1; i < declared.resources.length; i++) {
-            assertEntry(json, i - 1, statedSet(declared.resources[i]));
+            assertEntry(json, i - 1, statedSet(declared.resources[i]), i == 4);
         }
         assertFalse(vm.keyExistsJson(json, "[4]"));
     }
@@ -239,7 +242,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         Observation[] memory observations = new Observation[](1);
         observations[0] = set(ROLE_TARGET, query("a \"collection\"", "name: \"x\\y\"", "a \"field\"", false));
         string memory json = LibDeclaredState.subgraphObservationsJson(echoState(observations));
-        assertEntry(json, 0, observations[0]);
+        assertEntry(json, 0, observations[0], false);
     }
 
     function testSubgraphObservationsJsonTwoQueriesOnOneTargetHaveDifferentKeys() external view {
