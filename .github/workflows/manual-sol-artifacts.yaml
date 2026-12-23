@@ -65,6 +65,7 @@ on:
           - config-registry@0_1_60
           - config-registry@0_1_61
           - config-registry@0_1_62
+          - config-registry@0_1_63
           - migration-registry@0_1_7
           - migration-registry@0_1_8
           - migration-registry@0_1_10
@@ -113,12 +114,14 @@ on:
           - migration-registry@0_1_60
           - migration-registry@0_1_61
           - migration-registry@0_1_62
+          - migration-registry@0_1_63
           - pre-state-checker@0_1_57
           - pre-state-checker@0_1_58
           - pre-state-checker@0_1_59
           - pre-state-checker@0_1_60
           - pre-state-checker@0_1_61
           - pre-state-checker@0_1_62
+          - pre-state-checker@0_1_63
 jobs:
   deploy:
     uses: rainlanguage/rainix/.github/workflows/rainix-manual-sol-artifacts.yaml@main
