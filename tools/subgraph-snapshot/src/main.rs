@@ -4,12 +4,15 @@
 //! `subgraph-snapshot <subgraph-url> <pinned-block> <observations.json>
 //! [<sources.json> <name>=<url>...]` prints the `DECLARED_STATE_SUBGRAPH` file.
 //! `observations.json` is the list `DeclaredStatePlanScript.writeSubgraphObservations`
-//! writes: `{"target", "key", "subgraph", "collection", "filter", "fields"}`,
-//! the query each resource kind states for its set and the name of the
-//! subgraph that answers it, empty for rain.deploy's own at `subgraph-url`.
-//! Each `<name>=<url>` gives the URL of a subgraph a request names.
+//! writes: `{"target", "key", "subgraph", "declared", "collection", "filter",
+//! "fields"}`, the query each resource kind states for its set, the name of
+//! the subgraph it asks, empty for rain.deploy's subgraph code, and whether a
+//! declared data source's deployment answers it. Each `<name>=<url>` gives
+//! the URL of a subgraph a request names, and `=<url>` is the deploy repo's
+//! own deployment of rain.deploy's subgraph code; an unnamed request that is
+//! not `declared` is read from rain.deploy's own at `subgraph-url`.
 //! `sources.json` is the list `writeSubgraphDataSources` writes:
-//! `{"target", "startBlock"}`. With `sources.json` the chain's endpoint is
+//! `{"target", "startBlock", "subgraph"}`. With `sources.json` the chain's endpoint is
 //! read from `ETH_RPC_URL`: the tool asks it whether each data source had
 //! code before its declared start block.
 
