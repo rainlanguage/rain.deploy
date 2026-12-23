@@ -103,7 +103,7 @@ fn shape(what: &str) -> Error {
 fn query(url: &str, query: &str) -> Result<Value, Error> {
     let response: Value = ureq::post(url)
         .send_json(json!({ "query": query }))
-        .map_err(|e| Error::Http(e.to_string()))?
+        .map_err(|e| Error::Http(failure(e)))?
         .into_json()
         .map_err(|e| Error::Http(e.to_string()))?;
     if let Some(errors) = response.get("errors") {
@@ -123,6 +123,10 @@ fn word(value: &Value) -> Result<B256, Error> {
     let text = value
         .as_str()
         .ok_or_else(|| shape("bytes field not a string"))?;
+    // graph-node writes only `Bytes` with the prefix, and the decoder would read a decimal `BigInt` as hex.
+    if !text.starts_with("0x") {
+        return Err(Error::Shape(format!("{text} is not 0x-prefixed bytes")));
+    }
     let bytes = alloy_primitives::hex::decode(text).map_err(|e| Error::Shape(e.to_string()))?;
     if bytes.len() > 32 {
         return Err(Error::Shape(format!("{text} is longer than 32 bytes")));
@@ -215,12 +219,12 @@ fn set(url: &str, block: u64, observation: &Observation) -> Result<Vec<B256>, Er
     Ok(words)
 }
 
-/// The endpoint's address carries a key, so a failure never quotes it or any text the endpoint returned.
-fn rpc_failure(error: ureq::Error) -> Error {
-    Error::Rpc(match error {
+/// A URL can carry a key, so a failure never quotes it or any text the endpoint returned.
+fn failure(error: ureq::Error) -> String {
+    match error {
         ureq::Error::Status(status, _) => format!("status {status}"),
         ureq::Error::Transport(transport) => transport.kind().to_string(),
-    })
+    }
 }
 
 /// Whether `target` has code at the end of `block`.
@@ -232,7 +236,7 @@ fn has_code_at(rpc_url: &str, target: Address, block: u64) -> Result<bool, Error
             "method": "eth_getCode",
             "params": [hex(target.as_slice()), format!("0x{block:x}")],
         }))
-        .map_err(rpc_failure)?
+        .map_err(|e| Error::Rpc(failure(e)))?
         .into_json()
         .map_err(|_| Error::Rpc("unreadable response".to_string()))?;
     if let Some(error) = response.get("error").filter(|error| !error.is_null()) {
@@ -258,8 +262,15 @@ fn has_code_before(rpc_url: &str, target: Address, block: u64) -> Result<bool, E
     }
 }
 
+fn naming(deployment: &Deployment, error: Error) -> Error {
+    match error {
+        Error::Http(text) => Error::Http(format!("{deployment}: {text}")),
+        other => other,
+    }
+}
+
 fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error> {
-    let indexed = indexed_block(url)?;
+    let indexed = indexed_block(url).map_err(|e| naming(&deployment, e))?;
     if indexed < block {
         return Err(Error::Behind {
             deployment,
@@ -313,18 +324,22 @@ pub fn snapshot(
     let mut verdicts: BTreeMap<Address, bool> = BTreeMap::new();
     let mut sets: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
     for observation in observations {
-        let source = if observation.subgraph.is_empty() && !observation.declared {
-            let from_creation = contract_indexed(url, block, observation.target)?;
+        let (deployment, source) = if observation.subgraph.is_empty() && !observation.declared {
+            let from_creation = contract_indexed(url, block, observation.target)
+                .map_err(|e| naming(&Deployment::Own, e))?;
             let verdict = verdicts.entry(observation.target).or_insert(true);
             *verdict = *verdict && from_creation;
-            url
+            (Deployment::Own, url)
         } else {
-            others
-                .and_then(|others| others.urls.get(&observation.subgraph))
-                .map(String::as_str)
-                .ok_or_else(|| Error::UnknownSubgraph(observation.subgraph.clone()))?
+            (
+                Deployment::Named(observation.subgraph.clone()),
+                others
+                    .and_then(|others| others.urls.get(&observation.subgraph))
+                    .map(String::as_str)
+                    .ok_or_else(|| Error::UnknownSubgraph(observation.subgraph.clone()))?,
+            )
         };
-        let hints = set(source, block, observation)?;
+        let hints = set(source, block, observation).map_err(|e| naming(&deployment, e))?;
         if hints.is_empty() {
             continue;
         }

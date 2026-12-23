@@ -33,11 +33,23 @@ contract LibDeclaredStateSubgraphSetTest is Test {
         return Vm(address(new SubgraphSourceVm(path)));
     }
 
-    function externalSubgraphSet(Vm subgraphVm, address target) external view returns (bool, bytes memory) {
+    function unheldQuery() internal pure returns (bytes memory) {
+        return abi.encode(
+            SubgraphSetQuery({
+                subgraph: "", collection: "others", filter: "", fields: new string[](0), onDataSource: false
+            })
+        );
+    }
+
+    function externalSubgraphSet(Vm subgraphVm, address target, bytes memory request)
+        external
+        view
+        returns (bool, bytes memory)
+    {
         return LibDeclaredState.subgraphSet(
             subgraphVm,
             new DataSource[](0),
-            Observation({form: ObservationForm.SubgraphSet, target: target, data: fixtureQuery()})
+            Observation({form: ObservationForm.SubgraphSet, target: target, data: request})
         );
     }
 
@@ -50,13 +62,17 @@ contract LibDeclaredStateSubgraphSetTest is Test {
     }
 
     function assertRefused(Vm subgraphVm, address target, bytes memory refusal) internal view {
-        (bool success, bytes memory returnData) = this.externalSubgraphSet(subgraphVm, target);
+        (bool success, bytes memory returnData) = this.externalSubgraphSet(subgraphVm, target, fixtureQuery());
         assertFalse(success);
         assertEq(returnData, refusal);
     }
 
     function assertSet(Vm subgraphVm, address target, bytes32[] memory expected) internal view {
-        (bool success, bytes memory returnData) = this.externalSubgraphSet(subgraphVm, target);
+        assertSet(subgraphVm, target, fixtureQuery(), expected);
+    }
+
+    function assertSet(Vm subgraphVm, address target, bytes memory request, bytes32[] memory expected) internal view {
+        (bool success, bytes memory returnData) = this.externalSubgraphSet(subgraphVm, target, request);
         assertTrue(success);
         assertEq(returnData, abi.encode(expected));
     }
@@ -107,7 +123,7 @@ contract LibDeclaredStateSubgraphSetTest is Test {
     }
 
     function testSubgraphSetMissingKeyUnderAnIndexedTargetIsEmpty() external {
-        assertSet(source(SUBGRAPH), WITH_SET, bytes32(uint256(0x5e8)), new bytes32[](0));
+        assertSet(source(SUBGRAPH), WITH_SET, unheldQuery(), new bytes32[](0));
     }
 
     function testObserveSubgraphSetRecordsTheSetKeyedByTheHashOfItsData() external {
