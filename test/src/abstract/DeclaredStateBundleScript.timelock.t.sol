@@ -945,4 +945,63 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         assertEq(rootLineWriterOf(second), address(sSafe));
         assertEq(rootLineWriterOf(first), address(sTimelockOne));
     }
+
+    function landOnRootLine(bytes32 migration, bytes32 head) internal {
+        address other = makeAddr("other delegate");
+        approveOnRootLine(other);
+        Prerequisite[] memory prerequisites = new Prerequisite[](1);
+        prerequisites[0] = Prerequisite({
+            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: sScript.NAMESPACE(), migration: head
+        });
+        vm.prank(other);
+        sRegistry.applyMigrationV5(
+            LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE(), migration, prerequisites, ""
+        );
+    }
+
+    function testPendingOperationWhoseLineHeadMovedCannotExecuteAndTheNextRunCancelsItAndSchedulesAnew() external {
+        usePathName("head-moved");
+        bytes32 stateHash = governanceAndVault();
+        ExpectedBatch memory stale = expectedBatch(sTimelockOne, governanceAndVaultBatchChecks(), stateHash);
+        vm.recordLogs();
+        scheduleThroughScript();
+        sScript.setScheduledLogs(scheduledLogs(vm.getRecordedLogs(), address(sTimelockOne)));
+        assertTrue(sTimelockOne.isOperationPending(stale.id));
+        bytes32 landed = keccak256("landed");
+        landOnRootLine(landed, MIGRATION_HEAD_GENESIS);
+        vm.warp(sTimelockOne.getTimestamp(stale.id));
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IMigrationRegistryV5.UnexpectedMigrationHead.selector,
+                LibRegistryAuthority.ROOT_AUTHORITY,
+                sScript.NAMESPACE(),
+                LibRegistryAuthority.ROOT_AUTHORITY,
+                sScript.NAMESPACE(),
+                MIGRATION_HEAD_GENESIS,
+                landed
+            )
+        );
+        sTimelockOne.executeBatch(stale.targets, stale.values, stale.payloads, bytes32(0), stale.salt);
+        assertTrue(sTimelockOne.isOperationReady(stale.id));
+        assertEq(rootLineHead(), landed);
+
+        ExpectedBatch memory fresh = expectedBatchOnto(sTimelockOne, governanceAndVaultBatchChecks(), stateHash, landed);
+        assertTrue(fresh.id != stale.id);
+        SafeTx[] memory expected = new SafeTx[](3);
+        expected[0] = callTx(address(sChecker), fresh.payloads[0]);
+        expected[1] = callTx(address(sTimelockOne), abi.encodeCall(TimelockController.cancel, (stale.id)));
+        expected[2] = scheduleTx(sTimelockOne, fresh, DELAY_ONE);
+        assertTxs(sScript.bundle(), expected);
+
+        sScript.run();
+
+        assertEq(vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId"), fresh.id);
+        assertFalse(sTimelockOne.isOperation(stale.id));
+        assertTrue(sTimelockOne.isOperationDone(fresh.id));
+        bytes32 migration = keccak256(abi.encode(stateHash, landed));
+        assertEq(rootLineHead(), migration);
+        assertEq(rootLinePriorOf(migration), landed);
+        assertEq(rootLineWriterOf(migration), address(sTimelockOne));
+    }
 }
