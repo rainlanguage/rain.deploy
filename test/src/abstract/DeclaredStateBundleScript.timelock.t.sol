@@ -171,6 +171,13 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         );
     }
 
+    function writePendingOperation(bytes32 id, bytes32 salt) internal {
+        bytes32[] memory pending = new bytes32[](2);
+        pending[0] = id;
+        pending[1] = salt;
+        writeSubgraph(twoAccounts(address(sTimelockOne), address(sTimelockTwo)), pending);
+    }
+
     function governance(string memory label, TimelockController timelock, uint256 delay)
         internal
         view
@@ -469,10 +476,9 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     function testDoneOperationWhoseChangeWasUndoneIsScheduledAgainUnderANewId() external {
         usePathName("done-undone");
         bytes32 stateHash = governanceAndVault();
-        vm.recordLogs();
         scheduleThroughScript();
-        sScript.setScheduledLogs(scheduledLogs(vm.getRecordedLogs(), address(sTimelockOne)));
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
+        writePendingOperation(id, stateHash);
         vm.warp(sTimelockOne.getTimestamp(id));
         sScript.run();
         bytes32 first = keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS));
@@ -1009,9 +1015,8 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         usePathName("head-moved");
         bytes32 stateHash = governanceAndVault();
         ExpectedBatch memory stale = expectedBatch(sTimelockOne, governanceAndVaultBatchChecks(), stateHash);
-        vm.recordLogs();
         scheduleThroughScript();
-        sScript.setScheduledLogs(scheduledLogs(vm.getRecordedLogs(), address(sTimelockOne)));
+        writePendingOperation(stale.id, stateHash);
         assertTrue(sTimelockOne.isOperationPending(stale.id));
         bytes32 landed = keccak256("landed");
         landOnRootLine(landed, MIGRATION_HEAD_GENESIS);

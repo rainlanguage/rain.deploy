@@ -62,8 +62,7 @@ contract LibDeclaredStateBundleRootLineRecordTest is Test {
             namespace,
             stateHash,
             pinnedBlock,
-            noBatch,
-            new bytes32[](0)
+            noBatch
         );
     }
 
