@@ -6,7 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
-import {Resource} from "../../../src/interface/IResourceKind.sol";
+import {Observation, Resource} from "../../../src/interface/IResourceKind.sol";
 import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS} from "../../../src/interface/IMigrationRegistryV5.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
@@ -20,7 +20,9 @@ import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "../../../src/lib/LibSafeTxBuilderJson.sol";
 import {ExampleTimelockBundleScript} from "../../concrete/ExampleTimelockBundleScript.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
+import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
 
 /// `DeclaredStateBundleScript.run()` with a real Safe v1.4.1 and a real
 /// `TimelockController` on a Base fork where the pre-state checker's address
@@ -34,6 +36,7 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
     IMigrationRegistryV5 internal sRegistry;
     OwnerResourceKind internal sOwnerKind;
     TimelockResourceKind internal sTimelockKind;
+    MockPlannedCallsResourceKind internal sMockKind;
     TimelockController internal sTimelock;
     MockOwnable internal sOwned;
     ExampleTimelockBundleScript internal sScript;
@@ -42,6 +45,7 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
     string internal sBundlePath;
     string internal sRecordPath;
     string internal sExecutePath;
+    string internal sSubgraphPath;
 
     function setUp() public {
         vm.createSelectFork(LibRainDeploy.BASE);
@@ -55,6 +59,7 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
         sRegistry = IMigrationRegistryV5(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
         sOwnerKind = new OwnerResourceKind();
         sTimelockKind = new TimelockResourceKind();
+        sMockKind = new MockPlannedCallsResourceKind();
         sTimelock = new TimelockController(DELAY, account(address(sSafe)), account(address(0)), address(0));
         sOwned = new MockOwnable(address(sSafe));
         sNext = makeAddr("next");
@@ -74,6 +79,9 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
         sBundlePath = string.concat(base, ".json");
         sRecordPath = string.concat(base, ".record.json");
         sExecutePath = string.concat(base, ".execute.json");
+        sSubgraphPath = string.concat(base, ".subgraph.json");
+        sScript.setSubgraph(sSubgraphPath);
+        writeSubgraph(new bytes32[](0));
         writeStaleFiles();
     }
 
@@ -81,6 +89,23 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
         vm.writeFile(sBundlePath, "stale");
         vm.writeFile(sRecordPath, "stale");
         vm.writeFile(sExecutePath, "stale");
+    }
+
+    function writeSubgraph(bytes32[] memory pending) internal {
+        Observation[] memory observations = sTimelockKind.observe(governance().data);
+        bytes32 key = abi.decode(observations[observations.length - 1].data, (bytes32));
+        vm.writeFile(
+            sSubgraphPath,
+            string.concat(
+                "{\"block\":",
+                vm.toString(block.number),
+                ",\"indexed\":[",
+                LibSubgraphSnapshotFile.indexedTarget(address(sTimelock)),
+                "],\"sets\":{",
+                LibSubgraphSnapshotFile.set(address(sTimelock), key, pending),
+                "}}"
+            )
+        );
     }
 
     function assertNoFiles() internal view {
@@ -96,8 +121,9 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
     }
 
     function declare(Resource memory resource) internal {
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = resource;
+        resources[1] = sMockKind.declaringSafe("root safe", address(sSafe));
         sScript.setResources(resources);
     }
 
@@ -234,12 +260,19 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
         LibSafeFork.executeBundle(vm, sSafe, txs);
         Vm.Log[] memory logs = vm.getRecordedLogs();
         bytes32 id = bytes32(0);
+        bytes32[] memory pending = new bytes32[](2);
         for (uint256 i = 0; i < logs.length; i++) {
-            if (logs[i].emitter == address(sTimelock) && logs[i].topics[0] == TimelockController.CallScheduled.selector)
-            {
+            if (logs[i].emitter != address(sTimelock)) continue;
+            if (logs[i].topics[0] == TimelockController.CallScheduled.selector) {
                 id = logs[i].topics[1];
             }
+            if (logs[i].topics[0] == TimelockController.CallSalt.selector) {
+                pending[0] = logs[i].topics[1];
+                pending[1] = abi.decode(logs[i].data, (bytes32));
+            }
         }
+        assertEq(pending[0], id);
+        writeSubgraph(pending);
         writeStaleFiles();
         return id;
     }

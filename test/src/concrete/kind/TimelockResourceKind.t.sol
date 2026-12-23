@@ -3,9 +3,11 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -13,13 +15,17 @@ import {
     PlannedCall,
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {SubgraphSetQuery} from "../../../../src/interface/IResourceKind.sol";
+import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {LibTimelockController} from "../../../../src/lib/LibTimelockController.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../../src/concrete/kind/TimelockResourceKind.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
+import {SubgraphSourceVm} from "../../../concrete/SubgraphSourceVm.sol";
 
 contract TimelockResourceKindTest is Test {
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant SAFE = address(0x5AFE);
     address internal constant A = address(0xA1);
     address internal constant B = address(0xB2);
@@ -85,8 +91,40 @@ contract TimelockResourceKindTest is Test {
         return abi.encode(declaration(address(timelock), DELAY, one(SAFE), one(address(0)), one(SAFE)));
     }
 
+    /// The chain reads, with `pending` as the subgraph's `[id, salt]` hints.
+    function observed(bytes memory declared, bytes32[] memory pending)
+        internal
+        view
+        returns (ObservationResult[] memory)
+    {
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
+        Observation memory set = kind.observe(declared)[results.length - 1];
+        results[results.length - 1] = ObservationResult({
+            form: set.form, target: set.target, data: set.data, success: true, returnData: abi.encode(pending)
+        });
+        return results;
+    }
+
+    function planPending(bytes memory declared, bytes32[] memory pending) internal view returns (PlannedCall[] memory) {
+        return kind.plan(SAFE, STATE_HASH, "governance", declared, new bytes[](0), observed(declared, pending));
+    }
+
     function planObserved(bytes memory declared) internal view returns (PlannedCall[] memory) {
-        return kind.plan(SAFE, "governance", declared, LibDeclaredState.observe(vm, kind.observe(declared)));
+        return planPending(declared, new bytes32[](0));
+    }
+
+    /// Schedules from the Safe, the constructor's proposer, and returns the operation id.
+    function scheduleFromSafe(bytes32 salt) internal returns (bytes32) {
+        vm.prank(SAFE);
+        timelock.schedule(address(0xCAFE), 0, hex"", bytes32(0), salt, DELAY);
+        return timelock.hashOperation(address(0xCAFE), 0, hex"", bytes32(0), salt);
+    }
+
+    function hint(bytes32 id, bytes32 salt) internal pure returns (bytes32[] memory) {
+        bytes32[] memory pending = new bytes32[](2);
+        pending[0] = id;
+        pending[1] = salt;
+        return pending;
     }
 
     function testResourceWrapsDeclarationUnderThisKind() external view {
@@ -102,26 +140,166 @@ contract TimelockResourceKindTest is Test {
         assertEq(kind.name(), "timelock");
     }
 
+    function testDeclaresTheDeclarationsTimelockAndNoSafe(TimelockDeclaration memory policy) external view {
+        Declared memory declared = kind.declares(abi.encode(policy));
+        assertEq(declared.timelock, policy.timelock);
+        assertEq(declared.safe, address(0));
+    }
+
     function testObserveIsMinDelayThenHasRolePerMemberProposersExecutorsCancellers() external view {
         Observation[] memory observations =
             kind.observe(abi.encode(declaration(address(timelock), DELAY, two(A, B), one(address(0)), one(SAFE))));
-        assertEq(observations.length, 5);
+        assertEq(observations.length, 6);
         for (uint256 i = 0; i < observations.length; i++) {
             assertEq(observations[i].target, address(timelock));
+        }
+        for (uint256 i = 0; i < 5; i++) {
+            assertEq(uint256(observations[i].form), uint256(ObservationForm.StaticCall));
         }
         assertEq(observations[0].data, abi.encodeCall(TimelockController.getMinDelay, ()));
         assertEq(observations[1].data, abi.encodeCall(IAccessControl.hasRole, (PROPOSER_ROLE, A)));
         assertEq(observations[2].data, abi.encodeCall(IAccessControl.hasRole, (PROPOSER_ROLE, B)));
         assertEq(observations[3].data, abi.encodeCall(IAccessControl.hasRole, (EXECUTOR_ROLE, address(0))));
         assertEq(observations[4].data, abi.encodeCall(IAccessControl.hasRole, (CANCELLER_ROLE, SAFE)));
+        assertEq(uint256(observations[5].form), uint256(ObservationForm.SubgraphSet));
+        assertEq(observations[5].data, pendingSetQuery(address(timelock)));
     }
 
-    function testObserveNoMembersIsMinDelayOnly() external view {
+    function pendingSetQuery(address timelockAddress) internal pure returns (bytes memory) {
+        string[] memory fields = new string[](2);
+        fields[0] = "operationId";
+        fields[1] = "salt";
+        return abi.encode(
+            SubgraphSetQuery({
+                subgraph: "",
+                collection: "timelockOperations",
+                filter: string.concat("contract: \"", Strings.toHexString(timelockAddress), "\""),
+                fields: fields,
+                onDataSource: true
+            })
+        );
+    }
+
+    function testObserveNoMembersIsMinDelayThenPendingSet() external view {
         Observation[] memory observations = kind.observe(
             abi.encode(declaration(address(timelock), DELAY, new address[](0), new address[](0), new address[](0)))
         );
-        assertEq(observations.length, 1);
+        assertEq(observations.length, 2);
         assertEq(observations[0].data, abi.encodeCall(TimelockController.getMinDelay, ()));
+        assertEq(uint256(observations[1].form), uint256(ObservationForm.SubgraphSet));
+        assertEq(observations[1].target, address(timelock));
+        assertEq(observations[1].data, pendingSetQuery(address(timelock)));
+    }
+
+    function testPlanPendingStrayPlansDirectCancelFromRootSafe() external {
+        bytes32 salt = keccak256("other state");
+        bytes32 id = scheduleFromSafe(salt);
+        PlannedCall[] memory calls = planPending(inState(), hint(id, salt));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].timelock, address(0));
+        assertEq(calls[0].target, address(timelock));
+        assertEq(calls[0].data, abi.encodeCall(TimelockController.cancel, (id)));
+        assertEq(calls[0].description, string.concat("cancel stray operation ", vm.toString(id), " on governance"));
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(SAFE, address(timelock), CANCELLER_ROLE)));
+        assertEq(calls[0].creates.length, 0);
+        assertEq(calls[0].destroys.length, 0);
+    }
+
+    function testPlanStrayCancelsFollowRoleAndDelayChanges() external {
+        bytes32 salt = keccak256("other state");
+        bytes32 id = scheduleFromSafe(salt);
+        bytes memory declared =
+            abi.encode(declaration(address(timelock), 3 days, one(SAFE), one(address(0)), one(SAFE)));
+        PlannedCall[] memory calls = planPending(declared, hint(id, salt));
+        assertEq(calls.length, 2);
+        assertEq(calls[0].data, abi.encodeCall(TimelockController.updateDelay, (3 days)));
+        assertEq(calls[1].data, abi.encodeCall(TimelockController.cancel, (id)));
+    }
+
+    function testPlanOwnSaltOperationKept() external {
+        bytes32 id = scheduleFromSafe(STATE_HASH);
+        assertTrue(timelock.isOperationPending(id));
+        assertEq(planPending(inState(), hint(id, STATE_HASH)).length, 0);
+    }
+
+    function testPlanNoLongerPendingHintSkipped() external {
+        bytes32 salt = keccak256("other state");
+        bytes32 id = scheduleFromSafe(salt);
+        vm.prank(SAFE);
+        timelock.cancel(id);
+        assertFalse(timelock.isOperationPending(id));
+        assertEq(planPending(inState(), hint(id, salt)).length, 0);
+    }
+
+    function testPlanNeverScheduledHintSkipped() external view {
+        assertEq(planPending(inState(), hint(keccak256("unknown"), keccak256("other state"))).length, 0);
+    }
+
+    function testPlanUnpairedPendingHintsRefuse(uint8 pairs) external {
+        bytes32[] memory pending = new bytes32[](uint256(pairs) * 2 + 1);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                TimelockResourceKind.UnpairedPendingHints.selector, address(timelock), pending.length
+            )
+        );
+        this.externalPlanPending(inState(), pending);
+    }
+
+    function externalPlanPending(bytes memory declared, bytes32[] memory pending)
+        external
+        view
+        returns (PlannedCall[] memory)
+    {
+        return planPending(declared, pending);
+    }
+
+    function testPlanRepeatedStrayHintCancelsOnce() external {
+        bytes32 salt = keccak256("other state");
+        bytes32 id = scheduleFromSafe(salt);
+        bytes32[] memory pending = new bytes32[](4);
+        pending[0] = id;
+        pending[1] = salt;
+        pending[2] = id;
+        pending[3] = salt;
+        PlannedCall[] memory calls = planPending(inState(), pending);
+        assertEq(calls.length, 1);
+        assertEq(calls[0].data, abi.encodeCall(TimelockController.cancel, (id)));
+    }
+
+    function testPlanFailedPendingSetRefuses() external {
+        bytes memory declared = inState();
+        Vm unavailable = Vm(address(new SubgraphSourceVm("")));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(unavailable, new DataSource[](0), kind.observe(declared));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector,
+                address(timelock),
+                pendingSetQuery(address(timelock)),
+                abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, address(timelock))
+            )
+        );
+        kind.plan(SAFE, STATE_HASH, "governance", declared, new bytes[](0), results);
+    }
+
+    function testStrayCancelFromRootSafeConvergesToNoCalls() external {
+        bytes32 salt = keccak256("other state");
+        bytes32 id = scheduleFromSafe(salt);
+        bytes32 own = scheduleFromSafe(STATE_HASH);
+        bytes32[] memory pending = new bytes32[](4);
+        pending[0] = id;
+        pending[1] = salt;
+        pending[2] = own;
+        pending[3] = STATE_HASH;
+        PlannedCall[] memory calls = planPending(inState(), pending);
+        assertEq(calls.length, 1);
+        vm.prank(SAFE);
+        (bool success, bytes memory reason) = calls[0].target.call(calls[0].data);
+        assertEq(reason, "");
+        assertTrue(success);
+        assertFalse(timelock.isOperation(id));
+        assertTrue(timelock.isOperationPending(own));
+        assertEq(planPending(inState(), pending).length, 0);
     }
 
     function testPlanInStatePlansNoCalls() external view {
@@ -228,7 +406,7 @@ contract TimelockResourceKindTest is Test {
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declared =
             abi.encode(declaration(address(reverting), DELAY, one(SAFE), one(address(0)), one(SAFE)));
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -237,12 +415,12 @@ contract TimelockResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(SAFE, "governance", declared, results);
+        kind.plan(SAFE, STATE_HASH, "governance", declared, new bytes[](0), results);
     }
 
     function testPlanObservationRevertedCarriesTheRevertingRoleResult() external {
         bytes memory declared = inState();
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
         results[2] = ObservationResult({
             form: ObservationForm.StaticCall,
             target: address(0xBAD),
@@ -253,7 +431,7 @@ contract TimelockResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(0xBAD), hex"0102", hex"0304")
         );
-        kind.plan(SAFE, "governance", declared, results);
+        kind.plan(SAFE, STATE_HASH, "governance", declared, new bytes[](0), results);
     }
 
     function testCheckRefusesZeroTimelock() external view {

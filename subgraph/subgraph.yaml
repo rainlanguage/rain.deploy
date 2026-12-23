@@ -26,6 +26,8 @@ dataSources:
       abis:
         - name: ConfigRegistryV5
           file: ./abis/ConfigRegistryV5.json
+        - name: Watched
+          file: ./abis/Watched.json
       eventHandlers:
         - event: Register(address,address,bytes32,string,bytes)
           handler: handleConfigRegistryV5Register
@@ -76,3 +78,195 @@ dataSources:
         - event: MetaV1_2(address,bytes32,bytes)
           handler: handleMigrationRegistryV5MetaV1_2
       file: ./src/migrationregistry.ts
+  - kind: ethereum/contract
+    name: CloneFactory_0_1_1
+    network: template
+    source:
+      abi: CloneFactory
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Contract
+        - Clone
+      abis:
+        - name: CloneFactory
+          file: ./abis/CloneFactory.json
+        - name: Watched
+          file: ./abis/Watched.json
+      eventHandlers:
+        - event: NewClone(address,address,address)
+          handler: handleNewClone
+      file: ./src/clonefactory.ts
+  - kind: ethereum/contract
+    name: CloneFactory_0_1_9
+    network: template
+    source:
+      abi: CloneFactory
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Contract
+        - Clone
+      abis:
+        - name: CloneFactory
+          file: ./abis/CloneFactory.json
+        - name: Watched
+          file: ./abis/Watched.json
+      eventHandlers:
+        - event: NewClone(address,address,address,bytes32,bytes)
+          handler: handleNewCloneSalted
+      file: ./src/clonefactory.ts
+  - kind: ethereum/contract
+    name: CloneFactory_0_1_11
+    network: template
+    source:
+      abi: CloneFactory
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Contract
+        - Clone
+      abis:
+        - name: CloneFactory
+          file: ./abis/CloneFactory.json
+        - name: Watched
+          file: ./abis/Watched.json
+      eventHandlers:
+        - event: NewClone(address,address,address,bytes32,bytes)
+          handler: handleNewCloneSalted
+      file: ./src/clonefactory.ts
+  - kind: ethereum/contract
+    name: CloneFactory_0_2_0
+    network: template
+    source:
+      abi: CloneFactory
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Contract
+        - Clone
+      abis:
+        - name: CloneFactory
+          file: ./abis/CloneFactory.json
+        - name: Watched
+          file: ./abis/Watched.json
+      eventHandlers:
+        - event: NewClone(address,address,address,bytes32,bytes)
+          handler: handleNewCloneSalted
+        - event: NewBeaconProxy(address,address,address,bytes32,bytes)
+          handler: handleNewBeaconProxy
+      file: ./src/clonefactory.ts
+  - kind: ethereum/contract
+    name: CloneFactory_0_2_2
+    network: template
+    source:
+      abi: CloneFactory
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Contract
+        - Clone
+      abis:
+        - name: CloneFactory
+          file: ./abis/CloneFactory.json
+        - name: Watched
+          file: ./abis/Watched.json
+      eventHandlers:
+        - event: NewClone(address,address,address,bytes32,bytes)
+          handler: handleNewCloneSalted
+        - event: NewBeaconProxy(address,address,address,bytes32,bytes)
+          handler: handleNewBeaconProxy
+        - event: NewRegistryBeaconProxy(address,address,address,bytes32,address,address,bytes32,bytes)
+          handler: handleNewRegistryBeaconProxy
+      file: ./src/clonefactory.ts
+  - kind: ethereum/contract
+    name: CloneFactory_0_2_4
+    network: template
+    source:
+      abi: CloneFactory
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Contract
+        - Clone
+      abis:
+        - name: CloneFactory
+          file: ./abis/CloneFactory.json
+        - name: Watched
+          file: ./abis/Watched.json
+      eventHandlers:
+        - event: NewClone(address,address,address,bytes32,bytes)
+          handler: handleNewCloneSalted
+        - event: NewBeaconProxy(address,address,address,bytes32,bytes)
+          handler: handleNewBeaconProxy
+        - event: NewRegistryBeaconProxy(address,address,address,bytes32,address,address,bytes32,bytes)
+          handler: handleNewRegistryBeaconProxy
+      file: ./src/clonefactory.ts
+  - kind: ethereum/contract
+    name: CloneFactory_0_2_5
+    network: template
+    source:
+      abi: CloneFactory
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Contract
+        - Clone
+      abis:
+        - name: CloneFactory
+          file: ./abis/CloneFactory.json
+        - name: Watched
+          file: ./abis/Watched.json
+      eventHandlers:
+        - event: NewClone(address,address,address,bytes32,bytes)
+          handler: handleNewCloneSalted
+        - event: NewBeaconProxy(address,address,address,bytes32,bytes)
+          handler: handleNewBeaconProxy
+        - event: NewRegistryBeaconProxy(address,address,address,bytes32,address,address,bytes32,bytes)
+          handler: handleNewRegistryBeaconProxy
+      file: ./src/clonefactory.ts
+templates:
+  - kind: ethereum/contract
+    name: Watched
+    network: template
+    source:
+      abi: Watched
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Contract
+        - RoleGrant
+        - TimelockOperation
+      abis:
+        - name: Watched
+          file: ./abis/Watched.json
+      eventHandlers:
+        - event: RoleGranted(indexed bytes32,indexed address,indexed address)
+          handler: handleRoleGranted
+        - event: RoleRevoked(indexed bytes32,indexed address,indexed address)
+          handler: handleRoleRevoked
+        - event: CallScheduled(indexed bytes32,indexed uint256,address,uint256,bytes,bytes32,uint256)
+          handler: handleCallScheduled
+        - event: CallSalt(indexed bytes32,bytes32)
+          handler: handleCallSalt
+        - event: CallExecuted(indexed bytes32,indexed uint256,address,uint256,bytes)
+          handler: handleCallExecuted
+        - event: Cancelled(indexed bytes32)
+          handler: handleCancelled
+      file: ./src/watched.ts

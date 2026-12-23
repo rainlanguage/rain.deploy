@@ -55,12 +55,12 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         return LibDeclaredStateBundle.timelockBatch(timelock, CHECKER, planned, NAMESPACE, STATE_HASH);
     }
 
-    function externalBuild(DeclaredStatePlan memory planned, TimelockBatch memory batch, bytes32[] memory stale)
+    function externalBuild(DeclaredStatePlan memory planned, TimelockBatch memory batch)
         external
         view
         returns (DeclaredStateBundle memory)
     {
-        return LibDeclaredStateBundle.build(planned, CHECKER, root, NAMESPACE, STATE_HASH, PINNED_BLOCK, batch, stale);
+        return LibDeclaredStateBundle.build(planned, CHECKER, root, NAMESPACE, STATE_HASH, PINNED_BLOCK, batch);
     }
 
     function externalSoleTimelock(DeclaredStatePlan memory planned) external pure returns (address) {
@@ -287,49 +287,35 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         this.externalSoleTimelock(planned);
     }
 
-    function testBuildOrdersGuardDirectCallsCancelsThenScheduleAndHoldsNoRecord() external view {
+    function testBuildOrdersGuardDirectCallsThenScheduleAndHoldsNoRecord() external view {
         DeclaredStatePlan memory planned = mixedPlan();
         TimelockBatch memory batch = mixedBatch(planned);
-        bytes32[] memory stale = new bytes32[](2);
-        stale[0] = keccak256("stale a");
-        stale[1] = keccak256("stale b");
 
-        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch, stale);
+        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch);
 
-        assertEq(bundle.txs.length, 6);
-        assertEq(bundle.descriptions.length, 6);
+        assertEq(bundle.txs.length, 4);
+        assertEq(bundle.descriptions.length, 4);
         assertTx(bundle.txs[0], CHECKER, abi.encodeCall(IPreStateChecker.check, (planned.checks)));
         assertEq(bundle.descriptions[0], "pre-state guard");
         assertTx(bundle.txs[1], address(0xD1), hex"dd01");
         assertEq(bundle.descriptions[1], "first direct");
         assertTx(bundle.txs[2], address(0xD2), hex"dd02");
         assertEq(bundle.descriptions[2], "second direct");
-        assertTx(bundle.txs[3], address(timelockOne), abi.encodeCall(TimelockController.cancel, (stale[0])));
-        assertTx(bundle.txs[4], address(timelockOne), abi.encodeCall(TimelockController.cancel, (stale[1])));
-        assertTx(bundle.txs[5], address(timelockOne), scheduleData(batch, DELAY_ONE));
+        assertTx(bundle.txs[3], address(timelockOne), scheduleData(batch, DELAY_ONE));
         assertEq(batch.targets[batch.targets.length - 1], address(registry));
         assertEq(batch.payloads[batch.payloads.length - 1], registryData(MIGRATION_HEAD_GENESIS));
     }
 
-    function testBuildCancelAndScheduleDescriptionsNameOperationAndTimelock() external view {
+    function testBuildScheduleDescriptionNamesOperationAndTimelock() external view {
         DeclaredStatePlan memory planned = gatedPlan(address(timelockOne));
         TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), planned);
-        bytes32[] memory stale = new bytes32[](1);
-        stale[0] = bytes32(uint256(0xabc));
 
-        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch, stale);
+        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch);
 
         assertEq(bundle.txs.length, 3);
         string memory timelockName = vm.toString(address(timelockOne));
         assertEq(
             bundle.descriptions[1],
-            string.concat(
-                "cancel stale operation 0x0000000000000000000000000000000000000000000000000000000000000abc on timelock ",
-                timelockName
-            )
-        );
-        assertEq(
-            bundle.descriptions[2],
             string.concat(
                 "schedule operation ",
                 vm.toString(batch.id),
@@ -346,14 +332,14 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         vm.prank(address(timelockOne));
         timelockOne.updateDelay(5 days);
 
-        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch, new bytes32[](0));
+        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch);
         assertTx(bundle.txs[1], address(timelockOne), scheduleData(batch, 5 days));
     }
 
     function testBuildScheduleFromProposerSchedulesTheBatchId() external {
         DeclaredStatePlan memory planned = mixedPlan();
         TimelockBatch memory batch = mixedBatch(planned);
-        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch, new bytes32[](0));
+        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch);
 
         vm.prank(root);
         (bool success, bytes memory reason) = bundle.txs[3].to.call(bundle.txs[3].data);
@@ -367,7 +353,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = call(address(0), address(0xD1), hex"dd01", "direct");
         DeclaredStatePlan memory planned = DeclaredStatePlan({calls: calls, checks: checks()});
-        DeclaredStateBundle memory bundle = this.externalBuild(planned, noBatch(), new bytes32[](0));
+        DeclaredStateBundle memory bundle = this.externalBuild(planned, noBatch());
         assertEq(bundle.txs.length, 3);
         assertTx(bundle.txs[1], address(0xD1), hex"dd01");
         assertTx(bundle.txs[2], address(registry), registryData(MIGRATION_HEAD_GENESIS));
@@ -377,7 +363,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
     function testBuildCarriesTheBatch() external view {
         DeclaredStatePlan memory planned = mixedPlan();
         TimelockBatch memory batch = mixedBatch(planned);
-        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch, new bytes32[](0));
+        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch);
         assertEq(bundle.batch.timelock, address(timelockOne));
         assertEq(bundle.batch.salt, batch.salt);
         assertEq(bundle.batch.id, batch.id);
@@ -396,7 +382,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
                 hex"aa02"
             )
         );
-        this.externalBuild(planned, batch, new bytes32[](0));
+        this.externalBuild(planned, batch);
     }
 
     function testBuildRefusesTimelockedCallWithoutBatch() external {
@@ -410,7 +396,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
                 hex"aa01"
             )
         );
-        this.externalBuild(planned, noBatch(), new bytes32[](0));
+        this.externalBuild(planned, noBatch());
     }
 
     function testExecuteCalldataIsExecuteBatchOfTheScheduledOperation() external view {
@@ -455,7 +441,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
     function testRecordJsonHoldsTheOneOperation() external view {
         DeclaredStatePlan memory planned = mixedPlan();
         TimelockBatch memory batch = mixedBatch(planned);
-        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch, new bytes32[](0));
+        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch);
         string memory json = LibDeclaredStateBundle.recordJson(vm, bundle, keccak256("bundle hash"), 7);
         assertEq(vm.parseJsonAddress(json, ".operation.timelock"), batch.timelock);
         assertEq(vm.parseJsonBytes32(json, ".operation.salt"), batch.salt);
@@ -469,7 +455,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = call(address(0), address(0xD1), hex"dd01", "direct");
         DeclaredStatePlan memory planned = DeclaredStatePlan({calls: calls, checks: checks()});
-        DeclaredStateBundle memory bundle = this.externalBuild(planned, noBatch(), new bytes32[](0));
+        DeclaredStateBundle memory bundle = this.externalBuild(planned, noBatch());
         string memory json = LibDeclaredStateBundle.recordJson(vm, bundle, bytes32(0), 0);
         assertTrue(vm.contains(json, "\"operation\":null,"));
         assertFalse(vm.keyExistsJson(json, ".operations"));

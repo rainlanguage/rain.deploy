@@ -1,0 +1,8 @@
+[
+  {"type":"event","name":"RoleGranted","anonymous":false,"inputs":[{"name":"role","type":"bytes32","indexed":true},{"name":"account","type":"address","indexed":true},{"name":"sender","type":"address","indexed":true}]},
+  {"type":"event","name":"RoleRevoked","anonymous":false,"inputs":[{"name":"role","type":"bytes32","indexed":true},{"name":"account","type":"address","indexed":true},{"name":"sender","type":"address","indexed":true}]},
+  {"type":"event","name":"CallScheduled","anonymous":false,"inputs":[{"name":"id","type":"bytes32","indexed":true},{"name":"index","type":"uint256","indexed":true},{"name":"target","type":"address","indexed":false},{"name":"value","type":"uint256","indexed":false},{"name":"data","type":"bytes","indexed":false},{"name":"predecessor","type":"bytes32","indexed":false},{"name":"delay","type":"uint256","indexed":false}]},
+  {"type":"event","name":"CallSalt","anonymous":false,"inputs":[{"name":"id","type":"bytes32","indexed":true},{"name":"salt","type":"bytes32","indexed":false}]},
+  {"type":"event","name":"CallExecuted","anonymous":false,"inputs":[{"name":"id","type":"bytes32","indexed":true},{"name":"index","type":"uint256","indexed":true},{"name":"target","type":"address","indexed":false},{"name":"value","type":"uint256","indexed":false},{"name":"data","type":"bytes","indexed":false}]},
+  {"type":"event","name":"Cancelled","anonymous":false,"inputs":[{"name":"id","type":"bytes32","indexed":true}]}
+]

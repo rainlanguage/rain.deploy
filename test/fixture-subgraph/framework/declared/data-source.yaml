@@ -1,0 +1,7 @@
+- name: DATA_SOURCE_NAME
+  network: DATA_SOURCE_NETWORK
+  source:
+    address: "DATA_SOURCE_ADDRESS"
+    startBlock: DATA_SOURCE_START_BLOCK
+  abi: FRAMEWORK_DIR/abis/Watched.json
+  file: FRAMEWORK_DIR/src/watched.ts

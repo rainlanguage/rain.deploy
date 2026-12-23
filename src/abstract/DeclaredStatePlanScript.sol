@@ -11,9 +11,12 @@ import {DeclaredStates} from "./DeclaredStates.sol";
 abstract contract DeclaredStatePlanScript is Script, DeclaredStates {
     function expectedStateDir() internal pure virtual returns (string memory);
 
-    /// Every declared chain's file, whatever chain the script runs on.
+    /// Every declared chain's file, whatever chain the script runs on, or none where a root Safe is undeclared.
     function writeExpectedStates() public {
         DeclaredState[] memory states = distinctDeclaredStates();
+        for (uint256 i = 0; i < states.length; i++) {
+            LibDeclaredState.requireDeclaredRootSafe(states[i]);
+        }
         for (uint256 i = 0; i < states.length; i++) {
             vm.writeFile(
                 string.concat(expectedStateDir(), "/", vm.toString(states[i].chainId), ".json"),
@@ -22,8 +25,32 @@ abstract contract DeclaredStatePlanScript is Script, DeclaredStates {
         }
     }
 
+    /// One file per declared chain, the `subgraph-snapshot` tool's input for that chain.
+    function writeSubgraphObservations() public {
+        DeclaredState[] memory states = distinctDeclaredStates();
+        for (uint256 i = 0; i < states.length; i++) {
+            vm.writeFile(
+                string.concat(expectedStateDir(), "/", vm.toString(states[i].chainId), ".subgraph-sets.json"),
+                LibDeclaredState.subgraphObservationsJson(states[i])
+            );
+        }
+    }
+
+    /// One file per declared chain, the `subgraph-snapshot` tool's data sources for that chain.
+    function writeSubgraphDataSources() public {
+        DeclaredState[] memory states = distinctDeclaredStates();
+        for (uint256 i = 0; i < states.length; i++) {
+            vm.writeFile(
+                string.concat(expectedStateDir(), "/", vm.toString(states[i].chainId), ".subgraph-sources.json"),
+                LibDeclaredState.subgraphDataSourcesJson(states[i])
+            );
+        }
+    }
+
     function run() external {
         writeExpectedStates();
+        writeSubgraphObservations();
+        writeSubgraphDataSources();
         DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, declaredState());
         console2.log(LibDeclaredState.describePlan(planned.calls));
         console2.log("pre-state guard:");
