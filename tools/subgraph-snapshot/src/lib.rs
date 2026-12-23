@@ -123,6 +123,10 @@ fn word(value: &Value) -> Result<B256, Error> {
     let text = value
         .as_str()
         .ok_or_else(|| shape("bytes field not a string"))?;
+    // graph-node writes only `Bytes` with the prefix, and the decoder would read a decimal `BigInt` as hex.
+    if !text.starts_with("0x") {
+        return Err(Error::Shape(format!("{text} is not 0x-prefixed bytes")));
+    }
     let bytes = alloy_primitives::hex::decode(text).map_err(|e| Error::Shape(e.to_string()))?;
     if bytes.len() > 32 {
         return Err(Error::Shape(format!("{text} is longer than 32 bytes")));
