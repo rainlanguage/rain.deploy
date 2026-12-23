@@ -13,7 +13,7 @@ import {
 } from "../../../src/interface/IMigrationRegistryV5.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
@@ -90,8 +90,9 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
     }
 
     function migrationOf(Resource[] memory resources, bytes32 head) internal view returns (bytes32) {
-        DeclaredState memory state =
-            DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)
+        });
         return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), head));
     }
 

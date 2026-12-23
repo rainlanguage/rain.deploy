@@ -82,7 +82,7 @@ contract LibDeclaredStateBundleBatchRecordTest is Test {
         TimelockBatch memory batch
     ) external view returns (DeclaredStateBundle memory) {
         return LibDeclaredStateBundle.build(
-            mixedPlan(batch.timelock), CHECKER, rootSafe, namespace, stateHash, pinnedBlock, batch, new bytes32[](0)
+            mixedPlan(batch.timelock), CHECKER, rootSafe, namespace, stateHash, pinnedBlock, batch
         );
     }
 
