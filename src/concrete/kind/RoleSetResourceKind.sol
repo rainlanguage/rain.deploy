@@ -8,6 +8,7 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/IAccessControlEnumerable.sol";
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -38,12 +39,8 @@ contract RoleSetResourceKind is IResourceKind {
         return "role-set";
     }
 
-    function declaredTimelock(bytes memory) external pure returns (address) {
-        return address(0);
-    }
-
-    function declaredSafe(bytes memory) external pure returns (address) {
-        return address(0);
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
     }
 
     function decode(bytes memory data) internal pure returns (RoleSetDeclaration memory) {

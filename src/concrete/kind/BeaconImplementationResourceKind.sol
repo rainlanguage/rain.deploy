@@ -6,6 +6,7 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -39,12 +40,8 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return "beacon-implementation";
     }
 
-    function declaredTimelock(bytes memory) external pure returns (address) {
-        return address(0);
-    }
-
-    function declaredSafe(bytes memory) external pure returns (address) {
-        return address(0);
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
     }
 
     function decode(bytes memory data) internal pure returns (BeaconImplementationDeclaration memory) {

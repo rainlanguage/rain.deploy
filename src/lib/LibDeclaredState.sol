@@ -56,9 +56,6 @@ library LibDeclaredState {
         if (state.chainId != block.chainid) {
             revert DeclaredStateWrongChain(state.chainId, block.chainid);
         }
-        if (state.rootSafe == address(0)) {
-            revert ZeroRootSafe();
-        }
         requireDeclaredRootSafe(state);
         PlannedCall[][] memory perResource = new PlannedCall[][](state.resources.length);
         ObservationResult[][] memory observed = new ObservationResult[][](state.resources.length);
@@ -82,9 +79,12 @@ library LibDeclaredState {
 
     /// The root Safe's checks run only where a resource declares it.
     function requireDeclaredRootSafe(DeclaredState memory state) internal pure {
+        if (state.rootSafe == address(0)) {
+            revert ZeroRootSafe();
+        }
         for (uint256 i = 0; i < state.resources.length; i++) {
             // slither-disable-next-line calls-loop
-            if (state.resources[i].kind.declaredSafe(state.resources[i].data) == state.rootSafe) return;
+            if (state.resources[i].kind.declares(state.resources[i].data).safe == state.rootSafe) return;
         }
         revert RootSafeNotDeclared(state.rootSafe);
     }
@@ -104,7 +104,7 @@ library LibDeclaredState {
     function declaresTimelock(DeclaredState memory state, address timelock) internal pure returns (bool) {
         for (uint256 i = 0; i < state.resources.length; i++) {
             // slither-disable-next-line calls-loop
-            if (state.resources[i].kind.declaredTimelock(state.resources[i].data) == timelock) return true;
+            if (state.resources[i].kind.declares(state.resources[i].data).timelock == timelock) return true;
         }
         return false;
     }

@@ -6,6 +6,7 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {ITimelockOperations} from "../../interface/ITimelockOperations.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -43,12 +44,8 @@ contract TimelockResourceKind is IResourceKind {
         return "timelock";
     }
 
-    function declaredTimelock(bytes memory data) external pure returns (address) {
-        return decode(data).timelock;
-    }
-
-    function declaredSafe(bytes memory) external pure returns (address) {
-        return address(0);
+    function declares(bytes memory data) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: decode(data).timelock});
     }
 
     function decode(bytes memory data) internal pure returns (TimelockDeclaration memory) {

@@ -8,6 +8,7 @@ import {LibConfigRegistry} from "../../lib/LibConfigRegistry.sol";
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -31,12 +32,8 @@ contract RegistryBindingResourceKind is IResourceKind {
         return "registry-binding";
     }
 
-    function declaredTimelock(bytes memory) external pure returns (address) {
-        return address(0);
-    }
-
-    function declaredSafe(bytes memory) external pure returns (address) {
-        return address(0);
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
     }
 
     function decode(bytes memory data) internal pure returns (RegistryBindingDeclaration memory) {

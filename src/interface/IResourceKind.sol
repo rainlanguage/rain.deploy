@@ -42,19 +42,20 @@ struct Resource {
     bytes data;
 }
 
+/// The Safe and the timelock whose policy a resource declares, zero for none.
+struct Declared {
+    address safe;
+    address timelock;
+}
+
 /// Implemented by script-side kind contracts that are never deployed on chain.
 interface IResourceKind {
     error ObservationReverted(address target, bytes data, bytes returnData);
 
     function name() external pure returns (string memory);
 
-    /// The timelock this resource declares, zero when it declares none. A
-    /// planned call sits only behind a declared timelock.
-    function declaredTimelock(bytes memory data) external pure returns (address);
-
-    /// The Safe whose policy this resource declares, zero when it declares
-    /// none. A plan runs only as a declared root Safe.
-    function declaredSafe(bytes memory data) external pure returns (address);
+    /// A plan runs only as a declared root Safe and sits only behind a declared timelock.
+    function declares(bytes memory data) external pure returns (Declared memory);
 
     function check(bytes memory data) external view returns (string memory);
 

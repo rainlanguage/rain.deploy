@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -50,12 +51,8 @@ contract SafePolicyResourceKind is IResourceKind {
         return "safe-policy";
     }
 
-    function declaredTimelock(bytes memory) external pure returns (address) {
-        return address(0);
-    }
-
-    function declaredSafe(bytes memory data) external pure returns (address) {
-        return decode(data).safe;
+    function declares(bytes memory data) external pure returns (Declared memory) {
+        return Declared({safe: decode(data).safe, timelock: address(0)});
     }
 
     function decode(bytes memory data) internal pure returns (SafePolicyDeclaration memory) {
