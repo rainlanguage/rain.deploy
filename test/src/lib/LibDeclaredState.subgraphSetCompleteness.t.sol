@@ -52,11 +52,7 @@ contract LibDeclaredStateSubgraphSetCompletenessTest is Test {
         return LibSubgraphSnapshotFile.indexedTarget(target);
     }
 
-    function entry(address target, uint256 startBlock, bool indexedFromCreation)
-        internal
-        pure
-        returns (string memory)
-    {
+    function entry(address target, uint256 startBlock, bool indexedFromCreation) internal pure returns (string memory) {
         return LibSubgraphSnapshotFile.dataSource(target, startBlock, indexedFromCreation);
     }
 
@@ -242,9 +238,7 @@ contract LibDeclaredStateSubgraphSetCompletenessTest is Test {
             listed(TARGET),
             heldSet(asked),
             entry(TARGET, START, true),
-            string.concat(
-                under(NAME, entry(TARGET, START, false)), ",", under(OTHER_NAME, entry(TARGET, START, true))
-            )
+            string.concat(under(NAME, entry(TARGET, START, false)), ",", under(OTHER_NAME, entry(TARGET, START, true)))
         );
         assertRefused(source, declared(TARGET, NAME), asked, startsAfterCreation());
     }
@@ -256,9 +250,7 @@ contract LibDeclaredStateSubgraphSetCompletenessTest is Test {
 
     function testNamedRequestWithoutAnyDataSourceRefusesAsNotIndexedThoughItsTargetIsIndexed() external {
         Observation memory asked = request(NAME, true);
-        assertRefused(
-            everyEntryHeld("completeness-named-undeclared", asked), new DataSource[](0), asked, notIndexed()
-        );
+        assertRefused(everyEntryHeld("completeness-named-undeclared", asked), new DataSource[](0), asked, notIndexed());
     }
 
     function testNamedRequestOnATargetDeclaredUnderAnotherNameRefusesAsNotIndexed() external {
@@ -321,9 +313,7 @@ contract LibDeclaredStateSubgraphSetCompletenessTest is Test {
         assertSet(source, declared(TARGET, NAME), asked);
     }
 
-    function testUnnamedRequestOnATargetDeclaredOnlyUnderANameRefusesAsNotIndexedThoughTheNamedEntryIsSound()
-        external
-    {
+    function testUnnamedRequestOnATargetDeclaredOnlyUnderANameRefusesAsNotIndexedThoughTheNamedEntryIsSound() external {
         Observation memory asked = request("", true);
         Vm source = LibSubgraphSnapshotFile.write(
             "completeness-named-only-not-indexed",

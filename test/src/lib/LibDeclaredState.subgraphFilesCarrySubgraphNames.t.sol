@@ -52,9 +52,10 @@ contract LibDeclaredStateSubgraphFilesCarrySubgraphNamesTest is Test {
     function state(Observation[] memory observations) internal view returns (DeclaredState memory) {
         Resource[] memory resources = new Resource[](1);
         resources[0] = echoKind.resource("echo", observations);
-        return DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: dataSources()
-        });
+        return
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: dataSources()
+            });
     }
 
     function assertCarries(string memory json, uint256 index, string memory subgraph, bool declared) internal pure {

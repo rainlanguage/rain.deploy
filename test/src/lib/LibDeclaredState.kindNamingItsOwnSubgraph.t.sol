@@ -158,11 +158,7 @@ contract LibDeclaredStateKindNamingItsOwnSubgraphTest is Test {
         assertEq(
             planned.calls[0].data,
             abi.encode(
-                ROOT_SAFE,
-                LibDeclaredState.expectedStateHash(declared),
-                own[0].data,
-                true,
-                abi.encode(new bytes32[](0))
+                ROOT_SAFE, LibDeclaredState.expectedStateHash(declared), own[0].data, true, abi.encode(new bytes32[](0))
             )
         );
         assertEq(planned.calls[1].data, abi.encode(true, abi.encode(words())));

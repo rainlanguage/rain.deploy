@@ -59,9 +59,7 @@ contract DeclaredSubgraphManifestsScriptNamedDataSourcesTest is Test {
         assertNotEq(rendered(script, 7, unnamed), rendered(script, 7, declared));
     }
 
-    function testWriteSubgraphManifestsRendersAContractDeclaredUnnamedAndUnderANameFromItsUnnamedDataSource()
-        external
-    {
+    function testWriteSubgraphManifestsRendersAContractDeclaredUnnamedAndUnderANameFromItsUnnamedDataSource() external {
         GivenStatesDeclaredSubgraphManifestsScript script = new GivenStatesDeclaredSubgraphManifestsScript();
         DataSource[] memory declared = new DataSource[](2);
         declared[0] = DataSource({target: vm.addr(51), startBlock: 5009, subgraph: NAME});

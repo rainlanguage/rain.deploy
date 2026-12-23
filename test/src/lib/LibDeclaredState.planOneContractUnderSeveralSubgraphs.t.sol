@@ -182,10 +182,11 @@ contract LibDeclaredStatePlanOneContractUnderSeveralSubgraphsTest is Test {
         assertEq(this.externalPlan(vm, noResources(dataSources)).calls.length, 0);
     }
 
-    function testPlanAcceptsTheSameTargetUnderTwoDifferentNames(address target, string memory first, string memory second)
-        external
-        view
-    {
+    function testPlanAcceptsTheSameTargetUnderTwoDifferentNames(
+        address target,
+        string memory first,
+        string memory second
+    ) external view {
         vm.assume(keccak256(bytes(first)) != keccak256(bytes(second)));
         DataSource[] memory dataSources = new DataSource[](2);
         dataSources[0] = DataSource({target: target, startBlock: 7, subgraph: first});

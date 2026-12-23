@@ -64,9 +64,7 @@ contract LibDeclaredStateAnsweredByDataSourceTest is Test {
     }
 
     function testNamedRequestIsNotAnsweredByADataSourceOfAnotherName(bool onDataSource) external pure {
-        assertFalse(
-            LibDeclaredState.answeredByDataSource(one(TARGET, OTHER_NAME), TARGET, request(NAME, onDataSource))
-        );
+        assertFalse(LibDeclaredState.answeredByDataSource(one(TARGET, OTHER_NAME), TARGET, request(NAME, onDataSource)));
     }
 
     function testNamedRequestIsNotAnsweredByAnUnnamedDataSourceOfItsTarget(bool onDataSource) external pure {
@@ -74,9 +72,7 @@ contract LibDeclaredStateAnsweredByDataSourceTest is Test {
     }
 
     function testNamedRequestIsNotAnsweredByADataSourceOfItsNameOnAnotherTarget(bool onDataSource) external pure {
-        assertFalse(
-            LibDeclaredState.answeredByDataSource(one(OTHER_TARGET, NAME), TARGET, request(NAME, onDataSource))
-        );
+        assertFalse(LibDeclaredState.answeredByDataSource(one(OTHER_TARGET, NAME), TARGET, request(NAME, onDataSource)));
     }
 
     function testNamedRequestIsNotAnsweredWhenItsTargetAndItsNameAreDeclaredOnDifferentDataSources(bool onDataSource)
@@ -91,19 +87,14 @@ contract LibDeclaredStateAnsweredByDataSourceTest is Test {
     }
 
     function testEachRequestOnATargetDeclaredUnderTwoSubgraphsIsAnsweredByItsOwn(bool unnamedFirst) external pure {
-        DataSource[] memory dataSources =
-            unnamedFirst ? two(TARGET, "", TARGET, NAME) : two(TARGET, NAME, TARGET, "");
+        DataSource[] memory dataSources = unnamedFirst ? two(TARGET, "", TARGET, NAME) : two(TARGET, NAME, TARGET, "");
         assertTrue(LibDeclaredState.answeredByDataSource(dataSources, TARGET, request("", true)));
         assertTrue(LibDeclaredState.answeredByDataSource(dataSources, TARGET, request(NAME, false)));
         assertFalse(LibDeclaredState.answeredByDataSource(dataSources, TARGET, request(OTHER_NAME, true)));
     }
 
-    function testDataSourceIndexIsThatOfTheTargetAndNameOrTheLengthWhenNoneIsDeclared(bool unnamedFirst)
-        external
-        pure
-    {
-        DataSource[] memory dataSources =
-            unnamedFirst ? two(TARGET, "", TARGET, NAME) : two(TARGET, NAME, TARGET, "");
+    function testDataSourceIndexIsThatOfTheTargetAndNameOrTheLengthWhenNoneIsDeclared(bool unnamedFirst) external pure {
+        DataSource[] memory dataSources = unnamedFirst ? two(TARGET, "", TARGET, NAME) : two(TARGET, NAME, TARGET, "");
         assertEq(LibDeclaredState.dataSourceIndex(dataSources, TARGET, ""), unnamedFirst ? 0 : 1);
         assertEq(LibDeclaredState.dataSourceIndex(dataSources, TARGET, NAME), unnamedFirst ? 1 : 0);
         assertEq(LibDeclaredState.dataSourceIndex(dataSources, TARGET, OTHER_NAME), 2);
