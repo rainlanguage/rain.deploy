@@ -11,7 +11,6 @@ import {
     MIGRATION_HEAD_GENESIS,
     Prerequisite
 } from "../../../src/interface/IMigrationRegistryV5.sol";
-import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
@@ -43,7 +42,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         owners[1] = makeAddr("owner1");
         sSafe = LibForkSafe.deploy(owners, 2);
         if (LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.code.length == 0) {
-            LibRainDeploy.etchAndDeployZoltu(vm, type(PreStateChecker).creationCode);
+            LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/PreStateChecker.sol/PreStateChecker.json"));
         }
         if (LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS.code.length == 0) {
             LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"));
