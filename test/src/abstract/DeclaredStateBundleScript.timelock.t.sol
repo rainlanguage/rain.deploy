@@ -836,4 +836,47 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         assertEq(rootLineWriterOf(migration), address(sTimelockOne));
         assertEq(rootLinePriorOf(migration), MIGRATION_HEAD_GENESIS);
     }
+
+    function testRunsAtLaterBlocksRecogniseTheScheduledOperationWaitThenExecuteItWithItsRecord() external {
+        usePathName("later-block");
+        bytes32 stateHash = governanceAndVault();
+        ExpectedBatch memory batch = expectedBatch(sTimelockOne, governanceAndVaultBatchChecks(), stateHash);
+        bytes32 migration = keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS));
+        scheduleThroughScript();
+        uint256 nonce = sSafe.nonce();
+        vm.writeFile(sBundlePath, "stale");
+        vm.writeFile(sRecordPath, "stale");
+        vm.roll(block.number + 1000);
+        vm.warp(sTimelockOne.getTimestamp(batch.id) - 1);
+
+        vm.expectCall(
+            address(0x000000000000000000636F6e736F6c652e6c6f67),
+            abi.encodeWithSignature("log(string,string)", "Timelock operation pending:", vm.toString(batch.id))
+        );
+        assertEq(sScript.run(), bytes32(0));
+
+        assertNoFiles();
+        assertEq(sSafe.nonce(), nonce);
+        assertTrue(sTimelockOne.isOperationPending(batch.id));
+        assertEq(rootLineHead(), MIGRATION_HEAD_GENESIS);
+
+        vm.roll(block.number + 1000);
+        vm.warp(sTimelockOne.getTimestamp(batch.id));
+
+        assertEq(sScript.run(), batch.id);
+
+        assertFalse(vm.exists(sBundlePath));
+        assertFalse(vm.exists(sRecordPath));
+        assertEq(
+            vm.parseJsonBytes(vm.readFile(sExecutePath), ".data"),
+            abi.encodeCall(
+                TimelockController.executeBatch, (batch.targets, batch.values, batch.payloads, bytes32(0), batch.salt)
+            )
+        );
+        assertEq(sSafe.nonce(), nonce);
+        assertTrue(sTimelockOne.isOperationDone(batch.id));
+        assertEq(rootLineHead(), migration);
+        assertEq(rootLineWriterOf(migration), address(sTimelockOne));
+        assertEq(sScript.bundle().length, 0);
+    }
 }
