@@ -152,7 +152,8 @@ contract OwnerResourceKindTest is Test {
 
     function testPlanOwnerWithoutCodeIsOutOfReach() external {
         bytes memory declaration = data(address(target), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), CURRENT));
         kind.plan(ROOT_SAFE, STATE_HASH, "vault", declaration, new bytes[](0), results);
     }
@@ -161,7 +162,8 @@ contract OwnerResourceKindTest is Test {
         address timelock = address(proposedOnBy(CURRENT));
         MockOwnable owned = new MockOwnable(timelock);
         bytes memory declaration = data(address(owned), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(owned), timelock));
         kind.plan(ROOT_SAFE, STATE_HASH, "vault", declaration, new bytes[](0), results);
     }

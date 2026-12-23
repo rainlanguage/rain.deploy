@@ -114,7 +114,9 @@ contract LibDeclaredStatePlanDeclaredRootSafeTest is Test {
     }
 
     function stateOf(address rootSafe, Resource[] memory declared) internal view returns (DeclaredState memory) {
-        return DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: declared, dataSources: new DataSource[](0)});
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: rootSafe, resources: declared, dataSources: new DataSource[](0)
+        });
     }
 
     function one(address account) internal pure returns (address[] memory) {

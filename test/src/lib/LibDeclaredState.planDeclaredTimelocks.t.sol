@@ -104,7 +104,10 @@ contract LibDeclaredStatePlanDeclaredTimelocksTest is Test {
             list[i] = declared[i];
         }
         list[declared.length] = mockKind.declaringSafe("root safe", rootSafe);
-        return DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: list, dataSources: new DataSource[](0)});
+        return
+            DeclaredState({
+                chainId: block.chainid, rootSafe: rootSafe, resources: list, dataSources: new DataSource[](0)
+            });
     }
 
     function planned(Resource[] memory declared) internal view returns (PlannedCall[] memory) {

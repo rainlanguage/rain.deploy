@@ -261,7 +261,9 @@ contract DeclaredStatePlanScriptTest is Test {
             }
             resources[i] = kind.declaringSafe(string.concat("root safe ", vm.toString(i)), rootSafe(i));
             script.setResources(i, resources);
-            states[i] = DeclaredState({chainId: chainIds[i], rootSafe: rootSafe(i), resources: resources, dataSources: new DataSource[](0)});
+            states[i] = DeclaredState({
+                chainId: chainIds[i], rootSafe: rootSafe(i), resources: resources, dataSources: new DataSource[](0)
+            });
             vm.writeFile(path(script, chainIds[i]), stale(chainIds[i]));
         }
         vm.chainId(chainIds[1]);

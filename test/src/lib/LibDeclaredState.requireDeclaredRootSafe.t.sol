@@ -32,7 +32,9 @@ contract LibDeclaredStateRequireDeclaredRootSafeTest is Test {
         pure
         returns (DeclaredState memory)
     {
-        return DeclaredState({chainId: chainId, rootSafe: rootSafe, resources: declared, dataSources: new DataSource[](0)});
+        return DeclaredState({
+            chainId: chainId, rootSafe: rootSafe, resources: declared, dataSources: new DataSource[](0)
+        });
     }
 
     function resources(Resource memory a) internal pure returns (Resource[] memory) {

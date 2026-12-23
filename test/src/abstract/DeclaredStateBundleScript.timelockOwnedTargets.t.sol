@@ -235,7 +235,9 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     }
 
     function declaredState(Resource[] memory resources) internal view returns (DeclaredState memory) {
-        return DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)});
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)
+        });
     }
 
     function check(address target, bytes memory data, bool success, bytes memory returnData)

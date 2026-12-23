@@ -28,10 +28,10 @@ contract MockOwnSetResourceKind is IResourceKind {
         return "mock-own-set";
     }
 
-
     function declares(bytes memory) external pure returns (Declared memory) {
         return Declared({safe: address(0), timelock: address(0)});
     }
+
     function check(bytes memory) external pure returns (string memory) {
         return "";
     }

@@ -197,7 +197,11 @@ contract BeaconImplementationResourceKindTest is Test {
         bytes memory returnData
     ) external view {
         ObservationResult[] memory results = implementationThenFailedOwnerRead(resultTarget, resultData, returnData);
-        assertEq(kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", data(address(beacon), current), new bytes[](0), results).length, 0);
+        assertEq(
+            kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", data(address(beacon), current), new bytes[](0), results)
+            .length,
+            0
+        );
     }
 
     function testPlanRevertingOwnerOnBeaconRefusesOnlyWhenAnUpgradeIsPlanned() external {
@@ -205,7 +209,8 @@ contract BeaconImplementationResourceKindTest is Test {
         assertEq(planObserved("vault-beacon", data(address(beacon), current)).length, 0);
 
         bytes memory declaration = data(address(beacon), declared);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -253,7 +258,8 @@ contract BeaconImplementationResourceKindTest is Test {
     function assertOutOfReach(address holder) internal {
         UpgradeableBeacon owned = new UpgradeableBeacon(current, holder);
         bytes memory declaration = data(address(owned), declared);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(owned), holder));
         kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", declaration, new bytes[](0), results);
     }

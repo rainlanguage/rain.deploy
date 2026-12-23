@@ -187,8 +187,14 @@ contract TwoStepOwnerResourceKindTest is Test {
         address timelock = address(proposedOnBy(ROOT));
         MockOwnable2StepBeacon owned = new MockOwnable2StepBeacon(address(new MockImplementation()), timelock);
         bytes memory declaration = data(address(owned), DECLARED);
-        PlannedCall[] memory calls =
-            kind.plan(ROOT, STATE_HASH, "beacon", declaration, new bytes[](0), LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration)));
+        PlannedCall[] memory calls = kind.plan(
+            ROOT,
+            STATE_HASH,
+            "beacon",
+            declaration,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
+        );
         assertEq(calls.length, 1);
         assertEq(calls[0].timelock, timelock);
         assertEq(calls[0].target, address(owned));
@@ -202,7 +208,16 @@ contract TwoStepOwnerResourceKindTest is Test {
         assertEq(owned.owner(), timelock);
         assertEq(owned.pendingOwner(), DECLARED);
         assertEq(
-            kind.plan(ROOT, STATE_HASH, "beacon", declaration, new bytes[](0), LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))).length, 0
+            kind.plan(
+                ROOT,
+                STATE_HASH,
+                "beacon",
+                declaration,
+                new bytes[](0),
+                LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
+            )
+            .length,
+            0
         );
     }
 
@@ -210,7 +225,8 @@ contract TwoStepOwnerResourceKindTest is Test {
         address timelock = address(proposedOnBy(OTHER));
         MockOwnable2StepBeacon owned = new MockOwnable2StepBeacon(address(new MockImplementation()), timelock);
         bytes memory declaration = data(address(owned), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(owned), timelock));
         kind.plan(ROOT, STATE_HASH, "beacon", declaration, new bytes[](0), results);
     }
