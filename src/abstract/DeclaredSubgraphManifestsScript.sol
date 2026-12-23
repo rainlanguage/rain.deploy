@@ -8,7 +8,7 @@ import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 import {LibSubgraphManifest} from "../lib/LibSubgraphManifest.sol";
 import {DeclaredStates} from "./DeclaredStates.sol";
 
-/// Writes the manifests of the subgraph named `subgraphName()` from the declared data sources naming it.
+/// Writes the manifests of the deploy repo's own deployment of rain.deploy's subgraph code.
 abstract contract DeclaredSubgraphManifestsScript is Script, DeclaredStates {
     /// The deploy repo's subgraph directory, from the project root.
     function subgraphDir() internal pure virtual returns (string memory);
@@ -16,18 +16,14 @@ abstract contract DeclaredSubgraphManifestsScript is Script, DeclaredStates {
     /// rain.deploy's `subgraph` directory, from the project root.
     function subgraphFrameworkDir() internal pure virtual returns (string memory);
 
-    /// The name the deploy repo's declarations use for the subgraph these manifests build.
-    function subgraphName() internal pure virtual returns (string memory);
-
-    /// One manifest per declared chain with a data source naming `subgraphName()`; a chain with none keeps no manifest.
+    /// One manifest per declared chain with an unnamed data source; a chain with none keeps no manifest.
     function writeSubgraphManifests() public {
         DeclaredState[] memory states = distinctDeclaredStates();
         vm.createDir(string.concat(subgraphDir(), "/manifests"), true);
         for (uint256 i = 0; i < states.length; i++) {
             string memory graphNetwork = LibRainDeploy.networkOfChainId(states[i].chainId).graphNetwork;
             string memory path = LibSubgraphManifest.path(subgraphDir(), graphNetwork);
-            DataSource[] memory dataSources =
-                LibSubgraphManifest.dataSourcesNaming(states[i].dataSources, subgraphName());
+            DataSource[] memory dataSources = LibSubgraphManifest.dataSourcesNaming(states[i].dataSources, "");
             if (dataSources.length == 0) {
                 if (vm.exists(path)) vm.removeFile(path);
                 continue;
