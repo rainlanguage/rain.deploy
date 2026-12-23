@@ -191,6 +191,60 @@ describe("Timelock operations", () => {
   });
 });
 
+describe("Contract rows from watched events", () => {
+  afterEach(() => {
+    clearStore();
+  });
+
+  test("a grant on a contract with no row creates one without a data source", () => {
+    grant(true, 10);
+    assert.entityCount("Contract", 1);
+    assert.fieldEquals("Contract", WATCHED, "kind", "WATCHED");
+    assert.fieldEquals("Contract", WATCHED, "firstIndexedBlock", "10");
+    assert.fieldEquals("Contract", WATCHED, "indexedFromCreation", "false");
+    assert.dataSourceCount("Watched", 0);
+  });
+
+  test("a scheduled call on a contract with no row creates one without a data source", () => {
+    schedule(10, 0);
+    assert.entityCount("Contract", 1);
+    assert.fieldEquals("Contract", WATCHED, "kind", "WATCHED");
+    assert.fieldEquals("Contract", WATCHED, "firstIndexedBlock", "10");
+    assert.fieldEquals("Contract", WATCHED, "indexedFromCreation", "false");
+    assert.dataSourceCount("Watched", 0);
+  });
+
+  test("a later event at a later block leaves the first indexed block unchanged", () => {
+    grant(true, 10);
+    schedule(20, 0);
+    assert.entityCount("Contract", 1);
+    assert.fieldEquals("Contract", WATCHED, "firstIndexedBlock", "10");
+    assert.fieldEquals("Contract", WATCHED, "indexedFromCreation", "false");
+  });
+
+  test("a grant on a clone watched from creation leaves its row unchanged", () => {
+    handleNewClone(
+      changetype<NewClone>(
+        log(FACTORY, 10, [addr("sender", ACCOUNT), addr("implementation", SOURCE), addr("clone", CLONE)]),
+      ),
+    );
+    handleRoleGranted(
+      changetype<RoleGranted>(
+        log(CLONE, 20, [word("role", ROLE), addr("account", ACCOUNT), addr("sender", ACCOUNT)]),
+      ),
+    );
+    assert.entityCount("RoleGrant", 1);
+    assert.fieldEquals("Contract", CLONE, "indexedFromCreation", "true");
+    assert.fieldEquals("Contract", CLONE, "firstIndexedBlock", "10");
+  });
+
+  test("a revoke of a never-granted account on a contract with no row creates no row", () => {
+    grant(false, 10);
+    assert.entityCount("RoleGrant", 0);
+    assert.entityCount("Contract", 0);
+  });
+});
+
 describe("Clones", () => {
   afterEach(() => {
     clearStore();
