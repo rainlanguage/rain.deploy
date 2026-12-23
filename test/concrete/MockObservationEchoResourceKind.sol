@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationResult,
@@ -23,12 +24,8 @@ contract MockObservationEchoResourceKind is IResourceKind {
         return "mock-observation-echo";
     }
 
-    function declaredTimelock(bytes memory) external pure returns (address) {
-        return address(0);
-    }
-
-    function declaredSafe(bytes memory) external pure returns (address) {
-        return address(0);
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
     }
 
     function check(bytes memory) external pure returns (string memory) {

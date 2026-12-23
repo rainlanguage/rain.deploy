@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationResult,
@@ -39,14 +40,9 @@ contract MockPlannedCallsResourceKind is IResourceKind {
         return "mock-planned-calls";
     }
 
-    function declaredTimelock(bytes memory data) external pure returns (address) {
-        (,, address timelock,) = decode(data);
-        return timelock;
-    }
-
-    function declaredSafe(bytes memory data) external pure returns (address) {
-        (,,, address safe) = decode(data);
-        return safe;
+    function declares(bytes memory data) external pure returns (Declared memory) {
+        (,, address timelock, address safe) = decode(data);
+        return Declared({safe: safe, timelock: timelock});
     }
 
     function check(bytes memory data) external pure returns (string memory) {

@@ -229,11 +229,11 @@ contract SafePolicyResourceKindTest is Test {
     }
 
     function testDeclaredTimelockIsZeroForAnyData(bytes memory anyData) external view {
-        assertEq(kind.declaredTimelock(anyData), address(0));
+        assertEq(kind.declares(anyData).timelock, address(0));
     }
 
     function testDeclaredSafeIsTheDeclarationsSafe(SafePolicyDeclaration memory declared) external view {
-        assertEq(kind.declaredSafe(abi.encode(declared)), declared.safe);
+        assertEq(kind.declares(abi.encode(declared)).safe, declared.safe);
     }
 
     function testObserveReadsOwnersThresholdModulesGuardAndFallbackHandlerOnSafe() external view {

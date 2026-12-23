@@ -250,7 +250,7 @@ contract LibDeclaredStatePlanDeclaredRootSafeTest is Test {
     function testResourceDeclaringATimelockAtTheRootSafeRevertsRootSafeNotDeclared(address rootSafe) external {
         vm.assume(rootSafe != address(0));
         Resource memory declaring = mockKind.declaring("timelock", rootSafe);
-        assertEq(mockKind.declaredTimelock(declaring.data), rootSafe);
+        assertEq(mockKind.declares(declaring.data).timelock, rootSafe);
         assertRefused(rootSafe, resources(declaring));
     }
 
@@ -271,7 +271,7 @@ contract LibDeclaredStatePlanDeclaredRootSafeTest is Test {
     function testZeroRootSafeRevertsZeroRootSafeThoughEveryOtherKindDeclaresZero(address account) external {
         Resource[] memory declared = everyOtherKind(account);
         for (uint256 i = 0; i < declared.length; i++) {
-            assertEq(declared[i].kind.declaredSafe(declared[i].data), address(0));
+            assertEq(declared[i].kind.declares(declared[i].data).safe, address(0));
         }
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ZeroRootSafe.selector));
         this.externalPlan(stateOf(address(0), declared));
