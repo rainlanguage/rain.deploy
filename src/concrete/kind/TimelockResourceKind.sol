@@ -101,6 +101,7 @@ contract TimelockResourceKind is IResourceKind {
             target: declaration.timelock,
             data: abi.encode(
                 SubgraphSetQuery({
+                    subgraph: "",
                     collection: COLLECTION,
                     filter: string.concat("contract: \"", Strings.toHexString(declaration.timelock), "\""),
                     fields: fields,

@@ -61,6 +61,7 @@ contract RegistryBindingResourceKind is IResourceKind {
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
             data: abi.encode(
                 SubgraphSetQuery({
+                    subgraph: "",
                     collection: COLLECTION,
                     filter: string.concat(
                         "registry: \"",

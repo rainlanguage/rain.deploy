@@ -74,6 +74,7 @@ contract RoleSetResourceKind is IResourceKind {
             target: declaration.target,
             data: abi.encode(
                 SubgraphSetQuery({
+                    subgraph: "",
                     collection: COLLECTION,
                     filter: string.concat(
                         "contract: \"",
