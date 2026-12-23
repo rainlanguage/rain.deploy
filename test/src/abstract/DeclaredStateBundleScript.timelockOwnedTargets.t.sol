@@ -139,6 +139,20 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         vm.writeFile(sBundlePath, "stale");
         vm.writeFile(sRecordPath, "stale");
         vm.writeFile(sExecutePath, "stale");
+        string memory subgraphPath = string.concat(base, ".subgraph.json");
+        vm.writeFile(
+            subgraphPath,
+            string.concat(
+                "{\"block\":",
+                vm.toString(block.number),
+                ",\"indexed\":[\"",
+                vm.toString(address(sTimelockOne)),
+                "\",\"",
+                vm.toString(address(sTimelockTwo)),
+                "\"],\"sets\":{}}"
+            )
+        );
+        sScript.setSubgraph(subgraphPath);
     }
 
     function assertNoFiles() internal view {
