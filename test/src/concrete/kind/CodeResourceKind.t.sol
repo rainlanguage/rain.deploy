@@ -55,13 +55,14 @@ contract CodeResourceKindTest is Test {
         external
         view
     {
-        assertEq(kind.plan(rootSafe, label, data(targetAddress, codehash), new ObservationResult[](0)).length, 0);
+        assertEq(kind.plan(rootSafe, label, data(targetAddress, codehash), new bytes[](0), new ObservationResult[](0)).length, 0);
     }
 
     function testPlanOfObservedDeployedCodeIsEmpty() external view {
         bytes memory declaration = data(target, expected);
-        PlannedCall[] memory calls =
-            kind.plan(ROOT_SAFE, "vault-code", declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
+        PlannedCall[] memory calls = kind.plan(
+            ROOT_SAFE, "vault-code", declaration, new bytes[](0), LibDeclaredState.observe(vm, kind.observe(declaration))
+        );
         assertEq(calls.length, 0);
     }
 
