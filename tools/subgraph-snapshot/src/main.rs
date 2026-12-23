@@ -2,38 +2,45 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 
 //! `subgraph-snapshot <subgraph-url> <pinned-block> <observations.json>
-//! [<extension-url> <sources.json>]` prints the `DECLARED_STATE_SUBGRAPH` file.
+//! [<sources.json> <name>=<url>...]` prints the `DECLARED_STATE_SUBGRAPH` file.
 //! `observations.json` is the list `DeclaredStatePlanScript.writeSubgraphObservations`
-//! writes: `{"target", "key", "collection", "filter", "fields", "onDataSource"}`,
-//! the query each resource kind states for its set. `sources.json` is the list
-//! `writeSubgraphDataSources` writes:
-//! `{"target", "startBlock"}`, read from the deploy repo's own deployment at
-//! `extension-url`. With an extension the chain's endpoint is read from
-//! `ETH_RPC_URL`: the tool asks it whether each data source had code before
-//! its declared start block.
+//! writes: `{"target", "key", "subgraph", "collection", "filter", "fields"}`,
+//! the query each resource kind states for its set and the name of the
+//! subgraph that answers it, empty for rain.deploy's own at `subgraph-url`.
+//! Each `<name>=<url>` gives the URL of a subgraph a request names.
+//! `sources.json` is the list `writeSubgraphDataSources` writes:
+//! `{"target", "startBlock"}`. With `sources.json` the chain's endpoint is
+//! read from `ETH_RPC_URL`: the tool asks it whether each data source had
+//! code before its declared start block.
 
+use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-use subgraph_snapshot::{snapshot, DataSource, Extension, Observation};
+use subgraph_snapshot::{snapshot, DataSource, Observation, Others};
 
 const RPC_URL_VAR: &str = "ETH_RPC_URL";
 
-const USAGE: &str = "usage: subgraph-snapshot <subgraph-url> <pinned-block> <observations.json> [<extension-url> <sources.json>]";
+const USAGE: &str = "usage: subgraph-snapshot <subgraph-url> <pinned-block> <observations.json> [<sources.json> <name>=<url>...]";
 
 fn run(args: &[String]) -> Result<String, Box<dyn std::error::Error>> {
-    let (url, block, observations, extension) = match args {
+    let (url, block, observations, others) = match args {
         [url, block, observations] => (url, block, observations, None),
-        [url, block, observations, extension_url, sources] => {
+        [url, block, observations, sources, named @ ..] => {
+            let mut urls = BTreeMap::new();
+            for argument in named {
+                let (name, named_url) = argument.split_once('=').ok_or(USAGE)?;
+                urls.insert(name.to_string(), named_url.to_string());
+            }
             let data_sources: Vec<DataSource> =
                 serde_json::from_str(&std::fs::read_to_string(sources)?)?;
             (
                 url,
                 block,
                 observations,
-                Some(Extension {
-                    url: extension_url.clone(),
+                Some(Others {
+                    urls,
                     rpc_url: std::env::var(RPC_URL_VAR)
-                        .map_err(|_| format!("{RPC_URL_VAR} is required with an extension"))?,
+                        .map_err(|_| format!("{RPC_URL_VAR} is required with sources.json"))?,
                     data_sources,
                 }),
             )
@@ -47,7 +54,7 @@ fn run(args: &[String]) -> Result<String, Box<dyn std::error::Error>> {
         url,
         block,
         &observations,
-        extension.as_ref(),
+        others.as_ref(),
     )?)?)
 }
 
