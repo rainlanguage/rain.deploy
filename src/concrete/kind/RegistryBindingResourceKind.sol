@@ -13,7 +13,8 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SubgraphSetQuery
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
 
@@ -25,6 +26,9 @@ struct RegistryBindingDeclaration {
 /// The authority's bindings are declared whole: a name bound under it that no
 /// declared binding names refuses the plan, as a binding cannot be removed.
 contract RegistryBindingResourceKind is IResourceKind {
+    string internal constant COLLECTION = "configBindings";
+    string internal constant FIELD_NAME = "name";
+
     error UndeclaredBinding(address authority, bytes32 nameHash);
 
     function resource(RegistryBindingDeclaration memory declaration) external view returns (Resource memory) {
@@ -50,10 +54,25 @@ contract RegistryBindingResourceKind is IResourceKind {
                 (declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name))
             )
         });
+        string[] memory fields = new string[](1);
+        fields[0] = FIELD_NAME;
         observations[1] = Observation({
             form: ObservationForm.SubgraphSet,
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
-            data: abi.encode(bytes32(uint256(uint160(declaration.authority))))
+            data: abi.encode(
+                SubgraphSetQuery({
+                    collection: COLLECTION,
+                    filter: string.concat(
+                        "registry: \"",
+                        Strings.toHexString(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS),
+                        "\", authority: \"",
+                        Strings.toHexString(declaration.authority),
+                        "\""
+                    ),
+                    fields: fields,
+                    onDataSource: false
+                })
+            )
         });
         return observations;
     }

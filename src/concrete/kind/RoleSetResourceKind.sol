@@ -13,7 +13,8 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SubgraphSetQuery
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
 
@@ -27,6 +28,9 @@ struct RoleSetDeclaration {
 /// Enumerable targets are read whole; other targets' holders come from the subgraph, confirmed by `hasRole`.
 /// Undeclared holders are revoked either way.
 contract RoleSetResourceKind is IResourceKind {
+    string internal constant COLLECTION = "roleGrants";
+    string internal constant FIELD_ACCOUNT = "account";
+
     function resource(string memory label, RoleSetDeclaration memory declaration)
         external
         view
@@ -63,8 +67,25 @@ contract RoleSetResourceKind is IResourceKind {
                 data: abi.encodeCall(IAccessControl.hasRole, (declaration.role, declaration.members[i]))
             });
         }
+        string[] memory fields = new string[](1);
+        fields[0] = FIELD_ACCOUNT;
         observations[declaration.members.length + 2] = Observation({
-            form: ObservationForm.SubgraphSet, target: declaration.target, data: abi.encode(declaration.role)
+            form: ObservationForm.SubgraphSet,
+            target: declaration.target,
+            data: abi.encode(
+                SubgraphSetQuery({
+                    collection: COLLECTION,
+                    filter: string.concat(
+                        "contract: \"",
+                        Strings.toHexString(declaration.target),
+                        "\", role: \"",
+                        Strings.toHexString(uint256(declaration.role), 32),
+                        "\""
+                    ),
+                    fields: fields,
+                    onDataSource: true
+                })
+            )
         });
         observations[declaration.members.length + 3] = Observation({
             form: ObservationForm.StaticCall,

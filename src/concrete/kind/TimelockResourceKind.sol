@@ -11,7 +11,8 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SubgraphSetQuery
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
 import {ITimelockControllerState, LibTimelockController} from "../../lib/LibTimelockController.sol";
@@ -30,7 +31,9 @@ contract TimelockResourceKind is IResourceKind {
     bytes32 internal constant PROPOSER_ROLE = keccak256("PROPOSER_ROLE");
     bytes32 internal constant EXECUTOR_ROLE = keccak256("EXECUTOR_ROLE");
     bytes32 internal constant CANCELLER_ROLE = keccak256("CANCELLER_ROLE");
-    bytes32 internal constant PENDING = keccak256("pending");
+    string internal constant COLLECTION = "timelockOperations";
+    string internal constant FIELD_OPERATION_ID = "operationId";
+    string internal constant FIELD_SALT = "salt";
 
     error UnpairedPendingHints(address timelock, uint256 length);
 
@@ -90,8 +93,21 @@ contract TimelockResourceKind is IResourceKind {
                 data: abi.encodeCall(IAccessControl.hasRole, (roles[i], accounts[i]))
             });
         }
-        observations[roles.length + 1] =
-            Observation({form: ObservationForm.SubgraphSet, target: declaration.timelock, data: abi.encode(PENDING)});
+        string[] memory fields = new string[](2);
+        fields[0] = FIELD_OPERATION_ID;
+        fields[1] = FIELD_SALT;
+        observations[roles.length + 1] = Observation({
+            form: ObservationForm.SubgraphSet,
+            target: declaration.timelock,
+            data: abi.encode(
+                SubgraphSetQuery({
+                    collection: COLLECTION,
+                    filter: string.concat("contract: \"", Strings.toHexString(declaration.timelock), "\""),
+                    fields: fields,
+                    onDataSource: true
+                })
+            )
+        });
         return observations;
     }
 
