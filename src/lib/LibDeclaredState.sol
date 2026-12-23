@@ -35,13 +35,13 @@ library LibDeclaredState {
     error AbsenceNotIndexed(address target);
     error SubgraphBehind(uint256 indexedBlock, uint256 pinnedBlock);
     error DuplicateDataSource(address target);
-    error DataSourceNotDeployed(address target);
-    error DataSourceStartMismatch(address target, uint256 declaredStartBlock, uint256 indexedStartBlock);
+    error DataSourceNotInSnapshot(address target);
+    error DataSourceStartMismatch(address target, uint256 declaredStartBlock, uint256 snapshotStartBlock);
     error DataSourceStartsAfterCreation(address target, uint256 startBlock);
 
     /// The JSON at `DECLARED_STATE_SUBGRAPH` holds the subgraph's `block`, the `indexed` contracts, `sets` keyed
     /// by checksummed target then set key, each a list of bytes32 hints, and `dataSources` keyed by checksummed
-    /// target, each the `startBlock` the consumer's deployment recorded and `indexedFromCreation`, whether the chain
+    /// target, each the `startBlock` the snapshot was taken for and `indexedFromCreation`, whether the chain
     /// holds no code at the target before that block.
     /// Fails with the refusal as return data rather than reverting, so only a kind that needs the set refuses.
     function subgraphSet(Vm vm, DataSource[] memory dataSources, address target, bytes32 key)
@@ -81,7 +81,7 @@ library LibDeclaredState {
         return abi.encodeWithSelector(AbsenceNotIndexed.selector, target);
     }
 
-    /// Empty when the consumer's deployment indexes `dataSource` from the declared block and found no code there.
+    /// Empty when the snapshot was taken for `dataSource`'s declared start block and the chain held no code before it.
     function dataSourceRefusal(Vm vm, string memory json, DataSource memory dataSource)
         internal
         view
@@ -89,12 +89,12 @@ library LibDeclaredState {
     {
         string memory path = string.concat(".dataSources[\"", Strings.toChecksumHexString(dataSource.target), "\"]");
         if (!vm.keyExistsJson(json, path)) {
-            return abi.encodeWithSelector(DataSourceNotDeployed.selector, dataSource.target);
+            return abi.encodeWithSelector(DataSourceNotInSnapshot.selector, dataSource.target);
         }
-        uint256 indexedStartBlock = vm.parseJsonUint(json, string.concat(path, ".startBlock"));
-        if (indexedStartBlock != dataSource.startBlock) {
+        uint256 snapshotStartBlock = vm.parseJsonUint(json, string.concat(path, ".startBlock"));
+        if (snapshotStartBlock != dataSource.startBlock) {
             return abi.encodeWithSelector(
-                DataSourceStartMismatch.selector, dataSource.target, dataSource.startBlock, indexedStartBlock
+                DataSourceStartMismatch.selector, dataSource.target, dataSource.startBlock, snapshotStartBlock
             );
         }
         if (!vm.parseJsonBool(json, string.concat(path, ".indexedFromCreation"))) {
