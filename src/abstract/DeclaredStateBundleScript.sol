@@ -19,7 +19,6 @@ import {DeclaredStates} from "./DeclaredStates.sol";
 abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredStates {
     error ReplanNotEmpty(uint256 calls);
     error DirectCallsWhileOperationScheduled(bytes32 id, PlannedCall[] calls);
-    error OperationDoneButPlanNotEmpty(bytes32 id);
     error TimelockExecuteFailed(bytes32 id, bytes reason);
 
     function migrationNamespace() internal pure virtual returns (bytes32);
@@ -49,7 +48,6 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         if (timelock != address(0)) {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
             ITimelockOperations.OperationState status = ITimelockOperations(timelock).getOperationState(batch.id);
-            if (status == ITimelockOperations.OperationState.Done) revert OperationDoneButPlanNotEmpty(batch.id);
             if (status != ITimelockOperations.OperationState.Unset) {
                 PlannedCall[] memory direct = directCalls(planned);
                 if (direct.length != 0) revert DirectCallsWhileOperationScheduled(batch.id, direct);
@@ -188,7 +186,11 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
             }
         }
         TimelockBatch memory batch = LibDeclaredStateBundle.timelockBatch(
-            timelock, LibPreStateChecker.deployedAddress(), LibDeclaredState.plan(vm, state), expectedStateHash(state)
+            timelock,
+            LibPreStateChecker.deployedAddress(),
+            LibDeclaredState.plan(vm, state),
+            migrationNamespace(),
+            expectedStateHash(state)
         );
         vm.revertToStateAndDelete(snapshot);
         for (uint256 i = 0; i < planned.calls.length; i++) {
