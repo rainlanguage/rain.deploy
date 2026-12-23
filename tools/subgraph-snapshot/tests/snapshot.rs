@@ -369,7 +369,11 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_deploy_repo_s_depl
             on_declared(timelock_set(ROLE_TARGET, timelock_key)),
             binding_set(ROLE_TARGET, authority_key),
         ],
-        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), ROLE_TARGET)),
+        Some(&deploy_repo_declaring(
+            &deploy_repo,
+            &rpc_url(&rpc),
+            ROLE_TARGET,
+        )),
     )
     .unwrap();
 
@@ -410,7 +414,11 @@ fn reads_an_undeclared_request_from_the_own_deployment_when_the_deploy_repo_s_de
         &own.url(),
         BLOCK,
         &[role_set(ROLE_TARGET, ROLE)],
-        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), declared)),
+        Some(&deploy_repo_declaring(
+            &deploy_repo,
+            &rpc_url(&rpc),
+            declared,
+        )),
     )
     .unwrap();
 
@@ -525,7 +533,11 @@ fn asks_neither_deployment_for_a_first_indexed_block() {
         &own.url(),
         BLOCK,
         &[on_declared(role_set(ROLE_TARGET, ROLE))],
-        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), ROLE_TARGET)),
+        Some(&deploy_repo_declaring(
+            &deploy_repo,
+            &rpc_url(&rpc),
+            ROLE_TARGET,
+        )),
     )
     .unwrap();
 
@@ -773,7 +785,11 @@ fn refuses_a_deploy_repo_s_deployment_behind_the_pinned_block() {
         &own.url(),
         BLOCK,
         &[on_declared(role_set(ROLE_TARGET, ROLE))],
-        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&Server::new()), ROLE_TARGET)),
+        Some(&deploy_repo_declaring(
+            &deploy_repo,
+            &rpc_url(&Server::new()),
+            ROLE_TARGET,
+        )),
     )
     .unwrap_err();
     assert!(matches!(
@@ -796,7 +812,11 @@ fn refuses_rain_deploy_s_own_deployment_behind_the_pinned_block_ahead_of_the_dep
         &own.url(),
         BLOCK,
         &[on_declared(role_set(ROLE_TARGET, ROLE))],
-        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&Server::new()), ROLE_TARGET)),
+        Some(&deploy_repo_declaring(
+            &deploy_repo,
+            &rpc_url(&Server::new()),
+            ROLE_TARGET,
+        )),
     )
     .unwrap_err();
     assert!(matches!(
