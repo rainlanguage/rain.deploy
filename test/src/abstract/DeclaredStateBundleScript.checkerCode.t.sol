@@ -82,7 +82,6 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
         vm.writeFile(sExecutePath, "stale");
     }
 
-    /// The subgraph at the fork block, indexing `sTimelock`, with `pending` as its `[id, salt]` pending set.
     function writeSubgraph(bytes32[] memory pending) internal {
         Observation[] memory observations = sTimelockKind.observe(governance().data);
         bytes32 key = abi.decode(observations[observations.length - 1].data, (bytes32));
