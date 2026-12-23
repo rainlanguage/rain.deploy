@@ -16,10 +16,11 @@ import {
 } from "../interface/IResourceKind.sol";
 import {PreStateCheck} from "../interface/IPreStateChecker.sol";
 
-/// A contract the consumer's own subgraph deployment indexes from `startBlock`, its creation block or earlier.
+/// A contract the subgraph named `subgraph` indexes from `startBlock`, its creation block or earlier.
 struct DataSource {
     address target;
     uint256 startBlock;
+    string subgraph;
 }
 
 struct DeclaredState {
@@ -46,23 +47,39 @@ library LibDeclaredState {
     error DataSourceStartMismatch(address target, uint256 declaredStartBlock, uint256 snapshotStartBlock);
     error DataSourceStartsAfterCreation(address target, uint256 startBlock);
 
-    /// The JSON at `DECLARED_STATE_SUBGRAPH` holds the subgraph's `block`, the `indexed` contracts, `sets` keyed
-    /// by checksummed target then the hash of the set's encoded query, each a list of bytes32 hints, and
-    /// `dataSources` keyed by checksummed target, each the `startBlock` the snapshot was taken for and
-    /// `indexedFromCreation`, whether the chain holds no code at the target before that block.
+    function answeringSubgraph(DataSource[] memory dataSources, address target, SubgraphSetQuery memory query)
+        internal
+        pure
+        returns (string memory)
+    {
+        if (query.onDataSource) {
+            for (uint256 i = 0; i < dataSources.length; i++) {
+                if (dataSources[i].target == target) return dataSources[i].subgraph;
+            }
+        }
+        return query.subgraph;
+    }
+
+    /// The JSON at `DECLARED_STATE_SUBGRAPH` holds the subgraph's `block`, `indexed`, the contracts rain.deploy's own
+    /// deployment indexes from creation, `sets` keyed by checksummed target then the hash of the set's encoded query,
+    /// each a list of bytes32 hints, and `dataSources` keyed by checksummed target, each the `startBlock` the
+    /// snapshot was taken for and `indexedFromCreation`, whether the chain holds no code at the target before that
+    /// block.
     /// Fails with the refusal as return data rather than reverting, so only a kind that needs the set refuses.
-    function subgraphSet(Vm vm, DataSource[] memory dataSources, address target, bytes32 key)
+    function subgraphSet(Vm vm, DataSource[] memory dataSources, Observation memory observation)
         internal
         view
         returns (bool, bytes memory)
     {
-        bytes memory refusal = subgraphRefusal(vm, dataSources, target);
-        bool refused = refusal.length > 0;
-        return (!refused, refused ? refusal : abi.encode(subgraphHints(vm, target, key)));
+        SubgraphSetQuery memory query = abi.decode(observation.data, (SubgraphSetQuery));
+        string memory subgraph = answeringSubgraph(dataSources, observation.target, query);
+        bytes memory refusal = subgraphRefusal(vm, dataSources, observation.target, subgraph);
+        if (refusal.length > 0) return (false, refusal);
+        return (true, abi.encode(subgraphHints(vm, observation.target, keccak256(observation.data))));
     }
 
     /// Empty when the subgraph is present, at or past the pinned block, and indexes `target`.
-    function subgraphRefusal(Vm vm, DataSource[] memory dataSources, address target)
+    function subgraphRefusal(Vm vm, DataSource[] memory dataSources, address target, string memory subgraph)
         internal
         view
         returns (bytes memory)
@@ -76,14 +93,17 @@ library LibDeclaredState {
         if (indexedBlock < block.number) {
             return abi.encodeWithSelector(SubgraphBehind.selector, indexedBlock, block.number);
         }
+        if (bytes(subgraph).length == 0) {
+            address[] memory indexedTargets = vm.parseJsonAddressArray(json, ".indexed");
+            for (uint256 i = 0; i < indexedTargets.length; i++) {
+                if (indexedTargets[i] == target) return "";
+            }
+            return abi.encodeWithSelector(AbsenceNotIndexed.selector, target);
+        }
         for (uint256 i = 0; i < dataSources.length; i++) {
             if (dataSources[i].target != target) continue;
-            bytes memory refusal = dataSourceRefusal(vm, json, dataSources[i]);
-            if (refusal.length > 0) return refusal;
-        }
-        address[] memory indexedTargets = vm.parseJsonAddressArray(json, ".indexed");
-        for (uint256 i = 0; i < indexedTargets.length; i++) {
-            if (indexedTargets[i] == target) return "";
+            if (keccak256(bytes(dataSources[i].subgraph)) != keccak256(bytes(subgraph))) continue;
+            return dataSourceRefusal(vm, json, dataSources[i]);
         }
         return abi.encodeWithSelector(AbsenceNotIndexed.selector, target);
     }
@@ -134,7 +154,7 @@ library LibDeclaredState {
                 success = true;
                 returnData = abi.encode(vm.load(observation.target, abi.decode(observation.data, (bytes32))));
             } else if (observation.form == ObservationForm.SubgraphSet) {
-                (success, returnData) = subgraphSet(vm, dataSources, observation.target, keccak256(observation.data));
+                (success, returnData) = subgraphSet(vm, dataSources, observation);
             } else {
                 // slither-disable-next-line calls-loop,low-level-calls
                 (success, returnData) = observation.target.staticcall(observation.data);
@@ -323,7 +343,8 @@ library LibDeclaredState {
             for (uint256 j = 0; j < observations.length; j++) {
                 if (observations[j].form != ObservationForm.SubgraphSet) continue;
                 entries = LibStringList.append(
-                    entries, string.concat(first ? "" : ",", subgraphObservationJson(observations[j]))
+                    entries,
+                    string.concat(first ? "" : ",", subgraphObservationJson(state.dataSources, observations[j]))
                 );
                 first = false;
             }
@@ -331,21 +352,28 @@ library LibDeclaredState {
         return string.concat("[", LibStringList.join(entries), "]");
     }
 
-    function subgraphObservationJson(Observation memory observation) internal pure returns (string memory) {
+    function subgraphObservationJson(DataSource[] memory dataSources, Observation memory observation)
+        internal
+        pure
+        returns (string memory)
+    {
         SubgraphSetQuery memory query = abi.decode(observation.data, (SubgraphSetQuery));
-        return string.concat(
+        string memory json = string.concat(
             "{\"target\":\"",
             Strings.toChecksumHexString(observation.target),
             "\",\"key\":\"",
             Strings.toHexString(uint256(keccak256(observation.data)), 32),
+            "\",\"subgraph\":\"",
+            Strings.escapeJSON(answeringSubgraph(dataSources, observation.target, query))
+        );
+        return string.concat(
+            json,
             "\",\"collection\":\"",
             Strings.escapeJSON(query.collection),
             "\",\"filter\":\"",
             Strings.escapeJSON(query.filter),
             "\",\"fields\":",
             fieldsJson(query.fields),
-            ",\"onDataSource\":",
-            query.onDataSource ? "true" : "false",
             "}"
         );
     }
