@@ -99,7 +99,7 @@ fn timelock_set(target: &str, key: &str) -> Observation {
         "timelockOperations",
         format!("contract: \"{target}\""),
         &["operationId", "salt"],
-        true,
+        false,
     )
 }
 
@@ -204,7 +204,8 @@ fn writes_every_set_kind_at_the_pinned_block() {
                 checksum(timelock): { timelock_key: [operation, salt] },
                 checksum(registry): { authority_key: [name] },
             },
-            "dataSources": {}
+            "dataSources": {},
+            "subgraphs": {}
         })
     );
 }
@@ -386,7 +387,8 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
 }
 
 #[test]
-fn reads_an_undeclared_target_from_the_own_deployment_when_an_extension_is_given() {
+fn reads_an_undeclared_request_from_the_own_deployment_when_the_deploy_repo_s_deployment_is_given()
+{
     let declared = "0x00000000000000000000000000000000000000e1";
     let mut own = Server::new();
     let mut extended = Server::new();
@@ -424,6 +426,7 @@ fn reads_an_undeclared_target_from_the_own_deployment_when_an_extension_is_given
             "dataSources": {
                 checksum(declared): { "startBlock": START, "indexedFromCreation": true }
             },
+            "subgraphs": {},
         })
     );
 }
@@ -493,11 +496,12 @@ fn a_target_declared_from_block_zero_is_from_creation_without_a_chain_request() 
         out,
         json!({
             "block": BLOCK,
-            "indexed": [ROLE_TARGET_CHECKSUM],
+            "indexed": [],
             "sets": {},
             "dataSources": {
                 ROLE_TARGET_CHECKSUM: { "startBlock": 0, "indexedFromCreation": true }
             },
+            "subgraphs": {},
         })
     );
 }
@@ -576,19 +580,20 @@ fn every_declared_source_gets_a_data_sources_entry_holding_its_declared_start_bl
         out,
         json!({
             "block": BLOCK,
-            "indexed": [ROLE_TARGET_CHECKSUM],
+            "indexed": [],
             "sets": {},
             "dataSources": {
                 ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": true },
                 checksum(with_code): { "startBlock": 75, "indexedFromCreation": false },
                 checksum(unobserved): { "startBlock": 7, "indexedFromCreation": true },
             },
+            "subgraphs": {},
         })
     );
 }
 
 #[test]
-fn indexes_a_declared_target_with_no_code_before_its_declared_start() {
+fn a_declared_target_with_no_code_before_its_declared_start_is_from_creation_and_not_in_indexed() {
     let mut rpc = Server::new();
     let _code = code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, NO_CODE);
     let out = declared_role_set(&rpc_url(&rpc)).unwrap();
@@ -596,17 +601,18 @@ fn indexes_a_declared_target_with_no_code_before_its_declared_start() {
         out,
         json!({
             "block": BLOCK,
-            "indexed": [ROLE_TARGET_CHECKSUM],
+            "indexed": [],
             "sets": {},
             "dataSources": {
                 ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": true }
             },
+            "subgraphs": {},
         })
     );
 }
 
 #[test]
-fn does_not_index_a_declared_target_that_had_code_before_its_declared_start() {
+fn a_declared_target_that_had_code_before_its_declared_start_is_not_from_creation() {
     for deployed in ["0x00", "0x60806040"] {
         let mut rpc = Server::new();
         let _code = code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, deployed);
@@ -620,6 +626,7 @@ fn does_not_index_a_declared_target_that_had_code_before_its_declared_start() {
                 "dataSources": {
                     ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": false }
                 },
+                "subgraphs": {},
             })
         );
     }
@@ -637,20 +644,16 @@ fn reads_the_code_of_a_chain_response_with_a_null_error_beside_its_result() {
             .create();
         let out = declared_role_set(&rpc_url(&rpc)).unwrap();
         answered.assert();
-        let indexed: &[&str] = if no_code {
-            &[ROLE_TARGET_CHECKSUM]
-        } else {
-            &[]
-        };
         assert_eq!(
             out,
             json!({
                 "block": BLOCK,
-                "indexed": indexed,
+                "indexed": [],
                 "sets": {},
                 "dataSources": {
                     ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": no_code }
                 },
+                "subgraphs": {},
             })
         );
     }
@@ -870,7 +873,8 @@ fn sends_a_collection_filter_and_fields_it_has_never_seen_and_writes_each_entity
                     LEDGER_KEY: [DEBIT, CREDIT, MEMO, OTHER_DEBIT, OTHER_CREDIT, OTHER_MEMO],
                 },
             },
-            "dataSources": {}
+            "dataSources": {},
+            "subgraphs": {}
         })
     );
 }
