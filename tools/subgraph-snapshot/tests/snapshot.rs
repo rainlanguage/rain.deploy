@@ -4,9 +4,7 @@
 use alloy_primitives::{Address, B256};
 use mockito::{Matcher, Mock, Server};
 use serde_json::{json, Value};
-use subgraph_snapshot::{
-    snapshot, DataSource, Deployment, Error, Extension, Observation, PAGE,
-};
+use subgraph_snapshot::{snapshot, DataSource, Deployment, Error, Extension, Observation, PAGE};
 
 /// Checksum derived independently of this crate, with `cast to-check-sum-address`.
 const ROLE_TARGET: &str = "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a";
@@ -56,7 +54,14 @@ fn contract(server: &mut Server, id: &str, indexed: Option<bool>) -> Mock {
     )
 }
 
-fn observation(target: &str, key: &str, collection: &str, filter: String, fields: &[&str], on_data_source: bool) -> Observation {
+fn observation(
+    target: &str,
+    key: &str,
+    collection: &str,
+    filter: String,
+    fields: &[&str],
+    on_data_source: bool,
+) -> Observation {
     Observation {
         target: target.parse().unwrap(),
         key: key.parse().unwrap(),
@@ -69,16 +74,37 @@ fn observation(target: &str, key: &str, collection: &str, filter: String, fields
 
 /// The tool never reads a key, so these requests carry the role or authority word as theirs.
 fn role_set(target: &str, role: &str) -> Observation {
-    observation(target, role, "roleGrants", format!("contract: \"{target}\", role: \"{role}\""), &["account"], true)
+    observation(
+        target,
+        role,
+        "roleGrants",
+        format!("contract: \"{target}\", role: \"{role}\""),
+        &["account"],
+        true,
+    )
 }
 
 fn timelock_set(target: &str, key: &str) -> Observation {
-    observation(target, key, "timelockOperations", format!("contract: \"{target}\""), &["operationId", "salt"], true)
+    observation(
+        target,
+        key,
+        "timelockOperations",
+        format!("contract: \"{target}\""),
+        &["operationId", "salt"],
+        true,
+    )
 }
 
 fn binding_set(registry: &str, authority_word: &str) -> Observation {
     let authority = Address::from_word(authority_word.parse::<B256>().unwrap());
-    observation(registry, authority_word, "configBindings", format!("registry: \"{registry}\", authority: \"{authority:#x}\""), &["name"], false)
+    observation(
+        registry,
+        authority_word,
+        "configBindings",
+        format!("registry: \"{registry}\", authority: \"{authority:#x}\""),
+        &["name"],
+        false,
+    )
 }
 
 fn checksum(address: &str) -> String {
@@ -89,13 +115,7 @@ fn checksum(address: &str) -> String {
 fn refuses_a_subgraph_behind_the_pinned_block() {
     let mut server = Server::new();
     let _meta = meta(&mut server, BLOCK - 1);
-    let error = snapshot(
-        &server.url(),
-        BLOCK,
-        &[role_set(ROLE_TARGET, ROLE)],
-        None,
-    )
-    .unwrap_err();
+    let error = snapshot(&server.url(), BLOCK, &[role_set(ROLE_TARGET, ROLE)], None).unwrap_err();
     assert!(matches!(
         error,
         Error::Behind {
@@ -116,13 +136,7 @@ fn refuses_graph_errors() {
         .match_body(in_body("roleGrants"))
         .with_body(json!({ "errors": [{ "message": "boom" }] }).to_string())
         .create();
-    let error = snapshot(
-        &server.url(),
-        BLOCK,
-        &[role_set(ROLE_TARGET, ROLE)],
-        None,
-    )
-    .unwrap_err();
+    let error = snapshot(&server.url(), BLOCK, &[role_set(ROLE_TARGET, ROLE)], None).unwrap_err();
     assert!(matches!(error, Error::Graph(_)));
 }
 
@@ -212,13 +226,7 @@ fn pages_past_a_full_page_by_id() {
     )
     .expect(1);
 
-    let out = snapshot(
-        &server.url(),
-        BLOCK,
-        &[role_set(ROLE_TARGET, ROLE)],
-        None,
-    )
-    .unwrap();
+    let out = snapshot(&server.url(), BLOCK, &[role_set(ROLE_TARGET, ROLE)], None).unwrap();
     first_page.assert();
     second_page.assert();
 
@@ -543,10 +551,7 @@ fn every_declared_source_gets_a_data_sources_entry_holding_its_declared_start_bl
     let out = snapshot(
         &own.url(),
         BLOCK,
-        &[
-            role_set(ROLE_TARGET, ROLE),
-            role_set(with_code, ROLE),
-        ],
+        &[role_set(ROLE_TARGET, ROLE), role_set(with_code, ROLE)],
         Some(&declared),
     )
     .unwrap();
