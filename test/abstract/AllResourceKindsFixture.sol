@@ -33,7 +33,6 @@ import {SubgraphSourceVm} from "../concrete/SubgraphSourceVm.sol";
 /// first and upgrade last; the code resource follows them, matching its
 /// declaration.
 abstract contract AllResourceKindsFixture is Test {
-    address internal constant ADMIN = address(0xAD);
     address internal constant ROOT_SAFE = address(0x5AFE);
     address internal constant AUTHORITY = address(0xA11CE);
     address internal constant DECLARED_OWNER = address(0xD0);
@@ -64,10 +63,10 @@ abstract contract AllResourceKindsFixture is Test {
         roleSetKind = new RoleSetResourceKind();
         codeKind = new CodeResourceKind();
 
-        ownable = new MockOwnable(ADMIN);
-        beacon = new UpgradeableBeacon(address(new MockImplementation()), ADMIN);
+        ownable = new MockOwnable(ROOT_SAFE);
+        beacon = new UpgradeableBeacon(address(new MockImplementation()), ROOT_SAFE);
         declaredImplementation = address(new MockImplementation());
-        deployCodeTo("MockAccessControl.sol:MockAccessControl", abi.encode(ADMIN), ACCESS_CONTROL);
+        deployCodeTo("MockAccessControl.sol:MockAccessControl", abi.encode(ROOT_SAFE), ACCESS_CONTROL);
         accessControl = MockAccessControl(ACCESS_CONTROL);
         subgraphVm = Vm(address(new SubgraphSourceVm(SUBGRAPH)));
         codeTarget = address(new MockImplementation());

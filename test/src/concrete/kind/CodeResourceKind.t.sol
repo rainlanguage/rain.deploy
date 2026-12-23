@@ -3,7 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {ObservationResult, PlannedCall, Resource} from "../../../../src/interface/IResourceKind.sol";
+import {Declared, ObservationResult, PlannedCall, Resource} from "../../../../src/interface/IResourceKind.sol";
 import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {CodeDeclaration, CodeResourceKind} from "../../../../src/concrete/kind/CodeResourceKind.sol";
 import {MockImplementation} from "../../../concrete/MockImplementation.sol";
@@ -46,6 +46,12 @@ contract CodeResourceKindTest is Test {
 
     function testNameIsCode() external view {
         assertEq(kind.name(), "code");
+    }
+
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory declared = kind.declares(anyData);
+        assertEq(declared.safe, address(0));
+        assertEq(declared.timelock, address(0));
     }
 
     function testObserveIsEmpty(address targetAddress, bytes32 codehash) external view {

@@ -8,6 +8,7 @@ import {Observation, ObservationForm, Resource, SubgraphSetQuery} from "../../..
 import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {MockObservationEchoResourceKind} from "../../concrete/MockObservationEchoResourceKind.sol";
 import {MockOwnSetResourceKind} from "../../concrete/MockOwnSetResourceKind.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
 
 contract LibDeclaredStateKindNamingItsOwnSubgraphTest is Test {
@@ -19,10 +20,12 @@ contract LibDeclaredStateKindNamingItsOwnSubgraphTest is Test {
 
     MockOwnSetResourceKind internal kind;
     MockObservationEchoResourceKind internal echoKind;
+    MockPlannedCallsResourceKind internal safeKind;
 
     function setUp() public {
         kind = new MockOwnSetResourceKind();
         echoKind = new MockObservationEchoResourceKind();
+        safeKind = new MockPlannedCallsResourceKind();
     }
 
     function externalPlan(Vm source, DeclaredState memory declared) external view returns (DeclaredStatePlan memory) {
@@ -30,8 +33,9 @@ contract LibDeclaredStateKindNamingItsOwnSubgraphTest is Test {
     }
 
     function ledgerState(DataSource[] memory dataSources) internal view returns (DeclaredState memory) {
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = kind.resource("ledger", LEDGER);
+        resources[1] = safeKind.declaringSafe("root safe", ROOT_SAFE);
         return
             DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: dataSources});
     }
@@ -142,9 +146,10 @@ contract LibDeclaredStateKindNamingItsOwnSubgraphTest is Test {
         DeclaredState memory declared = ledgerState(new DataSource[](2));
         declared.dataSources[0] = DataSource({target: LEDGER, startBlock: OWN_START, subgraph: ""});
         declared.dataSources[1] = DataSource({target: LEDGER, startBlock: START, subgraph: kind.SUBGRAPH()});
-        declared.resources = new Resource[](2);
+        declared.resources = new Resource[](3);
         declared.resources[0] = echoKind.resource("roles", own);
         declared.resources[1] = kind.resource("ledger", LEDGER);
+        declared.resources[2] = safeKind.declaringSafe("root safe", ROOT_SAFE);
         Vm source = LibSubgraphSnapshotFile.write(
             "kind-naming-subgraph-two-subgraphs",
             INDEXED_BLOCK,

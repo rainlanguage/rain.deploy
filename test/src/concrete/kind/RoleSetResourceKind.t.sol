@@ -8,6 +8,7 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/IAccessControlEnumerable.sol";
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -116,6 +117,12 @@ contract RoleSetResourceKindTest is Test {
 
     function testNameIsRoleSet() external view {
         assertEq(kind.name(), "role-set");
+    }
+
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory declared = kind.declares(anyData);
+        assertEq(declared.safe, address(0));
+        assertEq(declared.timelock, address(0));
     }
 
     function observed(bytes memory declared, bytes32[] memory held) internal view returns (ObservationResult[] memory) {

@@ -6,6 +6,7 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable2Step} from "@openzeppelin-contracts-5.7.0/access/Ownable2Step.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -14,18 +15,17 @@ import {
     Resource
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
+import {LibRootSafeReach} from "../../lib/LibRootSafeReach.sol";
 
 struct TwoStepOwnerDeclaration {
     address target;
     address owner;
 }
 
-/// The root Safe executes the plan: it transfers while it owns `target` and
-/// accepts while it is the pending owner. A transfer pending to any other
+/// The owner transfers: the root Safe, or a timelock it proposes on. The root
+/// Safe accepts while it is the pending owner. A transfer pending to any other
 /// owner is in state; it awaits that owner's accept.
 contract TwoStepOwnerResourceKind is IResourceKind {
-    error OwnerOutOfReach(address target, address owner);
-
     function resource(string memory label, TwoStepOwnerDeclaration memory declaration)
         external
         view
@@ -36,6 +36,10 @@ contract TwoStepOwnerResourceKind is IResourceKind {
 
     function name() external pure returns (string memory) {
         return "two-step-owner";
+    }
+
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
     }
 
     function decode(bytes memory data) internal pure returns (TwoStepOwnerDeclaration memory) {
@@ -71,7 +75,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
         bytes memory data,
         bytes[] memory,
         ObservationResult[] memory results
-    ) external pure returns (PlannedCall[] memory) {
+    ) external view returns (PlannedCall[] memory) {
         TwoStepOwnerDeclaration memory declaration = decode(data);
         for (uint256 i = 0; i < results.length; i++) {
             if (!results[i].success) {
@@ -98,15 +102,12 @@ contract TwoStepOwnerResourceKind is IResourceKind {
             });
             return calls;
         }
-        if (owner != rootSafe) {
-            revert OwnerOutOfReach(declaration.target, owner);
-        }
         calls[0] = PlannedCall({
-            timelock: address(0),
+            timelock: LibRootSafeReach.timelock(rootSafe, declaration.target, owner),
             target: declaration.target,
             data: abi.encodeCall(Ownable.transferOwnership, (declaration.owner)),
             description: describeOwner(label, declaration),
-            uses: LibEdge.one(LibEdge.controls(rootSafe, declaration.target, LibEdge.OWNER)),
+            uses: LibEdge.one(LibEdge.controls(owner, declaration.target, LibEdge.OWNER)),
             creates: LibEdge.one(LibEdge.controls(declaration.owner, declaration.target, LibEdge.PENDING_OWNER)),
             destroys: new bytes32[](0)
         });

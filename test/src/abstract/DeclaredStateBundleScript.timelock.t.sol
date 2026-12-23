@@ -49,6 +49,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     IMigrationRegistryV5 internal sRegistry;
     OwnerResourceKind internal sOwnerKind;
     TimelockResourceKind internal sTimelockKind;
+    MockPlannedCallsResourceKind internal sMockKind;
     TimelockController internal sTimelockOne;
     TimelockController internal sTimelockTwo;
     MockOwnable internal sOwned;
@@ -80,6 +81,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         sRegistry = IMigrationRegistryV5(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
         sOwnerKind = new OwnerResourceKind();
         sTimelockKind = new TimelockResourceKind();
+        sMockKind = new MockPlannedCallsResourceKind();
         sTimelockOne = new TimelockController(DELAY_ONE, one(address(sSafe)), one(address(0)), address(0));
         sTimelockTwo = new TimelockController(DELAY_TWO, one(address(sSafe)), one(address(0)), address(0));
         sOwned = new MockOwnable(address(sSafe));
@@ -172,14 +174,19 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     }
 
     function declare(Resource[] memory resources) internal returns (bytes32) {
-        sScript.setResources(resources);
+        Resource[] memory declared = new Resource[](resources.length + 1);
+        for (uint256 i = 0; i < resources.length; i++) {
+            declared[i] = resources[i];
+        }
+        declared[resources.length] = sMockKind.declaringSafe("root safe", address(sSafe));
+        sScript.setResources(declared);
         return keccak256(
             bytes(
                 LibDeclaredState.expectedStateJson(
                     DeclaredState({
                         chainId: block.chainid,
                         rootSafe: address(sSafe),
-                        resources: resources,
+                        resources: declared,
                         dataSources: new DataSource[](0)
                     })
                 )
@@ -596,11 +603,24 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         return kind.resource(label, "", calls);
     }
 
-    function emptyGuard() internal pure returns (bytes memory) {
-        return abi.encodeCall(IPreStateChecker.check, (new PreStateCheck[](0)));
+    function deployedTimelockOne() internal view returns (Resource memory) {
+        return declaredTimelock(sTimelockOne, one(address(sSafe)), one(address(0)));
     }
 
-    /// The batch of `timelock`: an empty guard, then `calls` to their targets.
+    /// The guard of a declaration whose only observations are `deployedTimelockOne()`'s.
+    function deployedTimelockOneGuard() internal view returns (bytes memory) {
+        address t = address(sTimelockOne);
+        PreStateCheck[] memory checks = new PreStateCheck[](4);
+        checks[0] = observed(t, abi.encodeCall(TimelockController.getMinDelay, ()), abi.encode(DELAY_ONE));
+        checks[1] =
+            observed(t, abi.encodeCall(IAccessControl.hasRole, (PROPOSER_ROLE, address(sSafe))), abi.encode(true));
+        checks[2] = observed(t, abi.encodeCall(IAccessControl.hasRole, (EXECUTOR_ROLE, address(0))), abi.encode(true));
+        checks[3] =
+            observed(t, abi.encodeCall(IAccessControl.hasRole, (CANCELLER_ROLE, address(sSafe))), abi.encode(true));
+        return abi.encodeCall(IPreStateChecker.check, (checks));
+    }
+
+    /// The batch of `timelock`: `deployedTimelockOneGuard()`, then `calls` to their targets.
     function mockBatch(TimelockController timelock, address[] memory targets, bytes[] memory calls, bytes32 stateHash)
         internal
         view
@@ -609,7 +629,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         address[] memory batchTargets = new address[](targets.length + 1);
         bytes[] memory payloads = new bytes[](targets.length + 1);
         batchTargets[0] = address(sChecker);
-        payloads[0] = emptyGuard();
+        payloads[0] = deployedTimelockOneGuard();
         for (uint256 i = 0; i < targets.length; i++) {
             batchTargets[i + 1] = targets[i];
             payloads[i + 1] = calls[i];
@@ -650,8 +670,9 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         calls[1] = mockCall(address(sTimelockOne), address(recorder), "gated");
         calls[0].uses = LibEdge.one(LibEdge.initialised(address(recorder)));
         calls[1].creates = LibEdge.one(LibEdge.initialised(address(recorder)));
-        Resource[] memory resources = new Resource[](1);
-        resources[0] = kind.resource("always", "", calls);
+        Resource[] memory resources = new Resource[](2);
+        resources[0] = deployedTimelockOne();
+        resources[1] = kind.resource("always", "", calls);
         bytes32 stateHash = declare(resources);
         address[] memory targets = twoAccounts(address(recorder), address(recorder));
         bytes[] memory payloads = new bytes[](2);
@@ -659,7 +680,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         payloads[1] = "again";
         ExpectedBatch memory batch = mockBatch(sTimelockOne, targets, payloads, stateHash);
         SafeTx[] memory expected = new SafeTx[](3);
-        expected[0] = callTx(address(sChecker), emptyGuard());
+        expected[0] = callTx(address(sChecker), deployedTimelockOneGuard());
         expected[1] = scheduleTx(sTimelockOne, batch, DELAY_ONE);
         expected[2] = recordTx(stateHash);
 
@@ -677,13 +698,14 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         usePathName("dependent-resource");
         MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
         MockSenderGatedRecorder recorder = new MockSenderGatedRecorder(address(sTimelockOne));
-        Resource[] memory resources = new Resource[](2);
+        Resource[] memory resources = new Resource[](3);
         PlannedCall memory dependent = mockCall(address(0), address(recorder), "dependent");
         dependent.uses = LibEdge.one(LibEdge.initialised(address(recorder)));
         PlannedCall memory gated = mockCall(address(sTimelockOne), address(recorder), "one");
         gated.creates = LibEdge.one(LibEdge.initialised(address(recorder)));
-        resources[0] = mockResource(kind, "dependent", dependent);
-        resources[1] = mockResource(kind, "one", gated);
+        resources[0] = deployedTimelockOne();
+        resources[1] = mockResource(kind, "dependent", dependent);
+        resources[2] = mockResource(kind, "one", gated);
         bytes32 stateHash = declare(resources);
         bytes[] memory payloads = new bytes[](2);
         payloads[0] = "one";
@@ -691,7 +713,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         ExpectedBatch memory batch =
             mockBatch(sTimelockOne, twoAccounts(address(recorder), address(recorder)), payloads, stateHash);
         SafeTx[] memory expected = new SafeTx[](3);
-        expected[0] = callTx(address(sChecker), emptyGuard());
+        expected[0] = callTx(address(sChecker), deployedTimelockOneGuard());
         expected[1] = scheduleTx(sTimelockOne, batch, DELAY_ONE);
         expected[2] = recordTx(stateHash);
 
@@ -710,9 +732,10 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         MockPlannedCallsResourceKind kind = new MockPlannedCallsResourceKind();
         MockSenderGatedRecorder gated = new MockSenderGatedRecorder(address(sTimelockOne));
         MockSenderGatedRecorder stranger = new MockSenderGatedRecorder(makeAddr("stranger"));
-        Resource[] memory resources = new Resource[](2);
-        resources[0] = mockResource(kind, "one", mockCall(address(sTimelockOne), address(gated), "one"));
-        resources[1] = mockResource(kind, "orphan", mockCall(address(0), address(stranger), "orphan"));
+        Resource[] memory resources = new Resource[](3);
+        resources[0] = deployedTimelockOne();
+        resources[1] = mockResource(kind, "one", mockCall(address(sTimelockOne), address(gated), "one"));
+        resources[2] = mockResource(kind, "orphan", mockCall(address(0), address(stranger), "orphan"));
         bytes32 stateHash = declare(resources);
         bytes[] memory payloads = new bytes[](2);
         payloads[0] = "one";

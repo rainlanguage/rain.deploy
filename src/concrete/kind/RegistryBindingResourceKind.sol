@@ -8,6 +8,7 @@ import {LibConfigRegistry} from "../../lib/LibConfigRegistry.sol";
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -37,6 +38,10 @@ contract RegistryBindingResourceKind is IResourceKind {
 
     function name() external pure returns (string memory) {
         return "registry-binding";
+    }
+
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
     }
 
     function decode(bytes memory data) internal pure returns (RegistryBindingDeclaration memory) {
@@ -151,7 +156,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         }
         bytes32[] memory bound = abi.decode(set.returnData, (bytes32[]));
         for (uint256 i = 0; i < bound.length; i++) {
-            if (declares(declaration, siblings, bound[i])) continue;
+            if (declaresName(declaration, siblings, bound[i])) continue;
             // slither-disable-next-line calls-loop,low-level-calls
             (bool success,) = LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS
                 .staticcall(abi.encodeCall(IConfigRegistryV5.getV5, (declaration.authority, bound[i])));
@@ -159,7 +164,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         }
     }
 
-    function declares(RegistryBindingDeclaration memory declaration, bytes[] memory siblings, bytes32 nameHash)
+    function declaresName(RegistryBindingDeclaration memory declaration, bytes[] memory siblings, bytes32 nameHash)
         internal
         pure
         returns (bool)

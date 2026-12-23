@@ -36,14 +36,37 @@ import {
 import {CodeDeclaration, CodeResourceKind} from "../../../src/concrete/kind/CodeResourceKind.sol";
 import {AllResourceKindsFixture} from "../../abstract/AllResourceKindsFixture.sol";
 import {MockImplementation} from "../../concrete/MockImplementation.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 
 contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
+    MockPlannedCallsResourceKind internal mockKind;
+
+    function setUp() public override {
+        super.setUp();
+        mockKind = new MockPlannedCallsResourceKind();
+    }
+
+    function declaredState(Resource[] memory declared) internal view returns (DeclaredState memory) {
+        Resource[] memory resources = new Resource[](declared.length + 1);
+        for (uint256 i = 0; i < declared.length; i++) {
+            resources[i] = declared[i];
+        }
+        resources[declared.length] = mockKind.declaringSafe("root safe", ROOT_SAFE);
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+        });
+    }
+
+    function declaredDriftedState() internal view returns (DeclaredState memory) {
+        return declaredState(driftedState().resources);
+    }
+
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
         return LibDeclaredState.plan(subgraphVm, state);
     }
 
     function testPlanUnrelatedDriftedKindsKeepDeclarationOrder() external view {
-        PlannedCall[] memory calls = this.externalPlan(driftedState()).calls;
+        PlannedCall[] memory calls = this.externalPlan(declaredDriftedState()).calls;
         assertEq(calls.length, 5);
 
         assertEq(calls[0].target, address(ownable));
@@ -92,21 +115,23 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     }
 
     function testPlanExecutedConvergesToNoChanges() external {
-        PlannedCall[] memory calls = this.externalPlan(driftedState()).calls;
+        PlannedCall[] memory calls = this.externalPlan(declaredDriftedState()).calls;
         vm.warp(1000);
         for (uint256 i = 0; i < calls.length; i++) {
-            vm.prank(calls[i].target == LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS ? AUTHORITY : ADMIN);
+            vm.prank(
+                calls[i].target == LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS ? AUTHORITY : ROOT_SAFE
+            );
             (bool success,) = calls[i].target.call(calls[i].data);
             assertTrue(success);
         }
-        PlannedCall[] memory remaining = this.externalPlan(driftedState()).calls;
+        PlannedCall[] memory remaining = this.externalPlan(declaredDriftedState()).calls;
         assertEq(remaining.length, 0);
         assertEq(LibDeclaredState.describePlan(remaining), "no changes");
     }
 
     function testDescribePlanDriftedKindsIsNumberedLines() external view {
         assertEq(
-            LibDeclaredState.describePlan(this.externalPlan(driftedState()).calls),
+            LibDeclaredState.describePlan(this.externalPlan(declaredDriftedState()).calls),
             string.concat(
                 "1. transfer ownership of vault to 0x00000000000000000000000000000000000000d0 (",
                 vm.toString(address(ownable)),
@@ -134,12 +159,12 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     }
 
     function testPlanDriftedKindsChecksEveryObservationIncludingUnboundName() external view {
-        PreStateCheck[] memory checks = this.externalPlan(driftedState()).checks;
-        assertEq(checks.length, 8);
+        PreStateCheck[] memory checks = this.externalPlan(declaredDriftedState()).checks;
+        assertEq(checks.length, 9);
 
         assertEq(checks[0].target, address(ownable));
         assertEq(checks[0].data, abi.encodeCall(Ownable.owner, ()));
-        assertEq(checks[0].expectedResultHash, keccak256(abi.encode(true, abi.encode(ADMIN))));
+        assertEq(checks[0].expectedResultHash, keccak256(abi.encode(true, abi.encode(ROOT_SAFE))));
 
         assertEq(checks[1].target, address(accessControl));
         assertEq(
@@ -178,17 +203,23 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         assertEq(checks[7].target, address(beacon));
         assertEq(checks[7].data, abi.encodeCall(UpgradeableBeacon.implementation, ()));
         assertEq(checks[7].expectedResultHash, keccak256(abi.encode(true, abi.encode(beacon.implementation()))));
+
+        assertEq(checks[8].target, address(beacon));
+        assertEq(checks[8].data, abi.encodeCall(Ownable.owner, ()));
+        assertEq(checks[8].expectedResultHash, keccak256(abi.encode(true, abi.encode(ROOT_SAFE))));
     }
 
     function testPlanDriftedKindsChecksPassUntilThePlanExecutes() external {
         PreStateChecker checker = new PreStateChecker();
-        DeclaredStatePlan memory planned = this.externalPlan(driftedState());
+        DeclaredStatePlan memory planned = this.externalPlan(declaredDriftedState());
         checker.check(planned.checks);
 
         vm.warp(1000);
         for (uint256 i = 0; i < planned.calls.length; i++) {
             vm.prank(
-                planned.calls[i].target == LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS ? AUTHORITY : ADMIN
+                planned.calls[i].target == LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS
+                    ? AUTHORITY
+                    : ROOT_SAFE
             );
             (bool success,) = planned.calls[i].target.call(planned.calls[i].data);
             assertTrue(success);
@@ -207,14 +238,14 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     }
 
     function testPlanWrongChainRevertsForResourceKinds() external {
-        DeclaredState memory state = driftedState();
+        DeclaredState memory state = declaredDriftedState();
         state.chainId = 1;
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DeclaredStateWrongChain.selector, 1, block.chainid));
         this.externalPlan(state);
     }
 
     function testPlanKindCheckRefusalRevertsWithResourceLabel() external {
-        DeclaredState memory state = driftedState();
+        DeclaredState memory state = declaredDriftedState();
         state.resources[0] =
             ownerKind.resource("vault", OwnerDeclaration({target: address(ownable), owner: address(0)}));
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "vault", "zero owner"));
@@ -244,7 +275,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
 
     function testPlanRefusesWhenTheSubgraphIsUnavailable() external {
         Vm unavailable = Vm(address(new SubgraphSourceVm("")));
-        DeclaredState memory state = driftedState();
+        DeclaredState memory state = declaredDriftedState();
         expectHolderSetRefused(
             abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, address(accessControl))
         );
@@ -253,7 +284,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
 
     function testPlanRefusesWhenTheSubgraphLagsThePinnedBlock() external {
         uint256 indexedBlock = vm.parseJsonUint(vm.readFile(SUBGRAPH), ".block");
-        DeclaredState memory state = driftedState();
+        DeclaredState memory state = declaredDriftedState();
         vm.roll(indexedBlock + 1);
         expectHolderSetRefused(
             abi.encodeWithSelector(LibDeclaredState.SubgraphBehind.selector, indexedBlock, indexedBlock + 1)
@@ -264,34 +295,26 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     function testPlanCodeResourceAloneHasNoCallsAndNoChecks() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = codeResource("vault-code");
-        DeclaredStatePlan memory planned = this.externalPlan(
-            DeclaredState({
-                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
-            })
-        );
+        DeclaredStatePlan memory planned = this.externalPlan(declaredState(resources));
         assertEq(planned.calls.length, 0);
         assertEq(planned.checks.length, 0);
     }
 
     function testPlanCodeResourceAddsNoCallsAndNoChecksToOtherKinds() external view {
-        DeclaredState memory withCode = driftedState();
+        DeclaredState memory withCode = declaredDriftedState();
         assertEq(address(withCode.resources[4].kind), address(codeKind));
         Resource[] memory others = new Resource[](4);
         for (uint256 i = 0; i < 4; i++) {
             others[i] = withCode.resources[i];
         }
         DeclaredStatePlan memory planned = this.externalPlan(withCode);
-        DeclaredStatePlan memory plannedOthers = this.externalPlan(
-            DeclaredState({
-                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: others, dataSources: new DataSource[](0)
-            })
-        );
+        DeclaredStatePlan memory plannedOthers = this.externalPlan(declaredState(others));
         assertEq(abi.encode(planned.calls), abi.encode(plannedOthers.calls));
         assertEq(abi.encode(planned.checks), abi.encode(plannedOthers.checks));
     }
 
     function testPlanReplacedCodeRevertsCodehashMismatch() external {
-        DeclaredState memory state = driftedState();
+        DeclaredState memory state = declaredDriftedState();
         bytes memory replacement = hex"60006000fd";
         this.externalPlan(state);
         vm.etch(codeTarget, replacement);
@@ -308,7 +331,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
 
     function testPlanUndeployedCodeTargetRevertsCodeNotDeployed() external {
         address undeployed = makeAddr("undeployed");
-        DeclaredState memory state = driftedState();
+        DeclaredState memory state = declaredDriftedState();
         state.resources[4] = codeKind.resource(
             "vault-code",
             CodeDeclaration({target: undeployed, codehash: keccak256(type(MockImplementation).runtimeCode)})
@@ -318,7 +341,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     }
 
     function testPlanImplementationWithCodeRemovedRevertsImplementationNotDeployed() external {
-        DeclaredState memory state = driftedState();
+        DeclaredState memory state = declaredDriftedState();
         this.externalPlan(state);
         vm.etch(declaredImplementation, "");
         vm.expectRevert(
@@ -332,7 +355,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     }
 
     function testPlanWrongBeaconCodehashRevertsBeaconCodehashMismatch() external {
-        DeclaredState memory state = driftedState();
+        DeclaredState memory state = declaredDriftedState();
         this.externalPlan(state);
         bytes32 wrong = keccak256(type(MockImplementation).runtimeCode);
         state.resources[3] = beaconKind.resource(
@@ -353,7 +376,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     }
 
     function testPlanReplacedRegistryCodeRevertsUnexpectedConfigRegistryCodeHash() external {
-        DeclaredState memory state = driftedState();
+        DeclaredState memory state = declaredDriftedState();
         this.externalPlan(state);
         vm.etch(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS, hex"60006000fd");
         vm.expectRevert(
@@ -392,7 +415,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
             fallbackHandlerCodehash: LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER_CODEHASH
         });
 
-        DeclaredState memory drifted = driftedState();
+        DeclaredState memory drifted = declaredDriftedState();
         Resource[] memory resources = new Resource[](drifted.resources.length + 1);
         for (uint256 i = 0; i < drifted.resources.length; i++) {
             resources[i] = drifted.resources[i];

@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Clones} from "@openzeppelin-contracts-5.7.0/proxy/Clones.sol";
 import {
+    Declared,
     Observation,
     ObservationForm,
     ObservationResult,
@@ -20,6 +21,7 @@ import {
     INITIALIZABLE_STORAGE
 } from "../../../../src/concrete/kind/CloneInitialisationResourceKind.sol";
 import {MockInitializable} from "../../../concrete/MockInitializable.sol";
+import {MockPlannedCallsResourceKind} from "../../../concrete/MockPlannedCallsResourceKind.sol";
 import {SubgraphSourceVm} from "../../../concrete/SubgraphSourceVm.sol";
 
 contract CloneInitialisationResourceKindTest is Test {
@@ -32,10 +34,12 @@ contract CloneInitialisationResourceKindTest is Test {
 
     CloneInitialisationResourceKind internal kind;
     MockInitializable internal clone;
+    MockPlannedCallsResourceKind internal mockKind;
 
     function setUp() public {
         kind = new CloneInitialisationResourceKind();
         clone = MockInitializable(Clones.clone(address(new MockInitializable())));
+        mockKind = new MockPlannedCallsResourceKind();
     }
 
     function initializeCall() internal pure returns (bytes memory) {
@@ -111,6 +115,12 @@ contract CloneInitialisationResourceKindTest is Test {
 
     function testNameIsCloneInitialisation() external view {
         assertEq(kind.name(), "clone-initialisation");
+    }
+
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory declared = kind.declares(anyData);
+        assertEq(declared.safe, address(0));
+        assertEq(declared.timelock, address(0));
     }
 
     function testObserveIsOnlyAStorageReadOfTheInitializableSlotWhateverTheSource(
@@ -204,8 +214,9 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function testPlanAddsNoGuardCheckForCloneInitialisation() external {
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = kind.resource("clone", declaration(address(clone)));
+        resources[1] = mockKind.declaringSafe("root safe", ROOT);
         DeclaredStatePlan memory planned = this.externalPlan(
             Vm(address(new SubgraphSourceVm(SUBGRAPH))),
             DeclaredState({
@@ -217,8 +228,9 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function testPlanInitialisesWithNoSubgraphFile() external {
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = kind.resource("clone", declaration(address(clone)));
+        resources[1] = mockKind.declaringSafe("root safe", ROOT);
         DeclaredStatePlan memory planned = this.externalPlan(
             Vm(address(new SubgraphSourceVm(""))),
             DeclaredState({

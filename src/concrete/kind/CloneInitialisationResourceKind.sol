@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -35,6 +36,10 @@ contract CloneInitialisationResourceKind is IResourceKind {
 
     function name() external pure returns (string memory) {
         return "clone-initialisation";
+    }
+
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
     }
 
     function decode(bytes memory data) internal pure returns (CloneInitialisationDeclaration memory) {

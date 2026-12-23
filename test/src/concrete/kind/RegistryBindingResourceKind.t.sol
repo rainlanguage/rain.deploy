@@ -14,6 +14,7 @@ import {
 } from "../../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../../../src/lib/LibRainDeploy.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -113,6 +114,12 @@ contract RegistryBindingResourceKindTest is Test {
 
     function testNameIsRegistryBinding() external view {
         assertEq(kind.name(), "registry-binding");
+    }
+
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory result = kind.declares(anyData);
+        assertEq(result.safe, address(0));
+        assertEq(result.timelock, address(0));
     }
 
     function boundNameSetQuery() internal pure returns (bytes memory) {

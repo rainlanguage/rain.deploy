@@ -95,21 +95,28 @@ contract LibDeclaredStatePlanTest is Test {
         return list;
     }
 
-    function state(Resource memory only) internal view returns (DeclaredState memory) {
-        Resource[] memory resources = new Resource[](1);
-        resources[0] = only;
+    function state(Resource[] memory declared) internal view returns (DeclaredState memory) {
+        Resource[] memory resources = new Resource[](declared.length + 1);
+        for (uint256 i = 0; i < declared.length; i++) {
+            resources[i] = declared[i];
+        }
+        resources[declared.length] = kind.declaringSafe("root safe", ROOT_SAFE);
         return DeclaredState({
             chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
         });
+    }
+
+    function state(Resource memory only) internal view returns (DeclaredState memory) {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = only;
+        return state(resources);
     }
 
     function state(Resource memory first, Resource memory second) internal view returns (DeclaredState memory) {
         Resource[] memory resources = new Resource[](2);
         resources[0] = first;
         resources[1] = second;
-        return DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
-        });
+        return state(resources);
     }
 
     function ids(uint160 a) internal pure returns (uint160[] memory) {
@@ -166,10 +173,9 @@ contract LibDeclaredStatePlanTest is Test {
         this.externalPlan(declared);
     }
 
-    function testPlanNoResourcesPlansNoCalls() external view {
-        DeclaredState memory declared = DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: new Resource[](0), dataSources: new DataSource[](0)
-        });
+    function testPlanRootSafeDeclarationAlonePlansNoCalls() external view {
+        DeclaredState memory declared = state(new Resource[](0));
+        assertEq(declared.resources.length, 1);
         assertEq(this.externalPlan(declared).calls.length, 0);
     }
 
@@ -205,7 +211,8 @@ contract LibDeclaredStatePlanTest is Test {
             creates: LibEdge.one(Y),
             destroys: LibEdge.two(X, Y)
         });
-        PlannedCall[] memory planned = this.externalPlan(state(kind.resource("a", "", calls(only)))).calls;
+        PlannedCall[] memory planned =
+        this.externalPlan(state(kind.resource("a", "", calls(only)), kind.declaring("timelock", only.timelock))).calls;
         assertEq(planned.length, 1);
         assertEq(planned[0].timelock, address(0x7100));
         assertEq(planned[0].target, address(0xABC));

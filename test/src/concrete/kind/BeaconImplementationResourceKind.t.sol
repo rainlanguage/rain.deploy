@@ -4,7 +4,10 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
+import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
+import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -14,6 +17,7 @@ import {
 } from "../../../../src/interface/IResourceKind.sol";
 import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibRootSafeReach} from "../../../../src/lib/LibRootSafeReach.sol";
 import {
     BeaconImplementationDeclaration,
     BeaconImplementationResourceKind
@@ -22,6 +26,7 @@ import {MockImplementation} from "../../../concrete/MockImplementation.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract BeaconImplementationResourceKindTest is Test {
+    uint256 internal constant DELAY = 2 days;
     bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant ROOT_SAFE = address(0x5AFE);
 
@@ -40,7 +45,7 @@ contract BeaconImplementationResourceKindTest is Test {
         kind = new BeaconImplementationResourceKind();
         current = address(new MockImplementation());
         declared = address(new MockImplementation());
-        beacon = new UpgradeableBeacon(current, BEACON_OWNER);
+        beacon = new UpgradeableBeacon(current, ROOT_SAFE);
     }
 
     function data(address beaconAddress, bytes32 beaconCodehash, address implementation)
@@ -76,6 +81,12 @@ contract BeaconImplementationResourceKindTest is Test {
         assertEq(kind.name(), "beacon-implementation");
     }
 
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory result = kind.declares(anyData);
+        assertEq(result.safe, address(0));
+        assertEq(result.timelock, address(0));
+    }
+
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
         return kind.plan(
             ROOT_SAFE,
@@ -87,12 +98,48 @@ contract BeaconImplementationResourceKindTest is Test {
         );
     }
 
-    function testObserveIsOneImplementationReadOnBeacon() external view {
+    function proposedOnBy(address proposer) internal returns (TimelockController) {
+        address[] memory proposers = new address[](1);
+        proposers[0] = proposer;
+        return new TimelockController(DELAY, proposers, new address[](0), address(0));
+    }
+
+    function answered(bytes memory callData, bytes memory returnData) internal view returns (ObservationResult memory) {
+        return ObservationResult({
+            form: ObservationForm.StaticCall,
+            target: address(beacon),
+            data: callData,
+            success: true,
+            returnData: returnData
+        });
+    }
+
+    function implementationThenFailedOwnerRead(address resultTarget, bytes memory resultData, bytes memory returnData)
+        internal
+        view
+        returns (ObservationResult[] memory)
+    {
+        ObservationResult[] memory results = new ObservationResult[](2);
+        results[0] = answered(abi.encodeCall(UpgradeableBeacon.implementation, ()), abi.encode(current));
+        results[1] = ObservationResult({
+            form: ObservationForm.StaticCall,
+            target: resultTarget,
+            data: resultData,
+            success: false,
+            returnData: returnData
+        });
+        return results;
+    }
+
+    function testObserveReadsImplementationThenOwnerOnBeacon() external view {
         Observation[] memory observations = kind.observe(data(address(beacon), declared));
-        assertEq(observations.length, 1);
+        assertEq(observations.length, 2);
         assertEq(uint256(observations[0].form), uint256(ObservationForm.StaticCall));
         assertEq(observations[0].target, address(beacon));
         assertEq(observations[0].data, abi.encodeCall(UpgradeableBeacon.implementation, ()));
+        assertEq(uint256(observations[1].form), uint256(ObservationForm.StaticCall));
+        assertEq(observations[1].target, address(beacon));
+        assertEq(observations[1].data, abi.encodeCall(Ownable.owner, ()));
     }
 
     function testPlanRevertingImplementationReadRaisesObservationReverted() external {
@@ -112,12 +159,12 @@ contract BeaconImplementationResourceKindTest is Test {
         kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", declaration, new bytes[](0), results);
     }
 
-    function testPlanObservationRevertedCarriesThePassedResult(
+    function testPlanRevertedImplementationReadCarriesThePassedResult(
         address resultTarget,
         bytes memory resultData,
         bytes memory returnData
     ) external {
-        ObservationResult[] memory results = new ObservationResult[](1);
+        ObservationResult[] memory results = new ObservationResult[](2);
         results[0] = ObservationResult({
             form: ObservationForm.StaticCall,
             target: resultTarget,
@@ -125,38 +172,122 @@ contract BeaconImplementationResourceKindTest is Test {
             success: false,
             returnData: returnData
         });
+        results[1] = answered(abi.encodeCall(Ownable.owner, ()), abi.encode(ROOT_SAFE));
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
         kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", data(address(beacon), declared), new bytes[](0), results);
     }
 
+    function testPlanRevertedOwnerReadRefusesWhenAnUpgradeIsPlanned(
+        address resultTarget,
+        bytes memory resultData,
+        bytes memory returnData
+    ) external {
+        ObservationResult[] memory results = implementationThenFailedOwnerRead(resultTarget, resultData, returnData);
+        vm.expectRevert(
+            abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
+        );
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", data(address(beacon), declared), new bytes[](0), results);
+    }
+
+    function testPlanRevertedOwnerReadPlansNoCallsWhenImplementationMatches(
+        address resultTarget,
+        bytes memory resultData,
+        bytes memory returnData
+    ) external view {
+        ObservationResult[] memory results = implementationThenFailedOwnerRead(resultTarget, resultData, returnData);
+        assertEq(
+            kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", data(address(beacon), current), new bytes[](0), results)
+            .length,
+            0
+        );
+    }
+
+    function testPlanRevertingOwnerOnBeaconRefusesOnlyWhenAnUpgradeIsPlanned() external {
+        vm.mockCallRevert(address(beacon), abi.encodeCall(Ownable.owner, ()), hex"c0ffee");
+        assertEq(planObserved("vault-beacon", data(address(beacon), current)).length, 0);
+
+        bytes memory declaration = data(address(beacon), declared);
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector,
+                address(beacon),
+                abi.encodeCall(Ownable.owner, ()),
+                hex"c0ffee"
+            )
+        );
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", declaration, new bytes[](0), results);
+    }
+
     function testPlanMatchedImplementationPlansNoCalls() external view {
         assertEq(planObserved("vault-beacon", data(address(beacon), current)).length, 0);
     }
 
-    function testPlanDriftedImplementationPlansOneUpgrade() external view {
-        PlannedCall[] memory calls = planObserved("vault-beacon", data(address(beacon), declared));
+    function testPlanMatchedImplementationWithOwnerOutOfReachPlansNoCalls() external {
+        UpgradeableBeacon strangers = new UpgradeableBeacon(current, BEACON_OWNER);
+        assertEq(planObserved("vault-beacon", data(address(strangers), current)).length, 0);
+    }
+
+    function assertOneUpgrade(UpgradeableBeacon owned, address timelock, address holder) internal view {
+        PlannedCall[] memory calls = planObserved("vault-beacon", data(address(owned), declared));
         assertEq(calls.length, 1);
-        assertEq(calls[0].timelock, address(0));
-        assertEq(calls[0].target, address(beacon));
+        assertEq(calls[0].timelock, timelock);
+        assertEq(calls[0].target, address(owned));
         assertEq(calls[0].data, abi.encodeCall(UpgradeableBeacon.upgradeTo, (declared)));
         assertEq(
             calls[0].description,
             string.concat("upgrade beacon vault-beacon to ", vm.toLowercase(vm.toString(declared)))
         );
-        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, address(beacon), LibEdge.OWNER)));
-        assertEq(calls[0].creates, LibEdge.one(LibEdge.beaconImplementation(address(beacon), declared)));
-        assertEq(calls[0].destroys, LibEdge.one(LibEdge.beaconImplementation(address(beacon), current)));
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(holder, address(owned), LibEdge.OWNER)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.beaconImplementation(address(owned), declared)));
+        assertEq(calls[0].destroys, LibEdge.one(LibEdge.beaconImplementation(address(owned), current)));
     }
 
-    function testPlannedUpgradeConvergesToNoCalls() external {
-        PlannedCall[] memory calls = planObserved("vault-beacon", data(address(beacon), declared));
-        vm.prank(BEACON_OWNER);
+    function testPlanRootSafeOwnedPlansOneDirectUpgrade() external view {
+        assertOneUpgrade(beacon, address(0), ROOT_SAFE);
+    }
+
+    function testPlanTimelockOwnedPlansOneUpgradeThroughTheTimelock() external {
+        address timelock = address(proposedOnBy(ROOT_SAFE));
+        assertOneUpgrade(new UpgradeableBeacon(current, timelock), timelock, timelock);
+    }
+
+    function assertOutOfReach(address holder) internal {
+        UpgradeableBeacon owned = new UpgradeableBeacon(current, holder);
+        bytes memory declaration = data(address(owned), declared);
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(owned), holder));
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault-beacon", declaration, new bytes[](0), results);
+    }
+
+    function testPlanOwnerWithoutCodeIsOutOfReach() external {
+        assertOutOfReach(BEACON_OWNER);
+    }
+
+    function testPlanOwnerTimelockTheRootSafeDoesNotProposeOnIsOutOfReach() external {
+        assertOutOfReach(address(proposedOnBy(BEACON_OWNER)));
+    }
+
+    function assertPlannedUpgradeConverges(address holder) internal {
+        UpgradeableBeacon owned = new UpgradeableBeacon(current, holder);
+        PlannedCall[] memory calls = planObserved("vault-beacon", data(address(owned), declared));
+        vm.prank(holder);
         (bool success,) = calls[0].target.call(calls[0].data);
         assertTrue(success);
-        assertEq(beacon.implementation(), declared);
-        assertEq(planObserved("vault-beacon", data(address(beacon), declared)).length, 0);
+        assertEq(owned.implementation(), declared);
+        assertEq(planObserved("vault-beacon", data(address(owned), declared)).length, 0);
+    }
+
+    function testPlannedDirectUpgradeConvergesToNoCalls() external {
+        assertPlannedUpgradeConverges(ROOT_SAFE);
+    }
+
+    function testPlannedTimelockUpgradeConvergesToNoCalls() external {
+        assertPlannedUpgradeConverges(address(proposedOnBy(ROOT_SAFE)));
     }
 
     function testDescribeIsUpgradeDescription() external view {

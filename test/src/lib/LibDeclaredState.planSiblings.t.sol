@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {MockSiblingsEchoResourceKind} from "../../concrete/MockSiblingsEchoResourceKind.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 
 contract LibDeclaredStatePlanSiblingsTest is Test {
     function externalPlan(DeclaredState memory declared) external view returns (DeclaredStatePlan memory) {
@@ -19,11 +20,12 @@ contract LibDeclaredStatePlanSiblingsTest is Test {
     function testPlanHandsEachResourceTheDataOfEveryOtherResourceOfItsKind() external {
         MockSiblingsEchoResourceKind kind = new MockSiblingsEchoResourceKind();
         MockSiblingsEchoResourceKind otherKind = new MockSiblingsEchoResourceKind();
-        Resource[] memory resources = new Resource[](4);
+        Resource[] memory resources = new Resource[](5);
         resources[0] = kind.resource("first", hex"01");
         resources[1] = otherKind.resource("alone", hex"02");
         resources[2] = kind.resource("second", hex"03");
         resources[3] = kind.resource("third", hex"04");
+        resources[4] = new MockPlannedCallsResourceKind().declaringSafe("root safe", address(0x5AFE));
 
         PlannedCall[] memory calls =
         this.externalPlan(

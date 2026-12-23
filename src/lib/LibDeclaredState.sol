@@ -41,6 +41,8 @@ library LibDeclaredState {
     error ResourceCheckFailed(string label, string reason);
     error ZeroRootSafe();
     error CallOrderCycle(string[] calls);
+    error TimelockNotDeclared(address timelock, address target);
+    error RootSafeNotDeclared(address rootSafe);
     error AbsenceNotIndexed(address target);
     error SubgraphBehind(uint256 indexedBlock, uint256 pinnedBlock);
     error DuplicateDataSource(address target);
@@ -189,9 +191,7 @@ library LibDeclaredState {
         if (state.chainId != block.chainid) {
             revert DeclaredStateWrongChain(state.chainId, block.chainid);
         }
-        if (state.rootSafe == address(0)) {
-            revert ZeroRootSafe();
-        }
+        requireDeclaredRootSafe(state);
         for (uint256 i = 0; i < state.dataSources.length; i++) {
             for (uint256 j = 0; j < i; j++) {
                 if (
@@ -223,7 +223,40 @@ library LibDeclaredState {
                 }
             }
         }
+        requireDeclaredTimelocks(state, perResource);
         return DeclaredStatePlan({calls: orderByEdges(perResource, total), checks: toChecks(observed, totalObserved)});
+    }
+
+    /// The root Safe's checks run only where a resource declares it.
+    function requireDeclaredRootSafe(DeclaredState memory state) internal pure {
+        if (state.rootSafe == address(0)) {
+            revert ZeroRootSafe();
+        }
+        for (uint256 i = 0; i < state.resources.length; i++) {
+            // slither-disable-next-line calls-loop
+            if (state.resources[i].kind.declares(state.resources[i].data).safe == state.rootSafe) return;
+        }
+        revert RootSafeNotDeclared(state.rootSafe);
+    }
+
+    /// A timelock's checks run only where a resource declares it.
+    function requireDeclaredTimelocks(DeclaredState memory state, PlannedCall[][] memory perResource) internal pure {
+        for (uint256 i = 0; i < perResource.length; i++) {
+            for (uint256 j = 0; j < perResource[i].length; j++) {
+                address timelock = perResource[i][j].timelock;
+                if (timelock != address(0) && !declaresTimelock(state, timelock)) {
+                    revert TimelockNotDeclared(timelock, perResource[i][j].target);
+                }
+            }
+        }
+    }
+
+    function declaresTimelock(DeclaredState memory state, address timelock) internal pure returns (bool) {
+        for (uint256 i = 0; i < state.resources.length; i++) {
+            // slither-disable-next-line calls-loop
+            if (state.resources[i].kind.declares(state.resources[i].data).timelock == timelock) return true;
+        }
+        return false;
     }
 
     function toChecks(ObservationResult[][] memory observed, uint256 total)
