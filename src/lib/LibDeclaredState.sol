@@ -85,9 +85,10 @@ library LibDeclaredState {
         returns (bool, bytes memory)
     {
         SubgraphSetQuery memory query = abi.decode(observation.data, (SubgraphSetQuery));
+        bytes32 key = keccak256(observation.data);
         bytes memory refusal = subgraphRefusal(vm, dataSources, observation.target, query);
-        if (refusal.length > 0) return (false, refusal);
-        return (true, abi.encode(subgraphHints(vm, observation.target, keccak256(observation.data))));
+        bool refused = refusal.length > 0;
+        return (!refused, refused ? refusal : abi.encode(subgraphHints(vm, observation.target, key)));
     }
 
     /// Empty when the subgraph is present, at or past the pinned block, and indexes `target`.
