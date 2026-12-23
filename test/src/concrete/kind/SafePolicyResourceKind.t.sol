@@ -13,6 +13,7 @@ import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/bas
 import {FallbackManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/FallbackManager.sol";
 import {StorageAccessible} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/StorageAccessible.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -228,12 +229,10 @@ contract SafePolicyResourceKindTest is Test {
         assertEq(kind.name(), "safe-policy");
     }
 
-    function testDeclaredTimelockIsZeroForAnyData(bytes memory anyData) external view {
-        assertEq(kind.declares(anyData).timelock, address(0));
-    }
-
-    function testDeclaredSafeIsTheDeclarationsSafe(SafePolicyDeclaration memory declared) external view {
-        assertEq(kind.declares(abi.encode(declared)).safe, declared.safe);
+    function testDeclaresTheDeclarationsSafeAndNoTimelock(SafePolicyDeclaration memory policy) external view {
+        Declared memory declared = kind.declares(abi.encode(policy));
+        assertEq(declared.safe, policy.safe);
+        assertEq(declared.timelock, address(0));
     }
 
     function testObserveReadsOwnersThresholdModulesGuardAndFallbackHandlerOnSafe() external view {

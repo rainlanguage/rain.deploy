@@ -14,6 +14,7 @@ import {
 } from "../../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../../../src/lib/LibRainDeploy.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -111,12 +112,10 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(kind.name(), "registry-binding");
     }
 
-    function testDeclaredTimelockIsZeroForAnyData(bytes memory anyData) external view {
-        assertEq(kind.declares(anyData).timelock, address(0));
-    }
-
-    function testDeclaredSafeIsZeroForAnyData(bytes memory anyData) external view {
-        assertEq(kind.declares(anyData).safe, address(0));
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory declared = kind.declares(anyData);
+        assertEq(declared.safe, address(0));
+        assertEq(declared.timelock, address(0));
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {

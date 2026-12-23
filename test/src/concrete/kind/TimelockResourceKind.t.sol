@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -102,12 +103,10 @@ contract TimelockResourceKindTest is Test {
         assertEq(kind.name(), "timelock");
     }
 
-    function testDeclaredTimelockIsTheDeclarationsTimelock(TimelockDeclaration memory declared) external view {
-        assertEq(kind.declares(abi.encode(declared)).timelock, declared.timelock);
-    }
-
-    function testDeclaredSafeIsZeroForAnyData(bytes memory anyData) external view {
-        assertEq(kind.declares(anyData).safe, address(0));
+    function testDeclaresTheDeclarationsTimelockAndNoSafe(TimelockDeclaration memory policy) external view {
+        Declared memory declared = kind.declares(abi.encode(policy));
+        assertEq(declared.timelock, policy.timelock);
+        assertEq(declared.safe, address(0));
     }
 
     function testObserveIsMinDelayThenHasRolePerMemberProposersExecutorsCancellers() external view {

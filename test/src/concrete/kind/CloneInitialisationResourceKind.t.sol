@@ -5,6 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Clones} from "@openzeppelin-contracts-5.7.0/proxy/Clones.sol";
 import {
+    Declared,
     Observation,
     ObservationForm,
     ObservationResult,
@@ -105,12 +106,10 @@ contract CloneInitialisationResourceKindTest is Test {
         assertEq(kind.name(), "clone-initialisation");
     }
 
-    function testDeclaredTimelockIsZeroForAnyData(bytes memory anyData) external view {
-        assertEq(kind.declares(anyData).timelock, address(0));
-    }
-
-    function testDeclaredSafeIsZeroForAnyData(bytes memory anyData) external view {
-        assertEq(kind.declares(anyData).safe, address(0));
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory declared = kind.declares(anyData);
+        assertEq(declared.safe, address(0));
+        assertEq(declared.timelock, address(0));
     }
 
     function testObserveIsAStorageReadOfTheInitializableSlot() external view {
