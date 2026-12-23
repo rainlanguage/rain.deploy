@@ -88,7 +88,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
             snapshot("not-deployed", bothIndexed(), ""),
             declared(),
             DECLARED,
-            abi.encodeWithSelector(LibDeclaredState.DataSourceNotDeployed.selector, DECLARED)
+            abi.encodeWithSelector(LibDeclaredState.DataSourceNotInSnapshot.selector, DECLARED)
         );
     }
 
@@ -176,7 +176,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
             snapshot("unindexed-not-deployed", unindexed, ""),
             declared(),
             DECLARED,
-            abi.encodeWithSelector(LibDeclaredState.DataSourceNotDeployed.selector, DECLARED)
+            abi.encodeWithSelector(LibDeclaredState.DataSourceNotInSnapshot.selector, DECLARED)
         );
         assertRefused(
             snapshot(
@@ -242,7 +242,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
             this.externalObserve(snapshot("observe-not-deployed", bothIndexed(), ""), declared(), observations);
         assertFalse(results[0].success);
         assertEq(
-            results[0].returnData, abi.encodeWithSelector(LibDeclaredState.DataSourceNotDeployed.selector, DECLARED)
+            results[0].returnData, abi.encodeWithSelector(LibDeclaredState.DataSourceNotInSnapshot.selector, DECLARED)
         );
         assertTrue(results[1].success);
         assertEq(results[1].returnData, abi.encode(hints()));

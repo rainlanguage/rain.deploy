@@ -137,7 +137,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
     function testPlanRoleSetOnADataSourceNeverRecordedRefusesAsNotDeployed() external {
         assertHolderSetRefused(
             snapshot("not-deployed", true, ""),
-            abi.encodeWithSelector(LibDeclaredState.DataSourceNotDeployed.selector, address(token))
+            abi.encodeWithSelector(LibDeclaredState.DataSourceNotInSnapshot.selector, address(token))
         );
     }
 
