@@ -10,7 +10,6 @@
     apiVersion: 0.0.7
     language: wasm/assemblyscript
     entities:
-      - Contract
       - RoleGrant
       - TimelockOperation
     abis:
@@ -29,8 +28,4 @@
         handler: handleCallExecuted
       - event: Cancelled(indexed bytes32)
         handler: handleCancelled
-    blockHandlers:
-      - handler: handleStart
-        filter:
-          kind: once
-    file: FRAMEWORK_DIR/src/declared.ts
+    file: FRAMEWORK_DIR/src/watched.ts
