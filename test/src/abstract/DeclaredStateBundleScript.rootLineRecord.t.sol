@@ -313,4 +313,30 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), migration);
         assertEq(sRegistry.appliedByV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration), address(timelock));
     }
+
+    function testSafeOnlyRecordIsTheLastTxHoldsAcrossBlocksAndChangesOnceARecordLands() external {
+        useChain(84609);
+        bytes32 namespace = sScript.NAMESPACE();
+        approve(namespace, address(sSafe));
+        address next = makeAddr("next");
+        MockOwnable owned = new MockOwnable(address(sSafe));
+        Resource[] memory resources = one(ownerResource("vault", owned, next));
+        sScript.setResources(resources);
+        bytes32 first = migrationOf(resources, MIGRATION_HEAD_GENESIS);
+
+        SafeTx[] memory early = sScript.bundle();
+        assertRecord(early, namespace, first, MIGRATION_HEAD_GENESIS);
+        vm.roll(block.number + 1000);
+        assertEq(abi.encode(sScript.bundle()), abi.encode(early));
+
+        sScript.run();
+        assertEq(vm.parseJsonBytes32(vm.readFile(sRecordPath), ".migration"), first);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), first);
+
+        vm.prank(next);
+        owned.transferOwnership(address(sSafe));
+        bytes32 second = migrationOf(resources, first);
+        assertNotEq(second, first);
+        assertRecord(sScript.bundle(), namespace, second, first);
+    }
 }
