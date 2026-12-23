@@ -267,7 +267,7 @@ fn code(rpc: &mut Server, target: &str, block: &str, code: &str) -> Mock {
         .create()
 }
 
-fn extension(server: &Server, rpc_url: &str, target: &str) -> Others {
+fn deploy_repo_declaring(server: &Server, rpc_url: &str, target: &str) -> Others {
     Others {
         urls: BTreeMap::from([(String::new(), server.url())]),
         rpc_url: rpc_url.to_string(),
@@ -279,18 +279,18 @@ fn extension(server: &Server, rpc_url: &str, target: &str) -> Others {
     }
 }
 
-/// One role set on a target declared from `START` whose extension holds no grants.
+/// One role set on a target declared from `START` whose deploy repo's deployment holds no grants.
 fn declared_role_set(rpc_url: &str) -> Result<Value, Error> {
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK);
-    let _grants = respond(&mut extended, "roleGrants", json!({ "roleGrants": [] }));
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+    let _grants = respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] }));
     snapshot(
         &own.url(),
         BLOCK,
         &[on_declared(role_set(ROLE_TARGET, ROLE))],
-        Some(&extension(&extended, rpc_url, ROLE_TARGET)),
+        Some(&deploy_repo_declaring(&deploy_repo, rpc_url, ROLE_TARGET)),
     )
 }
 
@@ -309,7 +309,7 @@ fn assert_rpc_error_hides(error: &Error, rpc_url: &str, host: &str) {
 }
 
 #[test]
-fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_other_sets_from_the_own_deployment(
+fn reads_role_and_timelock_sets_of_a_declared_target_from_the_deploy_repo_s_deployment_and_its_other_sets_from_rain_deploy_s_own(
 ) {
     let authority = "0x00000000000000000000000000000000000000d2";
     let authority_key = "0x00000000000000000000000000000000000000000000000000000000000000d2";
@@ -319,20 +319,20 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
     let name = "0x6666666666666666666666666666666666666666666666666666666666666666";
 
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let mut rpc = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
     let _code = code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, NO_CODE);
     let asked = [
         respond(
-            &mut extended,
+            &mut deploy_repo,
             &format!("roleGrants(where: {{ contract: \"{ROLE_TARGET}\", role: \"{ROLE}\" }}"),
             json!({ "roleGrants": [{ "id": "0x01", "account": ACCOUNT }] }),
         )
         .expect(1),
         respond(
-            &mut extended,
+            &mut deploy_repo,
             &format!("timelockOperations(where: {{ contract: \"{ROLE_TARGET}\" }}"),
             json!({ "timelockOperations": [{ "id": "0x02", "operationId": operation, "salt": salt }] }),
         )
@@ -354,7 +354,7 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
         )
         .expect(0),
         respond(
-            &mut extended,
+            &mut deploy_repo,
             "configBindings",
             json!({ "configBindings": [] }),
         )
@@ -369,7 +369,7 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
             on_declared(timelock_set(ROLE_TARGET, timelock_key)),
             binding_set(ROLE_TARGET, authority_key),
         ],
-        Some(&extension(&extended, &rpc_url(&rpc), ROLE_TARGET)),
+        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), ROLE_TARGET)),
     )
     .unwrap();
 
@@ -391,10 +391,10 @@ fn reads_an_undeclared_request_from_the_own_deployment_when_the_deploy_repo_s_de
 {
     let declared = "0x00000000000000000000000000000000000000e1";
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let mut rpc = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
     let _code = code(&mut rpc, declared, BEFORE_START_HEX, NO_CODE);
     let own_contract = contract(&mut own, ROLE_TARGET, Some(true)).expect(1);
     let own_grants = respond(
@@ -403,20 +403,20 @@ fn reads_an_undeclared_request_from_the_own_deployment_when_the_deploy_repo_s_de
         json!({ "roleGrants": [{ "id": "0x01", "account": ACCOUNT }] }),
     )
     .expect(1);
-    let extended_grants =
-        respond(&mut extended, "roleGrants", json!({ "roleGrants": [] })).expect(0);
+    let deploy_repo_grants =
+        respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] })).expect(0);
 
     let out = snapshot(
         &own.url(),
         BLOCK,
         &[role_set(ROLE_TARGET, ROLE)],
-        Some(&extension(&extended, &rpc_url(&rpc), declared)),
+        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), declared)),
     )
     .unwrap();
 
     own_contract.assert();
     own_grants.assert();
-    extended_grants.assert();
+    deploy_repo_grants.assert();
     assert_eq!(
         out,
         json!({
@@ -435,17 +435,17 @@ fn reads_an_undeclared_request_from_the_own_deployment_when_the_deploy_repo_s_de
 fn asks_the_chain_endpoint_for_the_code_at_the_block_before_the_declared_start_in_hex() {
     for (start, before) in [(75u64, "0x4a"), (16, "0xf"), (1, "0x0")] {
         let mut own = Server::new();
-        let mut extended = Server::new();
+        let mut deploy_repo = Server::new();
         let mut rpc = Server::new();
         let _own_meta = meta(&mut own, BLOCK);
-        let _extended_meta = meta(&mut extended, BLOCK);
-        let _grants = respond(&mut extended, "roleGrants", json!({ "roleGrants": [] }));
+        let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+        let _grants = respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] }));
         let asked = code(&mut rpc, ROLE_TARGET, before, NO_CODE).expect(1);
         let never_asked = [
             respond(&mut own, "eth_getCode", json!({})).expect(0),
-            respond(&mut extended, "eth_getCode", json!({})).expect(0),
+            respond(&mut deploy_repo, "eth_getCode", json!({})).expect(0),
         ];
-        let mut declared = extension(&extended, &rpc_url(&rpc), ROLE_TARGET);
+        let mut declared = deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), ROLE_TARGET);
         declared.data_sources[0].start_block = start;
 
         let out = snapshot(
@@ -470,17 +470,17 @@ fn asks_the_chain_endpoint_for_the_code_at_the_block_before_the_declared_start_i
 #[test]
 fn a_target_declared_from_block_zero_is_from_creation_without_a_chain_request() {
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let mut rpc = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK);
-    let _grants = respond(&mut extended, "roleGrants", json!({ "roleGrants": [] }));
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+    let _grants = respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] }));
     let never_asked = rpc
         .mock("POST", Matcher::Any)
         .with_body(json!({ "jsonrpc": "2.0", "id": 1, "result": "0x60806040" }).to_string())
         .expect(0)
         .create();
-    let mut declared = extension(&extended, &rpc_url(&rpc), ROLE_TARGET);
+    let mut declared = deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), ROLE_TARGET);
     declared.data_sources[0].start_block = 0;
 
     let out = snapshot(
@@ -509,23 +509,23 @@ fn a_target_declared_from_block_zero_is_from_creation_without_a_chain_request() 
 #[test]
 fn asks_neither_deployment_for_a_first_indexed_block() {
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let mut rpc = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK);
-    let _grants = respond(&mut extended, "roleGrants", json!({ "roleGrants": [] }));
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+    let _grants = respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] }));
     let _code = code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, NO_CODE);
     let answer = json!({ "contract": { "firstIndexedBlock": (START + 1).to_string() } });
     let never_asked = [
         respond(&mut own, "firstIndexedBlock", answer.clone()).expect(0),
-        respond(&mut extended, "firstIndexedBlock", answer).expect(0),
+        respond(&mut deploy_repo, "firstIndexedBlock", answer).expect(0),
     ];
 
     let out = snapshot(
         &own.url(),
         BLOCK,
         &[on_declared(role_set(ROLE_TARGET, ROLE))],
-        Some(&extension(&extended, &rpc_url(&rpc), ROLE_TARGET)),
+        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), ROLE_TARGET)),
     )
     .unwrap();
 
@@ -543,17 +543,17 @@ fn every_declared_source_gets_a_data_sources_entry_holding_its_declared_start_bl
     let with_code = "0x00000000000000000000000000000000000000e1";
     let unobserved = "0x00000000000000000000000000000000000000e2";
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let mut rpc = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK);
-    let _grants = respond(&mut extended, "roleGrants", json!({ "roleGrants": [] }));
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+    let _grants = respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] }));
     let asked = [
         code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, NO_CODE).expect(1),
         code(&mut rpc, with_code, "0x4a", "0x6080").expect(1),
         code(&mut rpc, unobserved, "0x6", NO_CODE).expect(1),
     ];
-    let mut declared = extension(&extended, &rpc_url(&rpc), ROLE_TARGET);
+    let mut declared = deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), ROLE_TARGET);
     for (target, start_block) in [(with_code, 75), (unobserved, 7)] {
         declared.data_sources.push(DataSource {
             target: target.parse().unwrap(),
@@ -764,16 +764,16 @@ fn refuses_an_unreachable_chain_endpoint_without_quoting_the_endpoint() {
 }
 
 #[test]
-fn refuses_an_extension_behind_the_pinned_block() {
+fn refuses_a_deploy_repo_s_deployment_behind_the_pinned_block() {
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK - 1);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK - 1);
     let error = snapshot(
         &own.url(),
         BLOCK,
         &[on_declared(role_set(ROLE_TARGET, ROLE))],
-        Some(&extension(&extended, &rpc_url(&Server::new()), ROLE_TARGET)),
+        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&Server::new()), ROLE_TARGET)),
     )
     .unwrap_err();
     assert!(matches!(
@@ -787,16 +787,16 @@ fn refuses_an_extension_behind_the_pinned_block() {
 }
 
 #[test]
-fn refuses_an_own_deployment_behind_the_pinned_block_ahead_of_its_extension() {
+fn refuses_rain_deploy_s_own_deployment_behind_the_pinned_block_ahead_of_the_deploy_repo_s() {
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let _own_meta = meta(&mut own, BLOCK - 1);
-    let _extended_meta = meta(&mut extended, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
     let error = snapshot(
         &own.url(),
         BLOCK,
         &[on_declared(role_set(ROLE_TARGET, ROLE))],
-        Some(&extension(&extended, &rpc_url(&Server::new()), ROLE_TARGET)),
+        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&Server::new()), ROLE_TARGET)),
     )
     .unwrap_err();
     assert!(matches!(
@@ -977,14 +977,14 @@ fn reads_a_declared_unnamed_request_from_the_deploy_repo_s_deployment_and_an_und
 ) {
     let filter = format!("ledger: \"{LEDGER}\"");
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let mut rpc = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
     let _code = code(&mut rpc, LEDGER, BEFORE_START_HEX, NO_CODE);
     let _contract = contract(&mut own, LEDGER, Some(true));
-    let asked_extension = ledger_entries(
-        &mut extended,
+    let asked_deploy_repo = ledger_entries(
+        &mut deploy_repo,
         &filter,
         "debit",
         json!([{ "id": "0x01", "debit": DEBIT }]),
@@ -1017,11 +1017,11 @@ fn reads_a_declared_unnamed_request_from_the_deploy_repo_s_deployment_and_an_und
                 false,
             ),
         ],
-        Some(&extension(&extended, &rpc_url(&rpc), LEDGER)),
+        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), LEDGER)),
     )
     .unwrap();
 
-    asked_extension.assert();
+    asked_deploy_repo.assert();
     asked_own.assert();
     assert_eq!(
         out["sets"],
