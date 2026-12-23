@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
@@ -24,6 +25,7 @@ import {MockImplementation} from "../../concrete/MockImplementation.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
 import {MockOwnable2StepBeacon} from "../../concrete/MockOwnable2StepBeacon.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
+import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
 
 /// Targets owned by a real `TimelockController` the root Safe proposes on.
 contract LibDeclaredStatePlanDeclaredTimelocksTest is Test {
@@ -44,6 +46,7 @@ contract LibDeclaredStatePlanDeclaredTimelocksTest is Test {
     MockOwnable internal otherOwned;
     MockOwnable2StepBeacon internal twoStepOwned;
     UpgradeableBeacon internal beacon;
+    Vm internal source;
 
     function setUp() public {
         rootSafe = makeAddr("rootSafe");
@@ -61,10 +64,21 @@ contract LibDeclaredStatePlanDeclaredTimelocksTest is Test {
         otherOwned = new MockOwnable(address(otherTimelock));
         twoStepOwned = new MockOwnable2StepBeacon(current, address(timelock));
         beacon = new UpgradeableBeacon(current, address(timelock));
+        source = LibSubgraphSnapshotFile.write(
+            "plan-declared-timelocks",
+            block.number,
+            string.concat(
+                LibSubgraphSnapshotFile.indexedTarget(address(timelock)),
+                ",",
+                LibSubgraphSnapshotFile.indexedTarget(address(otherTimelock))
+            ),
+            "",
+            ""
+        );
     }
 
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(vm, state);
+        return LibDeclaredState.plan(source, state);
     }
 
     function one(address account) internal pure returns (address[] memory) {
