@@ -33,9 +33,11 @@ struct Observation {
 }
 
 /// Every entity of `collection` matching `filter`, the body of its `where` argument, each giving `fields` in order,
-/// one word each. `onDataSource`: the handlers a declared data source runs write these entities, so the deploy
-/// repo's own deployment answers for a `target` it declares, and rain.deploy's answers otherwise.
+/// one word each. `subgraph` names another subgraph, by the name the snapshot tool is given its URL under; empty
+/// asks rain.deploy's own. `onDataSource`: the subgraph of `target`'s declared data source answers instead, when
+/// the declaration has one.
 struct SubgraphSetQuery {
+    string subgraph;
     string collection;
     string filter;
     string[] fields;
