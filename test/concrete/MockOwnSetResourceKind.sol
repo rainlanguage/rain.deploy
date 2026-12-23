@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -27,6 +28,10 @@ contract MockOwnSetResourceKind is IResourceKind {
         return "mock-own-set";
     }
 
+
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
+    }
     function check(bytes memory) external pure returns (string memory) {
         return "";
     }
