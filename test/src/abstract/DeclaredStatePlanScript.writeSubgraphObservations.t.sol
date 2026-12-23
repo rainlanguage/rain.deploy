@@ -3,19 +3,28 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {Observation, ObservationForm, Resource, SubgraphSetQuery} from "../../../src/interface/IResourceKind.sol";
+import {
+    Observation,
+    ObservationForm,
+    PlannedCall,
+    Resource,
+    SubgraphSetQuery
+} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredStates} from "../../../src/abstract/DeclaredStates.sol";
 import {LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {GivenStatesDeclaredStatePlanScript} from "../../concrete/GivenStatesDeclaredStatePlanScript.sol";
 import {MockObservationEchoResourceKind} from "../../concrete/MockObservationEchoResourceKind.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 
 /// Each test declares its own chain ids, so no two tests share a file.
 contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
     address internal constant ROOT_SAFE = address(0x5AFE);
 
+    MockPlannedCallsResourceKind internal callsKind;
     MockObservationEchoResourceKind internal kind;
 
     function setUp() public {
+        callsKind = new MockPlannedCallsResourceKind();
         kind = new MockObservationEchoResourceKind();
     }
 
@@ -119,13 +128,22 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
         assertFalse(vm.exists(path(script, 9702)));
     }
 
+    /// Checked first, so the plan refuses before it observes.
+    function checkedOwnSet(uint256 chainId, string memory reason) internal view returns (Resource[] memory) {
+        Resource[] memory resources = new Resource[](3);
+        resources[0] = callsKind.resource("checked", reason, new PlannedCall[](0));
+        resources[1] = ownSet(chainId)[0];
+        resources[2] = callsKind.declaringSafe("root safe", ROOT_SAFE);
+        return resources;
+    }
+
     function testRunWritesEveryDeclaredChainsSubgraphObservationsBeforeThePlanRefuses() external {
         GivenStatesDeclaredStatePlanScript script = planScript();
-        declare(script, 9801, ROOT_SAFE, ownSet(9801));
-        declare(script, 9802, address(0), ownSet(9802));
-        declare(script, 9803, ROOT_SAFE, ownSet(9803));
+        declare(script, 9801, ROOT_SAFE, checkedOwnSet(9801, ""));
+        declare(script, 9802, ROOT_SAFE, checkedOwnSet(9802, "refused"));
+        declare(script, 9803, ROOT_SAFE, checkedOwnSet(9803, ""));
         vm.chainId(9802);
-        vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ZeroRootSafe.selector));
+        vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "checked", "refused"));
         script.run();
         assertOwnSetWritten(script, 9801);
         assertOwnSetWritten(script, 9802);
