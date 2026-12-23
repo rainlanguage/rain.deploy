@@ -10,7 +10,13 @@ import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/ext
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {IConfigRegistryV5} from "../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
-import {IResourceKind, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {
+    IResourceKind,
+    Observation,
+    ObservationForm,
+    PlannedCall,
+    Resource
+} from "../../../src/interface/IResourceKind.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
 import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
@@ -219,10 +225,19 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         return LibDeclaredState.plan(source, state);
     }
 
+    /// The set request the kind states for the fixture's role.
+    function holderSetRequest() internal view returns (bytes memory) {
+        Observation[] memory observations = roleSetKind.observe(roleSetResource("").data);
+        for (uint256 i = 0; i < observations.length; i++) {
+            if (observations[i].form == ObservationForm.SubgraphSet) return observations[i].data;
+        }
+        revert("no set");
+    }
+
     function expectHolderSetRefused(bytes memory refusal) internal {
         vm.expectRevert(
             abi.encodeWithSelector(
-                IResourceKind.ObservationReverted.selector, address(accessControl), abi.encode(ROLE), refusal
+                IResourceKind.ObservationReverted.selector, address(accessControl), holderSetRequest(), refusal
             )
         );
     }

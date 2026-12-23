@@ -9,7 +9,7 @@ import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
-import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {Observation, ObservationForm, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -109,6 +109,15 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         return list;
     }
 
+    /// The key of the set request the kind states for `sTimelockOne`.
+    function pendingSetKey() internal view returns (bytes32) {
+        Observation[] memory observations = sTimelockKind.observe(governance("", sTimelockOne, DELAY_ONE).data);
+        for (uint256 i = 0; i < observations.length; i++) {
+            if (observations[i].form == ObservationForm.SubgraphSet) return keccak256(observations[i].data);
+        }
+        revert("no set");
+    }
+
     /// The subgraph at the fork block, indexing `indexedTargets`, with `pending` as `sTimelockOne`'s pending set.
     function writeSubgraph(address[] memory indexedTargets, bytes32[] memory pending) internal {
         string memory targets = "";
@@ -129,7 +138,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
                 "],\"sets\":{\"",
                 vm.toString(address(sTimelockOne)),
                 "\":{\"",
-                vm.toString(keccak256("pending")),
+                vm.toString(pendingSetKey()),
                 "\":[",
                 hints,
                 "]}}}"

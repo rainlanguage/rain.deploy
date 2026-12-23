@@ -5,7 +5,13 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
-import {IResourceKind, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
+import {
+    IResourceKind,
+    Observation,
+    ObservationForm,
+    PlannedCall,
+    Resource
+} from "../../../src/interface/IResourceKind.sol";
 import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {MockAccessControl} from "../../concrete/MockAccessControl.sol";
@@ -60,6 +66,15 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
             DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: dataSources});
     }
 
+    /// The set request the kind states for the token's role.
+    function holderSetRequest() internal view returns (bytes memory) {
+        Observation[] memory observations = kind.observe(emptyRole(new DataSource[](0)).resources[0].data);
+        for (uint256 i = 0; i < observations.length; i++) {
+            if (observations[i].form == ObservationForm.SubgraphSet) return observations[i].data;
+        }
+        revert("no set");
+    }
+
     function snapshot(string memory name, bool tokenIndexed, string memory dataSources) internal returns (Vm) {
         bytes32[] memory holders = new bytes32[](1);
         holders[0] = bytes32(uint256(uint160(HOLDER)));
@@ -67,7 +82,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
             string.concat("plan-data-sources-", name),
             INDEXED_BLOCK,
             tokenIndexed ? LibSubgraphSnapshotFile.indexedTarget(address(token)) : "",
-            LibSubgraphSnapshotFile.set(address(token), ROLE, holders),
+            LibSubgraphSnapshotFile.set(address(token), keccak256(holderSetRequest()), holders),
             dataSources
         );
     }
@@ -83,7 +98,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         DeclaredState memory declared = emptyRole(sources(address(token), START_BLOCK));
         vm.expectRevert(
             abi.encodeWithSelector(
-                IResourceKind.ObservationReverted.selector, address(token), abi.encode(ROLE), refusal
+                IResourceKind.ObservationReverted.selector, address(token), holderSetRequest(), refusal
             )
         );
         this.externalPlanWith(source, declared);
