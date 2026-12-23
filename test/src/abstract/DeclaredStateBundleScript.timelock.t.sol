@@ -949,13 +949,14 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
     function landOnRootLine(bytes32 migration, bytes32 head) internal {
         address other = makeAddr("other delegate");
         approveOnRootLine(other);
+        bytes32 namespace = sScript.NAMESPACE();
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
         prerequisites[0] = Prerequisite({
-            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: sScript.NAMESPACE(), migration: head
+            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: namespace, migration: head
         });
         vm.prank(other);
         sRegistry.applyMigrationV5(
-            LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE(), migration, prerequisites, ""
+            LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration, prerequisites, ""
         );
     }
 
