@@ -16,10 +16,15 @@ import {LibEdge} from "../../lib/LibEdge.sol";
 
 struct BeaconImplementationDeclaration {
     address beacon;
+    bytes32 beaconCodehash;
     address implementation;
 }
 
 contract BeaconImplementationResourceKind is IResourceKind {
+    error BeaconNotDeployed(address beacon);
+    error BeaconCodehashMismatch(address beacon, bytes32 expected, bytes32 actual);
+    error ImplementationNotDeployed(address beacon, address implementation);
+
     function resource(string memory label, BeaconImplementationDeclaration memory declaration)
         external
         view
@@ -46,13 +51,26 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(bytes memory data) external view returns (string memory) {
         BeaconImplementationDeclaration memory declaration = decode(data);
         if (declaration.beacon == address(0)) {
             return "zero beacon";
         }
+        if (declaration.beaconCodehash == bytes32(0)) {
+            return "zero beacon codehash";
+        }
         if (declaration.implementation == address(0)) {
             return "zero implementation";
+        }
+        if (declaration.beacon.code.length == 0) {
+            revert BeaconNotDeployed(declaration.beacon);
+        }
+        bytes32 actualCodehash = declaration.beacon.codehash;
+        if (actualCodehash != declaration.beaconCodehash) {
+            revert BeaconCodehashMismatch(declaration.beacon, declaration.beaconCodehash, actualCodehash);
+        }
+        if (declaration.implementation.code.length == 0) {
+            revert ImplementationNotDeployed(declaration.beacon, declaration.implementation);
         }
         return "";
     }
@@ -103,6 +121,8 @@ contract BeaconImplementationResourceKind is IResourceKind {
         return string.concat(
             "\"beacon\":\"",
             Strings.toChecksumHexString(declaration.beacon),
+            "\",\"beaconCodehash\":\"",
+            Strings.toHexString(uint256(declaration.beaconCodehash), 32),
             "\",\"implementation\":\"",
             Strings.toChecksumHexString(declaration.implementation),
             "\""

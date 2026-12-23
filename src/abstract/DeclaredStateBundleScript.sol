@@ -11,6 +11,7 @@ import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../lib/LibDecl
 import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../lib/LibDeclaredStateBundle.sol";
 import {LibBlockSearch} from "../lib/LibBlockSearch.sol";
 import {SafeTx} from "../lib/LibSafeTx.sol";
+import {LibPreStateChecker} from "../lib/LibPreStateChecker.sol";
 import {LibPreStateCheckerDeploy} from "../generated/LibPreStateCheckerDeploy.sol";
 import {SafeQueueBundleScript} from "./SafeQueueBundleScript.sol";
 import {DeclaredStates} from "./DeclaredStates.sol";
@@ -118,7 +119,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         }
         return LibDeclaredStateBundle.build(
             planned,
-            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
+            LibPreStateChecker.deployedAddress(),
             state.rootSafe,
             migrationNamespace(),
             expectedStateHash(state),
@@ -189,10 +190,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
             }
         }
         TimelockBatch memory batch = LibDeclaredStateBundle.timelockBatch(
-            timelock,
-            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
-            LibDeclaredState.plan(vm, state),
-            expectedStateHash(state)
+            timelock, LibPreStateChecker.deployedAddress(), LibDeclaredState.plan(vm, state), expectedStateHash(state)
         );
         vm.revertToStateAndDelete(snapshot);
         for (uint256 i = 0; i < planned.calls.length; i++) {

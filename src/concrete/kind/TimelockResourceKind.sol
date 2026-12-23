@@ -14,10 +14,12 @@ import {
     Resource
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
+import {ITimelockControllerState, LibTimelockController} from "../../lib/LibTimelockController.sol";
 
 /// `executors` must contain `address(0)`: execution is open to anyone.
 struct TimelockDeclaration {
     address timelock;
+    bytes32 codehash;
     uint256 minDelay;
     address[] proposers;
     address[] executors;
@@ -88,10 +90,13 @@ contract TimelockResourceKind is IResourceKind {
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(bytes memory data) external view returns (string memory) {
         TimelockDeclaration memory declaration = decode(data);
         if (declaration.timelock == address(0)) {
             return "zero timelock";
+        }
+        if (declaration.codehash == bytes32(0)) {
+            return "zero codehash";
         }
         bool open = false;
         for (uint256 i = 0; i < declaration.executors.length; i++) {
@@ -111,7 +116,28 @@ contract TimelockResourceKind is IResourceKind {
                 }
             }
         }
+        checkLive(declaration);
         return "";
+    }
+
+    function checkLive(TimelockDeclaration memory declaration) internal view {
+        address timelock = declaration.timelock;
+        if (timelock.code.length == 0) revert LibTimelockController.TimelockNotDeployed(timelock);
+        bytes32 actualCodehash = timelock.codehash;
+        if (actualCodehash != declaration.codehash) {
+            revert LibTimelockController.TimelockCodehashMismatch(timelock, declaration.codehash, actualCodehash);
+        }
+        ITimelockControllerState controller = ITimelockControllerState(timelock);
+        IAccessControl acl = IAccessControl(timelock);
+        bytes32 adminRole = controller.DEFAULT_ADMIN_ROLE();
+        LibTimelockController.assertHasRole(acl, adminRole, timelock);
+        LibTimelockController.assertNotHeld(acl, adminRole, address(0));
+        LibTimelockController.assertNotHeld(acl, controller.PROPOSER_ROLE(), address(0));
+        LibTimelockController.assertNotHeld(acl, controller.CANCELLER_ROLE(), address(0));
+        for (uint256 i = 0; i < declaration.proposers.length; i++) {
+            // slither-disable-next-line calls-loop
+            LibTimelockController.assertNotHeld(acl, adminRole, declaration.proposers[i]);
+        }
     }
 
     function grant(address timelock, string memory label, bytes32 role, address account)
@@ -206,6 +232,8 @@ contract TimelockResourceKind is IResourceKind {
         return string.concat(
             "\"timelock\":\"",
             Strings.toChecksumHexString(declaration.timelock),
+            "\",\"codehash\":\"",
+            Strings.toHexString(uint256(declaration.codehash), 32),
             "\",\"minDelay\":",
             Strings.toString(declaration.minDelay),
             ",\"proposers\":",
