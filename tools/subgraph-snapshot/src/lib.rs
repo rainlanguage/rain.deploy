@@ -273,27 +273,6 @@ fn set(url: &str, block: u64, observation: &Observation) -> Result<Vec<B256>, Er
     }
 }
 
-/// The block a deployment's start handler recorded for a declared data source.
-fn recorded_start(url: &str, block: u64, target: Address) -> Result<Option<u64>, Error> {
-    let data = query(
-        url,
-        &format!(
-            "{{ contract(id: \"{}\", block: {{ number: {block} }}) {{ firstIndexedBlock }} }}",
-            hex(target.as_slice())
-        ),
-    )?;
-    let Some(contract) = data.get("contract").filter(|contract| !contract.is_null()) else {
-        return Ok(None);
-    };
-    contract
-        .get("firstIndexedBlock")
-        .and_then(Value::as_str)
-        .ok_or_else(|| shape("contract without firstIndexedBlock"))?
-        .parse()
-        .map(Some)
-        .map_err(|e: std::num::ParseIntError| Error::Shape(e.to_string()))
-}
-
 /// The endpoint's address carries a key, so a failure never quotes it or any text the endpoint returned.
 fn rpc_failure(error: ureq::Error) -> Error {
     Error::Rpc(match error {
@@ -353,7 +332,7 @@ fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error
 /// `indexed` only when every set observed on it is indexed from creation. The
 /// role and timelock sets of a declared data source are read from the
 /// extension, and are from creation when the chain holds no code at the
-/// address before the block the extension started from; every other set is read
+/// address before the declared start block; every other set is read
 /// from rain.deploy's own deployment.
 pub fn snapshot(
     url: &str,
@@ -367,19 +346,13 @@ pub fn snapshot(
     if let Some(extension) = extension {
         at_or_past(Deployment::Extension, &extension.url, block)?;
         for source in &extension.data_sources {
-            let Some(start_block) = recorded_start(&extension.url, block, source.target)? else {
-                declared.insert(source.target, false);
-                continue;
-            };
-            let from_creation = !has_code_before(&extension.rpc_url, source.target, start_block)?;
-            declared.insert(
-                source.target,
-                from_creation && start_block == source.start_block,
-            );
+            let from_creation =
+                !has_code_before(&extension.rpc_url, source.target, source.start_block)?;
+            declared.insert(source.target, from_creation);
             data_sources.insert(
                 source.target.to_checksum(None),
                 json!({
-                    "startBlock": start_block,
+                    "startBlock": source.start_block,
                     "indexedFromCreation": from_creation,
                 }),
             );

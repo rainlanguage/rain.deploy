@@ -9,7 +9,7 @@
 //! `{"target", "startBlock"}`, read from the deploy repo's own deployment at
 //! `extension-url`. With an extension the chain's endpoint is read from
 //! `ETH_RPC_URL`: the tool asks it whether each data source had code before
-//! the block its deployment started from.
+//! its declared start block.
 
 use std::process::ExitCode;
 
