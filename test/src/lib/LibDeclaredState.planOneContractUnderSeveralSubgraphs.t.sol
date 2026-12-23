@@ -7,6 +7,7 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Observation, ObservationForm, Resource, SubgraphSetQuery} from "../../../src/interface/IResourceKind.sol";
 import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {MockObservationEchoResourceKind} from "../../concrete/MockObservationEchoResourceKind.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
 
 contract LibDeclaredStatePlanOneContractUnderSeveralSubgraphsTest is Test {
@@ -18,19 +19,22 @@ contract LibDeclaredStatePlanOneContractUnderSeveralSubgraphsTest is Test {
     string internal constant NAME = "ledger";
 
     MockObservationEchoResourceKind internal echoKind;
+    MockPlannedCallsResourceKind internal safeKind;
 
     function setUp() public {
         echoKind = new MockObservationEchoResourceKind();
+        safeKind = new MockPlannedCallsResourceKind();
     }
 
     function externalPlan(Vm source, DeclaredState memory declared) external view returns (DeclaredStatePlan memory) {
         return LibDeclaredState.plan(source, declared);
     }
 
-    function noResources(DataSource[] memory dataSources) internal view returns (DeclaredState memory) {
-        return DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: new Resource[](0), dataSources: dataSources
-        });
+    function rootSafeAlone(DataSource[] memory dataSources) internal view returns (DeclaredState memory) {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = safeKind.declaringSafe("root safe", ROOT_SAFE);
+        return
+            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: dataSources});
     }
 
     function request(string memory subgraph, bool onDataSource) internal pure returns (Observation memory) {
@@ -61,8 +65,9 @@ contract LibDeclaredStatePlanOneContractUnderSeveralSubgraphsTest is Test {
         Observation[] memory observations = new Observation[](2);
         observations[0] = request("", true);
         observations[1] = request(NAME, false);
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = echoKind.resource("echo", observations);
+        resources[1] = safeKind.declaringSafe("root safe", ROOT_SAFE);
         DataSource[] memory dataSources = new DataSource[](2);
         dataSources[0] = DataSource({target: TARGET, startBlock: OWN_START, subgraph: ""});
         dataSources[1] = DataSource({target: TARGET, startBlock: NAMED_START, subgraph: NAME});
@@ -154,7 +159,7 @@ contract LibDeclaredStatePlanOneContractUnderSeveralSubgraphsTest is Test {
         dataSources[0] = DataSource({target: target, startBlock: firstStart, subgraph: subgraph});
         dataSources[1] = DataSource({target: target, startBlock: secondStart, subgraph: subgraph});
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DuplicateDataSource.selector, target));
-        this.externalPlan(vm, noResources(dataSources));
+        this.externalPlan(vm, rootSafeAlone(dataSources));
     }
 
     function testPlanRefusesATargetAndSubgraphRepeatedAfterTheSameTargetUnderAnother(
@@ -168,7 +173,7 @@ contract LibDeclaredStatePlanOneContractUnderSeveralSubgraphsTest is Test {
         dataSources[1] = DataSource({target: target, startBlock: 2, subgraph: between});
         dataSources[2] = DataSource({target: target, startBlock: 3, subgraph: subgraph});
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DuplicateDataSource.selector, target));
-        this.externalPlan(vm, noResources(dataSources));
+        this.externalPlan(vm, rootSafeAlone(dataSources));
     }
 
     function testPlanAcceptsTheSameTargetUnnamedAndUnderAName(address target, string memory subgraph, bool unnamedFirst)
@@ -179,7 +184,7 @@ contract LibDeclaredStatePlanOneContractUnderSeveralSubgraphsTest is Test {
         DataSource[] memory dataSources = new DataSource[](2);
         dataSources[0] = DataSource({target: target, startBlock: 7, subgraph: unnamedFirst ? "" : subgraph});
         dataSources[1] = DataSource({target: target, startBlock: 7, subgraph: unnamedFirst ? subgraph : ""});
-        assertEq(this.externalPlan(vm, noResources(dataSources)).calls.length, 0);
+        assertEq(this.externalPlan(vm, rootSafeAlone(dataSources)).calls.length, 0);
     }
 
     function testPlanAcceptsTheSameTargetUnderTwoDifferentNames(
@@ -191,6 +196,6 @@ contract LibDeclaredStatePlanOneContractUnderSeveralSubgraphsTest is Test {
         DataSource[] memory dataSources = new DataSource[](2);
         dataSources[0] = DataSource({target: target, startBlock: 7, subgraph: first});
         dataSources[1] = DataSource({target: target, startBlock: 7, subgraph: second});
-        assertEq(this.externalPlan(vm, noResources(dataSources)).calls.length, 0);
+        assertEq(this.externalPlan(vm, rootSafeAlone(dataSources)).calls.length, 0);
     }
 }

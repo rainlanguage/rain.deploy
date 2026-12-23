@@ -8,7 +8,7 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
-import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {
     BeaconImplementationDeclaration,
@@ -104,7 +104,7 @@ contract LibDeclaredStatePlanDeclaredTimelocksTest is Test {
             list[i] = declared[i];
         }
         list[declared.length] = mockKind.declaringSafe("root safe", rootSafe);
-        return DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: list});
+        return DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: list, dataSources: new DataSource[](0)});
     }
 
     function planned(Resource[] memory declared) internal view returns (PlannedCall[] memory) {

@@ -31,7 +31,7 @@ import {
     TwoStepOwnerDeclaration,
     TwoStepOwnerResourceKind
 } from "../../../src/concrete/kind/TwoStepOwnerResourceKind.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
@@ -235,7 +235,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     }
 
     function declaredState(Resource[] memory resources) internal view returns (DeclaredState memory) {
-        return DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        return DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)});
     }
 
     function check(address target, bytes memory data, bool success, bytes memory returnData)

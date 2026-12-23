@@ -15,6 +15,7 @@ import {
 import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {MockAccessControl} from "../../concrete/MockAccessControl.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
 
 contract LibDeclaredStatePlanDataSourcesTest is Test {
@@ -27,9 +28,11 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
 
     RoleSetResourceKind internal kind;
     MockAccessControl internal token;
+    MockPlannedCallsResourceKind internal safeKind;
 
     function setUp() public {
         kind = new RoleSetResourceKind();
+        safeKind = new MockPlannedCallsResourceKind();
         token = new MockAccessControl(ADMIN);
         vm.prank(ADMIN);
         token.grantRole(ROLE, HOLDER);
@@ -49,19 +52,21 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         return dataSources;
     }
 
-    function noResources(DataSource[] memory dataSources) internal view returns (DeclaredState memory) {
-        return DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: new Resource[](0), dataSources: dataSources
-        });
+    function rootSafeAlone(DataSource[] memory dataSources) internal view returns (DeclaredState memory) {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = safeKind.declaringSafe("root safe", ROOT_SAFE);
+        return
+            DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: dataSources});
     }
 
     /// The token's role declared empty, so the only call a plan can hold is the revoke of the hinted holder.
     function emptyRole(DataSource[] memory dataSources) internal view returns (DeclaredState memory) {
-        Resource[] memory resources = new Resource[](1);
+        Resource[] memory resources = new Resource[](2);
         resources[0] = kind.resource(
             "token",
             RoleSetDeclaration({target: address(token), roleName: "MINTER", role: ROLE, members: new address[](0)})
         );
+        resources[1] = safeKind.declaringSafe("root safe", ROOT_SAFE);
         return
             DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: dataSources});
     }
@@ -113,7 +118,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         dataSources[0] = DataSource({target: target, startBlock: firstStart, subgraph: ""});
         dataSources[1] = DataSource({target: target, startBlock: secondStart, subgraph: ""});
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DuplicateDataSource.selector, target));
-        this.externalPlanWith(vm, noResources(dataSources));
+        this.externalPlanWith(vm, rootSafeAlone(dataSources));
     }
 
     function testPlanRefusesADataSourceTargetRepeatedAfterAnother(address target, address between) external {
@@ -123,7 +128,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         dataSources[1] = DataSource({target: between, startBlock: 2, subgraph: ""});
         dataSources[2] = DataSource({target: target, startBlock: 3, subgraph: ""});
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DuplicateDataSource.selector, target));
-        this.externalPlanWith(vm, noResources(dataSources));
+        this.externalPlanWith(vm, rootSafeAlone(dataSources));
     }
 
     function testPlanAcceptsDistinctDataSourceTargetsSharingAStartBlock(
@@ -135,7 +140,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         DataSource[] memory dataSources = new DataSource[](2);
         dataSources[0] = DataSource({target: first, startBlock: startBlock, subgraph: ""});
         dataSources[1] = DataSource({target: second, startBlock: startBlock, subgraph: ""});
-        assertEq(this.externalPlanWith(vm, noResources(dataSources)).calls.length, 0);
+        assertEq(this.externalPlanWith(vm, rootSafeAlone(dataSources)).calls.length, 0);
     }
 
     function testPlanRoleSetWithASnapshotTakenForTheDeclaredStartBlockPlansFromTheHints() external {

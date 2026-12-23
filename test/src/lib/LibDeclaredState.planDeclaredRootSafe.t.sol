@@ -6,7 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {SafeProxyFactory} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxyFactory.sol";
 import {Observation, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
-import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {ConfigBinding} from "../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibSafe} from "../../../src/lib/LibSafe.sol";
 import {
@@ -114,7 +114,7 @@ contract LibDeclaredStatePlanDeclaredRootSafeTest is Test {
     }
 
     function stateOf(address rootSafe, Resource[] memory declared) internal view returns (DeclaredState memory) {
-        return DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: declared});
+        return DeclaredState({chainId: block.chainid, rootSafe: rootSafe, resources: declared, dataSources: new DataSource[](0)});
     }
 
     function one(address account) internal pure returns (address[] memory) {

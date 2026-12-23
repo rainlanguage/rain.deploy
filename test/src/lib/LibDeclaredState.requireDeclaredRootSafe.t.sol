@@ -4,7 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Declared, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {SafePolicyDeclaration, SafePolicyResourceKind} from "../../../src/concrete/kind/SafePolicyResourceKind.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
@@ -32,7 +32,7 @@ contract LibDeclaredStateRequireDeclaredRootSafeTest is Test {
         pure
         returns (DeclaredState memory)
     {
-        return DeclaredState({chainId: chainId, rootSafe: rootSafe, resources: declared});
+        return DeclaredState({chainId: chainId, rootSafe: rootSafe, resources: declared, dataSources: new DataSource[](0)});
     }
 
     function resources(Resource memory a) internal pure returns (Resource[] memory) {
