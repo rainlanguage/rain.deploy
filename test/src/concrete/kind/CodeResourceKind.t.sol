@@ -4,13 +4,14 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {ObservationResult, PlannedCall, Resource} from "../../../../src/interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {CodeDeclaration, CodeResourceKind} from "../../../../src/concrete/kind/CodeResourceKind.sol";
 import {MockImplementation} from "../../../concrete/MockImplementation.sol";
 
 contract CodeResourceKindTest is Test {
     address internal constant ROOT_SAFE = address(0x5AFE);
     address internal constant FUNDED = address(0xF00D);
+    bytes32 internal constant STATE_HASH = keccak256("state");
 
     address internal constant TEXT_TARGET = 0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed;
     bytes32 internal constant LEADING_ZERO_HASH = 0x000000000000000000000000000000000000000000000000000000000000c0de;
@@ -51,12 +52,20 @@ contract CodeResourceKindTest is Test {
         assertEq(kind.observe(data(targetAddress, codehash)).length, 0);
     }
 
-    function testPlanIsEmpty(address rootSafe, string memory label, address targetAddress, bytes32 codehash)
+    function testPlanIsEmpty(
+        address rootSafe,
+        bytes32 stateHash,
+        string memory label,
+        address targetAddress,
+        bytes32 codehash
+    )
         external
         view
     {
         assertEq(
-            kind.plan(rootSafe, label, data(targetAddress, codehash), new bytes[](0), new ObservationResult[](0))
+            kind.plan(
+                rootSafe, stateHash, label, data(targetAddress, codehash), new bytes[](0), new ObservationResult[](0)
+            )
             .length,
             0
         );
@@ -66,10 +75,11 @@ contract CodeResourceKindTest is Test {
         bytes memory declaration = data(target, expected);
         PlannedCall[] memory calls = kind.plan(
             ROOT_SAFE,
+            STATE_HASH,
             "vault-code",
             declaration,
             new bytes[](0),
-            LibDeclaredState.observe(vm, kind.observe(declaration))
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
         );
         assertEq(calls.length, 0);
     }

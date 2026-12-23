@@ -94,7 +94,7 @@ contract TimelockResourceKindTest is Test {
         view
         returns (ObservationResult[] memory)
     {
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
         Observation memory set = kind.observe(declared)[results.length - 1];
         results[results.length - 1] = ObservationResult({
             form: set.form, target: set.target, data: set.data, success: true, returnData: abi.encode(pending)
@@ -245,7 +245,7 @@ contract TimelockResourceKindTest is Test {
     function testPlanFailedPendingSetRefuses() external {
         bytes memory declared = inState();
         Vm unavailable = Vm(address(new SubgraphSourceVm("")));
-        ObservationResult[] memory results = LibDeclaredState.observe(unavailable, kind.observe(declared));
+        ObservationResult[] memory results = LibDeclaredState.observe(unavailable, new DataSource[](0), kind.observe(declared));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,

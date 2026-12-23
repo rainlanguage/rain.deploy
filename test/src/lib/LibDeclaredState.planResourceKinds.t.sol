@@ -13,7 +13,7 @@ import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryD
 import {IResourceKind, PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
-import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {LibConfigRegistry} from "../../../src/lib/LibConfigRegistry.sol";
 import {LibSafe} from "../../../src/lib/LibSafe.sol";
@@ -250,7 +250,9 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         Resource[] memory resources = new Resource[](1);
         resources[0] = codeResource("vault-code");
         DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+            this.externalPlan(DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+        }));
         assertEq(planned.calls.length, 0);
         assertEq(planned.checks.length, 0);
     }
@@ -264,7 +266,9 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         }
         DeclaredStatePlan memory planned = this.externalPlan(withCode);
         DeclaredStatePlan memory plannedOthers =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: others}));
+            this.externalPlan(DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: others, dataSources: new DataSource[](0)
+        }));
         assertEq(abi.encode(planned.calls), abi.encode(plannedOthers.calls));
         assertEq(abi.encode(planned.checks), abi.encode(plannedOthers.checks));
     }
@@ -377,7 +381,9 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
             resources[i] = drifted.resources[i];
         }
         resources[drifted.resources.length] = safePolicyKind.resource("root", declaration);
-        DeclaredState memory state = DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+        });
         assertEq(abi.encode(this.externalPlan(state).calls), abi.encode(this.externalPlan(drifted).calls));
 
         bytes32 wrong = keccak256(type(MockImplementation).runtimeCode);
