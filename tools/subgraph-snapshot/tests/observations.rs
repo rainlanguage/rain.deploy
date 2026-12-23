@@ -11,7 +11,7 @@ const EMITTED: &str = include_str!("../../../test/fixture-subgraph/subgraph-sets
 const ROLE_TARGET: &str = "0x0000000000000000000000000000000000001111";
 const REGISTRY: &str = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
 const AUTHORITY: &str = "0x00000000000000000000000000000000000A11cE";
-const BEACON: &str = "0x0000000000000000000000000000000000002222";
+const TIMELOCK: &str = "0x0000000000000000000000000000000000003333";
 
 fn address(text: &str) -> Address {
     text.parse().unwrap()
@@ -33,7 +33,7 @@ fn parses_each_emitted_set_as_the_kind_that_reads_it() {
                 B256::left_padding_from(address(AUTHORITY).as_slice()),
                 SetKind::Binding
             ),
-            (address(BEACON), keccak256("clones"), SetKind::Clone),
+            (address(TIMELOCK), keccak256("pending"), SetKind::Timelock),
         ]
     );
 }

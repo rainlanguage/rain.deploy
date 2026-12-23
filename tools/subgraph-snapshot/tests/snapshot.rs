@@ -112,12 +112,9 @@ fn refuses_graph_errors() {
 #[test]
 fn writes_every_set_kind_at_the_pinned_block() {
     let timelock = "0x00000000000000000000000000000000000000b1";
-    let source = "0x00000000000000000000000000000000000000c1";
-    let clone = "0x00000000000000000000000000000000000000c2";
     let registry = "0x00000000000000000000000000000000000000d1";
     let authority = "0x00000000000000000000000000000000000000d2";
     let authority_key = "0x00000000000000000000000000000000000000000000000000000000000000d2";
-    let clones_key = "0x2222222222222222222222222222222222222222222222222222222222222222";
     let timelock_key = "0x3333333333333333333333333333333333333333333333333333333333333333";
     let operation = "0x4444444444444444444444444444444444444444444444444444444444444444";
     let salt = "0x5555555555555555555555555555555555555555555555555555555555555555";
@@ -138,19 +135,6 @@ fn writes_every_set_kind_at_the_pinned_block() {
         &format!("timelockOperations(where: {{ contract: \"{timelock}\" }}, block: {{ number: {BLOCK} }}"),
         json!({ "timelockOperations": [{ "id": "0x02", "operationId": operation, "salt": salt }] }),
     );
-    let _factories = respond(
-        &mut server,
-        &format!("contracts(where: {{ kind: CLONE_FACTORY }}, block: {{ number: {BLOCK} }}"),
-        json!({ "contracts": [
-            { "id": "0x03", "indexedFromCreation": true },
-            { "id": "0x04", "indexedFromCreation": true }
-        ] }),
-    );
-    let _clones = respond(
-        &mut server,
-        &format!("clones(where: {{ source: \"{source}\" }}, block: {{ number: {BLOCK} }}"),
-        json!({ "clones": [{ "id": "0x05", "clone": { "id": clone } }] }),
-    );
     let _bindings = respond(
         &mut server,
         &format!("configBindings(where: {{ registry: \"{registry}\", authority: \"{authority}\" }}, block: {{ number: {BLOCK} }}"),
@@ -163,18 +147,13 @@ fn writes_every_set_kind_at_the_pinned_block() {
         &[
             observation(ROLE_TARGET, ROLE, SetKind::Role),
             observation(timelock, timelock_key, SetKind::Timelock),
-            observation(source, clones_key, SetKind::Clone),
             observation(registry, authority_key, SetKind::Binding),
         ],
         None,
     )
     .unwrap();
 
-    let mut indexed = vec![
-        ROLE_TARGET_CHECKSUM.to_string(),
-        checksum(source),
-        checksum(registry),
-    ];
+    let mut indexed = vec![ROLE_TARGET_CHECKSUM.to_string(), checksum(registry)];
     indexed.sort();
     assert_eq!(
         out,
@@ -184,41 +163,10 @@ fn writes_every_set_kind_at_the_pinned_block() {
             "sets": {
                 ROLE_TARGET_CHECKSUM: { ROLE: [ACCOUNT_WORD] },
                 checksum(timelock): { timelock_key: [operation, salt] },
-                checksum(source): {
-                    clones_key: ["0x00000000000000000000000000000000000000000000000000000000000000c2"]
-                },
                 checksum(registry): { authority_key: [name] },
             },
             "dataSources": {}
         })
-    );
-}
-
-#[test]
-fn clone_sets_are_unindexed_while_any_factory_is_not_from_creation() {
-    let source = "0x00000000000000000000000000000000000000c1";
-    let clones_key = "0x2222222222222222222222222222222222222222222222222222222222222222";
-    let mut server = Server::new();
-    let _meta = meta(&mut server, BLOCK);
-    let _factories = respond(
-        &mut server,
-        "contracts(where: { kind: CLONE_FACTORY }",
-        json!({ "contracts": [
-            { "id": "0x03", "indexedFromCreation": true },
-            { "id": "0x04", "indexedFromCreation": false }
-        ] }),
-    );
-    let _clones = respond(&mut server, "clones(where:", json!({ "clones": [] }));
-    let out = snapshot(
-        &server.url(),
-        BLOCK,
-        &[observation(source, clones_key, SetKind::Clone)],
-        None,
-    )
-    .unwrap();
-    assert_eq!(
-        out,
-        json!({ "block": BLOCK, "indexed": [], "sets": {}, "dataSources": {} })
     );
 }
 
@@ -330,12 +278,10 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
 ) {
     let authority = "0x00000000000000000000000000000000000000d2";
     let authority_key = "0x00000000000000000000000000000000000000000000000000000000000000d2";
-    let clones_key = "0x2222222222222222222222222222222222222222222222222222222222222222";
     let timelock_key = "0x3333333333333333333333333333333333333333333333333333333333333333";
     let operation = "0x4444444444444444444444444444444444444444444444444444444444444444";
     let salt = "0x5555555555555555555555555555555555555555555555555555555555555555";
     let name = "0x6666666666666666666666666666666666666666666666666666666666666666";
-    let clone = "0x00000000000000000000000000000000000000c2";
 
     let mut own = Server::new();
     let mut extended = Server::new();
@@ -343,11 +289,6 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
     let _own_meta = meta(&mut own, BLOCK);
     let _extended_meta = meta(&mut extended, BLOCK);
     let _code = code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, NO_CODE);
-    let _factories = respond(
-        &mut own,
-        "contracts(where: { kind: CLONE_FACTORY }",
-        json!({ "contracts": [{ "id": "0x03", "indexedFromCreation": true }] }),
-    );
     let asked = [
         respond(
             &mut extended,
@@ -364,12 +305,6 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
         contract(&mut own, ROLE_TARGET, Some(true)).expect(1),
         respond(
             &mut own,
-            &format!("clones(where: {{ source: \"{ROLE_TARGET}\" }}"),
-            json!({ "clones": [{ "id": "0x05", "clone": { "id": clone } }] }),
-        )
-        .expect(1),
-        respond(
-            &mut own,
             &format!("configBindings(where: {{ registry: \"{ROLE_TARGET}\", authority: \"{authority}\" }}"),
             json!({ "configBindings": [{ "id": "0x06", "name": name }] }),
         )
@@ -383,7 +318,6 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
             json!({ "timelockOperations": [] }),
         )
         .expect(0),
-        respond(&mut extended, "clones(where:", json!({ "clones": [] })).expect(0),
         respond(
             &mut extended,
             "configBindings",
@@ -398,7 +332,6 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
         &[
             observation(ROLE_TARGET, ROLE, SetKind::Role),
             observation(ROLE_TARGET, timelock_key, SetKind::Timelock),
-            observation(ROLE_TARGET, clones_key, SetKind::Clone),
             observation(ROLE_TARGET, authority_key, SetKind::Binding),
         ],
         Some(&extension(&extended, &rpc_url(&rpc), ROLE_TARGET)),
@@ -413,7 +346,6 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
         json!({
             ROLE: [ACCOUNT_WORD],
             timelock_key: [operation, salt],
-            clones_key: ["0x00000000000000000000000000000000000000000000000000000000000000c2"],
             authority_key: [name],
         })
     );

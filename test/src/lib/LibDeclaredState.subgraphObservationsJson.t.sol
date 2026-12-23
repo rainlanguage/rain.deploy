@@ -9,14 +9,11 @@ import {ConfigBinding} from "../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {
-    CloneInitialisationDeclaration,
-    CloneInitialisationResourceKind
-} from "../../../src/concrete/kind/CloneInitialisationResourceKind.sol";
-import {
     RegistryBindingDeclaration,
     RegistryBindingResourceKind
 } from "../../../src/concrete/kind/RegistryBindingResourceKind.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
+import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {MockObservationEchoResourceKind} from "../../concrete/MockObservationEchoResourceKind.sol";
 
 contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
@@ -26,21 +23,20 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     address internal constant ROLE_TARGET = address(0x1111);
     bytes32 internal constant ROLE = keccak256("MINTER");
     address internal constant AUTHORITY = address(0xA11CE);
-    address internal constant CLONE = address(0xC1);
-    address internal constant BEACON = address(0x2222);
+    address internal constant TIMELOCK = address(0x3333);
     string internal constant EMITTED = "test/fixture-subgraph/subgraph-sets.txt";
 
     OwnerResourceKind internal ownerKind;
     RoleSetResourceKind internal roleSetKind;
     RegistryBindingResourceKind internal bindingKind;
-    CloneInitialisationResourceKind internal cloneKind;
+    TimelockResourceKind internal timelockKind;
     MockObservationEchoResourceKind internal echoKind;
 
     function setUp() public {
         ownerKind = new OwnerResourceKind();
         roleSetKind = new RoleSetResourceKind();
         bindingKind = new RegistryBindingResourceKind();
-        cloneKind = new CloneInitialisationResourceKind();
+        timelockKind = new TimelockResourceKind();
         echoKind = new MockObservationEchoResourceKind();
     }
 
@@ -74,11 +70,20 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         );
     }
 
-    function cloneResource() internal view returns (Resource memory) {
-        return cloneKind.resource(
-            "clone",
-            CloneInitialisationDeclaration({
-                target: CLONE, beacon: BEACON, implementation: address(0x1A), initializeCall: hex"8129fc1c"
+    function timelockResource() internal view returns (Resource memory) {
+        address[] memory proposers = new address[](1);
+        proposers[0] = ROOT_SAFE;
+        address[] memory executors = new address[](1);
+        executors[0] = address(0);
+        return timelockKind.resource(
+            "governance",
+            TimelockDeclaration({
+                timelock: TIMELOCK,
+                codehash: keccak256("timelock code"),
+                minDelay: 1 days,
+                proposers: proposers,
+                executors: executors,
+                cancellers: proposers
             })
         );
     }
@@ -89,7 +94,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         resources[0] = ownerResource();
         resources[1] = roleSetResource();
         resources[2] = bindingResource();
-        resources[3] = cloneResource();
+        resources[3] = timelockResource();
         return state(resources);
     }
 
@@ -141,7 +146,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
             bytes32(uint256(uint160(AUTHORITY))),
             "registry-binding"
         );
-        assertEntry(json, 2, BEACON, keccak256("clones"), "clone-initialisation");
+        assertEntry(json, 2, TIMELOCK, keccak256("pending"), "timelock");
         assertFalse(vm.keyExistsJson(json, "[3]"));
     }
 

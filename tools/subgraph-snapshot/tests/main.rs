@@ -215,3 +215,21 @@ fn four_arguments_are_refused_with_the_usage() {
         format!("{}\n", usage())
     );
 }
+
+#[test]
+fn an_observation_of_the_clone_initialisation_kind_is_refused_as_an_unknown_kind() {
+    let mut own = Server::new();
+    let never_asked = own.mock("POST", "/").expect(0).create();
+    let observations = file(
+        "clone-initialisation-observations.json",
+        &json!([{ "target": OBSERVED_CHECKSUM, "key": ROLE, "kind": "clone-initialisation" }])
+            .to_string(),
+    );
+    let output = run(&[&own.url(), &BLOCK.to_string(), &observations], None);
+    never_asked.assert();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8(output.stderr)
+        .unwrap()
+        .contains("unknown variant `clone-initialisation`"));
+}
