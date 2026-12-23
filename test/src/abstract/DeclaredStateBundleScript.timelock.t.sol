@@ -104,6 +104,14 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         return sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE());
     }
 
+    function rootLineWriterOf(bytes32 migration) internal view returns (address) {
+        return sRegistry.appliedByV5(LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE(), migration);
+    }
+
+    function rootLinePriorOf(bytes32 migration) internal view returns (bytes32) {
+        return sRegistry.appliedOntoV5(LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE(), migration);
+    }
+
     function usePathName(string memory pathName) internal {
         sScript.setPathName(pathName);
         string memory base = string.concat(sScript.BUNDLE_DIR(), "/", vm.toString(block.chainid), "-", pathName);
@@ -801,5 +809,31 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
             abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "governance", "executor not open")
         );
         sScript.run();
+    }
+
+    function testScheduleRunAuthorsNoRegistryCallAndOnlyTheExecutedBatchRecordsAsTheTimelock() external {
+        usePathName("record-in-batch");
+        bytes32 stateHash = governanceAndVault();
+        ExpectedBatch memory batch = expectedBatch(sTimelockOne, governanceAndVaultBatchChecks(), stateHash);
+        bytes32 migration = keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS));
+
+        scheduleThroughScript();
+
+        (,, SafeTx[] memory txs) = LibSafeTxBuilderJson.fromJson(vm, vm.readFile(sBundlePath));
+        assertEq(txs.length, 3);
+        for (uint256 i = 0; i < txs.length; i++) {
+            assertTrue(txs[i].to != address(sRegistry));
+        }
+        assertTxEq(txs[2], scheduleTx(sTimelockOne, batch, DELAY_ONE));
+        assertEq(vm.parseJsonBytes32(vm.readFile(sRecordPath), ".migration"), migration);
+        assertTrue(sTimelockOne.isOperationPending(batch.id));
+        assertEq(rootLineHead(), MIGRATION_HEAD_GENESIS);
+        assertEq(rootLineWriterOf(migration), address(0));
+
+        executeBatch(sTimelockOne, batch);
+
+        assertEq(rootLineHead(), migration);
+        assertEq(rootLineWriterOf(migration), address(sTimelockOne));
+        assertEq(rootLinePriorOf(migration), MIGRATION_HEAD_GENESIS);
     }
 }
