@@ -16,6 +16,7 @@ pub struct Observation {
     pub target: Address,
     pub key: B256,
     pub subgraph: String,
+    pub declared: bool,
     pub collection: String,
     pub filter: String,
     pub fields: Vec<String>,
@@ -26,9 +27,11 @@ pub struct Observation {
 pub struct DataSource {
     pub target: Address,
     pub start_block: u64,
+    pub subgraph: String,
 }
 
-/// The named subgraphs' URLs, the chain's RPC endpoint, and the declared data sources.
+/// The subgraphs' URLs by name, the empty name being the deploy repo's own deployment of rain.deploy's code, the
+/// chain's RPC endpoint, and the declared data sources.
 #[derive(Clone, Debug)]
 pub struct Others {
     pub urls: BTreeMap<String, String>,
@@ -46,6 +49,7 @@ impl fmt::Display for Deployment {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Deployment::Own => write!(f, "rain.deploy subgraph"),
+            Deployment::Named(name) if name.is_empty() => write!(f, "deploy repo's own subgraph"),
             Deployment::Named(name) => write!(f, "subgraph {name}"),
         }
     }
@@ -81,6 +85,9 @@ impl fmt::Display for Error {
                     f,
                     "{deployment} indexed to block {indexed}, behind pinned block {pinned}"
                 )
+            }
+            Error::UnknownSubgraph(name) if name.is_empty() => {
+                write!(f, "no URL was given for the deploy repo's own deployment")
             }
             Error::UnknownSubgraph(name) => write!(f, "no URL was given for subgraph {name}"),
         }
@@ -264,12 +271,15 @@ fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error
 }
 
 /// The file `LibDeclaredState` reads at `DECLARED_STATE_SUBGRAPH`. A set
-/// whose request names no subgraph is read from rain.deploy's own deployment,
-/// and its target is `indexed` only when that deployment indexes it from
-/// creation. A set whose request names a subgraph is read from the URL given
-/// under that name and adds nothing to `indexed`. A declared data source is
-/// from creation when the chain holds no code at the address before the
-/// declared start block.
+/// whose request names a subgraph is read from the URL given under that
+/// name, and an unnamed `declared` one from the URL given under the empty
+/// name, the deploy repo's own deployment of rain.deploy's code; neither
+/// adds to `indexed`. Any other set is read from rain.deploy's own
+/// deployment, and its target is `indexed` only when that deployment indexes
+/// it from creation. A declared data source is from creation when the chain
+/// holds no code at the address before the declared start block; an unnamed
+/// one is written under `dataSources` by target, a named one under
+/// `subgraphs` by name then target.
 pub fn snapshot(
     url: &str,
     block: u64,
@@ -278,6 +288,7 @@ pub fn snapshot(
 ) -> Result<Value, Error> {
     at_or_past(Deployment::Own, url, block)?;
     let mut data_sources: BTreeMap<String, Value> = BTreeMap::new();
+    let mut subgraphs: BTreeMap<String, BTreeMap<String, Value>> = BTreeMap::new();
     if let Some(others) = others {
         for (name, named_url) in &others.urls {
             at_or_past(Deployment::Named(name.clone()), named_url, block)?;
@@ -285,19 +296,24 @@ pub fn snapshot(
         for source in &others.data_sources {
             let from_creation =
                 !has_code_before(&others.rpc_url, source.target, source.start_block)?;
-            data_sources.insert(
-                source.target.to_checksum(None),
-                json!({
-                    "startBlock": source.start_block,
-                    "indexedFromCreation": from_creation,
-                }),
-            );
+            let entry = json!({
+                "startBlock": source.start_block,
+                "indexedFromCreation": from_creation,
+            });
+            if source.subgraph.is_empty() {
+                data_sources.insert(source.target.to_checksum(None), entry);
+            } else {
+                subgraphs
+                    .entry(source.subgraph.clone())
+                    .or_default()
+                    .insert(source.target.to_checksum(None), entry);
+            }
         }
     }
     let mut verdicts: BTreeMap<Address, bool> = BTreeMap::new();
     let mut sets: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
     for observation in observations {
-        let source = if observation.subgraph.is_empty() {
+        let source = if observation.subgraph.is_empty() && !observation.declared {
             let from_creation = contract_indexed(url, block, observation.target)?;
             let verdict = verdicts.entry(observation.target).or_insert(true);
             *verdict = *verdict && from_creation;
@@ -329,5 +345,6 @@ pub fn snapshot(
         "indexed": indexed,
         "sets": sets,
         "dataSources": data_sources,
+        "subgraphs": subgraphs,
     }))
 }
