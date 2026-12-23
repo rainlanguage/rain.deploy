@@ -81,11 +81,7 @@ contract LibDeclaredStateKindOwnSubgraphSetTest is Test {
 
     function testPlanReceivesAbsenceNotIndexedWhenTheTargetIsNotIndexed() external {
         Vm subgraphVm = LibSubgraphSnapshotFile.write(
-            "kind-own-set-not-indexed",
-            block.number,
-            "",
-            LibSubgraphSnapshotFile.set(LEDGER, requestKey(), words()),
-            ""
+            "kind-own-set-not-indexed", block.number, "", LibSubgraphSnapshotFile.set(LEDGER, requestKey(), words()), ""
         );
         (bool success, bytes memory returnData) = planned(subgraphVm);
         assertFalse(success);

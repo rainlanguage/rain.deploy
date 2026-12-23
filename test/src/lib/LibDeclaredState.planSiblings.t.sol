@@ -4,9 +4,7 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
-import {
-    DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState
-} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {MockSiblingsEchoResourceKind} from "../../concrete/MockSiblingsEchoResourceKind.sol";
 
 contract LibDeclaredStatePlanSiblingsTest is Test {
@@ -27,14 +25,16 @@ contract LibDeclaredStatePlanSiblingsTest is Test {
         resources[2] = kind.resource("second", hex"03");
         resources[3] = kind.resource("third", hex"04");
 
-        PlannedCall[] memory calls = this.externalPlan(
+        PlannedCall[] memory calls =
+        this.externalPlan(
             DeclaredState({
                 chainId: block.chainid,
                 rootSafe: address(0x5AFE),
                 resources: resources,
                 dataSources: new DataSource[](0)
             })
-        ).calls;
+        )
+        .calls;
 
         assertEq(calls.length, 4);
         assertEq(calls[0].description, "first");
