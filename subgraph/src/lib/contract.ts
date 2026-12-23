@@ -54,3 +54,15 @@ export function watchContract(
   contract.save();
   return contract;
 }
+
+/** `indexedFromCreation` is false: the mapping cannot know a manifest data source's history is whole. */
+export function ensureWatchedContract(address: Bytes, block: BigInt): void {
+  if (Contract.load(address) !== null) {
+    return;
+  }
+  let contract = new Contract(address);
+  contract.kind = ContractKind.WATCHED;
+  contract.firstIndexedBlock = block;
+  contract.indexedFromCreation = false;
+  contract.save();
+}
