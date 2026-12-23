@@ -318,7 +318,7 @@ contract SafeQueueBundleScriptTest is Test {
         );
 
         SafeTx[] memory txs = script.bundle();
-        bytes32 migration = declaredMigration(resources);
+        bytes32 migration = declaredMigration(resources, queuedMigration);
         assertEq(txs.length, 3, "declared: bundle length");
         assertEq(txs[0].to, LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS, "declared: guard");
         assertEq(
@@ -347,10 +347,10 @@ contract SafeQueueBundleScriptTest is Test {
         );
     }
 
-    function declaredMigration(Resource[] memory resources) internal view returns (bytes32) {
+    function declaredMigration(Resource[] memory resources, bytes32 head) internal view returns (bytes32) {
         DeclaredState memory state =
             DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
-        return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
+        return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), head));
     }
 
     function transferTx() internal view returns (SafeTx memory) {
