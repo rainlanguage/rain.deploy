@@ -105,7 +105,7 @@ contract DeclaredStateBundleScriptTest is Test {
         DeclaredState memory state =
             DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
         bytes32 stateHash = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
-        bytes32 migration = keccak256(abi.encode(stateHash, block.number));
+        bytes32 migration = keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS));
         PreStateCheck[] memory checks = new PreStateCheck[](1);
         checks[0] = PreStateCheck({
             target: address(owned),
@@ -299,8 +299,7 @@ contract DeclaredStateBundleScriptTest is Test {
 
         DeclaredState memory state =
             DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
-        bytes32 migration =
-            keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
+        bytes32 migration = keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), prior));
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
         prerequisites[0] =
             Prerequisite({writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: namespace, migration: prior});

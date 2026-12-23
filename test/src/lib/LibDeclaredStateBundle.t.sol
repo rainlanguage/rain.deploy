@@ -78,7 +78,7 @@ contract LibDeclaredStateBundleTest is Test {
             (
                 LibRegistryAuthority.ROOT_AUTHORITY,
                 NAMESPACE,
-                keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)),
+                keccak256(abi.encode(STATE_HASH, head)),
                 prerequisites,
                 ""
             )
@@ -108,11 +108,11 @@ contract LibDeclaredStateBundleTest is Test {
         assertEq(bundle.descriptions[3], "migration registry record");
     }
 
-    function testBuildRecordsMigrationIdStateHashAndPinnedBlock() external view {
+    function testBuildRecordsMigrationIdOfStateHashAndLineHeadAndThePinnedBlock() external view {
         DeclaredStateBundle memory bundle = this.externalBuild(twoCallPlan());
         assertEq(bundle.expectedStateHash, STATE_HASH);
         assertEq(bundle.pinnedBlock, PINNED_BLOCK);
-        assertEq(bundle.migration, keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)));
+        assertEq(bundle.migration, keccak256(abi.encode(STATE_HASH, MIGRATION_HEAD_GENESIS)));
     }
 
     function testBuildRegistryRecordTargetsDeployedRegistry() external view {
@@ -140,7 +140,7 @@ contract LibDeclaredStateBundleTest is Test {
         (bool success, bytes memory reason) = bundle.txs[3].to.call(bundle.txs[3].data);
         assertEq(reason, "");
         assertTrue(success);
-        bytes32 migration = keccak256(abi.encode(STATE_HASH, PINNED_BLOCK));
+        bytes32 migration = keccak256(abi.encode(STATE_HASH, MIGRATION_HEAD_GENESIS));
         assertEq(registry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE), migration);
         assertEq(registry.appliedV5(LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE, migration), block.timestamp);
         assertEq(registry.appliedByV5(LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE, migration), root);
@@ -168,7 +168,7 @@ contract LibDeclaredStateBundleTest is Test {
                 "\",\"nonce\":7,\"pinnedBlock\":12345,\"expectedStateHash\":\"",
                 vm.toString(STATE_HASH),
                 "\",\"migration\":\"",
-                vm.toString(keccak256(abi.encode(STATE_HASH, PINNED_BLOCK))),
+                vm.toString(keccak256(abi.encode(STATE_HASH, MIGRATION_HEAD_GENESIS))),
                 "\",\"operation\":null,\"descriptions\":[\"pre-state guard\",\"quote \\\" backslash \\\\ newline \\n\",",
                 "\"second call\",\"migration registry record\"]}"
             )

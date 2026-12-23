@@ -60,6 +60,8 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
         bytes32 namespace = sScript.NAMESPACE();
         vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
         LibMigrationRegistry.approveV5(namespace, address(sSafe));
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        LibMigrationRegistry.approveV5(namespace, address(TIMELOCK));
         vm.createDir(sScript.BUNDLE_DIR(), true);
         sScript.setPathName("stale-operations");
         address[] memory proposers = new address[](2);
@@ -108,11 +110,10 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
 
         SafeTx[] memory txs = sScript.bundle();
 
-        assertEq(txs.length, 3);
+        assertEq(txs.length, 2);
         assertEq(txs[0].to, LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS);
         assertEq(txs[1].to, address(TIMELOCK));
         assertEq(bytes4(txs[1].data), TimelockController.scheduleBatch.selector);
-        assertEq(txs[2].to, LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
     }
 
     function testRunLeavesTheUnrelatedPendingOperationAndConverges() external {

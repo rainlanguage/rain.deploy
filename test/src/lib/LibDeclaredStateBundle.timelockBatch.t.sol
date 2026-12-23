@@ -43,14 +43,16 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         address[] memory executors = new address[](1);
         timelockOne = new TimelockController(DELAY_ONE, proposers, executors, address(0));
         timelockTwo = new TimelockController(DELAY_TWO, proposers, executors, address(0));
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        registry.approveV5(NAMESPACE, address(timelockOne));
     }
 
     function externalTimelockBatch(address timelock, DeclaredStatePlan memory planned)
         external
-        pure
+        view
         returns (TimelockBatch memory)
     {
-        return LibDeclaredStateBundle.timelockBatch(timelock, CHECKER, planned, STATE_HASH);
+        return LibDeclaredStateBundle.timelockBatch(timelock, CHECKER, planned, NAMESPACE, STATE_HASH);
     }
 
     function externalBuild(DeclaredStatePlan memory planned, TimelockBatch memory batch, bytes32[] memory stale)
@@ -145,32 +147,31 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         );
     }
 
-    function registryData() internal pure returns (bytes memory) {
+    function registryData(bytes32 head) internal pure returns (bytes memory) {
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] = Prerequisite({
-            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: NAMESPACE, migration: MIGRATION_HEAD_GENESIS
-        });
+        prerequisites[0] =
+            Prerequisite({writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: NAMESPACE, migration: head});
         return abi.encodeCall(
             IMigrationRegistryV5.applyMigrationV5,
             (
                 LibRegistryAuthority.ROOT_AUTHORITY,
                 NAMESPACE,
-                keccak256(abi.encode(STATE_HASH, PINNED_BLOCK)),
+                keccak256(abi.encode(STATE_HASH, head)),
                 prerequisites,
                 ""
             )
         );
     }
 
-    function testTimelockBatchPutsGuardFirstThenCallsInPlanOrder() external view {
+    function testTimelockBatchPutsGuardFirstThenCallsInPlanOrderThenTheRecord() external view {
         DeclaredStatePlan memory planned = gatedPlan(address(timelockOne));
         TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), planned);
 
         assertEq(batch.timelock, address(timelockOne));
-        assertEq(batch.targets.length, 3);
-        assertEq(batch.values.length, 3);
-        assertEq(batch.payloads.length, 3);
-        assertEq(batch.descriptions.length, 3);
+        assertEq(batch.targets.length, 4);
+        assertEq(batch.values.length, 4);
+        assertEq(batch.payloads.length, 4);
+        assertEq(batch.descriptions.length, 4);
         assertEq(batch.targets[0], CHECKER);
         assertEq(batch.payloads[0], abi.encodeCall(IPreStateChecker.check, (planned.checks)));
         assertEq(batch.descriptions[0], "pre-state guard");
@@ -180,7 +181,10 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         assertEq(batch.targets[2], address(0xA2));
         assertEq(batch.payloads[2], hex"aa02");
         assertEq(batch.descriptions[2], "second gated");
-        for (uint256 i = 0; i < 3; i++) {
+        assertEq(batch.targets[3], address(registry));
+        assertEq(batch.payloads[3], registryData(MIGRATION_HEAD_GENESIS));
+        assertEq(batch.descriptions[3], "migration registry record");
+        for (uint256 i = 0; i < 4; i++) {
             assertEq(batch.values[i], 0);
         }
     }
@@ -205,11 +209,13 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         assertTrue(this.externalTimelockBatch(address(timelockOne), planned).id != before);
     }
 
-    function testTimelockBatchNoCallsIsGuardOnly() external view {
+    function testTimelockBatchNoCallsIsGuardAndRecordOnly() external view {
         DeclaredStatePlan memory planned = DeclaredStatePlan({calls: new PlannedCall[](0), checks: checks()});
         TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), planned);
-        assertEq(batch.targets.length, 1);
+        assertEq(batch.targets.length, 2);
         assertEq(batch.targets[0], CHECKER);
+        assertEq(batch.targets[1], address(registry));
+        assertEq(batch.payloads[1], registryData(MIGRATION_HEAD_GENESIS));
     }
 
     function testTimelockBatchRefusesCallGatedByOtherTimelock() external {
@@ -238,10 +244,10 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
 
         TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), planned);
 
-        assertEq(batch.targets.length, 5);
-        assertEq(batch.payloads.length, 5);
-        assertEq(batch.values.length, 5);
-        assertEq(batch.descriptions.length, 5);
+        assertEq(batch.targets.length, 6);
+        assertEq(batch.payloads.length, 6);
+        assertEq(batch.values.length, 6);
+        assertEq(batch.descriptions.length, 6);
         assertEq(batch.targets[0], CHECKER);
         assertEq(batch.payloads[0], abi.encodeCall(IPreStateChecker.check, (planned.checks)));
         assertEq(batch.targets[1], address(0xD1));
@@ -256,6 +262,9 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         assertEq(batch.targets[4], address(0xA2));
         assertEq(batch.payloads[4], hex"aa02");
         assertEq(batch.descriptions[4], "second gated");
+        assertEq(batch.targets[5], address(registry));
+        assertEq(batch.payloads[5], registryData(MIGRATION_HEAD_GENESIS));
+        assertEq(batch.descriptions[5], "migration registry record");
         assertEq(
             batch.id,
             timelockOne.hashOperationBatch(batch.targets, batch.values, batch.payloads, bytes32(0), batch.salt)
@@ -284,7 +293,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         this.externalSoleTimelock(planned);
     }
 
-    function testBuildOrdersGuardDirectCallsCancelsScheduleThenRecord() external view {
+    function testBuildOrdersGuardDirectCallsCancelsThenScheduleAndHoldsNoRecord() external view {
         DeclaredStatePlan memory planned = mixedPlan();
         TimelockBatch memory batch = mixedBatch(planned);
         bytes32[] memory stale = new bytes32[](2);
@@ -293,8 +302,8 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
 
         DeclaredStateBundle memory bundle = this.externalBuild(planned, batch, stale);
 
-        assertEq(bundle.txs.length, 7);
-        assertEq(bundle.descriptions.length, 7);
+        assertEq(bundle.txs.length, 6);
+        assertEq(bundle.descriptions.length, 6);
         assertTx(bundle.txs[0], CHECKER, abi.encodeCall(IPreStateChecker.check, (planned.checks)));
         assertEq(bundle.descriptions[0], "pre-state guard");
         assertTx(bundle.txs[1], address(0xD1), hex"dd01");
@@ -304,8 +313,8 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         assertTx(bundle.txs[3], address(timelockOne), abi.encodeCall(TimelockController.cancel, (stale[0])));
         assertTx(bundle.txs[4], address(timelockOne), abi.encodeCall(TimelockController.cancel, (stale[1])));
         assertTx(bundle.txs[5], address(timelockOne), scheduleData(batch, DELAY_ONE));
-        assertTx(bundle.txs[6], address(registry), registryData());
-        assertEq(bundle.descriptions[6], "migration registry record");
+        assertEq(batch.targets[batch.targets.length - 1], address(registry));
+        assertEq(batch.payloads[batch.payloads.length - 1], registryData(MIGRATION_HEAD_GENESIS));
     }
 
     function testBuildCancelAndScheduleDescriptionsNameOperationAndTimelock() external view {
@@ -316,7 +325,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
 
         DeclaredStateBundle memory bundle = this.externalBuild(planned, batch, stale);
 
-        assertEq(bundle.txs.length, 4);
+        assertEq(bundle.txs.length, 3);
         string memory timelockName = vm.toString(address(timelockOne));
         assertEq(
             bundle.descriptions[1],
@@ -332,7 +341,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
                 vm.toString(batch.id),
                 " on timelock ",
                 timelockName,
-                ": pre-state guard; first gated; second gated"
+                ": pre-state guard; first gated; second gated; migration registry record"
             )
         );
     }
@@ -367,7 +376,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         DeclaredStateBundle memory bundle = this.externalBuild(planned, noBatch(), new bytes32[](0));
         assertEq(bundle.txs.length, 3);
         assertTx(bundle.txs[1], address(0xD1), hex"dd01");
-        assertTx(bundle.txs[2], address(registry), registryData());
+        assertTx(bundle.txs[2], address(registry), registryData(MIGRATION_HEAD_GENESIS));
         assertEq(bundle.batch.timelock, address(0));
     }
 
@@ -436,7 +445,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
                 vm.toString(batch.id),
                 "\",\"data\":\"",
                 vm.toString(LibDeclaredStateBundle.executeCalldata(batch)),
-                "\",\"descriptions\":[\"pre-state guard\",\"quote \\\" backslash \\\\\",\"second gated\"]}"
+                "\",\"descriptions\":[\"pre-state guard\",\"quote \\\" backslash \\\\\",\"second gated\",\"migration registry record\"]}"
             )
         );
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
@@ -445,7 +454,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         assertEq(vm.parseJsonBytes32(json, ".operationId"), batch.id);
         assertEq(vm.parseJsonBytes(json, ".data"), LibDeclaredStateBundle.executeCalldata(batch));
         string[] memory descriptions = vm.parseJsonStringArray(json, ".descriptions");
-        assertEq(descriptions.length, 3);
+        assertEq(descriptions.length, 4);
         assertEq(descriptions[1], planned.calls[0].description);
     }
 

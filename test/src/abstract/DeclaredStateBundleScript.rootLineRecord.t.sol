@@ -88,10 +88,10 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         return resources;
     }
 
-    function migrationOf(Resource[] memory resources) internal view returns (bytes32) {
+    function migrationOf(Resource[] memory resources, bytes32 head) internal view returns (bytes32) {
         DeclaredState memory state =
             DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
-        return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
+        return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), head));
     }
 
     function rootLineCall(bytes32 namespace, bytes32 migration, bytes32 head) internal pure returns (bytes memory) {
@@ -154,13 +154,13 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         both[1] = ownerResource("second vault", new MockOwnable(address(sSafe)), next);
 
         sScript.setResources(one(both[0]));
-        bytes32 first = migrationOf(one(both[0]));
+        bytes32 first = migrationOf(one(both[0]), MIGRATION_HEAD_GENESIS);
         assertRecord(sScript.bundle(), namespace, first, MIGRATION_HEAD_GENESIS);
         sScript.run();
         assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), first);
 
         sScript.setResources(both);
-        bytes32 second = migrationOf(both);
+        bytes32 second = migrationOf(both, first);
         assertNotEq(second, first);
         assertRecord(sScript.bundle(), namespace, second, first);
         sScript.run();
@@ -182,7 +182,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         assertTrue(success);
         Resource[] memory resources = one(ownerResource("vault", new MockOwnable(address(sSafe)), makeAddr("next")));
         sScript.setResources(resources);
-        bytes32 migration = migrationOf(resources);
+        bytes32 migration = migrationOf(resources, prior);
 
         assertRecord(sScript.bundle(), namespace, migration, prior);
         sScript.run();
@@ -208,12 +208,12 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         sScript.setResources(resources);
         otherBinding.setResources(otherResources);
 
-        bytes32 migration = migrationOf(resources);
+        bytes32 migration = migrationOf(resources, MIGRATION_HEAD_GENESIS);
         sScript.run();
         assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), migration);
         assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, otherNamespace), MIGRATION_HEAD_GENESIS);
 
-        bytes32 otherMigration = migrationOf(otherResources);
+        bytes32 otherMigration = migrationOf(otherResources, MIGRATION_HEAD_GENESIS);
         assertRecord(otherBinding.bundle(), otherNamespace, otherMigration, MIGRATION_HEAD_GENESIS);
         otherBinding.run();
         assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, otherNamespace), otherMigration);

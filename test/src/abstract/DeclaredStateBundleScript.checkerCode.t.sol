@@ -63,6 +63,8 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
         bytes32 namespace = sScript.NAMESPACE();
         vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
         sRegistry.approveV5(namespace, address(sSafe));
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        sRegistry.approveV5(namespace, address(sTimelock));
         vm.createDir(sScript.BUNDLE_DIR(), true);
     }
 
