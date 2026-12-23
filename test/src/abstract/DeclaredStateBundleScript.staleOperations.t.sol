@@ -114,6 +114,9 @@ contract DeclaredStateBundleScriptStaleOperationsTest is Test {
         assertEq(txs[0].to, LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS);
         assertEq(txs[1].to, address(TIMELOCK));
         assertEq(bytes4(txs[1].data), TimelockController.scheduleBatch.selector);
+        for (uint256 i = 0; i < txs.length; i++) {
+            assertNotEq(txs[i].to, LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
+        }
     }
 
     function testRunLeavesTheUnrelatedPendingOperationAndConverges() external {
