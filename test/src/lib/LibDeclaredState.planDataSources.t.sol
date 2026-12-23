@@ -117,8 +117,9 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         DataSource[] memory dataSources = new DataSource[](2);
         dataSources[0] = DataSource({target: target, startBlock: firstStart, subgraph: ""});
         dataSources[1] = DataSource({target: target, startBlock: secondStart, subgraph: ""});
+        DeclaredState memory declared = rootSafeAlone(dataSources);
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DuplicateDataSource.selector, target));
-        this.externalPlanWith(vm, rootSafeAlone(dataSources));
+        this.externalPlanWith(vm, declared);
     }
 
     function testPlanRefusesADataSourceTargetRepeatedAfterAnother(address target, address between) external {
@@ -127,8 +128,9 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         dataSources[0] = DataSource({target: target, startBlock: 1, subgraph: ""});
         dataSources[1] = DataSource({target: between, startBlock: 2, subgraph: ""});
         dataSources[2] = DataSource({target: target, startBlock: 3, subgraph: ""});
+        DeclaredState memory declared = rootSafeAlone(dataSources);
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DuplicateDataSource.selector, target));
-        this.externalPlanWith(vm, rootSafeAlone(dataSources));
+        this.externalPlanWith(vm, declared);
     }
 
     function testPlanAcceptsDistinctDataSourceTargetsSharingAStartBlock(
