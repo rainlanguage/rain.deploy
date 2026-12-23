@@ -5,7 +5,7 @@ use alloy_primitives::{Address, B256};
 use mockito::{Matcher, Mock, Server};
 use serde_json::{json, Value};
 use subgraph_snapshot::{
-    snapshot, DataSource, Deployment, Error, Extension, Observation, SetKind, PAGE,
+    snapshot, DataSource, Deployment, Error, Extension, Observation, PAGE,
 };
 
 /// Checksum derived independently of this crate, with `cast to-check-sum-address`.
@@ -56,12 +56,29 @@ fn contract(server: &mut Server, id: &str, indexed: Option<bool>) -> Mock {
     )
 }
 
-fn observation(target: &str, key: &str, kind: SetKind) -> Observation {
+fn observation(target: &str, key: &str, collection: &str, filter: String, fields: &[&str], on_data_source: bool) -> Observation {
     Observation {
         target: target.parse().unwrap(),
         key: key.parse().unwrap(),
-        kind,
+        collection: collection.to_string(),
+        filter,
+        fields: fields.iter().map(|field| field.to_string()).collect(),
+        on_data_source,
     }
+}
+
+/// The tool never reads a key, so these requests carry the role or authority word as theirs.
+fn role_set(target: &str, role: &str) -> Observation {
+    observation(target, role, "roleGrants", format!("contract: \"{target}\", role: \"{role}\""), &["account"], true)
+}
+
+fn timelock_set(target: &str, key: &str) -> Observation {
+    observation(target, key, "timelockOperations", format!("contract: \"{target}\""), &["operationId", "salt"], true)
+}
+
+fn binding_set(registry: &str, authority_word: &str) -> Observation {
+    let authority = Address::from_word(authority_word.parse::<B256>().unwrap());
+    observation(registry, authority_word, "configBindings", format!("registry: \"{registry}\", authority: \"{authority:#x}\""), &["name"], false)
 }
 
 fn checksum(address: &str) -> String {
@@ -75,7 +92,7 @@ fn refuses_a_subgraph_behind_the_pinned_block() {
     let error = snapshot(
         &server.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        &[role_set(ROLE_TARGET, ROLE)],
         None,
     )
     .unwrap_err();
@@ -102,7 +119,7 @@ fn refuses_graph_errors() {
     let error = snapshot(
         &server.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        &[role_set(ROLE_TARGET, ROLE)],
         None,
     )
     .unwrap_err();
@@ -145,9 +162,9 @@ fn writes_every_set_kind_at_the_pinned_block() {
         &server.url(),
         BLOCK,
         &[
-            observation(ROLE_TARGET, ROLE, SetKind::Role),
-            observation(timelock, timelock_key, SetKind::Timelock),
-            observation(registry, authority_key, SetKind::Binding),
+            role_set(ROLE_TARGET, ROLE),
+            timelock_set(timelock, timelock_key),
+            binding_set(registry, authority_key),
         ],
         None,
     )
@@ -198,7 +215,7 @@ fn pages_past_a_full_page_by_id() {
     let out = snapshot(
         &server.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        &[role_set(ROLE_TARGET, ROLE)],
         None,
     )
     .unwrap();
@@ -254,7 +271,7 @@ fn declared_role_set(rpc_url: &str) -> Result<Value, Error> {
     snapshot(
         &own.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        &[role_set(ROLE_TARGET, ROLE)],
         Some(&extension(&extended, rpc_url, ROLE_TARGET)),
     )
 }
@@ -330,9 +347,9 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
         &own.url(),
         BLOCK,
         &[
-            observation(ROLE_TARGET, ROLE, SetKind::Role),
-            observation(ROLE_TARGET, timelock_key, SetKind::Timelock),
-            observation(ROLE_TARGET, authority_key, SetKind::Binding),
+            role_set(ROLE_TARGET, ROLE),
+            timelock_set(ROLE_TARGET, timelock_key),
+            binding_set(ROLE_TARGET, authority_key),
         ],
         Some(&extension(&extended, &rpc_url(&rpc), ROLE_TARGET)),
     )
@@ -373,7 +390,7 @@ fn reads_an_undeclared_target_from_the_own_deployment_when_an_extension_is_given
     let out = snapshot(
         &own.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        &[role_set(ROLE_TARGET, ROLE)],
         Some(&extension(&extended, &rpc_url(&rpc), declared)),
     )
     .unwrap();
@@ -414,7 +431,7 @@ fn asks_the_chain_endpoint_for_the_code_at_the_block_before_the_declared_start_i
         let out = snapshot(
             &own.url(),
             BLOCK,
-            &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+            &[role_set(ROLE_TARGET, ROLE)],
             Some(&declared),
         )
         .unwrap();
@@ -449,7 +466,7 @@ fn a_target_declared_from_block_zero_is_from_creation_without_a_chain_request() 
     let out = snapshot(
         &own.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        &[role_set(ROLE_TARGET, ROLE)],
         Some(&declared),
     )
     .unwrap();
@@ -486,7 +503,7 @@ fn asks_neither_deployment_for_a_first_indexed_block() {
     let out = snapshot(
         &own.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        &[role_set(ROLE_TARGET, ROLE)],
         Some(&extension(&extended, &rpc_url(&rpc), ROLE_TARGET)),
     )
     .unwrap();
@@ -527,8 +544,8 @@ fn every_declared_source_gets_a_data_sources_entry_holding_its_declared_start_bl
         &own.url(),
         BLOCK,
         &[
-            observation(ROLE_TARGET, ROLE, SetKind::Role),
-            observation(with_code, ROLE, SetKind::Role),
+            role_set(ROLE_TARGET, ROLE),
+            role_set(with_code, ROLE),
         ],
         Some(&declared),
     )
@@ -734,7 +751,7 @@ fn refuses_an_extension_behind_the_pinned_block() {
     let error = snapshot(
         &own.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        &[role_set(ROLE_TARGET, ROLE)],
         Some(&extension(&extended, &rpc_url(&Server::new()), ROLE_TARGET)),
     )
     .unwrap_err();
@@ -757,7 +774,7 @@ fn refuses_an_own_deployment_behind_the_pinned_block_ahead_of_its_extension() {
     let error = snapshot(
         &own.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
+        &[role_set(ROLE_TARGET, ROLE)],
         Some(&extension(&extended, &rpc_url(&Server::new()), ROLE_TARGET)),
     )
     .unwrap_err();

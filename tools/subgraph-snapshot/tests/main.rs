@@ -87,7 +87,7 @@ fn code(rpc: &mut Server, target: &str, block: &str, code: &str) -> Mock {
 fn role_observation(name: &str) -> String {
     file(
         name,
-        &json!([{ "target": OBSERVED_CHECKSUM, "key": ROLE, "kind": "role-set" }]).to_string(),
+        &json!([{ "target": OBSERVED_CHECKSUM, "key": ROLE, "collection": "roleGrants", "filter": format!("contract: \"{OBSERVED}\", role: \"{ROLE}\""), "fields": ["account"], "onDataSource": true }]).to_string(),
     )
 }
 
