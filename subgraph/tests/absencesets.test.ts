@@ -122,6 +122,9 @@ describe("Role grants", () => {
 
   test("a granted account stays in the set after it is revoked", () => {
     grant(true, 10);
+    assert.entityCount("RoleGrant", 1);
+    assert.fieldEquals("RoleGrant", ROLE_ID, "granted", "true");
+    assert.fieldEquals("RoleGrant", ROLE_ID, "firstGrantedAtBlock", "10");
     grant(false, 20);
     assert.entityCount("RoleGrant", 1);
     assert.fieldEquals("RoleGrant", ROLE_ID, "granted", "false");
@@ -175,6 +178,7 @@ describe("Timelock operations", () => {
         ]),
       ),
     );
+    assert.entityCount("TimelockOperation", 1);
     assert.fieldEquals("TimelockOperation", OP_ID, "status", "EXECUTED");
     assert.fieldEquals("TimelockOperation", OP_ID, "changedAtBlock", "20");
   });
