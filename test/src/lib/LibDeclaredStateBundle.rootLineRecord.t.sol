@@ -272,6 +272,38 @@ contract LibDeclaredStateBundleRootLineRecordTest is Test {
         assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, b), inB);
     }
 
+    function testSafeOnlyRecordIsTheLastTxAndHoldsAcrossBlocksUntilARecordLands(
+        bytes32 namespace,
+        bytes32 stateHash,
+        uint256 firstBlock,
+        uint256 secondBlock
+    ) external {
+        vm.assume(namespace != bytes32(0));
+        approveScoped(namespace, sSafe);
+        bytes32 first = migrationOnto(stateHash, MIGRATION_HEAD_GENESIS);
+
+        vm.roll(firstBlock);
+        DeclaredStateBundle memory early = this.externalBuild(sSafe, namespace, stateHash, block.number);
+        vm.roll(secondBlock);
+        DeclaredStateBundle memory late = this.externalBuild(sSafe, namespace, stateHash, block.number);
+
+        assertEq(early.txs.length, 3);
+        assertNotEq(early.txs[0].to, address(sRegistry));
+        assertNotEq(early.txs[1].to, address(sRegistry));
+        assertRootLineRecord(early.txs[2], namespace, first, MIGRATION_HEAD_GENESIS);
+        assertEq(early.pinnedBlock, firstBlock);
+        assertEq(late.pinnedBlock, secondBlock);
+        assertEq(early.migration, first);
+        assertEq(late.migration, first);
+        assertEq(late.txs[2].data, early.txs[2].data);
+
+        send(sSafe, early.txs[2]);
+        DeclaredStateBundle memory next = this.externalBuild(sSafe, namespace, stateHash, block.number);
+        assertNotEq(next.migration, first);
+        assertEq(next.migration, migrationOnto(stateHash, first));
+        assertRootLineRecord(next.txs[2], namespace, migrationOnto(stateHash, first), first);
+    }
+
     function testRegistryAddressHoldingOtherCodeIsRefusedByTheRegistryCodeHashCheck(
         bytes32 namespace,
         bytes32 stateHash
