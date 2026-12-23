@@ -58,10 +58,7 @@ contract CodeResourceKindTest is Test {
         string memory label,
         address targetAddress,
         bytes32 codehash
-    )
-        external
-        view
-    {
+    ) external view {
         assertEq(
             kind.plan(
                 rootSafe, stateHash, label, data(targetAddress, codehash), new bytes[](0), new ObservationResult[](0)

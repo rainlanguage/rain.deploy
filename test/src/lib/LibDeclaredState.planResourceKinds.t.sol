@@ -249,10 +249,11 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     function testPlanCodeResourceAloneHasNoCallsAndNoChecks() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = codeResource("vault-code");
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
-        }));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+            })
+        );
         assertEq(planned.calls.length, 0);
         assertEq(planned.checks.length, 0);
     }
@@ -265,10 +266,11 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
             others[i] = withCode.resources[i];
         }
         DeclaredStatePlan memory planned = this.externalPlan(withCode);
-        DeclaredStatePlan memory plannedOthers =
-            this.externalPlan(DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: others, dataSources: new DataSource[](0)
-        }));
+        DeclaredStatePlan memory plannedOthers = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: others, dataSources: new DataSource[](0)
+            })
+        );
         assertEq(abi.encode(planned.calls), abi.encode(plannedOthers.calls));
         assertEq(abi.encode(planned.checks), abi.encode(plannedOthers.checks));
     }
