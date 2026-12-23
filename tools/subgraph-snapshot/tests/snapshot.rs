@@ -792,3 +792,224 @@ fn refuses_an_own_deployment_behind_the_pinned_block_ahead_of_its_extension() {
         }
     ));
 }
+
+const LEDGER: &str = "0x00000000000000000000000000000000000000e1";
+const LEDGER_KEY: &str = "0x7777777777777777777777777777777777777777777777777777777777777777";
+const OTHER_LEDGER_KEY: &str = "0x8888888888888888888888888888888888888888888888888888888888888888";
+const DEBIT: &str = "0x00000000000000000000000000000000000000000000000000000000000000d1";
+const CREDIT: &str = "0x00000000000000000000000000000000000000000000000000000000000000c1";
+const MEMO: &str = "0x00000000000000000000000000000000000000000000000000000000000000f1";
+const OTHER_DEBIT: &str = "0x00000000000000000000000000000000000000000000000000000000000000d2";
+const OTHER_CREDIT: &str = "0x00000000000000000000000000000000000000000000000000000000000000c2";
+const OTHER_MEMO: &str = "0x00000000000000000000000000000000000000000000000000000000000000f2";
+
+fn ledger_entries(server: &mut Server, filter: &str, fields: &str, entries: Value) -> Mock {
+    server
+        .mock("POST", "/")
+        .match_body(Matcher::Json(json!({
+            "query": format!("{{ ledgerEntries(where: {{ {filter} }}, block: {{ number: {BLOCK} }}, first: {PAGE}, orderBy: id, orderDirection: asc) {{ id {fields} }} }}")
+        })))
+        .with_body(json!({ "data": { "ledgerEntries": entries } }).to_string())
+        .expect(1)
+        .create()
+}
+
+#[test]
+fn sends_a_collection_filter_and_fields_it_has_never_seen_and_writes_each_entity_s_fields_in_order_under_the_request_s_key(
+) {
+    let filter = format!("ledger: \"{LEDGER}\", epoch: 7");
+    let mut server = Server::new();
+    let _meta = meta(&mut server, BLOCK);
+    let _contract = contract(&mut server, LEDGER, Some(true));
+    let asked = ledger_entries(
+        &mut server,
+        &filter,
+        "debit credit memo",
+        json!([
+            { "id": "0x01", "memo": MEMO, "credit": CREDIT, "debit": DEBIT },
+            { "id": "0x02", "debit": OTHER_DEBIT, "credit": OTHER_CREDIT, "memo": OTHER_MEMO },
+        ]),
+    );
+
+    let out = snapshot(
+        &server.url(),
+        BLOCK,
+        &[observation(
+            LEDGER,
+            LEDGER_KEY,
+            "ledgerEntries",
+            filter,
+            &["debit", "credit", "memo"],
+            false,
+        )],
+        None,
+    )
+    .unwrap();
+
+    asked.assert();
+    assert_eq!(
+        out,
+        json!({
+            "block": BLOCK,
+            "indexed": [checksum(LEDGER)],
+            "sets": {
+                checksum(LEDGER): {
+                    LEDGER_KEY: [DEBIT, CREDIT, MEMO, OTHER_DEBIT, OTHER_CREDIT, OTHER_MEMO],
+                },
+            },
+            "dataSources": {}
+        })
+    );
+}
+
+#[test]
+fn refuses_an_entity_missing_a_field_the_request_names() {
+    let filter = format!("ledger: \"{LEDGER}\"");
+    let mut server = Server::new();
+    let _meta = meta(&mut server, BLOCK);
+    let _contract = contract(&mut server, LEDGER, Some(true));
+    let asked = ledger_entries(
+        &mut server,
+        &filter,
+        "debit credit",
+        json!([
+            { "id": "0x01", "debit": DEBIT, "credit": CREDIT },
+            { "id": "0x02", "debit": OTHER_DEBIT },
+        ]),
+    );
+
+    let error = snapshot(
+        &server.url(),
+        BLOCK,
+        &[observation(
+            LEDGER,
+            LEDGER_KEY,
+            "ledgerEntries",
+            filter,
+            &["debit", "credit"],
+            false,
+        )],
+        None,
+    )
+    .unwrap_err();
+
+    asked.assert();
+    assert!(
+        matches!(&error, Error::Shape(what) if what.contains("credit")),
+        "{error}"
+    );
+}
+
+#[test]
+fn two_requests_on_one_target_with_different_queries_are_written_under_their_own_keys() {
+    let first = format!("ledger: \"{LEDGER}\", epoch: 1");
+    let second = format!("ledger: \"{LEDGER}\", epoch: 2");
+    let mut server = Server::new();
+    let _meta = meta(&mut server, BLOCK);
+    let _contract = contract(&mut server, LEDGER, Some(true));
+    let asked_first = ledger_entries(
+        &mut server,
+        &first,
+        "debit",
+        json!([{ "id": "0x01", "debit": DEBIT }]),
+    );
+    let asked_second = ledger_entries(
+        &mut server,
+        &second,
+        "debit",
+        json!([{ "id": "0x01", "debit": OTHER_DEBIT }]),
+    );
+
+    let out = snapshot(
+        &server.url(),
+        BLOCK,
+        &[
+            observation(
+                LEDGER,
+                LEDGER_KEY,
+                "ledgerEntries",
+                first,
+                &["debit"],
+                false,
+            ),
+            observation(
+                LEDGER,
+                OTHER_LEDGER_KEY,
+                "ledgerEntries",
+                second,
+                &["debit"],
+                false,
+            ),
+        ],
+        None,
+    )
+    .unwrap();
+
+    asked_first.assert();
+    asked_second.assert();
+    assert_eq!(
+        out["sets"],
+        json!({
+            checksum(LEDGER): { LEDGER_KEY: [DEBIT], OTHER_LEDGER_KEY: [OTHER_DEBIT] },
+        })
+    );
+}
+
+#[test]
+fn reads_a_request_on_a_declared_data_source_from_the_extension_when_it_says_on_data_source_and_from_the_own_deployment_when_it_does_not(
+) {
+    let filter = format!("ledger: \"{LEDGER}\"");
+    let mut own = Server::new();
+    let mut extended = Server::new();
+    let mut rpc = Server::new();
+    let _own_meta = meta(&mut own, BLOCK);
+    let _extended_meta = meta(&mut extended, BLOCK);
+    let _code = code(&mut rpc, LEDGER, BEFORE_START_HEX, NO_CODE);
+    let _contract = contract(&mut own, LEDGER, Some(true));
+    let asked_extension = ledger_entries(
+        &mut extended,
+        &filter,
+        "debit",
+        json!([{ "id": "0x01", "debit": DEBIT }]),
+    );
+    let asked_own = ledger_entries(
+        &mut own,
+        &filter,
+        "debit",
+        json!([{ "id": "0x01", "debit": OTHER_DEBIT }]),
+    );
+
+    let out = snapshot(
+        &own.url(),
+        BLOCK,
+        &[
+            observation(
+                LEDGER,
+                LEDGER_KEY,
+                "ledgerEntries",
+                filter.clone(),
+                &["debit"],
+                true,
+            ),
+            observation(
+                LEDGER,
+                OTHER_LEDGER_KEY,
+                "ledgerEntries",
+                filter,
+                &["debit"],
+                false,
+            ),
+        ],
+        Some(&extension(&extended, &rpc_url(&rpc), LEDGER)),
+    )
+    .unwrap();
+
+    asked_extension.assert();
+    asked_own.assert();
+    assert_eq!(
+        out["sets"],
+        json!({
+            checksum(LEDGER): { LEDGER_KEY: [DEBIT], OTHER_LEDGER_KEY: [OTHER_DEBIT] },
+        })
+    );
+}

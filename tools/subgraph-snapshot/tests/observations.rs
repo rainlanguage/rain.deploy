@@ -4,7 +4,9 @@
 use std::collections::BTreeSet;
 
 use alloy_primitives::Address;
-use subgraph_snapshot::Observation;
+use mockito::{Matcher, Server};
+use serde_json::json;
+use subgraph_snapshot::{snapshot, Observation, PAGE};
 
 /// `LibDeclaredState.subgraphObservationsJson`'s own output, which
 /// `LibDeclaredStateSubgraphObservationsJsonTest` holds this file to.
@@ -91,4 +93,59 @@ fn every_emitted_request_has_its_own_key() {
         .map(|observation| observation.key)
         .collect();
     assert_eq!(keys.len(), observations.len());
+}
+
+#[test]
+fn asks_the_subgraph_for_the_collection_filter_and_fields_of_each_emitted_request() {
+    const BLOCK: u64 = 100;
+    let observations: Vec<Observation> = serde_json::from_str(EMITTED).unwrap();
+    let mut server = Server::new();
+    let _meta = server
+        .mock("POST", "/")
+        .match_body(Matcher::Regex("_meta".to_string()))
+        .with_body(json!({ "data": { "_meta": { "block": { "number": BLOCK } } } }).to_string())
+        .create();
+    let _contracts = server
+        .mock("POST", "/")
+        .match_body(Matcher::Regex("contract\\(id: ".to_string()))
+        .with_body(json!({ "data": { "contract": { "indexedFromCreation": true } } }).to_string())
+        .create();
+    let asked = [
+        (
+            "roleGrants",
+            format!("contract: \"{ROLE_TARGET}\", role: \"{ROLE}\""),
+            "account",
+        ),
+        (
+            "configBindings",
+            format!("registry: \"{REGISTRY}\", authority: \"{AUTHORITY}\""),
+            "name",
+        ),
+        (
+            "timelockOperations",
+            format!("contract: \"{TIMELOCK}\""),
+            "operationId salt",
+        ),
+        (
+            "ledgerEntries",
+            format!("ledger: \"{LEDGER}\""),
+            "entryId amount",
+        ),
+    ]
+    .map(|(collection, filter, fields)| {
+        server
+            .mock("POST", "/")
+            .match_body(Matcher::Json(json!({
+                "query": format!("{{ {collection}(where: {{ {filter} }}, block: {{ number: {BLOCK} }}, first: {PAGE}, orderBy: id, orderDirection: asc) {{ id {fields} }} }}")
+            })))
+            .with_body(json!({ "data": { collection: [] } }).to_string())
+            .expect(1)
+            .create()
+    });
+
+    snapshot(&server.url(), BLOCK, &observations, None).unwrap();
+
+    for mock in asked {
+        mock.assert();
+    }
 }
