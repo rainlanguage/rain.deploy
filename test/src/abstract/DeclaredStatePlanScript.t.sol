@@ -219,9 +219,7 @@ contract DeclaredStatePlanScriptTest is Test {
     }
 
     function testWriteExpectedStatesRefusesAnUndeclaredRootSafeOnTheCurrentChainBeforeWriting() external {
-        assertUndeclaredRootSafeOnTheCurrentChainRefusedWritingNothing(
-            viaWriteExpectedStates, three(9501, 9502, 9503)
-        );
+        assertUndeclaredRootSafeOnTheCurrentChainRefusedWritingNothing(viaWriteExpectedStates, three(9501, 9502, 9503));
     }
 
     /// The refused state declares the current chain's root Safe and not its own.
@@ -308,9 +306,7 @@ contract DeclaredStatePlanScriptTest is Test {
             assertRefusedWritingNothing(viaRun, script, chainIds, rootSafeNotDeclared(undeclared));
 
             declareOnly(script, undeclared, rootSafe(undeclared));
-            vm.expectRevert(
-                abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "failing", "refused")
-            );
+            vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.ResourceCheckFailed.selector, "failing", "refused"));
             script.run();
         }
     }
