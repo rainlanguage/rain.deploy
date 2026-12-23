@@ -29,6 +29,7 @@ import {MockAccessControlEnumerable} from "../../concrete/MockAccessControlEnume
 import {MockImplementation} from "../../concrete/MockImplementation.sol";
 import {MockInitializable} from "../../concrete/MockInitializable.sol";
 import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
+import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
 
 contract LibDeclaredStatePlanTest is Test {
     address internal constant ROOT_SAFE = address(0x5AFE);
@@ -537,7 +538,18 @@ contract LibDeclaredStatePlanTest is Test {
             executors: executors,
             cancellers: proposers
         });
-        assertEq(this.externalPlan(state(upgrade, timelockKind.resource("governance", declaration))).calls.length, 1);
+        Vm subgraph = LibSubgraphSnapshotFile.write(
+            "plan-wrong-timelock-codehash",
+            block.number,
+            LibSubgraphSnapshotFile.indexedTarget(address(timelock)),
+            "",
+            ""
+        );
+        assertEq(
+            this.externalPlanWith(subgraph, state(upgrade, timelockKind.resource("governance", declaration))).calls
+                .length,
+            1
+        );
 
         bytes32 wrong = address(beacon).codehash;
         declaration.codehash = wrong;
@@ -550,6 +562,6 @@ contract LibDeclaredStatePlanTest is Test {
                 keccak256(address(timelock).code)
             )
         );
-        this.externalPlan(declared);
+        this.externalPlanWith(subgraph, declared);
     }
 }
