@@ -15,7 +15,8 @@ struct PlannedCall {
 }
 
 /// `StorageRead` reads the slot `abi.decode(data, (bytes32))` off-chain and is not guarded on chain.
-/// `SubgraphSet` reads the subgraph set keyed `abi.decode(data, (bytes32))` for `target` as `abi.encode(bytes32[])`;
+/// `SubgraphSet` reads the subgraph set `abi.decode(data, (SubgraphSetQuery))` asks for on `target` as
+/// `abi.encode(bytes32[])`;
 /// its members are every entry the set held at any block up to the subgraph's, as hints the kind confirms on chain,
 /// and it is not guarded on chain. It fails when the subgraph does not index `target` or lags the pinned block, so a
 /// kind asserting absence refuses rather than assume it complete.
@@ -29,6 +30,16 @@ struct Observation {
     ObservationForm form;
     address target;
     bytes data;
+}
+
+/// Every entity of `collection` matching `filter`, the body of its `where` argument, each giving `fields` in order,
+/// one word each. `onDataSource`: the handlers a declared data source runs write these entities, so the deploy
+/// repo's own deployment answers for a `target` it declares, and rain.deploy's answers otherwise.
+struct SubgraphSetQuery {
+    string collection;
+    string filter;
+    string[] fields;
+    bool onDataSource;
 }
 
 /// A reverting staticcall is an observed state, not an error. A storage read
