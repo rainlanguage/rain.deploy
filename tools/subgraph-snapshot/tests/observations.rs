@@ -28,6 +28,7 @@ type Stated = (Address, String, bool, String, String, Vec<String>);
 fn stated(
     target: &str,
     subgraph: &str,
+    declared: bool,
     collection: &str,
     filter: String,
     fields: &[&str],
@@ -35,7 +36,7 @@ fn stated(
     (
         address(target),
         subgraph.to_string(),
-        false,
+        declared,
         collection.to_string(),
         filter,
         fields.iter().map(|field| field.to_string()).collect(),
@@ -64,6 +65,7 @@ fn parses_each_emitted_request_as_the_query_its_kind_stated() {
             stated(
                 ROLE_TARGET,
                 "",
+                false,
                 "roleGrants",
                 format!("contract: \"{ROLE_TARGET}\", role: \"{ROLE}\""),
                 &["account"]
@@ -71,6 +73,7 @@ fn parses_each_emitted_request_as_the_query_its_kind_stated() {
             stated(
                 REGISTRY,
                 "",
+                false,
                 "configBindings",
                 format!("registry: \"{REGISTRY}\", authority: \"{AUTHORITY}\""),
                 &["name"]
@@ -78,6 +81,7 @@ fn parses_each_emitted_request_as_the_query_its_kind_stated() {
             stated(
                 TIMELOCK,
                 "",
+                false,
                 "timelockOperations",
                 format!("contract: \"{TIMELOCK}\""),
                 &["operationId", "salt"]
@@ -85,6 +89,7 @@ fn parses_each_emitted_request_as_the_query_its_kind_stated() {
             stated(
                 LEDGER,
                 "ledger",
+                true,
                 "ledgerEntries",
                 format!("ledger: \"{LEDGER}\""),
                 &["entryId", "amount"]
