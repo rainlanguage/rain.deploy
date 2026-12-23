@@ -129,7 +129,7 @@ contract DeclaredStatePlanScriptTest is Test {
         return abi.encodeWithSelector(LibDeclaredState.ZeroRootSafe.selector);
     }
 
-    function stale(uint256 chainId) internal view returns (string memory) {
+    function stale(uint256 chainId) internal pure returns (string memory) {
         return string.concat("stale ", vm.toString(chainId));
     }
 

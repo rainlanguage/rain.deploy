@@ -81,9 +81,9 @@ contract BeaconImplementationResourceKindTest is Test {
     }
 
     function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
-        Declared memory declared = kind.declares(anyData);
-        assertEq(declared.safe, address(0));
-        assertEq(declared.timelock, address(0));
+        Declared memory result = kind.declares(anyData);
+        assertEq(result.safe, address(0));
+        assertEq(result.timelock, address(0));
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
