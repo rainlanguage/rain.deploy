@@ -20,11 +20,13 @@ import {console2} from "forge-std-1.17.0/src/console2.sol";
 /// one Etherscan V2 resolves from `chainId`.
 /// @param defaultRpcUrl The public endpoint `.env.example` binds for a local
 /// run. CI binds its own, so this is a convenience rather than a contract.
+/// @param graphNetwork The network's id in a subgraph manifest.
 struct SupportedNetwork {
     string name;
     uint256 chainId;
     string explorerUrl;
     string defaultRpcUrl;
+    string graphNetwork;
 }
 
 /// One address a suite's deployment requires and the code that must be at it:
@@ -187,6 +189,7 @@ library LibRainDeploy {
     /// had to think of.
     /// @param network The declared name with no catalogue entry.
     error NetworkNotInCatalogue(string network);
+    error ChainIdNotInCatalogue(uint256 chainId);
 
     /// Thrown when the chain id a network's catalogue entry declares is not the chain id the
     /// endpoint bound to its `[rpc_endpoints]` alias reports.
@@ -429,27 +432,56 @@ library LibRainDeploy {
     function supportedNetworkConfigs() internal pure returns (SupportedNetwork[] memory) {
         SupportedNetwork[] memory networks = new SupportedNetwork[](10);
         networks[0] = SupportedNetwork({
-            name: ARBITRUM_ONE, chainId: 42161, explorerUrl: "", defaultRpcUrl: "https://arb1.arbitrum.io/rpc"
+            name: ARBITRUM_ONE,
+            chainId: 42161,
+            explorerUrl: "",
+            defaultRpcUrl: "https://arb1.arbitrum.io/rpc",
+            graphNetwork: "arbitrum-one"
         });
-        networks[1] =
-            SupportedNetwork({name: BASE, chainId: 8453, explorerUrl: "", defaultRpcUrl: "https://mainnet.base.org"});
+        networks[1] = SupportedNetwork({
+            name: BASE, chainId: 8453, explorerUrl: "", defaultRpcUrl: "https://mainnet.base.org", graphNetwork: "base"
+        });
         networks[2] = SupportedNetwork({
-            name: BASE_SEPOLIA, chainId: 84532, explorerUrl: "", defaultRpcUrl: "https://sepolia.base.org"
+            name: BASE_SEPOLIA,
+            chainId: 84532,
+            explorerUrl: "",
+            defaultRpcUrl: "https://sepolia.base.org",
+            graphNetwork: "base-sepolia"
         });
         networks[3] = SupportedNetwork({
-            name: BSC, chainId: 56, explorerUrl: "", defaultRpcUrl: "https://bsc-dataseed.binance.org"
+            name: BSC,
+            chainId: 56,
+            explorerUrl: "",
+            defaultRpcUrl: "https://bsc-dataseed.binance.org",
+            graphNetwork: "bsc"
         });
         networks[4] = SupportedNetwork({
-            name: ETHEREUM, chainId: 1, explorerUrl: "", defaultRpcUrl: "https://eth-pokt.nodies.app"
+            name: ETHEREUM,
+            chainId: 1,
+            explorerUrl: "",
+            defaultRpcUrl: "https://eth-pokt.nodies.app",
+            graphNetwork: "mainnet"
         });
         networks[5] = SupportedNetwork({
-            name: FLARE, chainId: 14, explorerUrl: "", defaultRpcUrl: "https://flare-api.flare.network/ext/C/rpc"
+            name: FLARE,
+            chainId: 14,
+            explorerUrl: "",
+            defaultRpcUrl: "https://flare-api.flare.network/ext/C/rpc",
+            graphNetwork: "flare"
         });
         networks[6] = SupportedNetwork({
-            name: HYPEREVM, chainId: 999, explorerUrl: "", defaultRpcUrl: "https://rpc.hyperliquid.xyz/evm"
+            name: HYPEREVM,
+            chainId: 999,
+            explorerUrl: "",
+            defaultRpcUrl: "https://rpc.hyperliquid.xyz/evm",
+            graphNetwork: "hyperevm"
         });
         networks[7] = SupportedNetwork({
-            name: POLYGON, chainId: 137, explorerUrl: "", defaultRpcUrl: "https://polygon-bor-rpc.publicnode.com"
+            name: POLYGON,
+            chainId: 137,
+            explorerUrl: "",
+            defaultRpcUrl: "https://polygon-bor-rpc.publicnode.com",
+            graphNetwork: "matic"
         });
         // Robinhood Chain is not indexed by Etherscan V2, so `--verify` is
         // pointed at its Blockscout explorer, which speaks the Etherscan API
@@ -462,7 +494,8 @@ library LibRainDeploy {
             name: ROBINHOOD,
             chainId: 4663,
             explorerUrl: "https://robinhoodchain.blockscout.com/api",
-            defaultRpcUrl: "https://rpc.mainnet.chain.robinhood.com"
+            defaultRpcUrl: "https://rpc.mainnet.chain.robinhood.com",
+            graphNetwork: "robinhood"
         });
         // 0G is not indexed by Etherscan V2, so `--verify` is pointed at its
         // chainscan explorer, which speaks the Etherscan API and ignores the
@@ -474,7 +507,8 @@ library LibRainDeploy {
             name: ZEROG,
             chainId: 16661,
             explorerUrl: "https://chainscan.0g.ai/open/api",
-            defaultRpcUrl: "https://evmrpc.0g.ai"
+            defaultRpcUrl: "https://evmrpc.0g.ai",
+            graphNetwork: "0g"
         });
         return networks;
     }
@@ -522,6 +556,17 @@ library LibRainDeploy {
             }
         }
         return declared;
+    }
+
+    /// The catalogue entry of a chain id.
+    function networkOfChainId(uint256 chainId) internal pure returns (SupportedNetwork memory) {
+        SupportedNetwork[] memory catalogue = supportedNetworkConfigs();
+        for (uint256 i = 0; i < catalogue.length; i++) {
+            if (catalogue[i].chainId == chainId) {
+                return catalogue[i];
+            }
+        }
+        revert ChainIdNotInCatalogue(chainId);
     }
 
     /// The name of each network, in order.

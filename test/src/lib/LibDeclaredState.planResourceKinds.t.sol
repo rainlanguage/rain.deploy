@@ -10,8 +10,16 @@ import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/ext
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {IConfigRegistryV5} from "../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
-import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
-import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {
+    IResourceKind,
+    Observation,
+    ObservationForm,
+    PlannedCall,
+    Resource
+} from "../../../src/interface/IResourceKind.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
+import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
+import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {LibConfigRegistry} from "../../../src/lib/LibConfigRegistry.sol";
 import {LibSafe} from "../../../src/lib/LibSafe.sol";
@@ -31,7 +39,7 @@ import {MockImplementation} from "../../concrete/MockImplementation.sol";
 
 contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(vm, state);
+        return LibDeclaredState.plan(subgraphVm, state);
     }
 
     function testPlanUnrelatedDriftedKindsKeepDeclarationOrder() external view {
@@ -213,11 +221,54 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         this.externalPlan(state);
     }
 
+    function externalPlanWith(Vm source, DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
+        return LibDeclaredState.plan(source, state);
+    }
+
+    /// The set request the kind states for the fixture's role.
+    function holderSetRequest() internal view returns (bytes memory) {
+        Observation[] memory observations = roleSetKind.observe(roleSetResource("").data);
+        for (uint256 i = 0; i < observations.length; i++) {
+            if (observations[i].form == ObservationForm.SubgraphSet) return observations[i].data;
+        }
+        revert("no set");
+    }
+
+    function expectHolderSetRefused(bytes memory refusal) internal {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector, address(accessControl), holderSetRequest(), refusal
+            )
+        );
+    }
+
+    function testPlanRefusesWhenTheSubgraphIsUnavailable() external {
+        Vm unavailable = Vm(address(new SubgraphSourceVm("")));
+        DeclaredState memory state = driftedState();
+        expectHolderSetRefused(
+            abi.encodeWithSelector(LibDeclaredState.AbsenceNotIndexed.selector, address(accessControl))
+        );
+        this.externalPlanWith(unavailable, state);
+    }
+
+    function testPlanRefusesWhenTheSubgraphLagsThePinnedBlock() external {
+        uint256 indexedBlock = vm.parseJsonUint(vm.readFile(SUBGRAPH), ".block");
+        DeclaredState memory state = driftedState();
+        vm.roll(indexedBlock + 1);
+        expectHolderSetRefused(
+            abi.encodeWithSelector(LibDeclaredState.SubgraphBehind.selector, indexedBlock, indexedBlock + 1)
+        );
+        this.externalPlan(state);
+    }
+
     function testPlanCodeResourceAloneHasNoCallsAndNoChecks() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = codeResource("vault-code");
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources}));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+            })
+        );
         assertEq(planned.calls.length, 0);
         assertEq(planned.checks.length, 0);
     }
@@ -230,8 +281,11 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
             others[i] = withCode.resources[i];
         }
         DeclaredStatePlan memory planned = this.externalPlan(withCode);
-        DeclaredStatePlan memory plannedOthers =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: others}));
+        DeclaredStatePlan memory plannedOthers = this.externalPlan(
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: others, dataSources: new DataSource[](0)
+            })
+        );
         assertEq(abi.encode(planned.calls), abi.encode(plannedOthers.calls));
         assertEq(abi.encode(planned.checks), abi.encode(plannedOthers.checks));
     }
@@ -344,7 +398,9 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
             resources[i] = drifted.resources[i];
         }
         resources[drifted.resources.length] = safePolicyKind.resource("root", declaration);
-        DeclaredState memory state = DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        DeclaredState memory state = DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+        });
         assertEq(abi.encode(this.externalPlan(state).calls), abi.encode(this.externalPlan(drifted).calls));
 
         bytes32 wrong = keccak256(type(MockImplementation).runtimeCode);

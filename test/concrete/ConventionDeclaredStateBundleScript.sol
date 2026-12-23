@@ -5,7 +5,7 @@ pragma solidity =0.8.25;
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Resource} from "../../src/interface/IResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../src/abstract/DeclaredStateBundleScript.sol";
-import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 
 /// A `DeclaredStateBundleScript` that overrides only `declaredStates()`.
 contract ConventionDeclaredStateBundleScript is DeclaredStateBundleScript {
@@ -24,7 +24,10 @@ contract ConventionDeclaredStateBundleScript is DeclaredStateBundleScript {
     function declaredStates() internal view override returns (DeclaredState[] memory) {
         DeclaredState[] memory states = new DeclaredState[](1);
         states[0] = DeclaredState({
-            chainId: block.chainid, rootSafe: address(sSafe), resources: abi.decode(sResources, (Resource[]))
+            chainId: block.chainid,
+            rootSafe: address(sSafe),
+            resources: abi.decode(sResources, (Resource[])),
+            dataSources: new DataSource[](0)
         });
         return states;
     }

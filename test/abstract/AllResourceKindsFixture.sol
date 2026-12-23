@@ -3,13 +3,14 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {ConfigRegistry} from "../../src/concrete/ConfigRegistry.sol";
 import {LibConfigRegistryDeploy} from "../../src/generated/LibConfigRegistryDeploy.sol";
 import {ConfigBinding} from "../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../src/lib/LibRainDeploy.sol";
 import {Resource} from "../../src/interface/IResourceKind.sol";
-import {DeclaredState} from "../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../src/concrete/kind/OwnerResourceKind.sol";
 import {
     BeaconImplementationDeclaration,
@@ -24,6 +25,7 @@ import {CodeDeclaration, CodeResourceKind} from "../../src/concrete/kind/CodeRes
 import {MockOwnable} from "../concrete/MockOwnable.sol";
 import {MockAccessControl} from "../concrete/MockAccessControl.sol";
 import {MockImplementation} from "../concrete/MockImplementation.sol";
+import {SubgraphSourceVm} from "../concrete/SubgraphSourceVm.sol";
 
 /// @title AllResourceKindsFixture
 /// @notice One local target per resource kind. Every target a plan can change
@@ -39,6 +41,8 @@ abstract contract AllResourceKindsFixture is Test {
     address internal constant MEMBER_B = address(0xB2);
     bytes32 internal constant ROLE = keccak256("MINTER");
     string internal constant BINDING_NAME = "rain.declared-owner";
+    address internal constant ACCESS_CONTROL = address(0x1111);
+    string internal constant SUBGRAPH = "test/fixture-subgraph/subgraph.json";
 
     OwnerResourceKind internal ownerKind;
     BeaconImplementationResourceKind internal beaconKind;
@@ -50,6 +54,7 @@ abstract contract AllResourceKindsFixture is Test {
     UpgradeableBeacon internal beacon;
     MockAccessControl internal accessControl;
     address internal declaredImplementation;
+    Vm internal subgraphVm;
     address internal codeTarget;
 
     function setUp() public virtual {
@@ -62,7 +67,9 @@ abstract contract AllResourceKindsFixture is Test {
         ownable = new MockOwnable(ADMIN);
         beacon = new UpgradeableBeacon(address(new MockImplementation()), ADMIN);
         declaredImplementation = address(new MockImplementation());
-        accessControl = new MockAccessControl(ADMIN);
+        deployCodeTo("MockAccessControl.sol:MockAccessControl", abi.encode(ADMIN), ACCESS_CONTROL);
+        accessControl = MockAccessControl(ACCESS_CONTROL);
+        subgraphVm = Vm(address(new SubgraphSourceVm(SUBGRAPH)));
         codeTarget = address(new MockImplementation());
 
         LibRainDeploy.etchZoltuFactory(vm);
@@ -125,6 +132,8 @@ abstract contract AllResourceKindsFixture is Test {
         resources[2] = bindingResource();
         resources[3] = beaconResource("vault-beacon");
         resources[4] = codeResource("vault-code");
-        return DeclaredState({chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources});
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+        });
     }
 }

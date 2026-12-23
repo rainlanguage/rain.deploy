@@ -4,6 +4,8 @@
 enum ContractKind {
   CONFIG_REGISTRY_V5
   MIGRATION_REGISTRY_V5
+  CLONE_FACTORY
+  WATCHED
 }
 
 enum ConfigValueStatus {
@@ -17,6 +19,8 @@ type Contract @entity {
   id: Bytes!
   kind: ContractKind!
   firstIndexedBlock: BigInt!
+  "True only when indexing began in the transaction that created the contract, so its sets hold its whole history."
+  indexedFromCreation: Boolean!
 }
 
 type ConfigBinding @entity {
@@ -158,4 +162,43 @@ type RegistryMetaSubject @entity {
   configBinding: ConfigBinding
   configRegister: ConfigRegister
   migrationRecord: MigrationRecord
+}
+
+enum TimelockOperationStatus {
+  PENDING
+  EXECUTED
+  CANCELLED
+}
+
+"Every account ever granted `role` on `contract`; `granted` is its state at the queried block."
+type RoleGrant @entity {
+  id: Bytes!
+  contract: Contract!
+  role: Bytes!
+  account: Bytes!
+  granted: Boolean!
+  firstGrantedAtBlock: BigInt!
+  changedAtBlock: BigInt!
+}
+
+"Every operation ever scheduled on `contract`; `salt` is zero unless `CallSalt` was emitted."
+type TimelockOperation @entity {
+  id: Bytes!
+  contract: Contract!
+  operationId: Bytes!
+  salt: Bytes!
+  status: TimelockOperationStatus!
+  scheduledAtBlock: BigInt!
+  changedAtBlock: BigInt!
+}
+
+"`source` is the implementation of a clone and the beacon of a beacon proxy."
+type Clone @entity(immutable: true) {
+  id: Bytes!
+  factory: Contract!
+  source: Bytes!
+  clone: Contract!
+  blockNumber: BigInt!
+  transactionHash: Bytes!
+  logIndex: BigInt!
 }

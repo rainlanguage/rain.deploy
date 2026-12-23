@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Clones} from "@openzeppelin-contracts-5.7.0/proxy/Clones.sol";
 import {
     Observation,
@@ -11,7 +12,7 @@ import {
     PlannedCall,
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
-import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {
     CloneInitialisationDeclaration,
@@ -19,12 +20,15 @@ import {
     INITIALIZABLE_STORAGE
 } from "../../../../src/concrete/kind/CloneInitialisationResourceKind.sol";
 import {MockInitializable} from "../../../concrete/MockInitializable.sol";
+import {SubgraphSourceVm} from "../../../concrete/SubgraphSourceVm.sol";
 
 contract CloneInitialisationResourceKindTest is Test {
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     uint256 internal constant VALUE = 7;
     address internal constant ROOT = address(0xA0);
     address internal constant BEACON = address(0xBE);
     address internal constant IMPLEMENTATION = address(0x1A);
+    string internal constant SUBGRAPH = "test/fixture-subgraph/subgraph.json";
 
     CloneInitialisationResourceKind internal kind;
     MockInitializable internal clone;
@@ -49,11 +53,18 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT, "clone", encoded, LibDeclaredState.observe(vm, kind.observe(encoded)));
+        return kind.plan(
+            ROOT,
+            STATE_HASH,
+            "clone",
+            encoded,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(encoded))
+        );
     }
 
-    function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(vm, state);
+    function externalPlan(Vm subgraphVm, DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
+        return LibDeclaredState.plan(subgraphVm, state);
     }
 
     function slotResult(bytes32 word) internal view returns (ObservationResult[] memory) {
@@ -102,8 +113,14 @@ contract CloneInitialisationResourceKindTest is Test {
         assertEq(kind.name(), "clone-initialisation");
     }
 
-    function testObserveIsAStorageReadOfTheInitializableSlot() external view {
-        Observation[] memory observations = kind.observe(data(address(clone)));
+    function testObserveIsOnlyAStorageReadOfTheInitializableSlotWhateverTheSource(
+        address beacon,
+        address implementation
+    ) external view {
+        CloneInitialisationDeclaration memory d = declaration(address(clone));
+        d.beacon = beacon;
+        d.implementation = implementation;
+        Observation[] memory observations = kind.observe(abi.encode(d));
         assertEq(observations.length, 1);
         assertEq(uint256(observations[0].form), uint256(ObservationForm.StorageRead));
         assertEq(observations[0].target, address(clone));
@@ -114,7 +131,7 @@ contract CloneInitialisationResourceKindTest is Test {
         Observation[] memory observations = kind.observe(data(address(clone)));
         vm.record();
         vm.expectCall(address(clone), "", 0);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, observations);
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), observations);
         (, bytes32[] memory writes) = vm.accesses(address(clone));
         assertEq(writes.length, 0);
         assertTrue(results[0].success);
@@ -123,7 +140,8 @@ contract CloneInitialisationResourceKindTest is Test {
 
     function testObservingAnInitialisedCloneReadsVersionOne() external {
         clone.initialize(VALUE);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(data(address(clone))));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(data(address(clone))));
         assertTrue(results[0].success);
         assertEq(results[0].returnData, abi.encode(bytes32(uint256(1))));
     }
@@ -172,12 +190,12 @@ contract CloneInitialisationResourceKindTest is Test {
     function testPlanNonzeroInitializedVersionPlansNoCalls(uint64 version, uint192 high) external view {
         vm.assume(version != 0);
         bytes32 word = bytes32((uint256(high) << 64) | version);
-        assertEq(kind.plan(ROOT, "clone", data(address(clone)), slotResult(word)).length, 0);
+        assertEq(kind.plan(ROOT, STATE_HASH, "clone", data(address(clone)), new bytes[](0), slotResult(word)).length, 0);
     }
 
     function testPlanZeroInitializedVersionInitialisesWhateverTheHighBits(uint192 high) external view {
         bytes32 word = bytes32(uint256(high) << 64);
-        assertInitCall(kind.plan(ROOT, "clone", data(address(clone)), slotResult(word)));
+        assertInitCall(kind.plan(ROOT, STATE_HASH, "clone", data(address(clone)), new bytes[](0), slotResult(word)));
     }
 
     function testPlanDisabledInitializersPlansNoCalls() external {
@@ -185,11 +203,28 @@ contract CloneInitialisationResourceKindTest is Test {
         assertEq(planObserved(data(address(clone))).length, 0);
     }
 
-    function testPlanAddsNoGuardCheckForCloneInitialisation() external view {
+    function testPlanAddsNoGuardCheckForCloneInitialisation() external {
         Resource[] memory resources = new Resource[](1);
         resources[0] = kind.resource("clone", declaration(address(clone)));
-        DeclaredStatePlan memory planned =
-            this.externalPlan(DeclaredState({chainId: block.chainid, rootSafe: ROOT, resources: resources}));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            Vm(address(new SubgraphSourceVm(SUBGRAPH))),
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT, resources: resources, dataSources: new DataSource[](0)
+            })
+        );
+        assertInitCall(planned.calls);
+        assertEq(planned.checks.length, 0);
+    }
+
+    function testPlanInitialisesWithNoSubgraphFile() external {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = kind.resource("clone", declaration(address(clone)));
+        DeclaredStatePlan memory planned = this.externalPlan(
+            Vm(address(new SubgraphSourceVm(""))),
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT, resources: resources, dataSources: new DataSource[](0)
+            })
+        );
         assertInitCall(planned.calls);
         assertEq(planned.checks.length, 0);
     }
@@ -219,7 +254,8 @@ contract CloneInitialisationResourceKindTest is Test {
         CloneInitialisationDeclaration memory d = declaration(address(clone));
         d.beacon = BEACON;
         d.implementation = IMPLEMENTATION;
-        PlannedCall[] memory calls = kind.plan(ROOT, "clone", abi.encode(d), slotResult(bytes32(0)));
+        PlannedCall[] memory calls =
+            kind.plan(ROOT, STATE_HASH, "clone", abi.encode(d), new bytes[](0), slotResult(bytes32(0)));
         assertEq(calls.length, 1);
         assertEq(calls[0].uses, LibEdge.one(LibEdge.beaconImplementation(BEACON, IMPLEMENTATION)));
         assertEq(calls[0].creates, LibEdge.one(LibEdge.initialised(address(clone))));

@@ -64,11 +64,14 @@ contract TwoStepOwnerResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
-        external
-        pure
-        returns (PlannedCall[] memory)
-    {
+    function plan(
+        address rootSafe,
+        bytes32,
+        string memory label,
+        bytes memory data,
+        bytes[] memory,
+        ObservationResult[] memory results
+    ) external pure returns (PlannedCall[] memory) {
         TwoStepOwnerDeclaration memory declaration = decode(data);
         for (uint256 i = 0; i < results.length; i++) {
             if (!results[i].success) {

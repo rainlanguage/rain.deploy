@@ -13,7 +13,8 @@ import {
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SubgraphSetQuery
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
 
@@ -24,8 +25,12 @@ struct RoleSetDeclaration {
     address[] members;
 }
 
-/// Enumerable targets are read whole, so undeclared holders are revoked.
+/// Enumerable targets are read whole; other targets' holders come from the subgraph, confirmed by `hasRole`.
+/// Undeclared holders are revoked either way.
 contract RoleSetResourceKind is IResourceKind {
+    string internal constant COLLECTION = "roleGrants";
+    string internal constant FIELD_ACCOUNT = "account";
+
     function resource(string memory label, RoleSetDeclaration memory declaration)
         external
         view
@@ -44,7 +49,7 @@ contract RoleSetResourceKind is IResourceKind {
 
     function observe(bytes memory data) external pure returns (Observation[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        Observation[] memory observations = new Observation[](declaration.members.length + 3);
+        Observation[] memory observations = new Observation[](declaration.members.length + 4);
         observations[0] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.target,
@@ -62,7 +67,28 @@ contract RoleSetResourceKind is IResourceKind {
                 data: abi.encodeCall(IAccessControl.hasRole, (declaration.role, declaration.members[i]))
             });
         }
+        string[] memory fields = new string[](1);
+        fields[0] = FIELD_ACCOUNT;
         observations[declaration.members.length + 2] = Observation({
+            form: ObservationForm.SubgraphSet,
+            target: declaration.target,
+            data: abi.encode(
+                SubgraphSetQuery({
+                    subgraph: "",
+                    collection: COLLECTION,
+                    filter: string.concat(
+                        "contract: \"",
+                        Strings.toHexString(declaration.target),
+                        "\", role: \"",
+                        Strings.toHexString(uint256(declaration.role), 32),
+                        "\""
+                    ),
+                    fields: fields,
+                    onDataSource: true
+                })
+            )
+        });
+        observations[declaration.members.length + 3] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.target,
             data: abi.encodeCall(IAccessControl.getRoleAdmin, (declaration.role))
@@ -96,11 +122,14 @@ contract RoleSetResourceKind is IResourceKind {
         return false;
     }
 
-    function plan(address rootSafe, string memory label, bytes memory data, ObservationResult[] memory results)
-        external
-        pure
-        returns (PlannedCall[] memory)
-    {
+    function plan(
+        address rootSafe,
+        bytes32,
+        string memory label,
+        bytes memory data,
+        bytes[] memory,
+        ObservationResult[] memory results
+    ) external view returns (PlannedCall[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
         ObservationResult memory admin = results[results.length - 1];
         if (!admin.success) {
@@ -110,7 +139,7 @@ contract RoleSetResourceKind is IResourceKind {
         if (isEnumerable(results[0])) {
             return planWholeSet(authority, label, declaration, results[1]);
         }
-        return planPresence(authority, label, declaration, results);
+        return planPresence(authority, label, declaration, results, subgraphHolders(declaration, results));
     }
 
     function planWholeSet(
@@ -132,17 +161,7 @@ contract RoleSetResourceKind is IResourceKind {
         for (uint256 i = 0; i < held.length; i++) {
             address holder = held[i];
             if (contains(declaration.members, holder)) continue;
-            calls[cursor++] = PlannedCall({
-                timelock: address(0),
-                target: declaration.target,
-                data: abi.encodeCall(IAccessControl.revokeRole, (declaration.role, holder)),
-                description: string.concat(
-                    "revoke ", declaration.roleName, " on ", label, " from ", Strings.toHexString(holder)
-                ),
-                uses: LibEdge.two(authority, LibEdge.initialised(declaration.target)),
-                creates: new bytes32[](0),
-                destroys: LibEdge.one(LibEdge.controls(holder, declaration.target, declaration.role))
-            });
+            calls[cursor++] = revoke(authority, label, declaration, holder);
         }
         assembly ("memory-safe") {
             mstore(calls, cursor)
@@ -154,9 +173,10 @@ contract RoleSetResourceKind is IResourceKind {
         bytes32 authority,
         string memory label,
         RoleSetDeclaration memory declaration,
-        ObservationResult[] memory results
+        ObservationResult[] memory results,
+        address[] memory held
     ) internal pure returns (PlannedCall[] memory) {
-        PlannedCall[] memory calls = new PlannedCall[](declaration.members.length);
+        PlannedCall[] memory calls = new PlannedCall[](declaration.members.length + held.length);
         uint256 cursor = 0;
         for (uint256 i = 0; i < declaration.members.length; i++) {
             ObservationResult memory result = results[i + 2];
@@ -166,10 +186,64 @@ contract RoleSetResourceKind is IResourceKind {
             if (abi.decode(result.returnData, (bool))) continue;
             calls[cursor++] = grant(authority, label, declaration, declaration.members[i]);
         }
+        for (uint256 i = 0; i < held.length; i++) {
+            if (contains(declaration.members, held[i])) continue;
+            calls[cursor++] = revoke(authority, label, declaration, held[i]);
+        }
         assembly ("memory-safe") {
             mstore(calls, cursor)
         }
         return calls;
+    }
+
+    /// Subgraph holders still holding the role at the pinned block.
+    function subgraphHolders(RoleSetDeclaration memory declaration, ObservationResult[] memory results)
+        internal
+        view
+        returns (address[] memory)
+    {
+        ObservationResult memory set = results[declaration.members.length + 2];
+        if (!set.success) {
+            revert ObservationReverted(set.target, set.data, set.returnData);
+        }
+        bytes32[] memory hints = abi.decode(set.returnData, (bytes32[]));
+        address[] memory held = new address[](hints.length);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < hints.length; i++) {
+            address hint = address(uint160(uint256(hints[i])));
+            if (listed(held, cursor, hint)) continue;
+            // slither-disable-next-line calls-loop
+            if (IAccessControl(declaration.target).hasRole(declaration.role, hint)) held[cursor++] = hint;
+        }
+        assembly ("memory-safe") {
+            mstore(held, cursor)
+        }
+        return held;
+    }
+
+    function listed(address[] memory accounts, uint256 count, address account) internal pure returns (bool) {
+        for (uint256 i = 0; i < count; i++) {
+            if (accounts[i] == account) return true;
+        }
+        return false;
+    }
+
+    function revoke(bytes32 authority, string memory label, RoleSetDeclaration memory declaration, address holder)
+        internal
+        pure
+        returns (PlannedCall memory)
+    {
+        return PlannedCall({
+            timelock: address(0),
+            target: declaration.target,
+            data: abi.encodeCall(IAccessControl.revokeRole, (declaration.role, holder)),
+            description: string.concat(
+                "revoke ", declaration.roleName, " on ", label, " from ", Strings.toHexString(holder)
+            ),
+            uses: LibEdge.two(authority, LibEdge.initialised(declaration.target)),
+            creates: new bytes32[](0),
+            destroys: LibEdge.one(LibEdge.controls(holder, declaration.target, declaration.role))
+        });
     }
 
     function grant(bytes32 authority, string memory label, RoleSetDeclaration memory declaration, address member)
