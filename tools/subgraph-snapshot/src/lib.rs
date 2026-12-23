@@ -16,14 +16,12 @@ pub enum SetKind {
     Role,
     #[serde(rename = "timelock")]
     Timelock,
-    #[serde(rename = "clone-initialisation")]
-    Clone,
     #[serde(rename = "registry-binding")]
     Binding,
 }
 
 impl SetKind {
-    /// Whether a declared data source carries the set: clone and binding sets come from factories and registries.
+    /// Whether a declared data source carries the set: binding sets come from registries.
     fn on_data_source(self) -> bool {
         matches!(self, SetKind::Role | SetKind::Timelock)
     }
@@ -197,20 +195,6 @@ fn contract_indexed(url: &str, block: u64, target: Address) -> Result<bool, Erro
         .unwrap_or(false))
 }
 
-fn clone_factories_indexed(url: &str, block: u64) -> Result<bool, Error> {
-    let factories = all(
-        url,
-        block,
-        "contracts",
-        "kind: CLONE_FACTORY",
-        "indexedFromCreation",
-    )?;
-    Ok(!factories.is_empty()
-        && factories.iter().all(|factory| {
-            factory.get("indexedFromCreation").and_then(Value::as_bool) == Some(true)
-        }))
-}
-
 fn field(entity: &Value, pointer: &str) -> Result<B256, Error> {
     word(
         entity
@@ -247,16 +231,6 @@ fn set(url: &str, block: u64, observation: &Observation) -> Result<Vec<B256>, Er
             }
             Ok(hints)
         }
-        SetKind::Clone => all(
-            url,
-            block,
-            "clones",
-            &format!("source: \"{target}\""),
-            "clone { id }",
-        )?
-        .iter()
-        .map(|clone| field(clone, "/clone/id"))
-        .collect(),
         SetKind::Binding => {
             let authority = &key[key.len() - 40..];
             all(
@@ -370,13 +344,7 @@ pub fn snapshot(
             });
         let (source, from_creation) = match on_extension {
             Some(routed) => routed,
-            None => (
-                url,
-                match observation.kind {
-                    SetKind::Clone => clone_factories_indexed(url, block)?,
-                    _ => contract_indexed(url, block, observation.target)?,
-                },
-            ),
+            None => (url, contract_indexed(url, block, observation.target)?),
         };
         let verdict = verdicts.entry(observation.target).or_insert(true);
         *verdict = *verdict && from_creation;
