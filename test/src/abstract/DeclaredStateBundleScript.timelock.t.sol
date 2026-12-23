@@ -118,6 +118,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
             label,
             TimelockDeclaration({
                 timelock: address(timelock),
+                codehash: address(timelock).codehash,
                 minDelay: delay,
                 proposers: proposers,
                 executors: one(address(0)),
@@ -536,6 +537,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
             "foreign",
             TimelockDeclaration({
                 timelock: address(foreign),
+                codehash: address(foreign).codehash,
                 minDelay: DELAY_ONE,
                 proposers: proposers,
                 executors: one(address(0)),
@@ -718,6 +720,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
             "governance",
             TimelockDeclaration({
                 timelock: address(timelock),
+                codehash: address(timelock).codehash,
                 minDelay: DELAY_ONE,
                 proposers: proposers,
                 executors: executors,

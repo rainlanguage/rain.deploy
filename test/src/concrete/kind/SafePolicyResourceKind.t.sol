@@ -3,8 +3,10 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {VmSafe} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {SafeProxyFactory} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxyFactory.sol";
+import {SafeProxy} from "safe-global-safe-smart-account-1.4.1-3/contracts/proxies/SafeProxy.sol";
 import {OwnerManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/OwnerManager.sol";
 import {ModuleManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/ModuleManager.sol";
 import {GuardManager} from "safe-global-safe-smart-account-1.4.1-3/contracts/base/GuardManager.sol";
@@ -33,17 +35,21 @@ contract SafePolicyResourceKindTest is Test {
     address internal constant M1 = address(0x1001);
     address internal constant M2 = address(0x1002);
     address internal constant M3 = address(0x1003);
+    uint160 internal constant SEEDED_HANDLER_BASE = 0xF000;
+    address internal constant TEXT_SAFE = 0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed;
+    address internal constant TEXT_OWNER = 0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB;
+    address internal constant TEXT_GUARD = 0xD1220A0cf47c7B9Be7A2E6BA89F429762e7b9aDb;
+    address internal constant TEXT_HANDLER = 0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359;
+    bytes32 internal constant LEADING_ZERO_HASH = bytes32(uint256(0xc0de));
 
     SafePolicyResourceKind internal kind;
-    Safe internal singleton;
-    SafeProxyFactory internal factory;
     Safe internal safe;
     uint256 internal saltNonce;
 
     function setUp() public {
         kind = new SafePolicyResourceKind();
-        singleton = new Safe();
-        factory = new SafeProxyFactory();
+        vm.etch(LibSafe.SAFE_V1_4_1_L2_SINGLETON, LibSafe.SAFE_V1_4_1_L2_SINGLETON_RUNTIME_CODE);
+        vm.etch(LibSafe.SAFE_V1_4_1_PROXY_FACTORY, LibSafe.SAFE_V1_4_1_PROXY_FACTORY_RUNTIME_CODE);
         safe = deploySafe(list(A, B), 1);
     }
 
@@ -51,7 +57,12 @@ contract SafePolicyResourceKindTest is Test {
         bytes memory setup = abi.encodeCall(
             Safe.setup, (owners, threshold, address(0), "", address(0), address(0), 0, payable(address(0)))
         );
-        return Safe(payable(address(factory.createProxyWithNonce(address(singleton), setup, saltNonce++))));
+        return Safe(
+            payable(address(
+                    SafeProxyFactory(LibSafe.SAFE_V1_4_1_PROXY_FACTORY)
+                        .createProxyWithNonce(LibSafe.SAFE_V1_4_1_L2_SINGLETON, setup, saltNonce++)
+                ))
+        );
     }
 
     function list() internal pure returns (address[] memory) {
@@ -101,8 +112,25 @@ contract SafePolicyResourceKindTest is Test {
             threshold: threshold,
             modules: modules,
             guard: guard,
-            fallbackHandler: fallbackHandler
+            fallbackHandler: fallbackHandler,
+            fallbackHandlerCodehash: fallbackHandler == address(0) ? bytes32(0) : keccak256(fallbackHandler.code)
         });
+    }
+
+    function standUpHandler(address handler) internal {
+        vm.etch(handler, LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER_RUNTIME_CODE);
+    }
+
+    function handlerData(address account, address handler, bytes32 codehash) internal view returns (bytes memory) {
+        SafePolicyDeclaration memory d = declaration(list(A, B), 1, list(), address(0));
+        d.safe = payable(account);
+        d.fallbackHandler = handler;
+        d.fallbackHandlerCodehash = codehash;
+        return abi.encode(d);
+    }
+
+    function handlerData(address handler, bytes32 codehash) internal view returns (bytes memory) {
+        return handlerData(address(safe), handler, codehash);
     }
 
     function declaration(address[] memory owners, uint256 threshold, address[] memory modules, address guard)
@@ -297,6 +325,178 @@ contract SafePolicyResourceKindTest is Test {
         assertEq(kind.check(data(list(A, B), 2, list(M1, M2), address(0xBEEF))), "");
     }
 
+    function dataFor(address account) internal view returns (bytes memory) {
+        SafePolicyDeclaration memory d = declaration(list(A, B), 1, list(), address(0));
+        d.safe = payable(account);
+        return abi.encode(d);
+    }
+
+    function setupCall() internal pure returns (bytes memory) {
+        return
+            abi.encodeCall(Safe.setup, (list(A, B), 1, address(0), "", address(0), address(0), 0, payable(address(0))));
+    }
+
+    function testCheckAcceptsSafeOnL1Singleton() external {
+        vm.etch(LibSafe.SAFE_V1_4_1_L1_SINGLETON, LibSafe.SAFE_V1_4_1_L1_SINGLETON_RUNTIME_CODE);
+        address onL1 = address(
+            SafeProxyFactory(LibSafe.SAFE_V1_4_1_PROXY_FACTORY)
+                .createProxyWithNonce(LibSafe.SAFE_V1_4_1_L1_SINGLETON, setupCall(), saltNonce++)
+        );
+        assertEq(kind.check(dataFor(onL1)), "");
+    }
+
+    function testCheckAccountWithoutCodeRaisesSafeUnknownProxyCodehash() external {
+        address account = makeAddr("no code");
+        vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnknownProxyCodehash.selector, account, bytes32(0)));
+        kind.check(dataFor(account));
+    }
+
+    function testCheckFundedAccountWithoutCodeRaisesSafeUnknownProxyCodehash() external {
+        address account = makeAddr("funded");
+        vm.deal(account, 1);
+        vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnknownProxyCodehash.selector, account, keccak256("")));
+        kind.check(dataFor(account));
+    }
+
+    function testCheckProxyFromSourceCompiledFactoryRaisesSafeUnknownProxyCodehash() external {
+        address proxy = address(
+            new SafeProxyFactory().createProxyWithNonce(LibSafe.SAFE_V1_4_1_L2_SINGLETON, setupCall(), saltNonce++)
+        );
+        assertEq(Safe(payable(proxy)).getThreshold(), 1);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibSafe.SafeUnknownProxyCodehash.selector, proxy, keccak256(type(SafeProxy).runtimeCode)
+            )
+        );
+        kind.check(dataFor(proxy));
+    }
+
+    function testCheckGenuineProxyOnSourceCompiledSingletonRaisesSafeUnknownSingleton() external {
+        address compiled = address(new Safe());
+        address proxy = address(
+            SafeProxyFactory(LibSafe.SAFE_V1_4_1_PROXY_FACTORY).createProxyWithNonce(compiled, setupCall(), saltNonce++)
+        );
+        assertEq(proxy.codehash, LibSafe.SAFE_V1_4_1_PROXY_CODEHASH);
+        vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnknownSingleton.selector, proxy, compiled));
+        kind.check(dataFor(proxy));
+    }
+
+    function testCheckL2SingletonAddressWithOtherCodeRaisesSafeSingletonCodehashMismatch() external {
+        vm.etch(LibSafe.SAFE_V1_4_1_L2_SINGLETON, hex"fe");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibSafe.SafeSingletonCodehashMismatch.selector,
+                address(safe),
+                LibSafe.SAFE_V1_4_1_L2_SINGLETON,
+                LibSafe.SAFE_V1_4_1_L2_SINGLETON_CODEHASH,
+                keccak256(hex"fe")
+            )
+        );
+        kind.check(dataFor(address(safe)));
+    }
+
+    function testCheckL1SingletonAddressWithL2CodeRaisesSafeSingletonCodehashMismatch() external {
+        vm.etch(LibSafe.SAFE_V1_4_1_L1_SINGLETON, LibSafe.SAFE_V1_4_1_L2_SINGLETON_RUNTIME_CODE);
+        address proxy = address(
+            SafeProxyFactory(LibSafe.SAFE_V1_4_1_PROXY_FACTORY)
+                .createProxyWithNonce(LibSafe.SAFE_V1_4_1_L1_SINGLETON, setupCall(), saltNonce++)
+        );
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibSafe.SafeSingletonCodehashMismatch.selector,
+                proxy,
+                LibSafe.SAFE_V1_4_1_L1_SINGLETON,
+                LibSafe.SAFE_V1_4_1_L1_SINGLETON_CODEHASH,
+                LibSafe.SAFE_V1_4_1_L2_SINGLETON_CODEHASH
+            )
+        );
+        kind.check(dataFor(proxy));
+    }
+
+    function testCheckL2SingletonAddressWithL1CodeRaisesSafeSingletonCodehashMismatch() external {
+        vm.etch(LibSafe.SAFE_V1_4_1_L2_SINGLETON, LibSafe.SAFE_V1_4_1_L1_SINGLETON_RUNTIME_CODE);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibSafe.SafeSingletonCodehashMismatch.selector,
+                address(safe),
+                LibSafe.SAFE_V1_4_1_L2_SINGLETON,
+                LibSafe.SAFE_V1_4_1_L2_SINGLETON_CODEHASH,
+                LibSafe.SAFE_V1_4_1_L1_SINGLETON_CODEHASH
+            )
+        );
+        kind.check(dataFor(address(safe)));
+    }
+
+    function testCheckOtherVersionRaisesSafeVersionMismatch(string memory version) external {
+        vm.assume(keccak256(bytes(version)) != keccak256(bytes("1.4.1")));
+        vm.mockCall(address(safe), abi.encodeCall(safe.VERSION, ()), abi.encode(version));
+        vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeVersionMismatch.selector, address(safe), version));
+        kind.check(dataFor(address(safe)));
+    }
+
+    function testCheckOnNonSafeReturnsEveryDeclarationRefusalBeforeIdentity() external {
+        address notASafe = makeAddr("not a safe");
+        vm.etch(notASafe, hex"fe");
+        SafePolicyDeclaration memory d = declaration(list(A), 0, list(), address(0));
+        d.safe = payable(notASafe);
+        assertEq(kind.check(abi.encode(d)), "threshold out of range");
+        d.threshold = 2;
+        assertEq(kind.check(abi.encode(d)), "threshold out of range");
+        d.threshold = 1;
+        d.modules = new address[](64);
+        for (uint256 i = 0; i < 64; i++) {
+            // forge-lint: disable-next-line(unsafe-typecast)
+            d.modules[i] = address(uint160(0x1000 + i));
+        }
+        assertEq(kind.check(abi.encode(d)), "too many modules");
+        d.modules = list();
+        d.owners = list(A, address(0));
+        assertEq(kind.check(abi.encode(d)), "invalid owner");
+        d.owners = list(LibSafe.SAFE_OWNERS_SENTINEL, A);
+        assertEq(kind.check(abi.encode(d)), "invalid owner");
+        d.owners = list(A, B, A);
+        assertEq(kind.check(abi.encode(d)), "duplicate owner");
+        d.owners = list(A, B);
+        d.modules = list(address(0));
+        assertEq(kind.check(abi.encode(d)), "invalid module");
+        d.modules = list(M1, LibSafe.SAFE_MODULES_SENTINEL);
+        assertEq(kind.check(abi.encode(d)), "invalid module");
+        d.modules = list(M1, M2, M1);
+        assertEq(kind.check(abi.encode(d)), "duplicate module");
+        d.modules = list(M1, M2);
+        vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnknownProxyCodehash.selector, notASafe, keccak256(hex"fe")));
+        kind.check(abi.encode(d));
+    }
+
+    function testCheckIdentityOrderIsProxySingletonCodeVersion() external {
+        address compiled = address(new Safe());
+        address proxy = address(
+            SafeProxyFactory(LibSafe.SAFE_V1_4_1_PROXY_FACTORY).createProxyWithNonce(compiled, setupCall(), saltNonce++)
+        );
+        vm.mockCall(proxy, abi.encodeCall(safe.VERSION, ()), abi.encode("9.9.9"));
+        vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnknownSingleton.selector, proxy, compiled));
+        kind.check(dataFor(proxy));
+
+        vm.mockCall(address(safe), abi.encodeCall(safe.VERSION, ()), abi.encode("9.9.9"));
+        vm.etch(LibSafe.SAFE_V1_4_1_L2_SINGLETON, hex"fe");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibSafe.SafeSingletonCodehashMismatch.selector,
+                address(safe),
+                LibSafe.SAFE_V1_4_1_L2_SINGLETON,
+                LibSafe.SAFE_V1_4_1_L2_SINGLETON_CODEHASH,
+                keccak256(hex"fe")
+            )
+        );
+        kind.check(dataFor(address(safe)));
+
+        vm.etch(address(safe), hex"fe");
+        vm.expectRevert(
+            abi.encodeWithSelector(LibSafe.SafeUnknownProxyCodehash.selector, address(safe), keccak256(hex"fe"))
+        );
+        kind.check(dataFor(address(safe)));
+    }
+
     function assertEdges(PlannedCall memory call, bytes32 created, bytes32 destroyed) internal pure {
         assertEq(call.uses.length, 0);
         assertEq(call.creates, created == bytes32(0) ? new bytes32[](0) : LibEdge.one(created));
@@ -438,6 +638,7 @@ contract SafePolicyResourceKindTest is Test {
 
     function testPlanSetsDifferingFallbackHandler() external {
         address handler = address(0xFA11);
+        standUpHandler(handler);
         PlannedCall[] memory calls = planObserved(abi.encode(declaration(list(A, B), 1, list(), address(0), handler)));
         assertEq(calls.length, 1);
         assertEq(calls[0].target, address(safe));
@@ -466,6 +667,7 @@ contract SafePolicyResourceKindTest is Test {
 
     function testPlanReplacesFallbackHandlerConverges() external {
         setFallbackHandler(address(0xFA11));
+        standUpHandler(address(0xFA12));
         assertConverges(declaration(list(A, B), 1, list(), address(0), address(0xFA12)));
     }
 
@@ -482,6 +684,7 @@ contract SafePolicyResourceKindTest is Test {
         safe = deploySafe(list(A, B, C), 2);
         enableModules(list(M1, M2));
         setFallbackHandler(address(0xFA11));
+        standUpHandler(address(0xFA12));
         assertConverges(declaration(list(D, B), 2, list(M3), address(new AcceptingGuard()), address(0xFA12)));
     }
 
@@ -592,8 +795,7 @@ contract SafePolicyResourceKindTest is Test {
             bound(seed.thresholdSeed, 1, owners.length),
             pick(pool(0xB000), seed.moduleMask & 63, 5 - rotation),
             seed.guarded ? guard : address(0),
-            // forge-lint: disable-next-line(unsafe-typecast)
-            seed.handlerSeed % 3 == 0 ? address(0) : address(uint160(0xF000 + seed.handlerSeed % 3))
+            seed.handlerSeed % 3 == 0 ? address(0) : address(SEEDED_HANDLER_BASE + seed.handlerSeed % 3)
         );
     }
 
@@ -603,6 +805,8 @@ contract SafePolicyResourceKindTest is Test {
         uint256 rotation
     ) external {
         address guard = address(new AcceptingGuard());
+        standUpHandler(address(SEEDED_HANDLER_BASE + 1));
+        standUpHandler(address(SEEDED_HANDLER_BASE + 2));
         SafePolicyDeclaration memory observed = seededPolicy(observedSeed, 0, guard);
         safe = deploySafe(observed.owners, observed.threshold);
         enableModules(observed.modules);
@@ -638,14 +842,12 @@ contract SafePolicyResourceKindTest is Test {
     }
 
     function testEmitJsonIsChecksummedPolicy() external view {
+        SafePolicyDeclaration memory d = declaration(
+            list(A, B), 2, list(M1, M2), address(0xBEEF), LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER
+        );
+        d.fallbackHandlerCodehash = LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER_CODEHASH;
         assertEq(
-            kind.emitJson(
-                abi.encode(
-                    declaration(
-                        list(A, B), 2, list(M1, M2), address(0xBEEF), LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER
-                    )
-                )
-            ),
+            kind.emitJson(abi.encode(d)),
             string.concat(
                 "\"safe\":\"",
                 vm.toString(address(safe)),
@@ -661,6 +863,8 @@ contract SafePolicyResourceKindTest is Test {
                 vm.toString(address(0xBEEF)),
                 "\",\"fallbackHandler\":\"",
                 vm.toString(LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER),
+                "\",\"fallbackHandlerCodehash\":\"",
+                vm.toString(LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER_CODEHASH),
                 "\""
             )
         );
@@ -675,8 +879,193 @@ contract SafePolicyResourceKindTest is Test {
                 vm.toString(address(0)),
                 "\",\"fallbackHandler\":\"",
                 vm.toString(address(0)),
+                "\",\"fallbackHandlerCodehash\":\"",
+                vm.toString(bytes32(0)),
                 "\""
             )
         );
+    }
+
+    function testEmitJsonEndsWithChecksummedFallbackHandlerThenPaddedCodehash() external view {
+        SafePolicyDeclaration memory d = declaration(list(TEXT_OWNER), 1, list(), TEXT_GUARD);
+        d.safe = payable(TEXT_SAFE);
+        d.fallbackHandler = TEXT_HANDLER;
+        d.fallbackHandlerCodehash = LEADING_ZERO_HASH;
+        assertEq(
+            kind.emitJson(abi.encode(d)),
+            "\"safe\":\"0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed\",\"owners\":[\"0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB\"],\"threshold\":1,\"modules\":[],\"guard\":\"0xD1220A0cf47c7B9Be7A2E6BA89F429762e7b9aDb\",\"fallbackHandler\":\"0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359\",\"fallbackHandlerCodehash\":\"0x000000000000000000000000000000000000000000000000000000000000c0de\""
+        );
+    }
+
+    function testCheckRefusesCodehashOfNoFallbackHandler(bytes32 codehash) external view {
+        vm.assume(codehash != bytes32(0));
+        assertEq(kind.check(handlerData(address(0), codehash)), "codehash of no fallback handler");
+    }
+
+    function testCheckRefusesZeroFallbackHandlerCodehash(address handler) external view {
+        vm.assume(handler != address(0));
+        assertEq(kind.check(handlerData(handler, bytes32(0))), "zero fallback handler codehash");
+    }
+
+    function testCheckReturnsListRefusalsBeforeFallbackHandlerCodehashRefusals(address handler, bytes32 codehash)
+        external
+        view
+    {
+        vm.assume(handler != address(0));
+        vm.assume(codehash != bytes32(0));
+        SafePolicyDeclaration memory d = declaration(list(A, A), 1, list(M1, M1), address(0));
+        d.fallbackHandlerCodehash = codehash;
+        assertEq(kind.check(abi.encode(d)), "duplicate owner");
+        d.owners = list(A, B);
+        assertEq(kind.check(abi.encode(d)), "duplicate module");
+        d.modules = list(M1);
+        assertEq(kind.check(abi.encode(d)), "codehash of no fallback handler");
+
+        d.owners = list(A, A);
+        d.modules = list(M1, M1);
+        d.fallbackHandler = handler;
+        d.fallbackHandlerCodehash = bytes32(0);
+        assertEq(kind.check(abi.encode(d)), "duplicate owner");
+        d.owners = list(A, B);
+        assertEq(kind.check(abi.encode(d)), "duplicate module");
+        d.modules = list(M1);
+        assertEq(kind.check(abi.encode(d)), "zero fallback handler codehash");
+    }
+
+    function testCheckOnUndeployedSafeReturnsFallbackHandlerCodehashRefusalsBeforeIdentity(
+        address handler,
+        bytes32 codehash
+    ) external {
+        vm.assume(handler != address(0));
+        vm.assume(codehash != bytes32(0));
+        address undeployed = makeAddr("undeployed safe");
+        assertEq(undeployed.code.length, 0);
+        assertEq(kind.check(handlerData(undeployed, address(0), codehash)), "codehash of no fallback handler");
+        assertEq(kind.check(handlerData(undeployed, handler, bytes32(0))), "zero fallback handler codehash");
+        vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeUnknownProxyCodehash.selector, undeployed, bytes32(0)));
+        kind.check(handlerData(undeployed, address(0), bytes32(0)));
+    }
+
+    function testCheckFallbackHandlerWithoutCodeRaisesFallbackHandlerNotDeployed(address handler, bytes32 codehash)
+        external
+    {
+        vm.assume(handler != address(0));
+        vm.assume(handler.code.length == 0);
+        vm.assume(codehash != bytes32(0));
+        vm.expectRevert(
+            abi.encodeWithSelector(SafePolicyResourceKind.FallbackHandlerNotDeployed.selector, address(safe), handler)
+        );
+        kind.check(handlerData(handler, codehash));
+    }
+
+    function testCheckFundedFallbackHandlerDeclaredAtEmptyCodeHashRaisesFallbackHandlerNotDeployed() external {
+        address handler = makeAddr("funded handler");
+        vm.deal(handler, 1);
+        assertEq(handler.codehash, keccak256(""));
+        vm.expectRevert(
+            abi.encodeWithSelector(SafePolicyResourceKind.FallbackHandlerNotDeployed.selector, address(safe), handler)
+        );
+        kind.check(handlerData(handler, keccak256("")));
+    }
+
+    function testCheckOtherFallbackHandlerCodehashRaisesSafeCodehashMismatch(bytes32 wrong) external {
+        address handler = makeAddr("handler");
+        standUpHandler(handler);
+        bytes32 actual = keccak256(handler.code);
+        vm.assume(wrong != bytes32(0));
+        vm.assume(wrong != actual);
+        vm.expectRevert(abi.encodeWithSelector(LibSafe.SafeCodehashMismatch.selector, handler, wrong, actual));
+        kind.check(handlerData(handler, wrong));
+    }
+
+    function testCheckFallbackHandlerWithCodeReplacedRaisesSafeCodehashMismatch() external {
+        address handler = makeAddr("handler");
+        standUpHandler(handler);
+        bytes32 declared = keccak256(handler.code);
+        assertEq(kind.check(handlerData(handler, declared)), "");
+        vm.etch(handler, hex"60006000fd");
+        vm.expectRevert(
+            abi.encodeWithSelector(LibSafe.SafeCodehashMismatch.selector, handler, declared, keccak256(handler.code))
+        );
+        kind.check(handlerData(handler, declared));
+    }
+
+    function testCheckOrderIsIdentityThenFallbackHandlerNotDeployedThenCodehashMismatch(bytes32 wrong) external {
+        address handler = makeAddr("handler");
+        address notASafe = makeAddr("not a safe");
+        vm.etch(notASafe, hex"fe");
+        bytes memory unknownProxy =
+            abi.encodeWithSelector(LibSafe.SafeUnknownProxyCodehash.selector, notASafe, keccak256(notASafe.code));
+        vm.assume(wrong != bytes32(0));
+
+        vm.expectRevert(unknownProxy);
+        kind.check(handlerData(notASafe, handler, wrong));
+        vm.expectRevert(
+            abi.encodeWithSelector(SafePolicyResourceKind.FallbackHandlerNotDeployed.selector, address(safe), handler)
+        );
+        kind.check(handlerData(handler, wrong));
+
+        standUpHandler(handler);
+        vm.assume(wrong != keccak256(handler.code));
+        vm.expectRevert(unknownProxy);
+        kind.check(handlerData(notASafe, handler, wrong));
+        vm.expectRevert(
+            abi.encodeWithSelector(LibSafe.SafeCodehashMismatch.selector, handler, wrong, keccak256(handler.code))
+        );
+        kind.check(handlerData(handler, wrong));
+    }
+
+    function testCheckAcceptsFallbackHandlerHoldingDeclaredCode(bytes memory code) external {
+        vm.assume(code.length != 0);
+        // EIP-3541: no deployed code starts with 0xEF, and vm.etch refuses an 0xEF01 prefix.
+        vm.assume(code[0] != 0xEF);
+        address handler = makeAddr("handler");
+        vm.etch(handler, code);
+        assertEq(kind.check(handlerData(handler, keccak256(code))), "");
+    }
+
+    function testCheckAcceptsCanonicalFallbackHandlerAtItsPinnedCodehash() external {
+        vm.etch(
+            LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER,
+            LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER_RUNTIME_CODE
+        );
+        assertEq(
+            kind.check(
+                handlerData(
+                    LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER,
+                    LibSafe.SAFE_V1_4_1_COMPATIBILITY_FALLBACK_HANDLER_CODEHASH
+                )
+            ),
+            ""
+        );
+    }
+
+    function codeReadsDuringCheck(address account, bytes memory encoded) internal returns (uint256) {
+        vm.startStateDiffRecording();
+        kind.check(encoded);
+        VmSafe.AccountAccess[] memory accesses = vm.stopAndReturnStateDiff();
+        uint256 reads = 0;
+        for (uint256 i = 0; i < accesses.length; i++) {
+            if (
+                accesses[i].account == account
+                    && (accesses[i].kind == VmSafe.AccountAccessKind.Extcodesize
+                        || accesses[i].kind == VmSafe.AccountAccessKind.Extcodehash
+                        || accesses[i].kind == VmSafe.AccountAccessKind.Extcodecopy)
+            ) {
+                reads++;
+            }
+        }
+        return reads;
+    }
+
+    function testCheckZeroFallbackHandlerWithZeroCodehashPassesWithoutReadingHandlerCode() external {
+        bytes memory noHandler = handlerData(address(0), bytes32(0));
+        assertEq(kind.check(noHandler), "");
+        assertEq(codeReadsDuringCheck(address(0), noHandler), 0);
+
+        address handler = makeAddr("handler");
+        standUpHandler(handler);
+        bytes memory withHandler = handlerData(handler, keccak256(handler.code));
+        assertGt(codeReadsDuringCheck(handler, withHandler), 0);
     }
 }
