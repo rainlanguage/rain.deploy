@@ -10,28 +10,15 @@ use serde_json::{json, Value};
 
 pub const PAGE: usize = 1000;
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-pub enum SetKind {
-    #[serde(rename = "role-set")]
-    Role,
-    #[serde(rename = "timelock")]
-    Timelock,
-    #[serde(rename = "registry-binding")]
-    Binding,
-}
-
-impl SetKind {
-    /// Whether a declared data source carries the set: binding sets come from registries.
-    fn on_data_source(self) -> bool {
-        matches!(self, SetKind::Role | SetKind::Timelock)
-    }
-}
-
 #[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Observation {
     pub target: Address,
     pub key: B256,
-    pub kind: SetKind,
+    pub collection: String,
+    pub filter: String,
+    pub fields: Vec<String>,
+    pub on_data_source: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -204,47 +191,19 @@ fn field(entity: &Value, pointer: &str) -> Result<B256, Error> {
 }
 
 fn set(url: &str, block: u64, observation: &Observation) -> Result<Vec<B256>, Error> {
-    let target = hex(observation.target.as_slice());
-    let key = hex(observation.key.as_slice());
-    match observation.kind {
-        SetKind::Role => all(
-            url,
-            block,
-            "roleGrants",
-            &format!("contract: \"{target}\", role: \"{key}\""),
-            "account",
-        )?
-        .iter()
-        .map(|grant| field(grant, "/account"))
-        .collect(),
-        SetKind::Timelock => {
-            let mut hints = Vec::new();
-            for operation in all(
-                url,
-                block,
-                "timelockOperations",
-                &format!("contract: \"{target}\""),
-                "operationId salt",
-            )? {
-                hints.push(field(&operation, "/operationId")?);
-                hints.push(field(&operation, "/salt")?);
-            }
-            Ok(hints)
-        }
-        SetKind::Binding => {
-            let authority = &key[key.len() - 40..];
-            all(
-                url,
-                block,
-                "configBindings",
-                &format!("registry: \"{target}\", authority: \"0x{authority}\""),
-                "name",
-            )?
-            .iter()
-            .map(|binding| field(binding, "/name"))
-            .collect()
+    let mut words = Vec::new();
+    for entity in all(
+        url,
+        block,
+        &observation.collection,
+        &observation.filter,
+        &observation.fields.join(" "),
+    )? {
+        for name in &observation.fields {
+            words.push(field(&entity, &format!("/{name}"))?);
         }
     }
+    Ok(words)
 }
 
 /// The endpoint's address carries a key, so a failure never quotes it or any text the endpoint returned.
@@ -303,11 +262,11 @@ fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error
 }
 
 /// The file `LibDeclaredState` reads at `DECLARED_STATE_SUBGRAPH`. A target is
-/// `indexed` only when every set observed on it is indexed from creation. The
-/// role and timelock sets of a declared data source are read from the
-/// extension, and are from creation when the chain holds no code at the
-/// address before the declared start block; every other set is read
-/// from rain.deploy's own deployment.
+/// `indexed` only when every set observed on it is indexed from creation. A
+/// set whose request says `onDataSource` is read from the extension when its
+/// target is a declared data source, and is from creation when the chain
+/// holds no code at the address before the declared start block; every other
+/// set is read from rain.deploy's own deployment.
 pub fn snapshot(
     url: &str,
     block: u64,
@@ -336,7 +295,7 @@ pub fn snapshot(
     let mut sets: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
     for observation in observations {
         let on_extension = extension
-            .filter(|_| observation.kind.on_data_source())
+            .filter(|_| observation.on_data_source)
             .and_then(|extension| {
                 declared
                     .get(&observation.target)
