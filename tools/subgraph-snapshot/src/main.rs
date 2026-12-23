@@ -4,8 +4,9 @@
 //! `subgraph-snapshot <subgraph-url> <pinned-block> <observations.json>
 //! [<extension-url> <sources.json>]` prints the `DECLARED_STATE_SUBGRAPH` file.
 //! `observations.json` is the list `DeclaredStatePlanScript.writeSubgraphObservations`
-//! writes: `{"target", "key", "kind"}`, `kind` the name of the resource kind that
-//! reads the set. `sources.json` is the list `writeSubgraphDataSources` writes:
+//! writes: `{"target", "key", "collection", "filter", "fields", "onDataSource"}`,
+//! the query each resource kind states for its set. `sources.json` is the list
+//! `writeSubgraphDataSources` writes:
 //! `{"target", "startBlock"}`, read from the deploy repo's own deployment at
 //! `extension-url`. With an extension the chain's endpoint is read from
 //! `ETH_RPC_URL`: the tool asks it whether each data source had code before
