@@ -15,10 +15,10 @@ pub const PAGE: usize = 1000;
 pub struct Observation {
     pub target: Address,
     pub key: B256,
+    pub subgraph: String,
     pub collection: String,
     pub filter: String,
     pub fields: Vec<String>,
-    pub on_data_source: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -28,25 +28,25 @@ pub struct DataSource {
     pub start_block: u64,
 }
 
-/// The consumer's own deployment, the contracts it was taught, and the chain's RPC endpoint.
+/// The named subgraphs' URLs, the chain's RPC endpoint, and the declared data sources.
 #[derive(Clone, Debug)]
-pub struct Extension {
-    pub url: String,
+pub struct Others {
+    pub urls: BTreeMap<String, String>,
     pub rpc_url: String,
     pub data_sources: Vec<DataSource>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Deployment {
     Own,
-    Extension,
+    Named(String),
 }
 
 impl fmt::Display for Deployment {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Deployment::Own => write!(f, "rain.deploy subgraph"),
-            Deployment::Extension => write!(f, "extension subgraph"),
+            Deployment::Named(name) => write!(f, "subgraph {name}"),
         }
     }
 }
@@ -62,6 +62,7 @@ pub enum Error {
         indexed: u64,
         pinned: u64,
     },
+    UnknownSubgraph(String),
 }
 
 impl fmt::Display for Error {
@@ -81,6 +82,7 @@ impl fmt::Display for Error {
                     "{deployment} indexed to block {indexed}, behind pinned block {pinned}"
                 )
             }
+            Error::UnknownSubgraph(name) => write!(f, "no URL was given for subgraph {name}"),
         }
     }
 }
@@ -261,27 +263,28 @@ fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error
     Ok(())
 }
 
-/// The file `LibDeclaredState` reads at `DECLARED_STATE_SUBGRAPH`. A target is
-/// `indexed` only when every set observed on it is indexed from creation. A
-/// set whose request says `onDataSource` is read from the extension when its
-/// target is a declared data source, and is from creation when the chain
-/// holds no code at the address before the declared start block; every other
-/// set is read from rain.deploy's own deployment.
+/// The file `LibDeclaredState` reads at `DECLARED_STATE_SUBGRAPH`. A set
+/// whose request names no subgraph is read from rain.deploy's own deployment,
+/// and its target is `indexed` only when that deployment indexes it from
+/// creation. A set whose request names a subgraph is read from the URL given
+/// under that name and adds nothing to `indexed`. A declared data source is
+/// from creation when the chain holds no code at the address before the
+/// declared start block.
 pub fn snapshot(
     url: &str,
     block: u64,
     observations: &[Observation],
-    extension: Option<&Extension>,
+    others: Option<&Others>,
 ) -> Result<Value, Error> {
     at_or_past(Deployment::Own, url, block)?;
-    let mut declared: BTreeMap<Address, bool> = BTreeMap::new();
     let mut data_sources: BTreeMap<String, Value> = BTreeMap::new();
-    if let Some(extension) = extension {
-        at_or_past(Deployment::Extension, &extension.url, block)?;
-        for source in &extension.data_sources {
+    if let Some(others) = others {
+        for (name, named_url) in &others.urls {
+            at_or_past(Deployment::Named(name.clone()), named_url, block)?;
+        }
+        for source in &others.data_sources {
             let from_creation =
-                !has_code_before(&extension.rpc_url, source.target, source.start_block)?;
-            declared.insert(source.target, from_creation);
+                !has_code_before(&others.rpc_url, source.target, source.start_block)?;
             data_sources.insert(
                 source.target.to_checksum(None),
                 json!({
@@ -294,19 +297,17 @@ pub fn snapshot(
     let mut verdicts: BTreeMap<Address, bool> = BTreeMap::new();
     let mut sets: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
     for observation in observations {
-        let on_extension = extension
-            .filter(|_| observation.on_data_source)
-            .and_then(|extension| {
-                declared
-                    .get(&observation.target)
-                    .map(|complete| (extension.url.as_str(), *complete))
-            });
-        let (source, from_creation) = match on_extension {
-            Some(routed) => routed,
-            None => (url, contract_indexed(url, block, observation.target)?),
+        let source = if observation.subgraph.is_empty() {
+            let from_creation = contract_indexed(url, block, observation.target)?;
+            let verdict = verdicts.entry(observation.target).or_insert(true);
+            *verdict = *verdict && from_creation;
+            url
+        } else {
+            others
+                .and_then(|others| others.urls.get(&observation.subgraph))
+                .map(String::as_str)
+                .ok_or_else(|| Error::UnknownSubgraph(observation.subgraph.clone()))?
         };
-        let verdict = verdicts.entry(observation.target).or_insert(true);
-        *verdict = *verdict && from_creation;
         let hints = set(source, block, observation)?;
         if hints.is_empty() {
             continue;
