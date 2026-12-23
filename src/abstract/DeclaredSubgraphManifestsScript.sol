@@ -8,7 +8,7 @@ import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 import {LibSubgraphManifest} from "../lib/LibSubgraphManifest.sol";
 import {DeclaredStates} from "./DeclaredStates.sol";
 
-/// Writes the manifests of the deploy repo's own subgraph deployment from its declared data sources.
+/// Writes the manifests of the subgraph named `subgraphName()` from the declared data sources naming it.
 abstract contract DeclaredSubgraphManifestsScript is Script, DeclaredStates {
     /// The deploy repo's subgraph directory, from the project root.
     function subgraphDir() internal pure virtual returns (string memory);
