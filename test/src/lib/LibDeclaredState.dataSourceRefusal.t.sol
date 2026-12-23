@@ -4,7 +4,12 @@ pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
-import {Observation, ObservationForm, ObservationResult} from "../../../src/interface/IResourceKind.sol";
+import {
+    Observation,
+    ObservationForm,
+    ObservationResult,
+    SubgraphSetQuery
+} from "../../../src/interface/IResourceKind.sol";
 import {DataSource, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
 import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
@@ -14,15 +19,27 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
     uint256 internal constant START_BLOCK = 50;
     address internal constant DECLARED = 0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9;
     address internal constant UNDECLARED = 0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A;
-    bytes internal constant SET_DATA = abi.encode(bytes32(uint256(0x5e7)));
-    bytes32 internal constant KEY = keccak256(SET_DATA);
 
-    function externalSubgraphSet(Vm subgraphVm, DataSource[] memory dataSources, address target, bytes32 key)
+    function setData() internal pure returns (bytes memory) {
+        return abi.encode(
+            SubgraphSetQuery({
+                subgraph: "", collection: "things", filter: "", fields: new string[](0), onDataSource: true
+            })
+        );
+    }
+
+    function key() internal pure returns (bytes32) {
+        return keccak256(setData());
+    }
+
+    function externalSubgraphSet(Vm subgraphVm, DataSource[] memory dataSources, address target)
         external
         view
         returns (bool, bytes memory)
     {
-        return LibDeclaredState.subgraphSet(subgraphVm, dataSources, target, key);
+        return LibDeclaredState.subgraphSet(
+            subgraphVm, dataSources, Observation({form: ObservationForm.SubgraphSet, target: target, data: setData()})
+        );
     }
 
     function externalObserve(Vm subgraphVm, DataSource[] memory dataSources, Observation[] memory observations)
@@ -35,7 +52,7 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
 
     function declared() internal pure returns (DataSource[] memory) {
         DataSource[] memory dataSources = new DataSource[](1);
-        dataSources[0] = DataSource({target: DECLARED, startBlock: START_BLOCK});
+        dataSources[0] = DataSource({target: DECLARED, startBlock: START_BLOCK, subgraph: ""});
         return dataSources;
     }
 
@@ -54,9 +71,9 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
 
     function bothSets() internal pure returns (string memory) {
         return string.concat(
-            LibSubgraphSnapshotFile.set(DECLARED, KEY, hints()),
+            LibSubgraphSnapshotFile.set(DECLARED, key(), hints()),
             ",",
-            LibSubgraphSnapshotFile.set(UNDECLARED, KEY, hints())
+            LibSubgraphSnapshotFile.set(UNDECLARED, key(), hints())
         );
     }
 
@@ -73,13 +90,13 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
         internal
         view
     {
-        (bool success, bytes memory returnData) = this.externalSubgraphSet(subgraphVm, dataSources, target, KEY);
+        (bool success, bytes memory returnData) = this.externalSubgraphSet(subgraphVm, dataSources, target);
         assertFalse(success);
         assertEq(returnData, refusal);
     }
 
     function assertHints(Vm subgraphVm, DataSource[] memory dataSources, address target) internal view {
-        (bool success, bytes memory returnData) = this.externalSubgraphSet(subgraphVm, dataSources, target, KEY);
+        (bool success, bytes memory returnData) = this.externalSubgraphSet(subgraphVm, dataSources, target);
         assertTrue(success);
         assertEq(returnData, abi.encode(hints()));
     }
@@ -237,8 +254,8 @@ contract LibDeclaredStateDataSourceRefusalTest is Test {
 
     function testObserveRecordsTheDataSourceRefusalOfADeclaredTarget() external {
         Observation[] memory observations = new Observation[](2);
-        observations[0] = Observation({form: ObservationForm.SubgraphSet, target: DECLARED, data: SET_DATA});
-        observations[1] = Observation({form: ObservationForm.SubgraphSet, target: UNDECLARED, data: SET_DATA});
+        observations[0] = Observation({form: ObservationForm.SubgraphSet, target: DECLARED, data: setData()});
+        observations[1] = Observation({form: ObservationForm.SubgraphSet, target: UNDECLARED, data: setData()});
         ObservationResult[] memory results =
             this.externalObserve(snapshot("observe-not-in-snapshot", bothIndexed(), ""), declared(), observations);
         assertFalse(results[0].success);

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-DCL-1.0
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use alloy_primitives::Address;
 use mockito::{Matcher, Server};
 use serde_json::json;
-use subgraph_snapshot::{snapshot, Observation, PAGE};
+use subgraph_snapshot::{snapshot, Observation, Others, PAGE};
 
 /// `LibDeclaredState.subgraphObservationsJson`'s own output, which
 /// `LibDeclaredStateSubgraphObservationsJsonTest` holds this file to.
@@ -23,15 +23,22 @@ fn address(text: &str) -> Address {
     text.parse().unwrap()
 }
 
-type Stated = (Address, String, String, Vec<String>, bool);
+type Stated = (Address, String, bool, String, String, Vec<String>);
 
-fn stated(target: &str, collection: &str, filter: String, fields: &[&str], on: bool) -> Stated {
+fn stated(
+    target: &str,
+    subgraph: &str,
+    collection: &str,
+    filter: String,
+    fields: &[&str],
+) -> Stated {
     (
         address(target),
+        subgraph.to_string(),
+        false,
         collection.to_string(),
         filter,
         fields.iter().map(|field| field.to_string()).collect(),
-        on,
     )
 }
 
@@ -43,10 +50,11 @@ fn parses_each_emitted_request_as_the_query_its_kind_stated() {
         .map(|observation| {
             (
                 observation.target,
+                observation.subgraph.clone(),
+                observation.declared,
                 observation.collection.clone(),
                 observation.filter.clone(),
                 observation.fields.clone(),
-                observation.on_data_source,
             )
         })
         .collect();
@@ -55,31 +63,31 @@ fn parses_each_emitted_request_as_the_query_its_kind_stated() {
         vec![
             stated(
                 ROLE_TARGET,
+                "",
                 "roleGrants",
                 format!("contract: \"{ROLE_TARGET}\", role: \"{ROLE}\""),
-                &["account"],
-                true
+                &["account"]
             ),
             stated(
                 REGISTRY,
+                "",
                 "configBindings",
                 format!("registry: \"{REGISTRY}\", authority: \"{AUTHORITY}\""),
-                &["name"],
-                false
+                &["name"]
             ),
             stated(
                 TIMELOCK,
+                "",
                 "timelockOperations",
                 format!("contract: \"{TIMELOCK}\""),
-                &["operationId", "salt"],
-                true
+                &["operationId", "salt"]
             ),
             stated(
                 LEDGER,
+                "ledger",
                 "ledgerEntries",
                 format!("ledger: \"{LEDGER}\""),
-                &["entryId", "amount"],
-                true
+                &["entryId", "amount"]
             ),
         ]
     );
@@ -96,10 +104,28 @@ fn every_emitted_request_has_its_own_key() {
 }
 
 #[test]
-fn asks_the_subgraph_for_the_collection_filter_and_fields_of_each_emitted_request() {
+fn asks_the_subgraph_each_emitted_request_names_for_its_collection_filter_and_fields() {
     const BLOCK: u64 = 100;
     let observations: Vec<Observation> = serde_json::from_str(EMITTED).unwrap();
     let mut server = Server::new();
+    let mut ledger = Server::new();
+    let _ledger_meta = ledger
+        .mock("POST", "/")
+        .match_body(Matcher::Regex("_meta".to_string()))
+        .with_body(json!({ "data": { "_meta": { "block": { "number": BLOCK } } } }).to_string())
+        .create();
+    let own_asked_for_ledger = server
+        .mock("POST", "/")
+        .match_body(Matcher::Regex("ledgerEntries".to_string()))
+        .expect(0)
+        .create();
+    let ledger_asked_for_others = ledger
+        .mock("POST", "/")
+        .match_body(Matcher::Regex(
+            "roleGrants|configBindings|timelockOperations|contract\\(id: ".to_string(),
+        ))
+        .expect(0)
+        .create();
     let _meta = server
         .mock("POST", "/")
         .match_body(Matcher::Regex("_meta".to_string()))
@@ -133,7 +159,8 @@ fn asks_the_subgraph_for_the_collection_filter_and_fields_of_each_emitted_reques
         ),
     ]
     .map(|(collection, filter, fields)| {
-        server
+        let named = if collection == "ledgerEntries" { &mut ledger } else { &mut server };
+        named
             .mock("POST", "/")
             .match_body(Matcher::Json(json!({
                 "query": format!("{{ {collection}(where: {{ {filter} }}, block: {{ number: {BLOCK} }}, first: {PAGE}, orderBy: id, orderDirection: asc) {{ id {fields} }} }}")
@@ -143,7 +170,15 @@ fn asks_the_subgraph_for_the_collection_filter_and_fields_of_each_emitted_reques
             .create()
     });
 
-    snapshot(&server.url(), BLOCK, &observations, None).unwrap();
+    let others = Others {
+        urls: BTreeMap::from([("ledger".to_string(), ledger.url())]),
+        rpc_url: String::new(),
+        data_sources: Vec::new(),
+    };
+    snapshot(&server.url(), BLOCK, &observations, Some(&others)).unwrap();
+
+    own_asked_for_ledger.assert();
+    ledger_asked_for_others.assert();
 
     for mock in asked {
         mock.assert();

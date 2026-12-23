@@ -45,7 +45,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
 
     function sources(address target, uint256 startBlock) internal pure returns (DataSource[] memory) {
         DataSource[] memory dataSources = new DataSource[](1);
-        dataSources[0] = DataSource({target: target, startBlock: startBlock});
+        dataSources[0] = DataSource({target: target, startBlock: startBlock, subgraph: ""});
         return dataSources;
     }
 
@@ -110,8 +110,8 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         uint256 secondStart
     ) external {
         DataSource[] memory dataSources = new DataSource[](2);
-        dataSources[0] = DataSource({target: target, startBlock: firstStart});
-        dataSources[1] = DataSource({target: target, startBlock: secondStart});
+        dataSources[0] = DataSource({target: target, startBlock: firstStart, subgraph: ""});
+        dataSources[1] = DataSource({target: target, startBlock: secondStart, subgraph: ""});
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DuplicateDataSource.selector, target));
         this.externalPlanWith(vm, noResources(dataSources));
     }
@@ -119,9 +119,9 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
     function testPlanRefusesADataSourceTargetRepeatedAfterAnother(address target, address between) external {
         vm.assume(target != between);
         DataSource[] memory dataSources = new DataSource[](3);
-        dataSources[0] = DataSource({target: target, startBlock: 1});
-        dataSources[1] = DataSource({target: between, startBlock: 2});
-        dataSources[2] = DataSource({target: target, startBlock: 3});
+        dataSources[0] = DataSource({target: target, startBlock: 1, subgraph: ""});
+        dataSources[1] = DataSource({target: between, startBlock: 2, subgraph: ""});
+        dataSources[2] = DataSource({target: target, startBlock: 3, subgraph: ""});
         vm.expectRevert(abi.encodeWithSelector(LibDeclaredState.DuplicateDataSource.selector, target));
         this.externalPlanWith(vm, noResources(dataSources));
     }
@@ -133,8 +133,8 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
     ) external view {
         vm.assume(first != second);
         DataSource[] memory dataSources = new DataSource[](2);
-        dataSources[0] = DataSource({target: first, startBlock: startBlock});
-        dataSources[1] = DataSource({target: second, startBlock: startBlock});
+        dataSources[0] = DataSource({target: first, startBlock: startBlock, subgraph: ""});
+        dataSources[1] = DataSource({target: second, startBlock: startBlock, subgraph: ""});
         assertEq(this.externalPlanWith(vm, noResources(dataSources)).calls.length, 0);
     }
 

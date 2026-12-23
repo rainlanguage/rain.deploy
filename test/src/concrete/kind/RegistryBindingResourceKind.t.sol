@@ -120,6 +120,7 @@ contract RegistryBindingResourceKindTest is Test {
         fields[0] = "name";
         return abi.encode(
             SubgraphSetQuery({
+                subgraph: "",
                 collection: "configBindings",
                 filter: string.concat(
                     "registry: \"",

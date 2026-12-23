@@ -27,7 +27,7 @@ contract DeclaredStatePlanScriptWriteSubgraphDataSourcesTest is Test {
     /// One data source no other chain declares.
     function ownSource(uint256 chainId) internal pure returns (DataSource[] memory) {
         DataSource[] memory dataSources = new DataSource[](1);
-        dataSources[0] = DataSource({target: sourceTarget(chainId), startBlock: sourceStart(chainId)});
+        dataSources[0] = DataSource({target: sourceTarget(chainId), startBlock: sourceStart(chainId), subgraph: ""});
         return dataSources;
     }
 

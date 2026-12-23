@@ -159,6 +159,7 @@ contract RoleSetResourceKindTest is Test {
         fields[0] = "account";
         return abi.encode(
             SubgraphSetQuery({
+                subgraph: "",
                 collection: "roleGrants",
                 filter: string.concat(
                     "contract: \"", Strings.toHexString(roleTarget), "\", role: \"", vm.toString(ROLE), "\""

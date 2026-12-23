@@ -122,7 +122,9 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         string[] memory fields = new string[](2);
         fields[0] = field;
         fields[1] = "second";
-        return SubgraphSetQuery({collection: collection, filter: filter, fields: fields, onDataSource: onDataSource});
+        return SubgraphSetQuery({
+            subgraph: "", collection: collection, filter: filter, fields: fields, onDataSource: onDataSource
+        });
     }
 
     /// Exact for a query holding no character JSON escapes.
@@ -132,7 +134,9 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
             vm.toString(target),
             "\",\"key\":\"",
             vm.toString(keccak256(abi.encode(stated))),
-            "\",\"collection\":\"",
+            "\",\"subgraph\":\"",
+            stated.subgraph,
+            "\",\"declared\":false,\"collection\":\"",
             stated.collection,
             "\",\"filter\":\"",
             stated.filter,
@@ -140,9 +144,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
             stated.fields[0],
             "\",\"",
             stated.fields[1],
-            "\"],\"onDataSource\":",
-            stated.onDataSource ? "true" : "false",
-            "}"
+            "\"]}"
         );
     }
 
@@ -157,13 +159,14 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     function assertEntry(string memory json, uint256 index, Observation memory stated) internal pure {
         SubgraphSetQuery memory expected = abi.decode(stated.data, (SubgraphSetQuery));
         string memory path = string.concat("[", vm.toString(index), "]");
-        assertEq(vm.parseJsonKeys(json, path).length, 6);
+        assertEq(vm.parseJsonKeys(json, path).length, 7);
         assertEq(vm.parseJsonAddress(json, string.concat(path, ".target")), stated.target);
         assertEq(vm.parseJsonBytes32(json, string.concat(path, ".key")), keccak256(stated.data));
         assertEq(vm.parseJsonString(json, string.concat(path, ".collection")), expected.collection);
         assertEq(vm.parseJsonString(json, string.concat(path, ".filter")), expected.filter);
         assertEq(vm.parseJsonStringArray(json, string.concat(path, ".fields")), expected.fields);
-        assertEq(vm.parseJsonBool(json, string.concat(path, ".onDataSource")), expected.onDataSource);
+        assertEq(vm.parseJsonString(json, string.concat(path, ".subgraph")), expected.subgraph);
+        assertFalse(vm.parseJsonBool(json, string.concat(path, ".declared")));
     }
 
     function testSubgraphObservationsJsonNoResourcesIsAnEmptyList() external view {
@@ -194,9 +197,9 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
             string.concat(
                 "[{\"target\":\"0x0000000000000000000000000000000000004444\",\"key\":\"",
                 vm.toString(keccak256(abi.encode(ownSetKind.query(LEDGER)))),
-                "\",\"collection\":\"ledgerEntries\",",
+                "\",\"subgraph\":\"ledger\",\"declared\":false,\"collection\":\"ledgerEntries\",",
                 "\"filter\":\"ledger: \\\"0x0000000000000000000000000000000000004444\\\"\",",
-                "\"fields\":[\"entryId\",\"amount\"],\"onDataSource\":true}]"
+                "\"fields\":[\"entryId\",\"amount\"]}]"
             )
         );
     }

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-DCL-1.0
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 
+use std::collections::BTreeMap;
+
 use alloy_primitives::{Address, B256};
 use mockito::{Matcher, Mock, Server};
 use serde_json::{json, Value};
-use subgraph_snapshot::{snapshot, DataSource, Deployment, Error, Extension, Observation, PAGE};
+use subgraph_snapshot::{snapshot, DataSource, Deployment, Error, Observation, Others, PAGE};
 
 /// Checksum derived independently of this crate, with `cast to-check-sum-address`.
 const ROLE_TARGET: &str = "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a";
@@ -60,7 +62,7 @@ fn observation(
     collection: &str,
     filter: String,
     fields: &[&str],
-    on_data_source: bool,
+    declared: bool,
 ) -> Observation {
     Observation {
         target: target.parse().unwrap(),
@@ -68,11 +70,17 @@ fn observation(
         collection: collection.to_string(),
         filter,
         fields: fields.iter().map(|field| field.to_string()).collect(),
-        on_data_source,
+        subgraph: String::new(),
+        declared,
     }
 }
 
 /// The tool never reads a key, so these requests carry the role or authority word as theirs.
+fn on_declared(mut observation: Observation) -> Observation {
+    observation.declared = true;
+    observation
+}
+
 fn role_set(target: &str, role: &str) -> Observation {
     observation(
         target,
@@ -80,7 +88,7 @@ fn role_set(target: &str, role: &str) -> Observation {
         "roleGrants",
         format!("contract: \"{target}\", role: \"{role}\""),
         &["account"],
-        true,
+        false,
     )
 }
 
@@ -258,13 +266,14 @@ fn code(rpc: &mut Server, target: &str, block: &str, code: &str) -> Mock {
         .create()
 }
 
-fn extension(server: &Server, rpc_url: &str, target: &str) -> Extension {
-    Extension {
-        url: server.url(),
+fn extension(server: &Server, rpc_url: &str, target: &str) -> Others {
+    Others {
+        urls: BTreeMap::from([(String::new(), server.url())]),
         rpc_url: rpc_url.to_string(),
         data_sources: vec![DataSource {
             target: target.parse().unwrap(),
             start_block: START,
+            subgraph: String::new(),
         }],
     }
 }
@@ -279,7 +288,7 @@ fn declared_role_set(rpc_url: &str) -> Result<Value, Error> {
     snapshot(
         &own.url(),
         BLOCK,
-        &[role_set(ROLE_TARGET, ROLE)],
+        &[on_declared(role_set(ROLE_TARGET, ROLE))],
         Some(&extension(&extended, rpc_url, ROLE_TARGET)),
     )
 }
@@ -355,8 +364,8 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
         &own.url(),
         BLOCK,
         &[
-            role_set(ROLE_TARGET, ROLE),
-            timelock_set(ROLE_TARGET, timelock_key),
+            on_declared(role_set(ROLE_TARGET, ROLE)),
+            on_declared(timelock_set(ROLE_TARGET, timelock_key)),
             binding_set(ROLE_TARGET, authority_key),
         ],
         Some(&extension(&extended, &rpc_url(&rpc), ROLE_TARGET)),
@@ -439,7 +448,7 @@ fn asks_the_chain_endpoint_for_the_code_at_the_block_before_the_declared_start_i
         let out = snapshot(
             &own.url(),
             BLOCK,
-            &[role_set(ROLE_TARGET, ROLE)],
+            &[on_declared(role_set(ROLE_TARGET, ROLE))],
             Some(&declared),
         )
         .unwrap();
@@ -474,7 +483,7 @@ fn a_target_declared_from_block_zero_is_from_creation_without_a_chain_request() 
     let out = snapshot(
         &own.url(),
         BLOCK,
-        &[role_set(ROLE_TARGET, ROLE)],
+        &[on_declared(role_set(ROLE_TARGET, ROLE))],
         Some(&declared),
     )
     .unwrap();
@@ -511,7 +520,7 @@ fn asks_neither_deployment_for_a_first_indexed_block() {
     let out = snapshot(
         &own.url(),
         BLOCK,
-        &[role_set(ROLE_TARGET, ROLE)],
+        &[on_declared(role_set(ROLE_TARGET, ROLE))],
         Some(&extension(&extended, &rpc_url(&rpc), ROLE_TARGET)),
     )
     .unwrap();
@@ -545,13 +554,17 @@ fn every_declared_source_gets_a_data_sources_entry_holding_its_declared_start_bl
         declared.data_sources.push(DataSource {
             target: target.parse().unwrap(),
             start_block,
+            subgraph: String::new(),
         });
     }
 
     let out = snapshot(
         &own.url(),
         BLOCK,
-        &[role_set(ROLE_TARGET, ROLE), role_set(with_code, ROLE)],
+        &[
+            on_declared(role_set(ROLE_TARGET, ROLE)),
+            on_declared(role_set(with_code, ROLE)),
+        ],
         Some(&declared),
     )
     .unwrap();
@@ -756,17 +769,17 @@ fn refuses_an_extension_behind_the_pinned_block() {
     let error = snapshot(
         &own.url(),
         BLOCK,
-        &[role_set(ROLE_TARGET, ROLE)],
+        &[on_declared(role_set(ROLE_TARGET, ROLE))],
         Some(&extension(&extended, &rpc_url(&Server::new()), ROLE_TARGET)),
     )
     .unwrap_err();
     assert!(matches!(
         error,
         Error::Behind {
-            deployment: Deployment::Extension,
+            deployment: Deployment::Named(name),
             indexed: 99,
             pinned: BLOCK
-        }
+        } if name.is_empty()
     ));
 }
 
@@ -779,7 +792,7 @@ fn refuses_an_own_deployment_behind_the_pinned_block_ahead_of_its_extension() {
     let error = snapshot(
         &own.url(),
         BLOCK,
-        &[role_set(ROLE_TARGET, ROLE)],
+        &[on_declared(role_set(ROLE_TARGET, ROLE))],
         Some(&extension(&extended, &rpc_url(&Server::new()), ROLE_TARGET)),
     )
     .unwrap_err();
@@ -956,7 +969,7 @@ fn two_requests_on_one_target_with_different_queries_are_written_under_their_own
 }
 
 #[test]
-fn reads_a_request_on_a_declared_data_source_from_the_extension_when_it_says_on_data_source_and_from_the_own_deployment_when_it_does_not(
+fn reads_a_declared_unnamed_request_from_the_deploy_repo_s_deployment_and_an_undeclared_one_from_rain_deploy_s_own(
 ) {
     let filter = format!("ledger: \"{LEDGER}\"");
     let mut own = Server::new();

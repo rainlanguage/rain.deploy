@@ -14,9 +14,11 @@ import {
 } from "../../src/interface/IResourceKind.sol";
 
 /// @title MockOwnSetResourceKind
-/// @notice Reads a subgraph set no framework kind reads and plans one call carrying
+/// @notice Reads a set from a subgraph of its own, not rain.deploy's, and plans one call carrying
 /// `abi.encode(success, returnData)` of that read.
 contract MockOwnSetResourceKind is IResourceKind {
+    string public constant SUBGRAPH = "ledger";
+
     function resource(string memory label, address ledger) external view returns (Resource memory) {
         return Resource({kind: this, label: label, data: abi.encode(ledger)});
     }
@@ -34,6 +36,7 @@ contract MockOwnSetResourceKind is IResourceKind {
         fields[0] = "entryId";
         fields[1] = "amount";
         return SubgraphSetQuery({
+            subgraph: SUBGRAPH,
             collection: "ledgerEntries",
             filter: string.concat("ledger: \"", Strings.toHexString(ledger), "\""),
             fields: fields,

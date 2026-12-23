@@ -164,6 +164,7 @@ contract TimelockResourceKindTest is Test {
         fields[1] = "salt";
         return abi.encode(
             SubgraphSetQuery({
+                subgraph: "",
                 collection: "timelockOperations",
                 filter: string.concat("contract: \"", Strings.toHexString(timelockAddress), "\""),
                 fields: fields,

@@ -28,7 +28,7 @@ contract DeclaredSubgraphManifestsScriptWriteSubgraphManifestsTest is Test {
 
     function ownSource(uint256 index) internal pure returns (DataSource[] memory) {
         DataSource[] memory dataSources = new DataSource[](1);
-        dataSources[0] = DataSource({target: vm.addr(index + 1), startBlock: index * 1000 + 1});
+        dataSources[0] = DataSource({target: vm.addr(index + 1), startBlock: index * 1000 + 1, subgraph: ""});
         return dataSources;
     }
 

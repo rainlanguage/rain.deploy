@@ -45,8 +45,8 @@ contract LibSubgraphManifestRenderTest is Test {
 
     function testRenderWritesTheHeaderOnceThenEachDataSourceInOrderWithEveryPlaceholderReplaced() external view {
         DataSource[] memory dataSources = new DataSource[](2);
-        dataSources[0] = DataSource({target: FIRST, startBlock: 21000000});
-        dataSources[1] = DataSource({target: SECOND, startBlock: 7});
+        dataSources[0] = DataSource({target: FIRST, startBlock: 21000000, subgraph: ""});
+        dataSources[1] = DataSource({target: SECOND, startBlock: 7, subgraph: ""});
         assertEq(
             LibSubgraphManifest.render(vm, SUBGRAPH_DIR, FRAMEWORK_DIR, "matic", dataSources),
             string.concat(

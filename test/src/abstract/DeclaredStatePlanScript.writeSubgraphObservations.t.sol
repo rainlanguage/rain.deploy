@@ -35,6 +35,7 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
         string[] memory fields = new string[](1);
         fields[0] = "entryId";
         return SubgraphSetQuery({
+            subgraph: "",
             collection: "ledgerEntries",
             filter: string.concat("chain: ", vm.toString(chainId)),
             fields: fields,
