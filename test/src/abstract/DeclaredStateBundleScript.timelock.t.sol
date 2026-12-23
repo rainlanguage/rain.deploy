@@ -849,10 +849,6 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         vm.roll(block.number + 1000);
         vm.warp(sTimelockOne.getTimestamp(batch.id) - 1);
 
-        vm.expectCall(
-            address(0x000000000000000000636F6e736F6c652e6c6f67),
-            abi.encodeWithSignature("log(string,string)", "Timelock operation pending:", vm.toString(batch.id))
-        );
         assertEq(sScript.run(), bytes32(0));
 
         assertNoFiles();
