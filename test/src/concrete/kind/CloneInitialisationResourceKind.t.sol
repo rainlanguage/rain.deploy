@@ -24,6 +24,7 @@ import {MockInitializable} from "../../../concrete/MockInitializable.sol";
 import {SubgraphSourceVm} from "../../../concrete/SubgraphSourceVm.sol";
 
 contract CloneInitialisationResourceKindTest is Test {
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     uint256 internal constant VALUE = 7;
     address internal constant ROOT = address(0xA0);
     address internal constant BEACON = address(0xBE);
@@ -69,7 +70,7 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function planObserved(bytes memory encoded) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT, "clone", encoded, new bytes[](0), observed(encoded, new bytes32[](0)));
+        return kind.plan(ROOT, STATE_HASH, "clone", encoded, new bytes[](0), observed(encoded, new bytes32[](0)));
     }
 
     function externalPlan(Vm subgraphVm, DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
@@ -169,13 +170,13 @@ contract CloneInitialisationResourceKindTest is Test {
         view
         returns (PlannedCall[] memory)
     {
-        return kind.plan(ROOT, "clone", encoded, siblings, observed(encoded, hints));
+        return kind.plan(ROOT, STATE_HASH, "clone", encoded, siblings, observed(encoded, hints));
     }
 
     function assertRefuses(bytes memory encoded, bytes[] memory siblings, address source, address other) internal {
         ObservationResult[] memory results = observed(encoded, hinted(other));
         vm.expectRevert(abi.encodeWithSelector(CloneInitialisationResourceKind.UndeclaredClone.selector, source, other));
-        kind.plan(ROOT, "clone", encoded, siblings, results);
+        kind.plan(ROOT, STATE_HASH, "clone", encoded, siblings, results);
     }
 
     function testPlanRefusesAnUndeclaredCloneWithCode() external {
@@ -249,7 +250,7 @@ contract CloneInitialisationResourceKindTest is Test {
                 IResourceKind.ObservationReverted.selector, BEACON, abi.encode(kind.CLONES()), returnData
             )
         );
-        kind.plan(ROOT, "clone", encoded, new bytes[](0), results);
+        kind.plan(ROOT, STATE_HASH, "clone", encoded, new bytes[](0), results);
     }
 
     function testPlanRefusesWhenTheSubgraphIsUnavailable() external {
@@ -333,12 +334,12 @@ contract CloneInitialisationResourceKindTest is Test {
     function testPlanNonzeroInitializedVersionPlansNoCalls(uint64 version, uint192 high) external view {
         vm.assume(version != 0);
         bytes32 word = bytes32((uint256(high) << 64) | version);
-        assertEq(kind.plan(ROOT, "clone", data(address(clone)), new bytes[](0), slotResult(word)).length, 0);
+        assertEq(kind.plan(ROOT, STATE_HASH, "clone", data(address(clone)), new bytes[](0), slotResult(word)).length, 0);
     }
 
     function testPlanZeroInitializedVersionInitialisesWhateverTheHighBits(uint192 high) external view {
         bytes32 word = bytes32(uint256(high) << 64);
-        assertInitCall(kind.plan(ROOT, "clone", data(address(clone)), new bytes[](0), slotResult(word)));
+        assertInitCall(kind.plan(ROOT, STATE_HASH, "clone", data(address(clone)), new bytes[](0), slotResult(word)));
     }
 
     function testPlanDisabledInitializersPlansNoCalls() external {
@@ -384,7 +385,8 @@ contract CloneInitialisationResourceKindTest is Test {
         CloneInitialisationDeclaration memory d = declaration(address(clone));
         d.beacon = BEACON;
         d.implementation = IMPLEMENTATION;
-        PlannedCall[] memory calls = kind.plan(ROOT, "clone", abi.encode(d), new bytes[](0), slotResult(bytes32(0)));
+        PlannedCall[] memory calls =
+            kind.plan(ROOT, STATE_HASH, "clone", abi.encode(d), new bytes[](0), slotResult(bytes32(0)));
         assertEq(calls.length, 1);
         assertEq(calls[0].uses, LibEdge.one(LibEdge.beaconImplementation(BEACON, IMPLEMENTATION)));
         assertEq(calls[0].creates, LibEdge.one(LibEdge.initialised(address(clone))));

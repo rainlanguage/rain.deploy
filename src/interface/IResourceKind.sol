@@ -60,8 +60,10 @@ interface IResourceKind {
     /// `siblings` are the data of every other declared resource of this kind.
     /// `results` are the outcomes of `observe(data)`'s observations, in order.
     /// `rootSafe` is the chain's root Safe the bundle runs as.
+    /// `expectedStateHash` is the hash of the declared state, and the salt of every batch the bundle schedules.
     function plan(
         address rootSafe,
+        bytes32 expectedStateHash,
         string memory label,
         bytes memory data,
         bytes[] memory siblings,

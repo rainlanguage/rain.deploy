@@ -19,6 +19,7 @@ import {MockOwnable} from "../../../concrete/MockOwnable.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract OwnerResourceKindTest is Test {
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant ROOT_SAFE = address(0x5AFE);
 
     address internal constant CURRENT = address(0xC0);
@@ -50,6 +51,7 @@ contract OwnerResourceKindTest is Test {
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
         return kind.plan(
             ROOT_SAFE,
+            STATE_HASH,
             label,
             declaration,
             new bytes[](0),
@@ -79,7 +81,7 @@ contract OwnerResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT_SAFE, "vault", declaration, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault", declaration, new bytes[](0), results);
     }
 
     function testPlanObservationRevertedCarriesThePassedResult(
@@ -98,7 +100,7 @@ contract OwnerResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan(ROOT_SAFE, "vault", data(address(target), DECLARED), new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault", data(address(target), DECLARED), new bytes[](0), results);
     }
 
     function testPlanMatchedOwnerPlansNoCalls() external view {

@@ -73,6 +73,7 @@ contract CloneInitialisationResourceKind is IResourceKind {
 
     function plan(
         address,
+        bytes32,
         string memory label,
         bytes memory data,
         bytes[] memory siblings,
