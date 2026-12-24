@@ -149,9 +149,10 @@ library LibDeclaredStateBundle {
 
     /// Also the batch's salt, so a pending batch whose line has moved is no longer the plan's own.
     function recordAtHead(bytes32 namespace, bytes32 expectedStateHash) internal view returns (bytes32) {
-        return recordMigration(
-            expectedStateHash, LibMigrationRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace)
-        );
+        return
+            recordMigration(
+                expectedStateHash, LibMigrationRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace)
+            );
     }
 
     /// The record on the root authority's line in `namespace`, for `delegate` to send.
