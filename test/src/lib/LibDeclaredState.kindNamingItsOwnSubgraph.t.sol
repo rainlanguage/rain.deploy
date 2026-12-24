@@ -29,7 +29,7 @@ contract LibDeclaredStateKindNamingItsOwnSubgraphTest is Test {
     }
 
     function externalPlan(Vm source, DeclaredState memory declared) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(source, declared);
+        return LibDeclaredState.plan(source, declared, LibDeclaredState.expectedStateHash(declared));
     }
 
     function ledgerState(DataSource[] memory dataSources) internal view returns (DeclaredState memory) {

@@ -184,10 +184,10 @@ contract TimelockResourceKind is IResourceKind {
     }
 
     /// Grants and the delay are self-calls gated by the timelock itself. A pending operation whose salt is not the
-    /// expected-state hash is a stray the root Safe cancels directly.
+    /// batch salt is a stray the root Safe cancels directly.
     function plan(
         address rootSafe,
-        bytes32 expectedStateHash,
+        bytes32 batchSalt,
         string memory label,
         bytes memory data,
         bytes[] memory,
@@ -200,7 +200,7 @@ contract TimelockResourceKind is IResourceKind {
             }
         }
         PlannedCall[] memory changes = roleAndDelayCalls(declaration, label, results);
-        bytes32[] memory stray = strays(declaration.timelock, expectedStateHash, results[results.length - 1]);
+        bytes32[] memory stray = strays(declaration.timelock, batchSalt, results[results.length - 1]);
         PlannedCall[] memory calls = new PlannedCall[](changes.length + stray.length);
         for (uint256 i = 0; i < changes.length; i++) {
             calls[i] = changes[i];
@@ -244,8 +244,8 @@ contract TimelockResourceKind is IResourceKind {
         return calls;
     }
 
-    /// The hints are `[id, salt]` pairs. A stray is still pending on chain and not salted with `expectedStateHash`.
-    function strays(address timelock, bytes32 expectedStateHash, ObservationResult memory set)
+    /// The hints are `[id, salt]` pairs. A stray is still pending on chain and not salted with `batchSalt`.
+    function strays(address timelock, bytes32 batchSalt, ObservationResult memory set)
         internal
         view
         returns (bytes32[] memory)
@@ -256,7 +256,7 @@ contract TimelockResourceKind is IResourceKind {
         uint256 count = 0;
         for (uint256 i = 0; i < hints.length; i += 2) {
             bytes32 id = hints[i];
-            if (hints[i + 1] == expectedStateHash || listed(ids, count, id)) continue;
+            if (hints[i + 1] == batchSalt || listed(ids, count, id)) continue;
             // slither-disable-next-line calls-loop
             if (ITimelockOperations(timelock).isOperationPending(id)) ids[count++] = id;
         }

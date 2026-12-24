@@ -17,12 +17,7 @@ import {DeclaredStates} from "./DeclaredStates.sol";
 abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredStates {
     error ReplanNotEmpty(uint256 calls);
     error DirectCallsWhileOperationScheduled(bytes32 id, PlannedCall[] calls);
-    error OperationDoneButPlanNotEmpty(bytes32 id);
     error TimelockExecuteFailed(bytes32 id, bytes reason);
-
-    function migrationNamespace() internal pure virtual returns (bytes32) {
-        return keccak256("rain.deploy.declared-state");
-    }
 
     function bundleDir() internal pure virtual returns (string memory) {
         return "out";
@@ -49,12 +44,11 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         if (vm.exists(artifactPath())) vm.removeFile(artifactPath());
         if (vm.exists(recordPath())) vm.removeFile(recordPath());
         DeclaredState memory state = declaredState();
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(planVm(), state);
+        DeclaredStatePlan memory planned = plan(planVm(), state);
         address timelock = LibDeclaredStateBundle.soleTimelock(planned);
         if (timelock != address(0)) {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
             ITimelockOperations.OperationState status = ITimelockOperations(timelock).getOperationState(batch.id);
-            if (status == ITimelockOperations.OperationState.Done) revert OperationDoneButPlanNotEmpty(batch.id);
             if (status != ITimelockOperations.OperationState.Unset) {
                 PlannedCall[] memory direct = directCalls(planned);
                 if (direct.length != 0) revert DirectCallsWhileOperationScheduled(batch.id, direct);
@@ -67,7 +61,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
     function preflight() internal view override {}
 
     function authorBundle() internal override returns (SafeTx[] memory) {
-        if (LibDeclaredState.plan(planVm(), declaredState()).calls.length == 0) return new SafeTx[](0);
+        if (plan(planVm(), declaredState()).calls.length == 0) return new SafeTx[](0);
         return declaredBundle().txs;
     }
 
@@ -81,7 +75,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
 
     function assertPostState() internal override {
         DeclaredState memory state = declaredState();
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(planVm(), state);
+        DeclaredStatePlan memory planned = plan(planVm(), state);
         address timelock = LibDeclaredStateBundle.soleTimelock(planned);
         if (timelock != address(0)) {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
@@ -112,7 +106,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
 
     function declaredBundle() internal returns (DeclaredStateBundle memory) {
         DeclaredState memory state = declaredState();
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(planVm(), state);
+        DeclaredStatePlan memory planned = plan(planVm(), state);
         address timelock = LibDeclaredStateBundle.soleTimelock(planned);
         TimelockBatch memory batch;
         if (timelock != address(0)) batch = timelockBatch(state, planned, timelock);
@@ -186,7 +180,8 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         TimelockBatch memory batch = LibDeclaredStateBundle.timelockBatch(
             timelock,
             LibPreStateChecker.deployedAddress(),
-            LibDeclaredState.plan(planVm(), state),
+            plan(planVm(), state),
+            migrationNamespace(),
             LibDeclaredState.expectedStateHash(state)
         );
         vm.revertToStateAndDelete(snapshot);
@@ -218,7 +213,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
     }
 
     function requireEmptyReplan(DeclaredState memory state) internal view {
-        DeclaredStatePlan memory replanned = LibDeclaredState.plan(planVm(), state);
+        DeclaredStatePlan memory replanned = plan(planVm(), state);
         if (replanned.calls.length != 0) revert ReplanNotEmpty(replanned.calls.length);
     }
 }

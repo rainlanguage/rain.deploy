@@ -110,7 +110,7 @@ contract LibDeclaredStatePlanDeclaredRootSafeTest is Test {
     }
 
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(vm, state);
+        return LibDeclaredState.plan(vm, state, LibDeclaredState.expectedStateHash(state));
     }
 
     function stateOf(address rootSafe, Resource[] memory declared) internal view returns (DeclaredState memory) {

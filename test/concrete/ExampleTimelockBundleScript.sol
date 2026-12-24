@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
+import {DeclaredStatePlan} from "../../src/lib/LibDeclaredState.sol";
 import {ConventionDeclaredStateBundleScript} from "./ConventionDeclaredStateBundleScript.sol";
 import {SubgraphSourceVm} from "./SubgraphSourceVm.sol";
 
@@ -41,5 +42,9 @@ contract ExampleTimelockBundleScript is ConventionDeclaredStateBundleScript {
     function planVm() internal view override returns (Vm) {
         if (address(sPlanVm) != address(0)) return sPlanVm;
         return super.planVm();
+    }
+
+    function exposedPlan() external view returns (DeclaredStatePlan memory) {
+        return plan(planVm(), declaredState());
     }
 }

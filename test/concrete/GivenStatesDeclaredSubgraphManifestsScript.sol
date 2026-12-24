@@ -9,6 +9,7 @@ import {DeclaredSubgraphManifestsScript} from "../../src/abstract/DeclaredSubgra
 contract GivenStatesDeclaredSubgraphManifestsScript is DeclaredSubgraphManifestsScript {
     string public constant SUBGRAPH_DIR = "fixture-lib/subgraph-manifests-script/subgraph";
     string public constant FRAMEWORK_DIR = "test/fixture-subgraph/framework";
+    bytes32 public constant NAMESPACE = keccak256("given-states-declared-subgraph-manifests");
 
     uint256[] internal sChainIds;
     bytes[] internal sDataSources;
@@ -29,6 +30,10 @@ contract GivenStatesDeclaredSubgraphManifestsScript is DeclaredSubgraphManifests
             });
         }
         return states;
+    }
+
+    function migrationNamespace() internal pure override returns (bytes32) {
+        return NAMESPACE;
     }
 
     function subgraphDir() internal pure override returns (string memory) {

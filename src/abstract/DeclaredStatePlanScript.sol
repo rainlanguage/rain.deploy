@@ -51,7 +51,7 @@ abstract contract DeclaredStatePlanScript is Script, DeclaredStates {
         writeExpectedStates();
         writeSubgraphObservations();
         writeSubgraphDataSources();
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, declaredState());
+        DeclaredStatePlan memory planned = plan(vm, declaredState());
         console2.log(LibDeclaredState.describePlan(planned.calls));
         console2.log("pre-state guard:");
         console2.logBytes(abi.encodeCall(IPreStateChecker.check, (planned.checks)));

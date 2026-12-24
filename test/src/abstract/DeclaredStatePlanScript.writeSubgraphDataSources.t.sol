@@ -5,6 +5,7 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredStates} from "../../../src/abstract/DeclaredStates.sol";
+import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {DataSource} from "../../../src/lib/LibDeclaredState.sol";
 import {GivenStatesDeclaredStatePlanScript} from "../../concrete/GivenStatesDeclaredStatePlanScript.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
@@ -16,6 +17,7 @@ contract DeclaredStatePlanScriptWriteSubgraphDataSourcesTest is Test {
     MockPlannedCallsResourceKind internal safeKind;
 
     function setUp() public {
+        LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"));
         safeKind = new MockPlannedCallsResourceKind();
     }
 

@@ -11,6 +11,7 @@ import {
     SubgraphSetQuery
 } from "../../../src/interface/IResourceKind.sol";
 import {DeclaredStates} from "../../../src/abstract/DeclaredStates.sol";
+import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {GivenStatesDeclaredStatePlanScript} from "../../concrete/GivenStatesDeclaredStatePlanScript.sol";
 import {MockObservationEchoResourceKind} from "../../concrete/MockObservationEchoResourceKind.sol";
@@ -24,6 +25,7 @@ contract DeclaredStatePlanScriptWriteSubgraphObservationsTest is Test {
     MockObservationEchoResourceKind internal kind;
 
     function setUp() public {
+        LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"));
         callsKind = new MockPlannedCallsResourceKind();
         kind = new MockObservationEchoResourceKind();
     }
