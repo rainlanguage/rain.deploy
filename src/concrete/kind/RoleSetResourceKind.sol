@@ -126,7 +126,11 @@ contract RoleSetResourceKind is IResourceKind {
                 subgraph: "",
                 collection: COLLECTION,
                 filter: string.concat(
-                    "contract: \"", Strings.toHexString(target), "\", role: \"", Strings.toHexString(uint256(role), 32), "\""
+                    "contract: \"",
+                    Strings.toHexString(target),
+                    "\", role: \"",
+                    Strings.toHexString(uint256(role), 32),
+                    "\""
                 ),
                 fields: fields,
                 onDataSource: true
