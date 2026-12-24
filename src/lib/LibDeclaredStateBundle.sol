@@ -69,9 +69,7 @@ library LibDeclaredStateBundle {
                 SafeTx({to: plannedCall.target, value: 0, data: plannedCall.data, operation: Enum.Operation.Call});
             descriptions[cursor++] = plannedCall.description;
         }
-        bytes32 migration = recordMigration(
-            expectedStateHash, LibMigrationRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace)
-        );
+        bytes32 migration = recordAtHead(namespace, expectedStateHash);
         if (batch.timelock != address(0)) {
             appendBatch(txs, descriptions, cursor, batch);
         } else {
@@ -149,6 +147,13 @@ library LibDeclaredStateBundle {
         return keccak256(abi.encode(expectedStateHash, head));
     }
 
+    /// Also the batch's salt, so a pending batch whose line has moved is no longer the plan's own.
+    function recordAtHead(bytes32 namespace, bytes32 expectedStateHash) internal view returns (bytes32) {
+        return recordMigration(
+            expectedStateHash, LibMigrationRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace)
+        );
+    }
+
     /// The record on the root authority's line in `namespace`, for `delegate` to send.
     function recordCall(address delegate, bytes32 namespace, bytes32 expectedStateHash)
         internal
@@ -180,8 +185,8 @@ library LibDeclaredStateBundle {
 
     /// The guard comes first inside the batch so the pre-state is checked at
     /// execution, after the delay. Calls keep the plan's edge order. The record comes last, so the timelock
-    /// writes it when the change lands. The salt is the expected-state hash, so the id is recomputable from
-    /// the declaration and the chain.
+    /// writes it when the change lands. The salt is the record's id, so the id is recomputable from the
+    /// declaration and the chain.
     function timelockBatch(
         address timelock,
         address checker,
@@ -209,15 +214,15 @@ library LibDeclaredStateBundle {
         }
         (targets[length - 1], payloads[length - 1]) = recordCall(timelock, namespace, expectedStateHash);
         descriptions[length - 1] = RECORD_DESCRIPTION;
-        bytes32 id =
-            ITimelockOperations(timelock).hashOperationBatch(targets, values, payloads, bytes32(0), expectedStateHash);
+        bytes32 salt = recordAtHead(namespace, expectedStateHash);
+        bytes32 id = ITimelockOperations(timelock).hashOperationBatch(targets, values, payloads, bytes32(0), salt);
         return TimelockBatch({
             timelock: timelock,
             targets: targets,
             values: values,
             payloads: payloads,
             descriptions: descriptions,
-            salt: expectedStateHash,
+            salt: salt,
             id: id
         });
     }

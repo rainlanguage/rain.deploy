@@ -187,7 +187,12 @@ library LibDeclaredState {
         return results;
     }
 
-    function plan(Vm vm, DeclaredState memory state) internal view returns (DeclaredStatePlan memory) {
+    /// `batchSalt` is handed to every kind as the salt of the batch a bundle for this plan schedules.
+    function plan(Vm vm, DeclaredState memory state, bytes32 batchSalt)
+        internal
+        view
+        returns (DeclaredStatePlan memory)
+    {
         if (state.chainId != block.chainid) {
             revert DeclaredStateWrongChain(state.chainId, block.chainid);
         }
@@ -207,14 +212,13 @@ library LibDeclaredState {
         ObservationResult[][] memory observed = new ObservationResult[][](state.resources.length);
         uint256 total = 0;
         uint256 totalObserved = 0;
-        bytes32 stateHash = expectedStateHash(state);
         for (uint256 i = 0; i < state.resources.length; i++) {
             check(state.resources[i]);
             Resource memory resource = state.resources[i];
             observed[i] = observe(vm, state.dataSources, resource.kind.observe(resource.data));
             perResource[i] = resource.kind
                 .plan(
-                    state.rootSafe, stateHash, resource.label, resource.data, siblings(state.resources, i), observed[i]
+                    state.rootSafe, batchSalt, resource.label, resource.data, siblings(state.resources, i), observed[i]
                 );
             total += perResource[i].length;
             for (uint256 j = 0; j < observed[i].length; j++) {
