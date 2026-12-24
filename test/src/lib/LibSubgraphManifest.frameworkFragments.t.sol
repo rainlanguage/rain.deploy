@@ -14,9 +14,10 @@ contract LibSubgraphManifestFrameworkFragmentsTest is Test {
 
     function declaredSources() internal pure returns (DataSource[] memory) {
         DataSource[] memory dataSources = new DataSource[](3);
-        dataSources[0] = DataSource({target: 0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9, startBlock: 21000000});
-        dataSources[1] = DataSource({target: 0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A, startBlock: 7});
-        dataSources[2] = DataSource({target: 0xd708186f68D527B64c001398550627508205EE31, startBlock: 0});
+        dataSources[0] =
+            DataSource({target: 0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9, startBlock: 21000000, subgraph: ""});
+        dataSources[1] = DataSource({target: 0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A, startBlock: 7, subgraph: ""});
+        dataSources[2] = DataSource({target: 0xd708186f68D527B64c001398550627508205EE31, startBlock: 0, subgraph: ""});
         return dataSources;
     }
 

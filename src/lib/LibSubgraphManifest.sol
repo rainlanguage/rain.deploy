@@ -37,6 +37,25 @@ library LibSubgraphManifest {
         return string.concat(up, frameworkDir);
     }
 
+    /// The data sources naming `subgraph`.
+    function dataSourcesNaming(DataSource[] memory dataSources, string memory subgraph)
+        internal
+        pure
+        returns (DataSource[] memory)
+    {
+        bytes32 name = keccak256(bytes(subgraph));
+        uint256 count = 0;
+        for (uint256 i = 0; i < dataSources.length; i++) {
+            if (keccak256(bytes(dataSources[i].subgraph)) == name) count++;
+        }
+        DataSource[] memory found = new DataSource[](count);
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < dataSources.length; i++) {
+            if (keccak256(bytes(dataSources[i].subgraph)) == name) found[cursor++] = dataSources[i];
+        }
+        return found;
+    }
+
     /// @param frameworkDir rain.deploy's `subgraph` directory, from the project root.
     function render(
         Vm vm,

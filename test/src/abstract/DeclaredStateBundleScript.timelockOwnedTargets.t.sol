@@ -3,6 +3,7 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
@@ -26,11 +27,12 @@ import {
 } from "../../../src/concrete/kind/BeaconImplementationResourceKind.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
+import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {
     TwoStepOwnerDeclaration,
     TwoStepOwnerResourceKind
 } from "../../../src/concrete/kind/TwoStepOwnerResourceKind.sol";
-import {DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
@@ -41,14 +43,16 @@ import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "../../../src/lib/LibSafeTxBuilderJson.sol";
 import {ExampleTimelockBundleScript} from "../../concrete/ExampleTimelockBundleScript.sol";
 import {MockAccessControl} from "../../concrete/MockAccessControl.sol";
+import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
 import {MockImplementation} from "../../concrete/MockImplementation.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
 import {MockOwnable2StepBeacon} from "../../concrete/MockOwnable2StepBeacon.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 
 /// `DeclaredStateBundleScript.run()` over targets whose owner is a real
-/// `TimelockController` a real Safe v1.4.1 proposes on, on a Base fork. No
-/// timelock is declared: each kind names the one it observes as owner.
+/// `TimelockController` a real Safe v1.4.1 proposes on, on a Base fork. The
+/// timelock a call is scheduled on is declared in the state it is in.
 contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     uint256 internal constant DELAY_ONE = 2 days;
     uint256 internal constant DELAY_TWO = 5 days;
@@ -61,6 +65,8 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     TwoStepOwnerResourceKind internal sTwoStepOwnerKind;
     BeaconImplementationResourceKind internal sBeaconKind;
     RoleSetResourceKind internal sRoleSetKind;
+    TimelockResourceKind internal sTimelockKind;
+    MockPlannedCallsResourceKind internal sMockKind;
     TimelockController internal sTimelockOne;
     TimelockController internal sTimelockTwo;
     ExampleTimelockBundleScript internal sScript;
@@ -72,6 +78,8 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     string internal sBundlePath;
     string internal sRecordPath;
     string internal sExecutePath;
+    string internal sSubgraphPath;
+    Vm internal sSubgraph;
 
     /// `checks` guard the bundle and `direct` follow them; `batchChecks` guard
     /// the batch, whose calls are `payloads` on `targets`.
@@ -113,6 +121,8 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         sTwoStepOwnerKind = new TwoStepOwnerResourceKind();
         sBeaconKind = new BeaconImplementationResourceKind();
         sRoleSetKind = new RoleSetResourceKind();
+        sTimelockKind = new TimelockResourceKind();
+        sMockKind = new MockPlannedCallsResourceKind();
         sTimelockOne = new TimelockController(DELAY_ONE, one(address(sSafe)), one(address(0)), address(0));
         sTimelockTwo = new TimelockController(DELAY_TWO, one(address(sSafe)), one(address(0)), address(0));
         sSafeOwned = new MockOwnable(address(sSafe));
@@ -133,6 +143,23 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         vm.writeFile(sBundlePath, "stale");
         vm.writeFile(sRecordPath, "stale");
         vm.writeFile(sExecutePath, "stale");
+        sSubgraphPath = string.concat(base, ".subgraph.json");
+        writeSubgraph(new address[](0));
+        sScript.setSubgraph(sSubgraphPath);
+        sSubgraph = Vm(address(new SubgraphSourceVm(sSubgraphPath)));
+    }
+
+    /// The subgraph at the current block, indexing both timelocks and `others`.
+    function writeSubgraph(address[] memory others) internal {
+        string memory targets =
+            string.concat("\"", vm.toString(address(sTimelockOne)), "\",\"", vm.toString(address(sTimelockTwo)), "\"");
+        for (uint256 i = 0; i < others.length; i++) {
+            targets = string.concat(targets, ",\"", vm.toString(others[i]), "\"");
+        }
+        vm.writeFile(
+            sSubgraphPath,
+            string.concat("{\"block\":", vm.toString(block.number), ",\"indexed\":[", targets, "],\"sets\":{}}")
+        );
     }
 
     function assertNoFiles() internal view {
@@ -175,8 +202,12 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     }
 
     function implementationOf(address beacon) internal view returns (Resource memory) {
-        return
-            sBeaconKind.resource("beacon", BeaconImplementationDeclaration({beacon: beacon, implementation: sDeclared}));
+        return sBeaconKind.resource(
+            "beacon",
+            BeaconImplementationDeclaration({
+                beacon: beacon, beaconCodehash: beacon.codehash, implementation: sDeclared
+            })
+        );
     }
 
     function safeOwnedHandover() internal view returns (Resource memory) {
@@ -190,8 +221,44 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         );
     }
 
+    /// Declares `timelock` in the state `setUp` deploys it in.
+    function governance(TimelockController timelock, uint256 delay) internal view returns (Resource memory) {
+        return sTimelockKind.resource(
+            "governance",
+            TimelockDeclaration({
+                timelock: address(timelock),
+                codehash: address(timelock).codehash,
+                minDelay: delay,
+                proposers: one(address(sSafe)),
+                executors: one(address(0)),
+                cancellers: one(address(sSafe))
+            })
+        );
+    }
+
+    function behind(Resource memory timelock, Resource[] memory dependents) internal pure returns (Resource[] memory) {
+        Resource[] memory list = new Resource[](dependents.length + 1);
+        list[0] = timelock;
+        for (uint256 i = 0; i < dependents.length; i++) {
+            list[i + 1] = dependents[i];
+        }
+        return list;
+    }
+
+    function declare(Resource[] memory resources) internal returns (Resource[] memory) {
+        Resource[] memory declared = new Resource[](resources.length + 1);
+        for (uint256 i = 0; i < resources.length; i++) {
+            declared[i] = resources[i];
+        }
+        declared[resources.length] = sMockKind.declaringSafe("root safe", address(sSafe));
+        sScript.setResources(declared);
+        return declared;
+    }
+
     function declaredState(Resource[] memory resources) internal view returns (DeclaredState memory) {
-        return DeclaredState({chainId: block.chainid, rootSafe: address(sSafe), resources: resources});
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)
+        });
     }
 
     function check(address target, bytes memory data, bool success, bytes memory returnData)
@@ -228,6 +295,34 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         return concat(
             check(beacon, abi.encodeCall(UpgradeableBeacon.implementation, ()), true, abi.encode(implementation)),
             ownerCheck(beacon, owner)
+        );
+    }
+
+    function governanceChecks(TimelockController timelock, uint256 delay)
+        internal
+        view
+        returns (PreStateCheck[] memory)
+    {
+        address t = address(timelock);
+        address safe = address(sSafe);
+        return concat(
+            concat(
+                check(t, abi.encodeCall(TimelockController.getMinDelay, ()), true, abi.encode(delay)),
+                check(
+                    t, abi.encodeCall(IAccessControl.hasRole, (timelock.PROPOSER_ROLE(), safe)), true, abi.encode(true)
+                )
+            ),
+            concat(
+                check(
+                    t,
+                    abi.encodeCall(IAccessControl.hasRole, (timelock.EXECUTOR_ROLE(), address(0))),
+                    true,
+                    abi.encode(true)
+                ),
+                check(
+                    t, abi.encodeCall(IAccessControl.hasRole, (timelock.CANCELLER_ROLE(), safe)), true, abi.encode(true)
+                )
+            )
         );
     }
 
@@ -340,13 +435,17 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
 
     /// The run writes the guard, the direct calls, one `scheduleBatch` and the
     /// record, and its simulation executes the batch into the declaration.
+    /// `timelock` is declared ahead of `resources`, its checks ahead of `expected`'s.
     function assertRunSchedulesOneBatch(
         TimelockController timelock,
         uint256 delay,
         Resource[] memory resources,
         Expected memory expected
     ) internal {
-        sScript.setResources(resources);
+        resources = behind(governance(timelock, delay), resources);
+        expected.checks = concat(governanceChecks(timelock, delay), expected.checks);
+        expected.batchChecks = concat(governanceChecks(timelock, delay), expected.batchChecks);
+        resources = declare(resources);
         bytes32 stateHash = keccak256(bytes(LibDeclaredState.expectedStateJson(declaredState(resources))));
         ExpectedBatch memory batch = expectedBatch(timelock, expected, stateHash);
         SafeTx[] memory txs = expectedTxs(timelock, delay, expected, batch, stateHash);
@@ -364,7 +463,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         assertFalse(vm.exists(sExecutePath));
         assertEq(sSafe.nonce(), nonce + 1);
         assertTrue(timelock.isOperationDone(batch.id));
-        assertEq(LibDeclaredState.plan(vm, declaredState(resources)).calls.length, 0);
+        assertEq(LibDeclaredState.plan(sSubgraph, declaredState(resources)).calls.length, 0);
     }
 
     /// `resource` plans one call the timelock makes; with `besideDirect` it is
@@ -492,6 +591,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     function testRoleGrantAdministeredByTheTimelockIsCarriedByTheBeaconUpgradeBatch() external {
         usePathName("role-grant-beside-beacon-upgrade");
         MockAccessControl token = new MockAccessControl(address(sTimelockOne));
+        writeSubgraph(one(address(token)));
         UpgradeableBeacon beacon = new UpgradeableBeacon(sCurrent, address(sTimelockOne));
         Expected memory expected;
         expected.checks =
@@ -513,7 +613,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     }
 
     function assertRunRefusesAndWritesNothing(Resource[] memory resources, bytes memory refusal) internal {
-        sScript.setResources(resources);
+        declare(resources);
         uint256 nonce = sSafe.nonce();
 
         vm.expectRevert(refusal);
@@ -521,6 +621,19 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
 
         assertNoFiles();
         assertEq(sSafe.nonce(), nonce);
+    }
+
+    function testBeaconUpgradeBehindAnUndeclaredTimelockRefusesAndWritesNothing() external {
+        usePathName("undeclared-timelock-beacon-upgrade");
+        UpgradeableBeacon beacon = new UpgradeableBeacon(sCurrent, address(sTimelockOne));
+        assertRunRefusesAndWritesNothing(
+            one(implementationOf(address(beacon))),
+            abi.encodeWithSelector(
+                LibDeclaredState.TimelockNotDeclared.selector, address(sTimelockOne), address(beacon)
+            )
+        );
+        assertEq(beacon.implementation(), sCurrent);
+        assertEq(beacon.owner(), address(sTimelockOne));
     }
 
     function testStrangerOwnedBeaconRefusesAndWritesNothing() external {
@@ -549,7 +662,13 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         MockOwnable ownedOne = new MockOwnable(address(sTimelockOne));
         MockOwnable ownedTwo = new MockOwnable(address(sTimelockTwo));
         assertRunRefusesAndWritesNothing(
-            two(ownerOf(address(ownedOne), sNext), ownerOf(address(ownedTwo), sNext)),
+            behind(
+                governance(sTimelockOne, DELAY_ONE),
+                behind(
+                    governance(sTimelockTwo, DELAY_TWO),
+                    two(ownerOf(address(ownedOne), sNext), ownerOf(address(ownedTwo), sNext))
+                )
+            ),
             abi.encodeWithSelector(
                 LibDeclaredStateBundle.PlanSpansTwoTimelocks.selector, address(sTimelockOne), address(sTimelockTwo)
             )
@@ -564,7 +683,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         usePathName("two-step-back-under-safe");
         MockOwnable2StepBeacon owned = new MockOwnable2StepBeacon(sCurrent, address(sTimelockOne));
         assertRunRefusesAndWritesNothing(
-            one(twoStepOwnerOf(address(owned), address(sSafe))),
+            two(governance(sTimelockOne, DELAY_ONE), twoStepOwnerOf(address(owned), address(sSafe))),
             abi.encodeWithSelector(DeclaredStateBundleScript.ReplanNotEmpty.selector, 1)
         );
         assertEq(owned.owner(), address(sTimelockOne));

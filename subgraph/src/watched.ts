@@ -11,6 +11,7 @@ import {
   RoleRevoked,
 } from "../generated/templates/Watched/Watched";
 import { RoleGrant, TimelockOperation } from "../generated/schema";
+import { ensureWatchedContract } from "./lib/contract";
 
 // `graph codegen` renders an enum field as a plain `string`, so the schema's `TimelockOperationStatus` values live here.
 export namespace TimelockOperationStatus {
@@ -40,6 +41,7 @@ function setRole(
     if (!granted) {
       return;
     }
+    ensureWatchedContract(contract, block);
     grant = new RoleGrant(id);
     grant.contract = contract;
     grant.role = role;
@@ -75,6 +77,7 @@ export function handleCallScheduled(event: CallScheduled): void {
   let id = timelockOperationId(event.address, event.params.id);
   let op = TimelockOperation.load(id);
   if (op === null) {
+    ensureWatchedContract(event.address, event.block.number);
     op = new TimelockOperation(id);
     op.contract = event.address;
     op.operationId = event.params.id;

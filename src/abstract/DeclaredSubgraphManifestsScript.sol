@@ -3,12 +3,12 @@
 pragma solidity ^0.8.25;
 
 import {Script} from "forge-std-1.17.0/src/Script.sol";
-import {DeclaredState} from "../lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState} from "../lib/LibDeclaredState.sol";
 import {LibRainDeploy} from "../lib/LibRainDeploy.sol";
 import {LibSubgraphManifest} from "../lib/LibSubgraphManifest.sol";
 import {DeclaredStates} from "./DeclaredStates.sol";
 
-/// Writes the manifests of the deploy repo's own subgraph deployment from its declared data sources.
+/// Writes the manifests of the deploy repo's own deployment of rain.deploy's subgraph code.
 abstract contract DeclaredSubgraphManifestsScript is Script, DeclaredStates {
     /// The deploy repo's subgraph directory, from the project root.
     function subgraphDir() internal pure virtual returns (string memory);
@@ -16,22 +16,20 @@ abstract contract DeclaredSubgraphManifestsScript is Script, DeclaredStates {
     /// rain.deploy's `subgraph` directory, from the project root.
     function subgraphFrameworkDir() internal pure virtual returns (string memory);
 
-    /// One manifest per declared chain that declares a data source; a chain that declares none keeps no manifest.
+    /// One manifest per declared chain with an unnamed data source; a chain with none keeps no manifest.
     function writeSubgraphManifests() public {
         DeclaredState[] memory states = distinctDeclaredStates();
         vm.createDir(string.concat(subgraphDir(), "/manifests"), true);
         for (uint256 i = 0; i < states.length; i++) {
             string memory graphNetwork = LibRainDeploy.networkOfChainId(states[i].chainId).graphNetwork;
             string memory path = LibSubgraphManifest.path(subgraphDir(), graphNetwork);
-            if (states[i].dataSources.length == 0) {
+            DataSource[] memory dataSources = LibSubgraphManifest.dataSourcesNaming(states[i].dataSources, "");
+            if (dataSources.length == 0) {
                 if (vm.exists(path)) vm.removeFile(path);
                 continue;
             }
             vm.writeFile(
-                path,
-                LibSubgraphManifest.render(
-                    vm, subgraphDir(), subgraphFrameworkDir(), graphNetwork, states[i].dataSources
-                )
+                path, LibSubgraphManifest.render(vm, subgraphDir(), subgraphFrameworkDir(), graphNetwork, dataSources)
             );
         }
     }

@@ -8,12 +8,14 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/IAccessControlEnumerable.sol";
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SubgraphSetQuery
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
 import {LibRootSafeReach} from "../../lib/LibRootSafeReach.sol";
@@ -35,6 +37,9 @@ struct RoleAuthority {
 contract RoleSetResourceKind is IResourceKind {
     error AdminRoleOutOfReach(address target, bytes32 adminRole);
 
+    string internal constant COLLECTION = "roleGrants";
+    string internal constant FIELD_ACCOUNT = "account";
+
     uint256 internal constant ENUMERABLE = 0;
     uint256 internal constant MEMBERS = 1;
     uint256 internal constant FIRST_MEMBER = 2;
@@ -55,6 +60,10 @@ contract RoleSetResourceKind is IResourceKind {
 
     function name() external pure returns (string memory) {
         return "role-set";
+    }
+
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
     }
 
     function decode(bytes memory data) internal pure returns (RoleSetDeclaration memory) {
@@ -87,21 +96,42 @@ contract RoleSetResourceKind is IResourceKind {
             });
         }
         observations[afterMembers(declaration, HOLDERS)] = Observation({
-            form: ObservationForm.SubgraphSet, target: declaration.target, data: abi.encode(declaration.role)
+            form: ObservationForm.SubgraphSet,
+            target: declaration.target,
+            data: holdersQuery(declaration.target, declaration.role)
         });
         observations[afterMembers(declaration, ADMIN)] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.target,
             data: abi.encodeCall(IAccessControl.getRoleAdmin, (declaration.role))
         });
-        observations[afterMembers(declaration, ADMIN_HOLDERS)] =
-            Observation({form: ObservationForm.SubgraphSet, target: declaration.target, data: abi.encode(adminRole)});
+        observations[afterMembers(declaration, ADMIN_HOLDERS)] = Observation({
+            form: ObservationForm.SubgraphSet,
+            target: declaration.target,
+            data: holdersQuery(declaration.target, adminRole)
+        });
         observations[afterMembers(declaration, ADMIN_MEMBERS)] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.target,
             data: abi.encodeCall(AccessControlEnumerable.getRoleMembers, (adminRole))
         });
         return observations;
+    }
+
+    function holdersQuery(address target, bytes32 role) internal pure returns (bytes memory) {
+        string[] memory fields = new string[](1);
+        fields[0] = FIELD_ACCOUNT;
+        return abi.encode(
+            SubgraphSetQuery({
+                subgraph: "",
+                collection: COLLECTION,
+                filter: string.concat(
+                    "contract: \"", Strings.toHexString(target), "\", role: \"", Strings.toHexString(uint256(role), 32), "\""
+                ),
+                fields: fields,
+                onDataSource: true
+            })
+        );
     }
 
     function adminRoleOf(RoleSetDeclaration memory declaration) internal view returns (bytes32) {
@@ -142,6 +172,7 @@ contract RoleSetResourceKind is IResourceKind {
 
     function plan(
         address rootSafe,
+        bytes32,
         string memory label,
         bytes memory data,
         bytes[] memory,

@@ -3,21 +3,19 @@
 pragma solidity =0.8.25;
 
 import {Test} from "forge-std-1.17.0/src/Test.sol";
-import {IResourceKind, Observation, ObservationForm, Resource} from "../../../src/interface/IResourceKind.sol";
+import {Observation, ObservationForm, Resource, SubgraphSetQuery} from "../../../src/interface/IResourceKind.sol";
 import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {ConfigBinding} from "../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibConfigRegistryDeploy} from "../../../src/generated/LibConfigRegistryDeploy.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {
-    CloneInitialisationDeclaration,
-    CloneInitialisationResourceKind
-} from "../../../src/concrete/kind/CloneInitialisationResourceKind.sol";
-import {
     RegistryBindingDeclaration,
     RegistryBindingResourceKind
 } from "../../../src/concrete/kind/RegistryBindingResourceKind.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
+import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {MockObservationEchoResourceKind} from "../../concrete/MockObservationEchoResourceKind.sol";
+import {MockOwnSetResourceKind} from "../../concrete/MockOwnSetResourceKind.sol";
 
 contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     address internal constant ROOT_SAFE = address(0x5AFE);
@@ -26,22 +24,24 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     address internal constant ROLE_TARGET = address(0x1111);
     bytes32 internal constant ROLE = keccak256("MINTER");
     address internal constant AUTHORITY = address(0xA11CE);
-    address internal constant CLONE = address(0xC1);
-    address internal constant BEACON = address(0x2222);
+    address internal constant TIMELOCK = address(0x3333);
+    address internal constant LEDGER = address(0x4444);
     string internal constant EMITTED = "test/fixture-subgraph/subgraph-sets.txt";
 
     OwnerResourceKind internal ownerKind;
     RoleSetResourceKind internal roleSetKind;
     RegistryBindingResourceKind internal bindingKind;
-    CloneInitialisationResourceKind internal cloneKind;
+    TimelockResourceKind internal timelockKind;
     MockObservationEchoResourceKind internal echoKind;
+    MockOwnSetResourceKind internal ownSetKind;
 
     function setUp() public {
         ownerKind = new OwnerResourceKind();
         roleSetKind = new RoleSetResourceKind();
         bindingKind = new RegistryBindingResourceKind();
-        cloneKind = new CloneInitialisationResourceKind();
+        timelockKind = new TimelockResourceKind();
         echoKind = new MockObservationEchoResourceKind();
+        ownSetKind = new MockOwnSetResourceKind();
     }
 
     function state(Resource[] memory resources) internal view returns (DeclaredState memory) {
@@ -74,23 +74,37 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         );
     }
 
-    function cloneResource() internal view returns (Resource memory) {
-        return cloneKind.resource(
-            "clone",
-            CloneInitialisationDeclaration({
-                target: CLONE, beacon: BEACON, implementation: address(0x1A), initializeCall: hex"8129fc1c"
+    function timelockResource() internal view returns (Resource memory) {
+        address[] memory proposers = new address[](1);
+        proposers[0] = ROOT_SAFE;
+        address[] memory executors = new address[](1);
+        executors[0] = address(0);
+        return timelockKind.resource(
+            "governance",
+            TimelockDeclaration({
+                timelock: TIMELOCK,
+                codehash: keccak256("timelock code"),
+                minDelay: 1 days,
+                proposers: proposers,
+                executors: executors,
+                cancellers: proposers
             })
         );
     }
 
-    /// One resource of every kind that reads a subgraph set, after one that reads none.
+    /// One resource of every framework kind that reads a subgraph set and one of a kind the framework does not ship,
+    /// after one that reads none.
     function everySetReadingKind() internal view returns (DeclaredState memory) {
-        Resource[] memory resources = new Resource[](4);
+        Resource[] memory resources = new Resource[](5);
         resources[0] = ownerResource();
         resources[1] = roleSetResource();
         resources[2] = bindingResource();
-        resources[3] = cloneResource();
-        return state(resources);
+        resources[3] = timelockResource();
+        resources[4] = ownSetKind.resource("ledger", LEDGER);
+        DeclaredState memory declared = state(resources);
+        declared.dataSources = new DataSource[](1);
+        declared.dataSources[0] = DataSource({target: LEDGER, startBlock: 17, subgraph: ownSetKind.SUBGRAPH()});
+        return declared;
     }
 
     function echoState(Observation[] memory observations) internal view returns (DeclaredState memory) {
@@ -99,25 +113,63 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         return state(resources);
     }
 
-    function set(address target, bytes32 key) internal pure returns (Observation memory) {
-        return Observation({form: ObservationForm.SubgraphSet, target: target, data: abi.encode(key)});
+    function set(address target, SubgraphSetQuery memory stated) internal pure returns (Observation memory) {
+        return Observation({form: ObservationForm.SubgraphSet, target: target, data: abi.encode(stated)});
     }
 
-    function entry(address target, bytes32 key, string memory kind) internal pure returns (string memory) {
+    function query(string memory collection, string memory filter, string memory field, bool onDataSource)
+        internal
+        pure
+        returns (SubgraphSetQuery memory)
+    {
+        string[] memory fields = new string[](2);
+        fields[0] = field;
+        fields[1] = "second";
+        return SubgraphSetQuery({
+            subgraph: "", collection: collection, filter: filter, fields: fields, onDataSource: onDataSource
+        });
+    }
+
+    /// Exact for a query holding no character JSON escapes.
+    function entry(address target, SubgraphSetQuery memory stated) internal pure returns (string memory) {
         return string.concat(
-            "{\"target\":\"", vm.toString(target), "\",\"key\":\"", vm.toString(key), "\",\"kind\":\"", kind, "\"}"
+            "{\"target\":\"",
+            vm.toString(target),
+            "\",\"key\":\"",
+            vm.toString(keccak256(abi.encode(stated))),
+            "\",\"subgraph\":\"",
+            stated.subgraph,
+            "\",\"declared\":false,\"collection\":\"",
+            stated.collection,
+            "\",\"filter\":\"",
+            stated.filter,
+            "\",\"fields\":[\"",
+            stated.fields[0],
+            "\",\"",
+            stated.fields[1],
+            "\"]}"
         );
     }
 
-    function assertEntry(string memory json, uint256 index, address target, bytes32 key, string memory kind)
-        internal
-        pure
-    {
+    function statedSet(Resource memory resource) internal view returns (Observation memory) {
+        Observation[] memory observations = resource.kind.observe(resource.data);
+        for (uint256 i = 0; i < observations.length; i++) {
+            if (observations[i].form == ObservationForm.SubgraphSet) return observations[i];
+        }
+        revert("no set");
+    }
+
+    function assertEntry(string memory json, uint256 index, Observation memory stated, bool declared) internal pure {
+        SubgraphSetQuery memory expected = abi.decode(stated.data, (SubgraphSetQuery));
         string memory path = string.concat("[", vm.toString(index), "]");
-        assertEq(vm.parseJsonKeys(json, path).length, 3);
-        assertEq(vm.parseJsonAddress(json, string.concat(path, ".target")), target);
-        assertEq(vm.parseJsonBytes32(json, string.concat(path, ".key")), key);
-        assertEq(vm.parseJsonString(json, string.concat(path, ".kind")), kind);
+        assertEq(vm.parseJsonKeys(json, path).length, 7);
+        assertEq(vm.parseJsonAddress(json, string.concat(path, ".target")), stated.target);
+        assertEq(vm.parseJsonBytes32(json, string.concat(path, ".key")), keccak256(stated.data));
+        assertEq(vm.parseJsonString(json, string.concat(path, ".collection")), expected.collection);
+        assertEq(vm.parseJsonString(json, string.concat(path, ".filter")), expected.filter);
+        assertEq(vm.parseJsonStringArray(json, string.concat(path, ".fields")), expected.fields);
+        assertEq(vm.parseJsonString(json, string.concat(path, ".subgraph")), expected.subgraph);
+        assertEq(vm.parseJsonBool(json, string.concat(path, ".declared")), declared);
     }
 
     function testSubgraphObservationsJsonNoResourcesIsAnEmptyList() external view {
@@ -131,18 +183,28 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         assertEq(LibDeclaredState.subgraphObservationsJson(state(resources)), "[]");
     }
 
-    function testSubgraphObservationsJsonListsEachKindsSetUnderItsNameInDeclaredOrder() external view {
-        string memory json = LibDeclaredState.subgraphObservationsJson(everySetReadingKind());
-        assertEntry(json, 0, ROLE_TARGET, ROLE, "role-set");
-        assertEntry(
-            json,
-            1,
-            LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
-            bytes32(uint256(uint160(AUTHORITY))),
-            "registry-binding"
+    function testSubgraphObservationsJsonListsEachKindsStatedQueryInDeclaredOrder() external view {
+        DeclaredState memory declared = everySetReadingKind();
+        string memory json = LibDeclaredState.subgraphObservationsJson(declared);
+        for (uint256 i = 1; i < declared.resources.length; i++) {
+            assertEntry(json, i - 1, statedSet(declared.resources[i]), i == 4);
+        }
+        assertFalse(vm.keyExistsJson(json, "[4]"));
+    }
+
+    function testSubgraphObservationsJsonWritesATestKindsOwnQueryExactlyAsItStatedIt() external view {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = ownSetKind.resource("ledger", LEDGER);
+        assertEq(
+            LibDeclaredState.subgraphObservationsJson(state(resources)),
+            string.concat(
+                "[{\"target\":\"0x0000000000000000000000000000000000004444\",\"key\":\"",
+                vm.toString(keccak256(abi.encode(ownSetKind.query(LEDGER)))),
+                "\",\"subgraph\":\"ledger\",\"declared\":false,\"collection\":\"ledgerEntries\",",
+                "\"filter\":\"ledger: \\\"0x0000000000000000000000000000000000004444\\\"\",",
+                "\"fields\":[\"entryId\",\"amount\"]}]"
+            )
         );
-        assertEntry(json, 2, BEACON, keccak256("clones"), "clone-initialisation");
-        assertFalse(vm.keyExistsJson(json, "[3]"));
     }
 
     /// `tools/subgraph-snapshot/tests/observations.rs` parses the same file.
@@ -153,39 +215,41 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     function testSubgraphObservationsJsonListsOnlyTheSubgraphSetObservations() external view {
         address first = address(0xF1);
         address second = address(0xF2);
-        bytes32 firstKey = bytes32(uint256(1));
-        bytes32 secondKey = bytes32(uint256(2));
+        SubgraphSetQuery memory firstQuery = query("firsts", "amount_gt: 1", "one", true);
+        SubgraphSetQuery memory secondQuery = query("seconds", "amount_gt: 2", "two", false);
         Observation[] memory observations = new Observation[](4);
         observations[0] = Observation({form: ObservationForm.StaticCall, target: first, data: hex"01"});
-        observations[1] = set(first, firstKey);
+        observations[1] = set(first, firstQuery);
         observations[2] = Observation({form: ObservationForm.StorageRead, target: second, data: hex"02"});
-        observations[3] = set(second, secondKey);
+        observations[3] = set(second, secondQuery);
         assertEq(
             LibDeclaredState.subgraphObservationsJson(echoState(observations)),
-            string.concat(
-                "[",
-                entry(first, firstKey, "mock-observation-echo"),
-                ",",
-                entry(second, secondKey, "mock-observation-echo"),
-                "]"
-            )
+            string.concat("[", entry(first, firstQuery), ",", entry(second, secondQuery), "]")
         );
     }
 
-    function testSubgraphObservationsJsonEntryIsExact(address target, bytes32 key) external view {
+    function testSubgraphObservationsJsonEntryIsExact(address target, bool onDataSource) external view {
+        SubgraphSetQuery memory stated = query("things", "amount_gt: 5", "first", onDataSource);
         Observation[] memory observations = new Observation[](1);
-        observations[0] = set(target, key);
+        observations[0] = set(target, stated);
         assertEq(
             LibDeclaredState.subgraphObservationsJson(echoState(observations)),
-            string.concat("[", entry(target, key, "mock-observation-echo"), "]")
+            string.concat("[", entry(target, stated), "]")
         );
     }
 
-    function testSubgraphObservationsJsonKindNameWithQuoteRoundTrips() external {
-        vm.mockCall(address(echoKind), abi.encodeCall(IResourceKind.name, ()), abi.encode("set \"kind\""));
+    function testSubgraphObservationsJsonQueryTextWithQuotesRoundTrips() external view {
         Observation[] memory observations = new Observation[](1);
-        observations[0] = set(ROLE_TARGET, ROLE);
+        observations[0] = set(ROLE_TARGET, query("a \"collection\"", "name: \"x\\y\"", "a \"field\"", false));
         string memory json = LibDeclaredState.subgraphObservationsJson(echoState(observations));
-        assertEntry(json, 0, ROLE_TARGET, ROLE, "set \"kind\"");
+        assertEntry(json, 0, observations[0], false);
+    }
+
+    function testSubgraphObservationsJsonTwoQueriesOnOneTargetHaveDifferentKeys() external view {
+        Observation[] memory observations = new Observation[](2);
+        observations[0] = set(ROLE_TARGET, query("things", "amount_gt: 5", "first", true));
+        observations[1] = set(ROLE_TARGET, query("things", "amount_gt: 6", "first", true));
+        string memory json = LibDeclaredState.subgraphObservationsJson(echoState(observations));
+        assertNotEq(vm.parseJsonBytes32(json, "[0].key"), vm.parseJsonBytes32(json, "[1].key"));
     }
 }

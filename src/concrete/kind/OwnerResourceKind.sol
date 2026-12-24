@@ -5,6 +5,7 @@ pragma solidity =0.8.25;
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -33,6 +34,10 @@ contract OwnerResourceKind is IResourceKind {
         return "owner";
     }
 
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
+    }
+
     function decode(bytes memory data) internal pure returns (OwnerDeclaration memory) {
         return abi.decode(data, (OwnerDeclaration));
     }
@@ -58,6 +63,7 @@ contract OwnerResourceKind is IResourceKind {
 
     function plan(
         address rootSafe,
+        bytes32,
         string memory label,
         bytes memory data,
         bytes[] memory,

@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {ConfigRegistry} from "../../../../src/concrete/ConfigRegistry.sol";
 import {IConfigRegistryV5} from "../../../../src/interface/IConfigRegistryV5.sol";
 import {LibConfigRegistryDeploy} from "../../../../src/generated/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistry} from "../../../../src/lib/LibConfigRegistry.sol";
 import {
     BindingRefusal,
     ConfigBinding,
@@ -13,6 +14,7 @@ import {
 } from "../../../../src/lib/LibConfigRegistryRegister.sol";
 import {LibRainDeploy} from "../../../../src/lib/LibRainDeploy.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -21,6 +23,8 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {SubgraphSetQuery} from "../../../../src/interface/IResourceKind.sol";
+import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {
     RegistryBindingDeclaration,
@@ -29,6 +33,7 @@ import {
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract RegistryBindingResourceKindTest is Test {
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant ROOT_SAFE = address(0x5AFE);
 
     address internal constant AUTHORITY = address(0xA11CE);
@@ -111,11 +116,37 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(kind.name(), "registry-binding");
     }
 
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory result = kind.declares(anyData);
+        assertEq(result.safe, address(0));
+        assertEq(result.timelock, address(0));
+    }
+
+    function boundNameSetQuery() internal pure returns (bytes memory) {
+        string[] memory fields = new string[](1);
+        fields[0] = "name";
+        return abi.encode(
+            SubgraphSetQuery({
+                subgraph: "",
+                collection: "configBindings",
+                filter: string.concat(
+                    "registry: \"",
+                    Strings.toHexString(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS),
+                    "\", authority: \"",
+                    Strings.toHexString(AUTHORITY),
+                    "\""
+                ),
+                fields: fields,
+                onDataSource: false
+            })
+        );
+    }
+
     function boundSet(bytes32[] memory hints) internal pure returns (ObservationResult memory) {
         return ObservationResult({
             form: ObservationForm.SubgraphSet,
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
-            data: abi.encode(bytes32(uint256(uint160(AUTHORITY)))),
+            data: boundNameSetQuery(),
             success: true,
             returnData: abi.encode(hints)
         });
@@ -139,7 +170,10 @@ contract RegistryBindingResourceKindTest is Test {
     }
 
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
-        return kind.plan(ROOT_SAFE, label, declaration, new bytes[](0), observed(declaration, new bytes32[](0)));
+        return
+            kind.plan(
+                ROOT_SAFE, STATE_HASH, label, declaration, new bytes[](0), observed(declaration, new bytes32[](0))
+            );
     }
 
     function getV5Call() internal pure returns (bytes memory) {
@@ -178,12 +212,12 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(observations[0].data, getV5Call());
         assertEq(uint256(observations[1].form), uint256(ObservationForm.SubgraphSet));
         assertEq(observations[1].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
-        assertEq(observations[1].data, abi.encode(bytes32(uint256(uint160(AUTHORITY)))));
+        assertEq(observations[1].data, boundNameSetQuery());
     }
 
     function planWith(bytes[] memory siblings, bytes32[] memory hints) internal view returns (PlannedCall[] memory) {
         bytes memory declaration = data(AUTHORITY, declared());
-        return kind.plan(ROOT_SAFE, NAME, declaration, siblings, observed(declaration, hints));
+        return kind.plan(ROOT_SAFE, STATE_HASH, NAME, declaration, siblings, observed(declaration, hints));
     }
 
     function sibling(address authority, string memory name) internal pure returns (bytes[] memory) {
@@ -205,7 +239,7 @@ contract RegistryBindingResourceKindTest is Test {
                 RegistryBindingResourceKind.UndeclaredBinding.selector, AUTHORITY, keccak256(bytes(OTHER_NAME))
             )
         );
-        kind.plan(ROOT_SAFE, NAME, declaration, siblings, results);
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, declaration, siblings, results);
     }
 
     function testPlanRefusesAnUndeclaredBindingUnderTheAuthority() external {
@@ -246,11 +280,11 @@ contract RegistryBindingResourceKindTest is Test {
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
                 LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
-                abi.encode(bytes32(uint256(uint160(AUTHORITY)))),
+                boundNameSetQuery(),
                 returnData
             )
         );
-        kind.plan(ROOT_SAFE, NAME, declaration, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, declaration, new bytes[](0), results);
     }
 
     function testObservedUnboundIsNameNotRegisteredRevert() external view {
@@ -276,6 +310,7 @@ contract RegistryBindingResourceKindTest is Test {
         assertOneBind(
             kind.plan(
                 ROOT_SAFE,
+                STATE_HASH,
                 NAME,
                 data(AUTHORITY, declared()),
                 new bytes[](0),
@@ -293,14 +328,14 @@ contract RegistryBindingResourceKindTest is Test {
             IConfigRegistryV5.NameNotRegistered.selector, address(0xB0B), keccak256(bytes(NAME))
         );
         expectObservationReverted(returnData);
-        kind.plan(ROOT_SAFE, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
     }
 
     function testPlanNameNotRegisteredForOtherNameRaisesObservationReverted() external {
         bytes memory returnData =
             abi.encodeWithSelector(IConfigRegistryV5.NameNotRegistered.selector, AUTHORITY, keccak256("rain.other"));
         expectObservationReverted(returnData);
-        kind.plan(ROOT_SAFE, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
     }
 
     function testPlanNameNotRegisteredWithTrailingBytesRaisesObservationReverted() external {
@@ -309,12 +344,12 @@ contract RegistryBindingResourceKindTest is Test {
             hex"00"
         );
         expectObservationReverted(returnData);
-        kind.plan(ROOT_SAFE, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
     }
 
     function testPlanEmptyRevertRaisesObservationReverted() external {
         expectObservationReverted("");
-        kind.plan(ROOT_SAFE, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(""));
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(""));
     }
 
     function testPlanAnyOtherRevertRaisesObservationReverted(bytes memory returnData) external {
@@ -327,7 +362,7 @@ contract RegistryBindingResourceKindTest is Test {
                 )
         );
         expectObservationReverted(returnData);
-        kind.plan(ROOT_SAFE, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, data(AUTHORITY, declared()), new bytes[](0), revertedResult(returnData));
     }
 
     function testPlanRegistryRevertingForeignErrorRaisesObservationReverted() external {
@@ -337,7 +372,7 @@ contract RegistryBindingResourceKindTest is Test {
         bytes memory declaration = data(AUTHORITY, declared());
         ObservationResult[] memory results = observed(declaration, new bytes32[](0));
         expectObservationReverted(returnData);
-        kind.plan(ROOT_SAFE, NAME, declaration, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, NAME, declaration, new bytes[](0), results);
     }
 
     function testPlanMatchedBindingPlansNoCalls() external {
@@ -477,5 +512,58 @@ contract RegistryBindingResourceKindTest is Test {
         assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(ROOT_SAFE, AUTHORITY, LibEdge.REGISTRY_BIND)));
         assertEq(calls[0].creates.length, 0);
         assertEq(calls[0].destroys.length, 0);
+    }
+
+    function expectUnexpectedRegistryCode(bytes32 actual) internal {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibConfigRegistry.UnexpectedConfigRegistryCodeHash.selector,
+                LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_CODEHASH,
+                actual
+            )
+        );
+    }
+
+    function testCheckAcceptsBindingWhileRegistryHoldsPinnedCode() external view {
+        assertEq(keccak256(address(registry).code), LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_CODEHASH);
+        assertEq(kind.check(data(AUTHORITY, declared())), "");
+    }
+
+    function testCheckRegistryWithCodeRemovedRaisesUnexpectedConfigRegistryCodeHash() external {
+        assertEq(kind.check(data(AUTHORITY, declared())), "");
+        vm.etch(address(registry), "");
+        expectUnexpectedRegistryCode(keccak256(address(registry).code));
+        kind.check(data(AUTHORITY, declared()));
+    }
+
+    function testCheckRegistryWithOtherCodeRaisesUnexpectedConfigRegistryCodeHash(bytes memory code) external {
+        vm.assume(code.length != 0);
+        // EIP-3541: no deployed code starts with 0xEF, and vm.etch refuses an 0xEF01 prefix.
+        vm.assume(code[0] != 0xEF);
+        vm.assume(keccak256(code) != LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_CODEHASH);
+        vm.etch(address(registry), code);
+        expectUnexpectedRegistryCode(keccak256(address(registry).code));
+        kind.check(data(AUTHORITY, declared()));
+    }
+
+    function testCheckReturnsTheDeclarationRefusalBeforeReadingReplacedRegistryCode(
+        address authority,
+        bytes memory nameSeed,
+        bool emptyValueType,
+        uint8 valueLength
+    ) external {
+        ConfigBinding memory configBinding =
+            binding(nameFrom(nameSeed), emptyValueType ? "" : "address", new bytes(valueLength));
+        BindingRefusal refusal = LibConfigRegistryRegister.bindingRefusal(configBinding);
+        vm.etch(address(registry), hex"fe");
+        if (authority != address(0) && refusal == BindingRefusal.None) {
+            expectUnexpectedRegistryCode(keccak256(address(registry).code));
+            kind.check(data(authority, configBinding));
+        } else {
+            assertEq(
+                kind.check(data(authority, configBinding)),
+                authority == address(0) ? "zero authority" : reasonFor(refusal)
+            );
+        }
     }
 }

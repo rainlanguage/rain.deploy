@@ -7,10 +7,17 @@ import {Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredStates} from "../../../src/abstract/DeclaredStates.sol";
 import {DataSource} from "../../../src/lib/LibDeclaredState.sol";
 import {GivenStatesDeclaredStatePlanScript} from "../../concrete/GivenStatesDeclaredStatePlanScript.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 
 /// Each test declares its own chain ids, so no two tests share a file.
 contract DeclaredStatePlanScriptWriteSubgraphDataSourcesTest is Test {
     address internal constant ROOT_SAFE = address(0x5AFE);
+
+    MockPlannedCallsResourceKind internal safeKind;
+
+    function setUp() public {
+        safeKind = new MockPlannedCallsResourceKind();
+    }
 
     function path(GivenStatesDeclaredStatePlanScript script, uint256 chainId) internal view returns (string memory) {
         return string.concat(script.EXPECTED_STATE_DIR(), "/", vm.toString(chainId), ".subgraph-sources.json");
@@ -27,7 +34,7 @@ contract DeclaredStatePlanScriptWriteSubgraphDataSourcesTest is Test {
     /// One data source no other chain declares.
     function ownSource(uint256 chainId) internal pure returns (DataSource[] memory) {
         DataSource[] memory dataSources = new DataSource[](1);
-        dataSources[0] = DataSource({target: sourceTarget(chainId), startBlock: sourceStart(chainId)});
+        dataSources[0] = DataSource({target: sourceTarget(chainId), startBlock: sourceStart(chainId), subgraph: ""});
         return dataSources;
     }
 
@@ -41,7 +48,9 @@ contract DeclaredStatePlanScriptWriteSubgraphDataSourcesTest is Test {
         internal
     {
         if (vm.exists(path(script, chainId))) vm.removeFile(path(script, chainId));
-        script.declareWithDataSources(chainId, ROOT_SAFE, new Resource[](0), dataSources);
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = safeKind.declaringSafe("root safe", ROOT_SAFE);
+        script.declareWithDataSources(chainId, ROOT_SAFE, resources, dataSources);
     }
 
     function assertOwnSourceWritten(GivenStatesDeclaredStatePlanScript script, uint256 chainId) internal view {
@@ -52,7 +61,7 @@ contract DeclaredStatePlanScriptWriteSubgraphDataSourcesTest is Test {
                 vm.toString(sourceTarget(chainId)),
                 "\",\"startBlock\":",
                 vm.toString(sourceStart(chainId)),
-                "}]"
+                ",\"subgraph\":\"\"}]"
             )
         );
     }

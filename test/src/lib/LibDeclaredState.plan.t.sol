@@ -7,6 +7,7 @@ import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {BeaconProxy} from "@openzeppelin-contracts-5.7.0/proxy/beacon/BeaconProxy.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
+import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessControl.sol";
 import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
@@ -21,20 +22,19 @@ import {
     CloneInitialisationResourceKind
 } from "../../../src/concrete/kind/CloneInitialisationResourceKind.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../src/concrete/kind/RoleSetResourceKind.sol";
+import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
+import {LibTimelockController} from "../../../src/lib/LibTimelockController.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {MockAccessControlEnumerable} from "../../concrete/MockAccessControlEnumerable.sol";
 import {MockImplementation} from "../../concrete/MockImplementation.sol";
 import {MockInitializable} from "../../concrete/MockInitializable.sol";
-import {SubgraphSourceVm} from "../../concrete/SubgraphSourceVm.sol";
+import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
 
 contract LibDeclaredStatePlanTest is Test {
     address internal constant ROOT_SAFE = address(0x5AFE);
+    uint256 internal constant TIMELOCK_DELAY = 1 days;
     bytes32 internal constant X = keccak256("x");
     bytes32 internal constant Y = keccak256("y");
-    string internal constant SUBGRAPH = "test/fixture-subgraph/subgraph.json";
-    address internal constant INDEXED_BEACON = address(0x2222);
-    address internal constant INDEXED_CLONE = address(0x3331);
-    address internal constant SECOND_INDEXED_CLONE = address(0x3332);
 
     MockPlannedCallsResourceKind internal kind;
 
@@ -95,21 +95,28 @@ contract LibDeclaredStatePlanTest is Test {
         return list;
     }
 
-    function state(Resource memory only) internal view returns (DeclaredState memory) {
-        Resource[] memory resources = new Resource[](1);
-        resources[0] = only;
+    function state(Resource[] memory declared) internal view returns (DeclaredState memory) {
+        Resource[] memory resources = new Resource[](declared.length + 1);
+        for (uint256 i = 0; i < declared.length; i++) {
+            resources[i] = declared[i];
+        }
+        resources[declared.length] = kind.declaringSafe("root safe", ROOT_SAFE);
         return DeclaredState({
             chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
         });
+    }
+
+    function state(Resource memory only) internal view returns (DeclaredState memory) {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = only;
+        return state(resources);
     }
 
     function state(Resource memory first, Resource memory second) internal view returns (DeclaredState memory) {
         Resource[] memory resources = new Resource[](2);
         resources[0] = first;
         resources[1] = second;
-        return DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
-        });
+        return state(resources);
     }
 
     function ids(uint160 a) internal pure returns (uint160[] memory) {
@@ -166,10 +173,9 @@ contract LibDeclaredStatePlanTest is Test {
         this.externalPlan(declared);
     }
 
-    function testPlanNoResourcesPlansNoCalls() external view {
-        DeclaredState memory declared = DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: new Resource[](0), dataSources: new DataSource[](0)
-        });
+    function testPlanRootSafeDeclarationAlonePlansNoCalls() external view {
+        DeclaredState memory declared = state(new Resource[](0));
+        assertEq(declared.resources.length, 1);
         assertEq(this.externalPlan(declared).calls.length, 0);
     }
 
@@ -205,7 +211,8 @@ contract LibDeclaredStatePlanTest is Test {
             creates: LibEdge.one(Y),
             destroys: LibEdge.two(X, Y)
         });
-        PlannedCall[] memory planned = this.externalPlan(state(kind.resource("a", "", calls(only)))).calls;
+        PlannedCall[] memory planned =
+        this.externalPlan(state(kind.resource("a", "", calls(only)), kind.declaring("timelock", only.timelock))).calls;
         assertEq(planned.length, 1);
         assertEq(planned[0].timelock, address(0x7100));
         assertEq(planned[0].target, address(0xABC));
@@ -387,7 +394,11 @@ contract LibDeclaredStatePlanTest is Test {
             new BeaconImplementationResourceKind()
                 .resource(
                     "beacon",
-                    BeaconImplementationDeclaration({beacon: address(beacon), implementation: declaredImplementation})
+                    BeaconImplementationDeclaration({
+                    beacon: address(beacon),
+                    beaconCodehash: address(beacon).codehash,
+                    implementation: declaredImplementation
+                })
                 )
         );
         PlannedCall[] memory planned = this.externalPlan(declared).calls;
@@ -410,50 +421,32 @@ contract LibDeclaredStatePlanTest is Test {
         return LibDeclaredState.plan(source, declared);
     }
 
-    function indexedBeaconWithClone() internal returns (address) {
-        UpgradeableBeacon deployed = new UpgradeableBeacon(address(new MockImplementation()), ROOT_SAFE);
-        vm.etch(INDEXED_BEACON, address(deployed).code);
-        vm.store(INDEXED_BEACON, bytes32(0), vm.load(address(deployed), bytes32(0)));
-        vm.store(INDEXED_BEACON, bytes32(uint256(1)), vm.load(address(deployed), bytes32(uint256(1))));
-        assertEq(UpgradeableBeacon(INDEXED_BEACON).implementation(), deployed.implementation());
-        assertEq(UpgradeableBeacon(INDEXED_BEACON).owner(), ROOT_SAFE);
-        vm.etch(INDEXED_CLONE, address(new BeaconProxy(INDEXED_BEACON, "")).code);
-        return INDEXED_CLONE;
-    }
-
-    function cloneResource(CloneInitialisationResourceKind cloneKind, address clone, address declaredImplementation)
-        internal
-        view
-        returns (Resource memory)
-    {
-        return cloneKind.resource(
-            "clone",
-            CloneInitialisationDeclaration({
-                target: clone,
-                beacon: INDEXED_BEACON,
-                implementation: declaredImplementation,
-                initializeCall: abi.encodeCall(MockInitializable.initialize, (7))
-            })
-        );
-    }
-
-    function beaconResource(address declaredImplementation) internal returns (Resource memory) {
-        return new BeaconImplementationResourceKind()
-            .resource(
-                "beacon",
-                BeaconImplementationDeclaration({beacon: INDEXED_BEACON, implementation: declaredImplementation})
-            );
-    }
-
     function testPlanCloneInitRunsAfterTheBeaconUpgradeToItsDeclaredImplementation() external {
-        Vm subgraph = Vm(address(new SubgraphSourceVm(SUBGRAPH)));
         address declaredImplementation = address(new MockInitializable());
-        address proxy = indexedBeaconWithClone();
+        UpgradeableBeacon beacon = new UpgradeableBeacon(address(new MockImplementation()), ROOT_SAFE);
+        address proxy = address(new BeaconProxy(address(beacon), ""));
         DeclaredState memory declared = state(
-            cloneResource(new CloneInitialisationResourceKind(), proxy, declaredImplementation),
-            beaconResource(declaredImplementation)
+            new CloneInitialisationResourceKind()
+                .resource(
+                    "clone",
+                    CloneInitialisationDeclaration({
+                    target: proxy,
+                    beacon: address(beacon),
+                    implementation: declaredImplementation,
+                    initializeCall: abi.encodeCall(MockInitializable.initialize, (7))
+                })
+                ),
+            new BeaconImplementationResourceKind()
+                .resource(
+                    "beacon",
+                    BeaconImplementationDeclaration({
+                    beacon: address(beacon),
+                    beaconCodehash: address(beacon).codehash,
+                    implementation: declaredImplementation
+                })
+                )
         );
-        PlannedCall[] memory planned = this.externalPlanWith(subgraph, declared).calls;
+        PlannedCall[] memory planned = this.externalPlan(declared).calls;
 
         assertEq(planned.length, 2);
         assertEq(planned[0].data, abi.encodeCall(UpgradeableBeacon.upgradeTo, (declaredImplementation)));
@@ -461,42 +454,56 @@ contract LibDeclaredStatePlanTest is Test {
 
         execute(planned);
         assertEq(MockInitializable(proxy).value(), 7);
-        assertEq(this.externalPlanWith(subgraph, declared).calls.length, 0);
+        assertEq(this.externalPlan(declared).calls.length, 0);
     }
 
-    function testPlanPassesSiblingClonesSoEachDeclaredCloneIsAccepted() external {
-        Vm subgraph = Vm(address(new SubgraphSourceVm(SUBGRAPH)));
-        address declaredImplementation = address(new MockInitializable());
-        address proxy = indexedBeaconWithClone();
-        vm.etch(SECOND_INDEXED_CLONE, address(new BeaconProxy(INDEXED_BEACON, "")).code);
-        CloneInitialisationResourceKind cloneKind = new CloneInitialisationResourceKind();
-        Resource[] memory resources = new Resource[](3);
-        resources[0] = cloneResource(cloneKind, proxy, declaredImplementation);
-        resources[1] = cloneResource(cloneKind, SECOND_INDEXED_CLONE, declaredImplementation);
-        resources[2] = beaconResource(declaredImplementation);
-        PlannedCall[] memory planned =
-        this.externalPlanWith(
-            subgraph,
-            DeclaredState({
-                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+    function testPlanWrongTimelockCodehashRevertsTimelockCodehashMismatch() external {
+        address declaredImplementation = address(new MockImplementation());
+        UpgradeableBeacon beacon = new UpgradeableBeacon(address(new MockImplementation()), ROOT_SAFE);
+        Resource memory upgrade = new BeaconImplementationResourceKind()
+            .resource(
+                "beacon",
+                BeaconImplementationDeclaration({
+                beacon: address(beacon),
+                beaconCodehash: address(beacon).codehash,
+                implementation: declaredImplementation
             })
-        )
-        .calls;
-        assertEq(planned.length, 3);
-    }
-
-    function testPlanRefusesACloneNoResourceDeclares() external {
-        Vm subgraph = Vm(address(new SubgraphSourceVm(SUBGRAPH)));
-        address declaredImplementation = address(new MockInitializable());
-        address proxy = indexedBeaconWithClone();
-        vm.etch(SECOND_INDEXED_CLONE, address(new BeaconProxy(INDEXED_BEACON, "")).code);
-        DeclaredState memory declared = state(
-            cloneResource(new CloneInitialisationResourceKind(), proxy, declaredImplementation),
-            beaconResource(declaredImplementation)
+            );
+        address[] memory proposers = new address[](1);
+        proposers[0] = ROOT_SAFE;
+        address[] memory executors = new address[](1);
+        TimelockController timelock = new TimelockController(TIMELOCK_DELAY, proposers, executors, address(0));
+        TimelockResourceKind timelockKind = new TimelockResourceKind();
+        TimelockDeclaration memory declaration = TimelockDeclaration({
+            timelock: address(timelock),
+            codehash: address(timelock).codehash,
+            minDelay: TIMELOCK_DELAY,
+            proposers: proposers,
+            executors: executors,
+            cancellers: proposers
+        });
+        Vm subgraph = LibSubgraphSnapshotFile.write(
+            "plan-wrong-timelock-codehash",
+            block.number,
+            LibSubgraphSnapshotFile.indexedTarget(address(timelock)),
+            "",
+            ""
         );
+        assertEq(
+            this.externalPlanWith(subgraph, state(upgrade, timelockKind.resource("governance", declaration))).calls
+                .length,
+            1
+        );
+
+        bytes32 wrong = address(beacon).codehash;
+        declaration.codehash = wrong;
+        DeclaredState memory declared = state(upgrade, timelockKind.resource("governance", declaration));
         vm.expectRevert(
             abi.encodeWithSelector(
-                CloneInitialisationResourceKind.UndeclaredClone.selector, INDEXED_BEACON, SECOND_INDEXED_CLONE
+                LibTimelockController.TimelockCodehashMismatch.selector,
+                address(timelock),
+                wrong,
+                keccak256(address(timelock).code)
             )
         );
         this.externalPlanWith(subgraph, declared);

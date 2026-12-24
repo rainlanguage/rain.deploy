@@ -6,6 +6,7 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {Ownable2Step} from "@openzeppelin-contracts-5.7.0/access/Ownable2Step.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -37,6 +38,10 @@ contract TwoStepOwnerResourceKind is IResourceKind {
         return "two-step-owner";
     }
 
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
+    }
+
     function decode(bytes memory data) internal pure returns (TwoStepOwnerDeclaration memory) {
         return abi.decode(data, (TwoStepOwnerDeclaration));
     }
@@ -65,6 +70,7 @@ contract TwoStepOwnerResourceKind is IResourceKind {
 
     function plan(
         address rootSafe,
+        bytes32,
         string memory label,
         bytes memory data,
         bytes[] memory,

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-DCL-1.0
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 
+use std::collections::BTreeMap;
+
 use alloy_primitives::{Address, B256};
 use mockito::{Matcher, Mock, Server};
 use serde_json::{json, Value};
-use subgraph_snapshot::{
-    snapshot, DataSource, Deployment, Error, Extension, Observation, SetKind, PAGE,
-};
+use subgraph_snapshot::{snapshot, DataSource, Deployment, Error, Observation, Others, PAGE};
 
 /// Checksum derived independently of this crate, with `cast to-check-sum-address`.
 const ROLE_TARGET: &str = "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a";
@@ -56,12 +56,63 @@ fn contract(server: &mut Server, id: &str, indexed: Option<bool>) -> Mock {
     )
 }
 
-fn observation(target: &str, key: &str, kind: SetKind) -> Observation {
+fn observation(
+    target: &str,
+    key: &str,
+    collection: &str,
+    filter: String,
+    fields: &[&str],
+    declared: bool,
+) -> Observation {
     Observation {
         target: target.parse().unwrap(),
         key: key.parse().unwrap(),
-        kind,
+        collection: collection.to_string(),
+        filter,
+        fields: fields.iter().map(|field| field.to_string()).collect(),
+        subgraph: String::new(),
+        declared,
     }
+}
+
+/// The tool never reads a key, so these requests carry the role or authority word as theirs.
+fn on_declared(mut observation: Observation) -> Observation {
+    observation.declared = true;
+    observation
+}
+
+fn role_set(target: &str, role: &str) -> Observation {
+    observation(
+        target,
+        role,
+        "roleGrants",
+        format!("contract: \"{target}\", role: \"{role}\""),
+        &["account"],
+        false,
+    )
+}
+
+fn timelock_set(target: &str, key: &str) -> Observation {
+    observation(
+        target,
+        key,
+        "timelockOperations",
+        format!("contract: \"{target}\""),
+        &["operationId", "salt"],
+        false,
+    )
+}
+
+fn binding_set(registry: &str, authority_word: &str) -> Observation {
+    let authority = Address::from_word(authority_word.parse::<B256>().unwrap());
+    observation(
+        registry,
+        authority_word,
+        "configBindings",
+        format!("registry: \"{registry}\", authority: \"{authority:#x}\""),
+        &["name"],
+        false,
+    )
 }
 
 fn checksum(address: &str) -> String {
@@ -72,13 +123,7 @@ fn checksum(address: &str) -> String {
 fn refuses_a_subgraph_behind_the_pinned_block() {
     let mut server = Server::new();
     let _meta = meta(&mut server, BLOCK - 1);
-    let error = snapshot(
-        &server.url(),
-        BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
-        None,
-    )
-    .unwrap_err();
+    let error = snapshot(&server.url(), BLOCK, &[role_set(ROLE_TARGET, ROLE)], None).unwrap_err();
     assert!(matches!(
         error,
         Error::Behind {
@@ -99,25 +144,16 @@ fn refuses_graph_errors() {
         .match_body(in_body("roleGrants"))
         .with_body(json!({ "errors": [{ "message": "boom" }] }).to_string())
         .create();
-    let error = snapshot(
-        &server.url(),
-        BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
-        None,
-    )
-    .unwrap_err();
+    let error = snapshot(&server.url(), BLOCK, &[role_set(ROLE_TARGET, ROLE)], None).unwrap_err();
     assert!(matches!(error, Error::Graph(_)));
 }
 
 #[test]
 fn writes_every_set_kind_at_the_pinned_block() {
     let timelock = "0x00000000000000000000000000000000000000b1";
-    let source = "0x00000000000000000000000000000000000000c1";
-    let clone = "0x00000000000000000000000000000000000000c2";
     let registry = "0x00000000000000000000000000000000000000d1";
     let authority = "0x00000000000000000000000000000000000000d2";
     let authority_key = "0x00000000000000000000000000000000000000000000000000000000000000d2";
-    let clones_key = "0x2222222222222222222222222222222222222222222222222222222222222222";
     let timelock_key = "0x3333333333333333333333333333333333333333333333333333333333333333";
     let operation = "0x4444444444444444444444444444444444444444444444444444444444444444";
     let salt = "0x5555555555555555555555555555555555555555555555555555555555555555";
@@ -138,19 +174,6 @@ fn writes_every_set_kind_at_the_pinned_block() {
         &format!("timelockOperations(where: {{ contract: \"{timelock}\" }}, block: {{ number: {BLOCK} }}"),
         json!({ "timelockOperations": [{ "id": "0x02", "operationId": operation, "salt": salt }] }),
     );
-    let _factories = respond(
-        &mut server,
-        &format!("contracts(where: {{ kind: CLONE_FACTORY }}, block: {{ number: {BLOCK} }}"),
-        json!({ "contracts": [
-            { "id": "0x03", "indexedFromCreation": true },
-            { "id": "0x04", "indexedFromCreation": true }
-        ] }),
-    );
-    let _clones = respond(
-        &mut server,
-        &format!("clones(where: {{ source: \"{source}\" }}, block: {{ number: {BLOCK} }}"),
-        json!({ "clones": [{ "id": "0x05", "clone": { "id": clone } }] }),
-    );
     let _bindings = respond(
         &mut server,
         &format!("configBindings(where: {{ registry: \"{registry}\", authority: \"{authority}\" }}, block: {{ number: {BLOCK} }}"),
@@ -161,20 +184,15 @@ fn writes_every_set_kind_at_the_pinned_block() {
         &server.url(),
         BLOCK,
         &[
-            observation(ROLE_TARGET, ROLE, SetKind::Role),
-            observation(timelock, timelock_key, SetKind::Timelock),
-            observation(source, clones_key, SetKind::Clone),
-            observation(registry, authority_key, SetKind::Binding),
+            role_set(ROLE_TARGET, ROLE),
+            timelock_set(timelock, timelock_key),
+            binding_set(registry, authority_key),
         ],
         None,
     )
     .unwrap();
 
-    let mut indexed = vec![
-        ROLE_TARGET_CHECKSUM.to_string(),
-        checksum(source),
-        checksum(registry),
-    ];
+    let mut indexed = vec![ROLE_TARGET_CHECKSUM.to_string(), checksum(registry)];
     indexed.sort();
     assert_eq!(
         out,
@@ -184,41 +202,11 @@ fn writes_every_set_kind_at_the_pinned_block() {
             "sets": {
                 ROLE_TARGET_CHECKSUM: { ROLE: [ACCOUNT_WORD] },
                 checksum(timelock): { timelock_key: [operation, salt] },
-                checksum(source): {
-                    clones_key: ["0x00000000000000000000000000000000000000000000000000000000000000c2"]
-                },
                 checksum(registry): { authority_key: [name] },
             },
-            "dataSources": {}
+            "dataSources": {},
+            "subgraphs": {}
         })
-    );
-}
-
-#[test]
-fn clone_sets_are_unindexed_while_any_factory_is_not_from_creation() {
-    let source = "0x00000000000000000000000000000000000000c1";
-    let clones_key = "0x2222222222222222222222222222222222222222222222222222222222222222";
-    let mut server = Server::new();
-    let _meta = meta(&mut server, BLOCK);
-    let _factories = respond(
-        &mut server,
-        "contracts(where: { kind: CLONE_FACTORY }",
-        json!({ "contracts": [
-            { "id": "0x03", "indexedFromCreation": true },
-            { "id": "0x04", "indexedFromCreation": false }
-        ] }),
-    );
-    let _clones = respond(&mut server, "clones(where:", json!({ "clones": [] }));
-    let out = snapshot(
-        &server.url(),
-        BLOCK,
-        &[observation(source, clones_key, SetKind::Clone)],
-        None,
-    )
-    .unwrap();
-    assert_eq!(
-        out,
-        json!({ "block": BLOCK, "indexed": [], "sets": {}, "dataSources": {} })
     );
 }
 
@@ -247,13 +235,7 @@ fn pages_past_a_full_page_by_id() {
     )
     .expect(1);
 
-    let out = snapshot(
-        &server.url(),
-        BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
-        None,
-    )
-    .unwrap();
+    let out = snapshot(&server.url(), BLOCK, &[role_set(ROLE_TARGET, ROLE)], None).unwrap();
     first_page.assert();
     second_page.assert();
 
@@ -266,14 +248,6 @@ fn pages_past_a_full_page_by_id() {
 const BEFORE_START_HEX: &str = "0x31";
 const NO_CODE: &str = "0x";
 const RPC_KEY: &str = "rpc-key";
-
-fn recorded(server: &mut Server, id: &str, contract: Value) -> Mock {
-    respond(
-        server,
-        &format!("contract(id: \"{id}\", block: {{ number: {BLOCK} }}) {{ firstIndexedBlock }}"),
-        json!({ "contract": contract }),
-    )
-}
 
 fn rpc_url(rpc: &Server) -> String {
     format!("{}/v2/{RPC_KEY}", rpc.url())
@@ -293,36 +267,36 @@ fn code(rpc: &mut Server, target: &str, block: &str, code: &str) -> Mock {
         .create()
 }
 
-fn extension(server: &Server, rpc_url: &str, target: &str) -> Extension {
-    Extension {
-        url: server.url(),
+fn deploy_repo_declaring(server: &Server, rpc_url: &str, target: &str) -> Others {
+    Others {
+        urls: BTreeMap::from([(String::new(), server.url())]),
         rpc_url: rpc_url.to_string(),
         data_sources: vec![DataSource {
             target: target.parse().unwrap(),
             start_block: START,
+            subgraph: String::new(),
         }],
     }
 }
 
-/// One role set on a declared target whose extension answers `contract` and holds no grants.
-fn declared_role_set(contract: Value, rpc_url: &str) -> Result<Value, Error> {
+/// One role set on a target declared from `START` whose deploy repo's deployment holds no grants.
+fn declared_role_set(rpc_url: &str) -> Result<Value, Error> {
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK);
-    let _recorded = recorded(&mut extended, ROLE_TARGET, contract);
-    let _grants = respond(&mut extended, "roleGrants", json!({ "roleGrants": [] }));
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+    let _grants = respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] }));
     snapshot(
         &own.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
-        Some(&extension(&extended, rpc_url, ROLE_TARGET)),
+        &[on_declared(role_set(ROLE_TARGET, ROLE))],
+        Some(&deploy_repo_declaring(&deploy_repo, rpc_url, ROLE_TARGET)),
     )
 }
 
-/// A role set on a declared target recorded from `START`, against an endpoint that fails.
+/// A role set on a target declared from `START`, against an endpoint that fails.
 fn failed_code_request(rpc_url: &str) -> Error {
-    declared_role_set(json!({ "firstIndexedBlock": START.to_string() }), rpc_url).unwrap_err()
+    declared_role_set(rpc_url).unwrap_err()
 }
 
 fn assert_rpc_error_hides(error: &Error, rpc_url: &str, host: &str) {
@@ -335,53 +309,35 @@ fn assert_rpc_error_hides(error: &Error, rpc_url: &str, host: &str) {
 }
 
 #[test]
-fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_other_sets_from_the_own_deployment(
+fn reads_role_and_timelock_sets_of_a_declared_target_from_the_deploy_repo_s_deployment_and_its_other_sets_from_rain_deploy_s_own(
 ) {
     let authority = "0x00000000000000000000000000000000000000d2";
     let authority_key = "0x00000000000000000000000000000000000000000000000000000000000000d2";
-    let clones_key = "0x2222222222222222222222222222222222222222222222222222222222222222";
     let timelock_key = "0x3333333333333333333333333333333333333333333333333333333333333333";
     let operation = "0x4444444444444444444444444444444444444444444444444444444444444444";
     let salt = "0x5555555555555555555555555555555555555555555555555555555555555555";
     let name = "0x6666666666666666666666666666666666666666666666666666666666666666";
-    let clone = "0x00000000000000000000000000000000000000c2";
 
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let mut rpc = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
     let _code = code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, NO_CODE);
-    let _recorded = recorded(
-        &mut extended,
-        ROLE_TARGET,
-        json!({ "firstIndexedBlock": START.to_string() }),
-    );
-    let _factories = respond(
-        &mut own,
-        "contracts(where: { kind: CLONE_FACTORY }",
-        json!({ "contracts": [{ "id": "0x03", "indexedFromCreation": true }] }),
-    );
     let asked = [
         respond(
-            &mut extended,
+            &mut deploy_repo,
             &format!("roleGrants(where: {{ contract: \"{ROLE_TARGET}\", role: \"{ROLE}\" }}"),
             json!({ "roleGrants": [{ "id": "0x01", "account": ACCOUNT }] }),
         )
         .expect(1),
         respond(
-            &mut extended,
+            &mut deploy_repo,
             &format!("timelockOperations(where: {{ contract: \"{ROLE_TARGET}\" }}"),
             json!({ "timelockOperations": [{ "id": "0x02", "operationId": operation, "salt": salt }] }),
         )
         .expect(1),
         contract(&mut own, ROLE_TARGET, Some(true)).expect(1),
-        respond(
-            &mut own,
-            &format!("clones(where: {{ source: \"{ROLE_TARGET}\" }}"),
-            json!({ "clones": [{ "id": "0x05", "clone": { "id": clone } }] }),
-        )
-        .expect(1),
         respond(
             &mut own,
             &format!("configBindings(where: {{ registry: \"{ROLE_TARGET}\", authority: \"{authority}\" }}"),
@@ -397,9 +353,8 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
             json!({ "timelockOperations": [] }),
         )
         .expect(0),
-        respond(&mut extended, "clones(where:", json!({ "clones": [] })).expect(0),
         respond(
-            &mut extended,
+            &mut deploy_repo,
             "configBindings",
             json!({ "configBindings": [] }),
         )
@@ -410,12 +365,15 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
         &own.url(),
         BLOCK,
         &[
-            observation(ROLE_TARGET, ROLE, SetKind::Role),
-            observation(ROLE_TARGET, timelock_key, SetKind::Timelock),
-            observation(ROLE_TARGET, clones_key, SetKind::Clone),
-            observation(ROLE_TARGET, authority_key, SetKind::Binding),
+            on_declared(role_set(ROLE_TARGET, ROLE)),
+            on_declared(timelock_set(ROLE_TARGET, timelock_key)),
+            binding_set(ROLE_TARGET, authority_key),
         ],
-        Some(&extension(&extended, &rpc_url(&rpc), ROLE_TARGET)),
+        Some(&deploy_repo_declaring(
+            &deploy_repo,
+            &rpc_url(&rpc),
+            ROLE_TARGET,
+        )),
     )
     .unwrap();
 
@@ -427,26 +385,21 @@ fn reads_role_and_timelock_sets_of_a_declared_target_from_the_extension_and_its_
         json!({
             ROLE: [ACCOUNT_WORD],
             timelock_key: [operation, salt],
-            clones_key: ["0x00000000000000000000000000000000000000000000000000000000000000c2"],
             authority_key: [name],
         })
     );
 }
 
 #[test]
-fn reads_an_undeclared_target_from_the_own_deployment_when_an_extension_is_given() {
+fn reads_an_undeclared_request_from_the_own_deployment_when_the_deploy_repo_s_deployment_is_given()
+{
     let declared = "0x00000000000000000000000000000000000000e1";
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let mut rpc = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
     let _code = code(&mut rpc, declared, BEFORE_START_HEX, NO_CODE);
-    let _recorded = recorded(
-        &mut extended,
-        declared,
-        json!({ "firstIndexedBlock": START.to_string() }),
-    );
     let own_contract = contract(&mut own, ROLE_TARGET, Some(true)).expect(1);
     let own_grants = respond(
         &mut own,
@@ -454,20 +407,24 @@ fn reads_an_undeclared_target_from_the_own_deployment_when_an_extension_is_given
         json!({ "roleGrants": [{ "id": "0x01", "account": ACCOUNT }] }),
     )
     .expect(1);
-    let extended_grants =
-        respond(&mut extended, "roleGrants", json!({ "roleGrants": [] })).expect(0);
+    let deploy_repo_grants =
+        respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] })).expect(0);
 
     let out = snapshot(
         &own.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
-        Some(&extension(&extended, &rpc_url(&rpc), declared)),
+        &[role_set(ROLE_TARGET, ROLE)],
+        Some(&deploy_repo_declaring(
+            &deploy_repo,
+            &rpc_url(&rpc),
+            declared,
+        )),
     )
     .unwrap();
 
     own_contract.assert();
     own_grants.assert();
-    extended_grants.assert();
+    deploy_repo_grants.assert();
     assert_eq!(
         out,
         json!({
@@ -477,35 +434,33 @@ fn reads_an_undeclared_target_from_the_own_deployment_when_an_extension_is_given
             "dataSources": {
                 checksum(declared): { "startBlock": START, "indexedFromCreation": true }
             },
+            "subgraphs": {},
         })
     );
 }
 
 #[test]
-fn asks_the_chain_endpoint_for_the_code_at_the_block_before_the_recorded_start_in_hex() {
+fn asks_the_chain_endpoint_for_the_code_at_the_block_before_the_declared_start_in_hex() {
     for (start, before) in [(75u64, "0x4a"), (16, "0xf"), (1, "0x0")] {
         let mut own = Server::new();
-        let mut extended = Server::new();
+        let mut deploy_repo = Server::new();
         let mut rpc = Server::new();
         let _own_meta = meta(&mut own, BLOCK);
-        let _extended_meta = meta(&mut extended, BLOCK);
-        let _recorded = recorded(
-            &mut extended,
-            ROLE_TARGET,
-            json!({ "firstIndexedBlock": start.to_string() }),
-        );
-        let _grants = respond(&mut extended, "roleGrants", json!({ "roleGrants": [] }));
+        let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+        let _grants = respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] }));
         let asked = code(&mut rpc, ROLE_TARGET, before, NO_CODE).expect(1);
         let never_asked = [
             respond(&mut own, "eth_getCode", json!({})).expect(0),
-            respond(&mut extended, "eth_getCode", json!({})).expect(0),
+            respond(&mut deploy_repo, "eth_getCode", json!({})).expect(0),
         ];
+        let mut declared = deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), ROLE_TARGET);
+        declared.data_sources[0].start_block = start;
 
         let out = snapshot(
             &own.url(),
             BLOCK,
-            &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
-            Some(&extension(&extended, &rpc_url(&rpc), ROLE_TARGET)),
+            &[on_declared(role_set(ROLE_TARGET, ROLE))],
+            Some(&declared),
         )
         .unwrap();
 
@@ -521,81 +476,30 @@ fn asks_the_chain_endpoint_for_the_code_at_the_block_before_the_recorded_start_i
 }
 
 #[test]
-fn a_target_recorded_from_block_zero_is_from_creation_without_a_chain_request() {
-    for (declared_start, indexed) in [(0, json!([ROLE_TARGET_CHECKSUM])), (START, json!([]))] {
-        let mut own = Server::new();
-        let mut extended = Server::new();
-        let mut rpc = Server::new();
-        let _own_meta = meta(&mut own, BLOCK);
-        let _extended_meta = meta(&mut extended, BLOCK);
-        let _recorded = recorded(
-            &mut extended,
-            ROLE_TARGET,
-            json!({ "firstIndexedBlock": "0" }),
-        );
-        let _grants = respond(&mut extended, "roleGrants", json!({ "roleGrants": [] }));
-        let never_asked = rpc
-            .mock("POST", Matcher::Any)
-            .with_body(json!({ "jsonrpc": "2.0", "id": 1, "result": "0x60806040" }).to_string())
-            .expect(0)
-            .create();
-        let mut declared = extension(&extended, &rpc_url(&rpc), ROLE_TARGET);
-        declared.data_sources[0].start_block = declared_start;
-
-        let out = snapshot(
-            &own.url(),
-            BLOCK,
-            &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
-            Some(&declared),
-        )
-        .unwrap();
-
-        never_asked.assert();
-        assert_eq!(
-            out,
-            json!({
-                "block": BLOCK,
-                "indexed": indexed,
-                "sets": {},
-                "dataSources": {
-                    ROLE_TARGET_CHECKSUM: { "startBlock": 0, "indexedFromCreation": true }
-                },
-            })
-        );
-    }
-}
-
-#[test]
-fn indexes_a_declared_target_recorded_from_its_declared_start_with_no_code() {
+fn a_target_declared_from_block_zero_is_from_creation_without_a_chain_request() {
+    let mut own = Server::new();
+    let mut deploy_repo = Server::new();
     let mut rpc = Server::new();
-    let _code = code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, NO_CODE);
-    let out = declared_role_set(
-        json!({ "firstIndexedBlock": START.to_string() }),
-        &rpc_url(&rpc),
+    let _own_meta = meta(&mut own, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+    let _grants = respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] }));
+    let never_asked = rpc
+        .mock("POST", Matcher::Any)
+        .with_body(json!({ "jsonrpc": "2.0", "id": 1, "result": "0x60806040" }).to_string())
+        .expect(0)
+        .create();
+    let mut declared = deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), ROLE_TARGET);
+    declared.data_sources[0].start_block = 0;
+
+    let out = snapshot(
+        &own.url(),
+        BLOCK,
+        &[on_declared(role_set(ROLE_TARGET, ROLE))],
+        Some(&declared),
     )
     .unwrap();
-    assert_eq!(
-        out,
-        json!({
-            "block": BLOCK,
-            "indexed": [ROLE_TARGET_CHECKSUM],
-            "sets": {},
-            "dataSources": {
-                ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": true }
-            },
-        })
-    );
-}
 
-#[test]
-fn does_not_index_a_declared_target_recorded_from_another_block() {
-    let mut rpc = Server::new();
-    let _code = code(&mut rpc, ROLE_TARGET, "0x32", NO_CODE);
-    let out = declared_role_set(
-        json!({ "firstIndexedBlock": (START + 1).to_string() }),
-        &rpc_url(&rpc),
-    )
-    .unwrap();
+    never_asked.assert();
     assert_eq!(
         out,
         json!({
@@ -603,22 +507,128 @@ fn does_not_index_a_declared_target_recorded_from_another_block() {
             "indexed": [],
             "sets": {},
             "dataSources": {
-                ROLE_TARGET_CHECKSUM: { "startBlock": START + 1, "indexedFromCreation": true }
+                ROLE_TARGET_CHECKSUM: { "startBlock": 0, "indexedFromCreation": true }
             },
+            "subgraphs": {},
         })
     );
 }
 
 #[test]
-fn does_not_index_a_declared_target_that_had_code_before_its_start() {
+fn asks_neither_deployment_for_a_first_indexed_block() {
+    let mut own = Server::new();
+    let mut deploy_repo = Server::new();
+    let mut rpc = Server::new();
+    let _own_meta = meta(&mut own, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+    let _grants = respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] }));
+    let _code = code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, NO_CODE);
+    let answer = json!({ "contract": { "firstIndexedBlock": (START + 1).to_string() } });
+    let never_asked = [
+        respond(&mut own, "firstIndexedBlock", answer.clone()).expect(0),
+        respond(&mut deploy_repo, "firstIndexedBlock", answer).expect(0),
+    ];
+
+    let out = snapshot(
+        &own.url(),
+        BLOCK,
+        &[on_declared(role_set(ROLE_TARGET, ROLE))],
+        Some(&deploy_repo_declaring(
+            &deploy_repo,
+            &rpc_url(&rpc),
+            ROLE_TARGET,
+        )),
+    )
+    .unwrap();
+
+    for mock in never_asked.iter() {
+        mock.assert();
+    }
+    assert_eq!(
+        out["dataSources"],
+        json!({ ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": true } })
+    );
+}
+
+#[test]
+fn every_declared_source_gets_a_data_sources_entry_holding_its_declared_start_block() {
+    let with_code = "0x00000000000000000000000000000000000000e1";
+    let unobserved = "0x00000000000000000000000000000000000000e2";
+    let mut own = Server::new();
+    let mut deploy_repo = Server::new();
+    let mut rpc = Server::new();
+    let _own_meta = meta(&mut own, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+    let _grants = respond(&mut deploy_repo, "roleGrants", json!({ "roleGrants": [] }));
+    let asked = [
+        code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, NO_CODE).expect(1),
+        code(&mut rpc, with_code, "0x4a", "0x6080").expect(1),
+        code(&mut rpc, unobserved, "0x6", NO_CODE).expect(1),
+    ];
+    let mut declared = deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), ROLE_TARGET);
+    for (target, start_block) in [(with_code, 75), (unobserved, 7)] {
+        declared.data_sources.push(DataSource {
+            target: target.parse().unwrap(),
+            start_block,
+            subgraph: String::new(),
+        });
+    }
+
+    let out = snapshot(
+        &own.url(),
+        BLOCK,
+        &[
+            on_declared(role_set(ROLE_TARGET, ROLE)),
+            on_declared(role_set(with_code, ROLE)),
+        ],
+        Some(&declared),
+    )
+    .unwrap();
+
+    for mock in asked.iter() {
+        mock.assert();
+    }
+    assert_eq!(
+        out,
+        json!({
+            "block": BLOCK,
+            "indexed": [],
+            "sets": {},
+            "dataSources": {
+                ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": true },
+                checksum(with_code): { "startBlock": 75, "indexedFromCreation": false },
+                checksum(unobserved): { "startBlock": 7, "indexedFromCreation": true },
+            },
+            "subgraphs": {},
+        })
+    );
+}
+
+#[test]
+fn a_declared_target_with_no_code_before_its_declared_start_is_from_creation_and_not_in_indexed() {
+    let mut rpc = Server::new();
+    let _code = code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, NO_CODE);
+    let out = declared_role_set(&rpc_url(&rpc)).unwrap();
+    assert_eq!(
+        out,
+        json!({
+            "block": BLOCK,
+            "indexed": [],
+            "sets": {},
+            "dataSources": {
+                ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": true }
+            },
+            "subgraphs": {},
+        })
+    );
+}
+
+#[test]
+fn a_declared_target_that_had_code_before_its_declared_start_is_not_from_creation() {
     for deployed in ["0x00", "0x60806040"] {
         let mut rpc = Server::new();
         let _code = code(&mut rpc, ROLE_TARGET, BEFORE_START_HEX, deployed);
-        let out = declared_role_set(
-            json!({ "firstIndexedBlock": START.to_string() }),
-            &rpc_url(&rpc),
-        )
-        .unwrap();
+        let out = declared_role_set(&rpc_url(&rpc)).unwrap();
         assert_eq!(
             out,
             json!({
@@ -628,6 +638,7 @@ fn does_not_index_a_declared_target_that_had_code_before_its_start() {
                 "dataSources": {
                     ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": false }
                 },
+                "subgraphs": {},
             })
         );
     }
@@ -643,45 +654,21 @@ fn reads_the_code_of_a_chain_response_with_a_null_error_beside_its_result() {
             )
             .expect(1)
             .create();
-        let out = declared_role_set(
-            json!({ "firstIndexedBlock": START.to_string() }),
-            &rpc_url(&rpc),
-        )
-        .unwrap();
+        let out = declared_role_set(&rpc_url(&rpc)).unwrap();
         answered.assert();
-        let indexed: &[&str] = if no_code {
-            &[ROLE_TARGET_CHECKSUM]
-        } else {
-            &[]
-        };
         assert_eq!(
             out,
             json!({
                 "block": BLOCK,
-                "indexed": indexed,
+                "indexed": [],
                 "sets": {},
                 "dataSources": {
                     ROLE_TARGET_CHECKSUM: { "startBlock": START, "indexedFromCreation": no_code }
                 },
+                "subgraphs": {},
             })
         );
     }
-}
-
-#[test]
-fn does_not_index_list_or_ask_the_chain_about_a_declared_target_the_extension_has_no_contract_for()
-{
-    let mut rpc = Server::new();
-    let never_asked = code_request(&mut rpc)
-        .with_body(json!({ "jsonrpc": "2.0", "id": 1, "result": NO_CODE }).to_string())
-        .expect(0)
-        .create();
-    let out = declared_role_set(Value::Null, &rpc_url(&rpc)).unwrap();
-    never_asked.assert();
-    assert_eq!(
-        out,
-        json!({ "block": BLOCK, "indexed": [], "sets": {}, "dataSources": {} })
-    );
 }
 
 #[test]
@@ -789,39 +776,47 @@ fn refuses_an_unreachable_chain_endpoint_without_quoting_the_endpoint() {
 }
 
 #[test]
-fn refuses_an_extension_behind_the_pinned_block() {
+fn refuses_a_deploy_repo_s_deployment_behind_the_pinned_block() {
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let _own_meta = meta(&mut own, BLOCK);
-    let _extended_meta = meta(&mut extended, BLOCK - 1);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK - 1);
     let error = snapshot(
         &own.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
-        Some(&extension(&extended, &rpc_url(&Server::new()), ROLE_TARGET)),
+        &[on_declared(role_set(ROLE_TARGET, ROLE))],
+        Some(&deploy_repo_declaring(
+            &deploy_repo,
+            &rpc_url(&Server::new()),
+            ROLE_TARGET,
+        )),
     )
     .unwrap_err();
     assert!(matches!(
         error,
         Error::Behind {
-            deployment: Deployment::Extension,
+            deployment: Deployment::Named(name),
             indexed: 99,
             pinned: BLOCK
-        }
+        } if name.is_empty()
     ));
 }
 
 #[test]
-fn refuses_an_own_deployment_behind_the_pinned_block_ahead_of_its_extension() {
+fn refuses_rain_deploy_s_own_deployment_behind_the_pinned_block_ahead_of_the_deploy_repo_s() {
     let mut own = Server::new();
-    let mut extended = Server::new();
+    let mut deploy_repo = Server::new();
     let _own_meta = meta(&mut own, BLOCK - 1);
-    let _extended_meta = meta(&mut extended, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
     let error = snapshot(
         &own.url(),
         BLOCK,
-        &[observation(ROLE_TARGET, ROLE, SetKind::Role)],
-        Some(&extension(&extended, &rpc_url(&Server::new()), ROLE_TARGET)),
+        &[on_declared(role_set(ROLE_TARGET, ROLE))],
+        Some(&deploy_repo_declaring(
+            &deploy_repo,
+            &rpc_url(&Server::new()),
+            ROLE_TARGET,
+        )),
     )
     .unwrap_err();
     assert!(matches!(
@@ -834,19 +829,224 @@ fn refuses_an_own_deployment_behind_the_pinned_block_ahead_of_its_extension() {
     ));
 }
 
-#[test]
-fn refuses_a_recorded_contract_without_its_first_indexed_block() {
-    let error =
-        declared_role_set(json!({ "id": ROLE_TARGET }), &rpc_url(&Server::new())).unwrap_err();
-    assert!(matches!(error, Error::Shape(_)));
+const LEDGER: &str = "0x00000000000000000000000000000000000000e1";
+const LEDGER_KEY: &str = "0x7777777777777777777777777777777777777777777777777777777777777777";
+const OTHER_LEDGER_KEY: &str = "0x8888888888888888888888888888888888888888888888888888888888888888";
+const DEBIT: &str = "0x00000000000000000000000000000000000000000000000000000000000000d1";
+const CREDIT: &str = "0x00000000000000000000000000000000000000000000000000000000000000c1";
+const MEMO: &str = "0x00000000000000000000000000000000000000000000000000000000000000f1";
+const OTHER_DEBIT: &str = "0x00000000000000000000000000000000000000000000000000000000000000d2";
+const OTHER_CREDIT: &str = "0x00000000000000000000000000000000000000000000000000000000000000c2";
+const OTHER_MEMO: &str = "0x00000000000000000000000000000000000000000000000000000000000000f2";
+
+fn ledger_entries(server: &mut Server, filter: &str, fields: &str, entries: Value) -> Mock {
+    server
+        .mock("POST", "/")
+        .match_body(Matcher::Json(json!({
+            "query": format!("{{ ledgerEntries(where: {{ {filter} }}, block: {{ number: {BLOCK} }}, first: {PAGE}, orderBy: id, orderDirection: asc) {{ id {fields} }} }}")
+        })))
+        .with_body(json!({ "data": { "ledgerEntries": entries } }).to_string())
+        .expect(1)
+        .create()
 }
 
 #[test]
-fn refuses_a_first_indexed_block_that_is_not_a_number() {
-    let error = declared_role_set(
-        json!({ "firstIndexedBlock": "fifty" }),
-        &rpc_url(&Server::new()),
+fn sends_a_collection_filter_and_fields_it_has_never_seen_and_writes_each_entity_s_fields_in_order_under_the_request_s_key(
+) {
+    let filter = format!("ledger: \"{LEDGER}\", epoch: 7");
+    let mut server = Server::new();
+    let _meta = meta(&mut server, BLOCK);
+    let _contract = contract(&mut server, LEDGER, Some(true));
+    let asked = ledger_entries(
+        &mut server,
+        &filter,
+        "debit credit memo",
+        json!([
+            { "id": "0x01", "memo": MEMO, "credit": CREDIT, "debit": DEBIT },
+            { "id": "0x02", "debit": OTHER_DEBIT, "credit": OTHER_CREDIT, "memo": OTHER_MEMO },
+        ]),
+    );
+
+    let out = snapshot(
+        &server.url(),
+        BLOCK,
+        &[observation(
+            LEDGER,
+            LEDGER_KEY,
+            "ledgerEntries",
+            filter,
+            &["debit", "credit", "memo"],
+            false,
+        )],
+        None,
+    )
+    .unwrap();
+
+    asked.assert();
+    assert_eq!(
+        out,
+        json!({
+            "block": BLOCK,
+            "indexed": [checksum(LEDGER)],
+            "sets": {
+                checksum(LEDGER): {
+                    LEDGER_KEY: [DEBIT, CREDIT, MEMO, OTHER_DEBIT, OTHER_CREDIT, OTHER_MEMO],
+                },
+            },
+            "dataSources": {},
+            "subgraphs": {}
+        })
+    );
+}
+
+#[test]
+fn refuses_an_entity_missing_a_field_the_request_names() {
+    let filter = format!("ledger: \"{LEDGER}\"");
+    let mut server = Server::new();
+    let _meta = meta(&mut server, BLOCK);
+    let _contract = contract(&mut server, LEDGER, Some(true));
+    let asked = ledger_entries(
+        &mut server,
+        &filter,
+        "debit credit",
+        json!([
+            { "id": "0x01", "debit": DEBIT, "credit": CREDIT },
+            { "id": "0x02", "debit": OTHER_DEBIT },
+        ]),
+    );
+
+    let error = snapshot(
+        &server.url(),
+        BLOCK,
+        &[observation(
+            LEDGER,
+            LEDGER_KEY,
+            "ledgerEntries",
+            filter,
+            &["debit", "credit"],
+            false,
+        )],
+        None,
     )
     .unwrap_err();
-    assert!(matches!(error, Error::Shape(_)));
+
+    asked.assert();
+    assert!(
+        matches!(&error, Error::Shape(what) if what.contains("credit")),
+        "{error}"
+    );
+}
+
+#[test]
+fn two_requests_on_one_target_with_different_queries_are_written_under_their_own_keys() {
+    let first = format!("ledger: \"{LEDGER}\", epoch: 1");
+    let second = format!("ledger: \"{LEDGER}\", epoch: 2");
+    let mut server = Server::new();
+    let _meta = meta(&mut server, BLOCK);
+    let _contract = contract(&mut server, LEDGER, Some(true));
+    let asked_first = ledger_entries(
+        &mut server,
+        &first,
+        "debit",
+        json!([{ "id": "0x01", "debit": DEBIT }]),
+    );
+    let asked_second = ledger_entries(
+        &mut server,
+        &second,
+        "debit",
+        json!([{ "id": "0x01", "debit": OTHER_DEBIT }]),
+    );
+
+    let out = snapshot(
+        &server.url(),
+        BLOCK,
+        &[
+            observation(
+                LEDGER,
+                LEDGER_KEY,
+                "ledgerEntries",
+                first,
+                &["debit"],
+                false,
+            ),
+            observation(
+                LEDGER,
+                OTHER_LEDGER_KEY,
+                "ledgerEntries",
+                second,
+                &["debit"],
+                false,
+            ),
+        ],
+        None,
+    )
+    .unwrap();
+
+    asked_first.assert();
+    asked_second.assert();
+    assert_eq!(
+        out["sets"],
+        json!({
+            checksum(LEDGER): { LEDGER_KEY: [DEBIT], OTHER_LEDGER_KEY: [OTHER_DEBIT] },
+        })
+    );
+}
+
+#[test]
+fn reads_a_declared_unnamed_request_from_the_deploy_repo_s_deployment_and_an_undeclared_one_from_rain_deploy_s_own(
+) {
+    let filter = format!("ledger: \"{LEDGER}\"");
+    let mut own = Server::new();
+    let mut deploy_repo = Server::new();
+    let mut rpc = Server::new();
+    let _own_meta = meta(&mut own, BLOCK);
+    let _deploy_repo_meta = meta(&mut deploy_repo, BLOCK);
+    let _code = code(&mut rpc, LEDGER, BEFORE_START_HEX, NO_CODE);
+    let _contract = contract(&mut own, LEDGER, Some(true));
+    let asked_deploy_repo = ledger_entries(
+        &mut deploy_repo,
+        &filter,
+        "debit",
+        json!([{ "id": "0x01", "debit": DEBIT }]),
+    );
+    let asked_own = ledger_entries(
+        &mut own,
+        &filter,
+        "debit",
+        json!([{ "id": "0x01", "debit": OTHER_DEBIT }]),
+    );
+
+    let out = snapshot(
+        &own.url(),
+        BLOCK,
+        &[
+            observation(
+                LEDGER,
+                LEDGER_KEY,
+                "ledgerEntries",
+                filter.clone(),
+                &["debit"],
+                true,
+            ),
+            observation(
+                LEDGER,
+                OTHER_LEDGER_KEY,
+                "ledgerEntries",
+                filter,
+                &["debit"],
+                false,
+            ),
+        ],
+        Some(&deploy_repo_declaring(&deploy_repo, &rpc_url(&rpc), LEDGER)),
+    )
+    .unwrap();
+
+    asked_deploy_repo.assert();
+    asked_own.assert();
+    assert_eq!(
+        out["sets"],
+        json!({
+            checksum(LEDGER): { LEDGER_KEY: [DEBIT], OTHER_LEDGER_KEY: [OTHER_DEBIT] },
+        })
+    );
 }

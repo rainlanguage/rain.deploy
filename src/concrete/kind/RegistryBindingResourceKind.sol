@@ -4,15 +4,18 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibConfigRegistryDeploy} from "../../generated/LibConfigRegistryDeploy.sol";
+import {LibConfigRegistry} from "../../lib/LibConfigRegistry.sol";
 import {BindingRefusal, ConfigBinding, LibConfigRegistryRegister} from "../../lib/LibConfigRegistryRegister.sol";
 import {IConfigRegistryV5} from "../../interface/IConfigRegistryV5.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
     ObservationResult,
     PlannedCall,
-    Resource
+    Resource,
+    SubgraphSetQuery
 } from "../../interface/IResourceKind.sol";
 import {LibEdge} from "../../lib/LibEdge.sol";
 
@@ -24,6 +27,9 @@ struct RegistryBindingDeclaration {
 /// The authority's bindings are declared whole: a name bound under it that no
 /// declared binding names refuses the plan, as a binding cannot be removed.
 contract RegistryBindingResourceKind is IResourceKind {
+    string internal constant COLLECTION = "configBindings";
+    string internal constant FIELD_NAME = "name";
+
     error UndeclaredBinding(address authority, bytes32 nameHash);
 
     function resource(RegistryBindingDeclaration memory declaration) external view returns (Resource memory) {
@@ -32,6 +38,10 @@ contract RegistryBindingResourceKind is IResourceKind {
 
     function name() external pure returns (string memory) {
         return "registry-binding";
+    }
+
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
     }
 
     function decode(bytes memory data) internal pure returns (RegistryBindingDeclaration memory) {
@@ -49,15 +59,31 @@ contract RegistryBindingResourceKind is IResourceKind {
                 (declaration.authority, LibConfigRegistryRegister.nameHash(declaration.binding.name))
             )
         });
+        string[] memory fields = new string[](1);
+        fields[0] = FIELD_NAME;
         observations[1] = Observation({
             form: ObservationForm.SubgraphSet,
             target: LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS,
-            data: abi.encode(bytes32(uint256(uint160(declaration.authority))))
+            data: abi.encode(
+                SubgraphSetQuery({
+                    subgraph: "",
+                    collection: COLLECTION,
+                    filter: string.concat(
+                        "registry: \"",
+                        Strings.toHexString(LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS),
+                        "\", authority: \"",
+                        Strings.toHexString(declaration.authority),
+                        "\""
+                    ),
+                    fields: fields,
+                    onDataSource: false
+                })
+            )
         });
         return observations;
     }
 
-    function check(bytes memory data) external pure returns (string memory) {
+    function check(bytes memory data) external view returns (string memory) {
         RegistryBindingDeclaration memory declaration = decode(data);
         if (declaration.authority == address(0)) {
             return "zero authority";
@@ -75,11 +101,13 @@ contract RegistryBindingResourceKind is IResourceKind {
         if (refusal == BindingRefusal.EmptyValueType) {
             return "empty value type";
         }
+        LibConfigRegistry.checkCodeHash();
         return "";
     }
 
     function plan(
         address rootSafe,
+        bytes32,
         string memory label,
         bytes memory data,
         bytes[] memory siblings,
@@ -128,7 +156,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         }
         bytes32[] memory bound = abi.decode(set.returnData, (bytes32[]));
         for (uint256 i = 0; i < bound.length; i++) {
-            if (declares(declaration, siblings, bound[i])) continue;
+            if (declaresName(declaration, siblings, bound[i])) continue;
             // slither-disable-next-line calls-loop,low-level-calls
             (bool success,) = LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS
                 .staticcall(abi.encodeCall(IConfigRegistryV5.getV5, (declaration.authority, bound[i])));
@@ -136,7 +164,7 @@ contract RegistryBindingResourceKind is IResourceKind {
         }
     }
 
-    function declares(RegistryBindingDeclaration memory declaration, bytes[] memory siblings, bytes32 nameHash)
+    function declaresName(RegistryBindingDeclaration memory declaration, bytes[] memory siblings, bytes32 nameHash)
         internal
         pure
         returns (bool)

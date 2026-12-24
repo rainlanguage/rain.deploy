@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -22,6 +23,7 @@ import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract OwnerResourceKindTest is Test {
     uint256 internal constant DELAY = 2 days;
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant ROOT_SAFE = address(0x5AFE);
 
     address internal constant CURRENT = address(0xC0);
@@ -56,9 +58,16 @@ contract OwnerResourceKindTest is Test {
         assertEq(kind.name(), "owner");
     }
 
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory declared = kind.declares(anyData);
+        assertEq(declared.safe, address(0));
+        assertEq(declared.timelock, address(0));
+    }
+
     function planObserved(string memory label, bytes memory declaration) internal view returns (PlannedCall[] memory) {
         return kind.plan(
             ROOT_SAFE,
+            STATE_HASH,
             label,
             declaration,
             new bytes[](0),
@@ -88,7 +97,7 @@ contract OwnerResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT_SAFE, "vault", declaration, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault", declaration, new bytes[](0), results);
     }
 
     function testPlanObservationRevertedCarriesThePassedResult(
@@ -107,7 +116,7 @@ contract OwnerResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan(ROOT_SAFE, "vault", data(address(target), DECLARED), new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault", data(address(target), DECLARED), new bytes[](0), results);
     }
 
     function testPlanMatchedOwnerPlansNoCalls() external view {
@@ -143,18 +152,20 @@ contract OwnerResourceKindTest is Test {
 
     function testPlanOwnerWithoutCodeIsOutOfReach() external {
         bytes memory declaration = data(address(target), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), CURRENT));
-        kind.plan(ROOT_SAFE, "vault", declaration, results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault", declaration, new bytes[](0), results);
     }
 
     function testPlanOwnerTimelockTheRootSafeDoesNotProposeOnIsOutOfReach() external {
         address timelock = address(proposedOnBy(CURRENT));
         MockOwnable owned = new MockOwnable(timelock);
         bytes memory declaration = data(address(owned), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(owned), timelock));
-        kind.plan(ROOT_SAFE, "vault", declaration, results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "vault", declaration, new bytes[](0), results);
     }
 
     function assertPlannedTransferConverges(address holder) internal {

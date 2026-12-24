@@ -12,9 +12,10 @@ const SOURCES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../test/fixture-subgraph/subgraph-sources.txt"
 );
-const RECORDED: &str = "0x82b7e6fdfd25ef64b013f98e8f2c1fc1d1872ec9";
-const RECORDED_CHECKSUM: &str = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
-const NEVER_RECORDED: &str = "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a";
+const OBSERVED: &str = "0x82b7e6fdfd25ef64b013f98e8f2c1fc1d1872ec9";
+const OBSERVED_CHECKSUM: &str = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
+const UNOBSERVED: &str = "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a";
+const UNOBSERVED_CHECKSUM: &str = "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A";
 const ROLE: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
 const RPC_KEY: &str = "rpc-key";
 
@@ -72,25 +73,21 @@ fn printed(output: &Output) -> Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
-fn recorded(extended: &mut Server) -> [Mock; 2] {
-    [
-        respond(
-            extended,
-            &format!("contract\\(id: \\\\\"{RECORDED}\\\\\""),
-            json!({ "contract": { "firstIndexedBlock": "21000000" } }),
-        ),
-        respond(
-            extended,
-            &format!("contract\\(id: \\\\\"{NEVER_RECORDED}\\\\\""),
-            json!({ "contract": null }),
-        ),
-    ]
+fn code(rpc: &mut Server, target: &str, block: &str, code: &str) -> Mock {
+    rpc.mock("POST", "/")
+        .match_body(Matcher::PartialJson(json!({
+            "method": "eth_getCode",
+            "params": [target, block],
+        })))
+        .with_body(json!({ "jsonrpc": "2.0", "id": 1, "result": code }).to_string())
+        .expect(1)
+        .create()
 }
 
 fn role_observation(name: &str) -> String {
     file(
         name,
-        &json!([{ "target": RECORDED_CHECKSUM, "key": ROLE, "kind": "role-set" }]).to_string(),
+        &json!([{ "target": OBSERVED_CHECKSUM, "key": ROLE, "collection": "roleGrants", "filter": format!("contract: \"{OBSERVED}\", role: \"{ROLE}\""), "fields": ["account"], "subgraph": "", "declared": true }]).to_string(),
     )
 }
 
@@ -102,37 +99,31 @@ fn three_arguments_snapshot_the_own_deployment_alone_with_no_rpc_endpoint_variab
     let output = run(&[&own.url(), &BLOCK.to_string(), &observations], None);
     assert_eq!(
         printed(&output),
-        json!({ "block": BLOCK, "indexed": [], "sets": {}, "dataSources": {} })
+        json!({ "block": BLOCK, "indexed": [], "sets": {}, "dataSources": {}, "subgraphs": {} })
     );
 }
 
 #[test]
-fn five_arguments_read_the_emitted_sources_file_against_the_extension_and_the_variable_s_endpoint()
-{
+fn five_arguments_read_the_emitted_sources_file_against_the_deploy_repo_s_own_deployment_and_the_variable_s_endpoint(
+) {
     let mut own = Server::new();
     let mut extended = Server::new();
     let mut rpc = Server::new();
     let _own_meta = meta(&mut own);
     let _extended_meta = meta(&mut extended);
-    let _recorded = recorded(&mut extended);
     let _grants = respond(&mut extended, "roleGrants", json!({ "roleGrants": [] }));
-    let code = rpc
-        .mock("POST", "/")
-        .match_body(Matcher::PartialJson(json!({
-            "method": "eth_getCode",
-            "params": [RECORDED, "0x1406f3f"],
-        })))
-        .with_body(json!({ "jsonrpc": "2.0", "id": 1, "result": "0x" }).to_string())
-        .expect(1)
-        .create();
+    let asked = [
+        code(&mut rpc, OBSERVED, "0x1406f3f", "0x"),
+        code(&mut rpc, UNOBSERVED, "0x6", "0x6080"),
+    ];
     let observations = role_observation("five-arguments-observations.json");
     let output = run(
         &[
             &own.url(),
             &BLOCK.to_string(),
             &observations,
-            &extended.url(),
             SOURCES,
+            &format!("={}", extended.url()),
         ],
         Some(&rpc.url()),
     );
@@ -140,18 +131,22 @@ fn five_arguments_read_the_emitted_sources_file_against_the_extension_and_the_va
         printed(&output),
         json!({
             "block": BLOCK,
-            "indexed": [RECORDED_CHECKSUM],
+            "indexed": [],
             "sets": {},
             "dataSources": {
-                RECORDED_CHECKSUM: { "startBlock": 21000000, "indexedFromCreation": true }
+                OBSERVED_CHECKSUM: { "startBlock": 21000000, "indexedFromCreation": true },
+                UNOBSERVED_CHECKSUM: { "startBlock": 7, "indexedFromCreation": false },
             },
+            "subgraphs": {},
         })
     );
-    code.assert();
+    for mock in asked.iter() {
+        mock.assert();
+    }
 }
 
 #[test]
-fn an_extension_without_the_rpc_endpoint_variable_is_refused_naming_the_variable() {
+fn a_sources_file_without_the_rpc_endpoint_variable_is_refused_naming_the_variable() {
     let own = Server::new();
     let extended = Server::new();
     let observations = file("no-rpc-variable-observations.json", "[]");
@@ -160,8 +155,8 @@ fn an_extension_without_the_rpc_endpoint_variable_is_refused_naming_the_variable
             &own.url(),
             &BLOCK.to_string(),
             &observations,
-            &extended.url(),
             SOURCES,
+            &format!("={}", extended.url()),
         ],
         None,
     );
@@ -179,7 +174,6 @@ fn a_failing_rpc_endpoint_is_not_printed() {
     let mut rpc = Server::new();
     let _own_meta = meta(&mut own);
     let _extended_meta = meta(&mut extended);
-    let _recorded = recorded(&mut extended);
     let denied = rpc
         .mock("POST", format!("/v2/{RPC_KEY}").as_str())
         .with_status(401)
@@ -193,8 +187,8 @@ fn a_failing_rpc_endpoint_is_not_printed() {
             &own.url(),
             &BLOCK.to_string(),
             &observations,
-            &extended.url(),
             SOURCES,
+            &format!("={}", extended.url()),
         ],
         Some(&rpc_url),
     );
@@ -208,11 +202,17 @@ fn a_failing_rpc_endpoint_is_not_printed() {
 }
 
 #[test]
-fn four_arguments_are_refused_with_the_usage() {
+fn a_trailing_argument_without_an_equals_sign_is_refused_with_the_usage() {
     let own = Server::new();
-    let observations = file("four-arguments-observations.json", "[]");
+    let observations = file("trailing-argument-observations.json", "[]");
     let output = run(
-        &[&own.url(), &BLOCK.to_string(), &observations, &own.url()],
+        &[
+            &own.url(),
+            &BLOCK.to_string(),
+            &observations,
+            SOURCES,
+            &own.url(),
+        ],
         None,
     );
     assert!(!output.status.success());

@@ -10,30 +10,16 @@ use serde_json::{json, Value};
 
 pub const PAGE: usize = 1000;
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-pub enum SetKind {
-    #[serde(rename = "role-set")]
-    Role,
-    #[serde(rename = "timelock")]
-    Timelock,
-    #[serde(rename = "clone-initialisation")]
-    Clone,
-    #[serde(rename = "registry-binding")]
-    Binding,
-}
-
-impl SetKind {
-    /// Whether a declared data source carries the set: clone and binding sets come from factories and registries.
-    fn on_data_source(self) -> bool {
-        matches!(self, SetKind::Role | SetKind::Timelock)
-    }
-}
-
 #[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Observation {
     pub target: Address,
     pub key: B256,
-    pub kind: SetKind,
+    pub subgraph: String,
+    pub declared: bool,
+    pub collection: String,
+    pub filter: String,
+    pub fields: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -41,27 +27,30 @@ pub struct Observation {
 pub struct DataSource {
     pub target: Address,
     pub start_block: u64,
+    pub subgraph: String,
 }
 
-/// The consumer's own deployment, the contracts it was taught, and the chain's RPC endpoint.
+/// The subgraphs' URLs by name, the empty name being the deploy repo's own deployment of rain.deploy's code, the
+/// chain's RPC endpoint, and the declared data sources.
 #[derive(Clone, Debug)]
-pub struct Extension {
-    pub url: String,
+pub struct Others {
+    pub urls: BTreeMap<String, String>,
     pub rpc_url: String,
     pub data_sources: Vec<DataSource>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Deployment {
     Own,
-    Extension,
+    Named(String),
 }
 
 impl fmt::Display for Deployment {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Deployment::Own => write!(f, "rain.deploy subgraph"),
-            Deployment::Extension => write!(f, "extension subgraph"),
+            Deployment::Named(name) if name.is_empty() => write!(f, "deploy repo's own subgraph"),
+            Deployment::Named(name) => write!(f, "subgraph {name}"),
         }
     }
 }
@@ -77,6 +66,7 @@ pub enum Error {
         indexed: u64,
         pinned: u64,
     },
+    UnknownSubgraph(String),
 }
 
 impl fmt::Display for Error {
@@ -96,6 +86,10 @@ impl fmt::Display for Error {
                     "{deployment} indexed to block {indexed}, behind pinned block {pinned}"
                 )
             }
+            Error::UnknownSubgraph(name) if name.is_empty() => {
+                write!(f, "no URL was given for the deploy repo's own deployment")
+            }
+            Error::UnknownSubgraph(name) => write!(f, "no URL was given for subgraph {name}"),
         }
     }
 }
@@ -109,7 +103,7 @@ fn shape(what: &str) -> Error {
 fn query(url: &str, query: &str) -> Result<Value, Error> {
     let response: Value = ureq::post(url)
         .send_json(json!({ "query": query }))
-        .map_err(|e| Error::Http(e.to_string()))?
+        .map_err(|e| Error::Http(failure(e)))?
         .into_json()
         .map_err(|e| Error::Http(e.to_string()))?;
     if let Some(errors) = response.get("errors") {
@@ -129,6 +123,10 @@ fn word(value: &Value) -> Result<B256, Error> {
     let text = value
         .as_str()
         .ok_or_else(|| shape("bytes field not a string"))?;
+    // graph-node writes only `Bytes` with the prefix, and the decoder would read a decimal `BigInt` as hex.
+    if !text.starts_with("0x") {
+        return Err(Error::Shape(format!("{text} is not 0x-prefixed bytes")));
+    }
     let bytes = alloy_primitives::hex::decode(text).map_err(|e| Error::Shape(e.to_string()))?;
     if bytes.len() > 32 {
         return Err(Error::Shape(format!("{text} is longer than 32 bytes")));
@@ -197,20 +195,6 @@ fn contract_indexed(url: &str, block: u64, target: Address) -> Result<bool, Erro
         .unwrap_or(false))
 }
 
-fn clone_factories_indexed(url: &str, block: u64) -> Result<bool, Error> {
-    let factories = all(
-        url,
-        block,
-        "contracts",
-        "kind: CLONE_FACTORY",
-        "indexedFromCreation",
-    )?;
-    Ok(!factories.is_empty()
-        && factories.iter().all(|factory| {
-            factory.get("indexedFromCreation").and_then(Value::as_bool) == Some(true)
-        }))
-}
-
 fn field(entity: &Value, pointer: &str) -> Result<B256, Error> {
     word(
         entity
@@ -220,86 +204,27 @@ fn field(entity: &Value, pointer: &str) -> Result<B256, Error> {
 }
 
 fn set(url: &str, block: u64, observation: &Observation) -> Result<Vec<B256>, Error> {
-    let target = hex(observation.target.as_slice());
-    let key = hex(observation.key.as_slice());
-    match observation.kind {
-        SetKind::Role => all(
-            url,
-            block,
-            "roleGrants",
-            &format!("contract: \"{target}\", role: \"{key}\""),
-            "account",
-        )?
-        .iter()
-        .map(|grant| field(grant, "/account"))
-        .collect(),
-        SetKind::Timelock => {
-            let mut hints = Vec::new();
-            for operation in all(
-                url,
-                block,
-                "timelockOperations",
-                &format!("contract: \"{target}\""),
-                "operationId salt",
-            )? {
-                hints.push(field(&operation, "/operationId")?);
-                hints.push(field(&operation, "/salt")?);
-            }
-            Ok(hints)
-        }
-        SetKind::Clone => all(
-            url,
-            block,
-            "clones",
-            &format!("source: \"{target}\""),
-            "clone { id }",
-        )?
-        .iter()
-        .map(|clone| field(clone, "/clone/id"))
-        .collect(),
-        SetKind::Binding => {
-            let authority = &key[key.len() - 40..];
-            all(
-                url,
-                block,
-                "configBindings",
-                &format!("registry: \"{target}\", authority: \"0x{authority}\""),
-                "name",
-            )?
-            .iter()
-            .map(|binding| field(binding, "/name"))
-            .collect()
+    let mut words = Vec::new();
+    for entity in all(
+        url,
+        block,
+        &observation.collection,
+        &observation.filter,
+        &observation.fields.join(" "),
+    )? {
+        for name in &observation.fields {
+            words.push(field(&entity, &format!("/{name}"))?);
         }
     }
+    Ok(words)
 }
 
-/// The block a deployment's start handler recorded for a declared data source.
-fn recorded_start(url: &str, block: u64, target: Address) -> Result<Option<u64>, Error> {
-    let data = query(
-        url,
-        &format!(
-            "{{ contract(id: \"{}\", block: {{ number: {block} }}) {{ firstIndexedBlock }} }}",
-            hex(target.as_slice())
-        ),
-    )?;
-    let Some(contract) = data.get("contract").filter(|contract| !contract.is_null()) else {
-        return Ok(None);
-    };
-    contract
-        .get("firstIndexedBlock")
-        .and_then(Value::as_str)
-        .ok_or_else(|| shape("contract without firstIndexedBlock"))?
-        .parse()
-        .map(Some)
-        .map_err(|e: std::num::ParseIntError| Error::Shape(e.to_string()))
-}
-
-/// The endpoint's address carries a key, so a failure never quotes it or any text the endpoint returned.
-fn rpc_failure(error: ureq::Error) -> Error {
-    Error::Rpc(match error {
+/// A URL can carry a key, so a failure never quotes it or any text the endpoint returned.
+fn failure(error: ureq::Error) -> String {
+    match error {
         ureq::Error::Status(status, _) => format!("status {status}"),
         ureq::Error::Transport(transport) => transport.kind().to_string(),
-    })
+    }
 }
 
 /// Whether `target` has code at the end of `block`.
@@ -311,7 +236,7 @@ fn has_code_at(rpc_url: &str, target: Address, block: u64) -> Result<bool, Error
             "method": "eth_getCode",
             "params": [hex(target.as_slice()), format!("0x{block:x}")],
         }))
-        .map_err(rpc_failure)?
+        .map_err(|e| Error::Rpc(failure(e)))?
         .into_json()
         .map_err(|_| Error::Rpc("unreadable response".to_string()))?;
     if let Some(error) = response.get("error").filter(|error| !error.is_null()) {
@@ -337,8 +262,15 @@ fn has_code_before(rpc_url: &str, target: Address, block: u64) -> Result<bool, E
     }
 }
 
+fn naming(deployment: &Deployment, error: Error) -> Error {
+    match error {
+        Error::Http(text) => Error::Http(format!("{deployment}: {text}")),
+        other => other,
+    }
+}
+
 fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error> {
-    let indexed = indexed_block(url)?;
+    let indexed = indexed_block(url).map_err(|e| naming(&deployment, e))?;
     if indexed < block {
         return Err(Error::Behind {
             deployment,
@@ -349,65 +281,65 @@ fn at_or_past(deployment: Deployment, url: &str, block: u64) -> Result<(), Error
     Ok(())
 }
 
-/// The file `LibDeclaredState` reads at `DECLARED_STATE_SUBGRAPH`. A target is
-/// `indexed` only when every set observed on it is indexed from creation. The
-/// role and timelock sets of a declared data source are read from the
-/// extension, and are from creation when the chain holds no code at the
-/// address before the block the extension started from; every other set is read
-/// from rain.deploy's own deployment.
+/// The file `LibDeclaredState` reads at `DECLARED_STATE_SUBGRAPH`. A set
+/// whose request names a subgraph is read from the URL given under that
+/// name, and an unnamed `declared` one from the URL given under the empty
+/// name, the deploy repo's own deployment of rain.deploy's code; neither
+/// adds to `indexed`. Any other set is read from rain.deploy's own
+/// deployment, and its target is `indexed` only when that deployment indexes
+/// it from creation. A declared data source is from creation when the chain
+/// holds no code at the address before the declared start block; an unnamed
+/// one is written under `dataSources` by target, a named one under
+/// `subgraphs` by name then target.
 pub fn snapshot(
     url: &str,
     block: u64,
     observations: &[Observation],
-    extension: Option<&Extension>,
+    others: Option<&Others>,
 ) -> Result<Value, Error> {
     at_or_past(Deployment::Own, url, block)?;
-    let mut declared: BTreeMap<Address, bool> = BTreeMap::new();
     let mut data_sources: BTreeMap<String, Value> = BTreeMap::new();
-    if let Some(extension) = extension {
-        at_or_past(Deployment::Extension, &extension.url, block)?;
-        for source in &extension.data_sources {
-            let Some(start_block) = recorded_start(&extension.url, block, source.target)? else {
-                declared.insert(source.target, false);
-                continue;
-            };
-            let from_creation = !has_code_before(&extension.rpc_url, source.target, start_block)?;
-            declared.insert(
-                source.target,
-                from_creation && start_block == source.start_block,
-            );
-            data_sources.insert(
-                source.target.to_checksum(None),
-                json!({
-                    "startBlock": start_block,
-                    "indexedFromCreation": from_creation,
-                }),
-            );
+    let mut subgraphs: BTreeMap<String, BTreeMap<String, Value>> = BTreeMap::new();
+    if let Some(others) = others {
+        for (name, named_url) in &others.urls {
+            at_or_past(Deployment::Named(name.clone()), named_url, block)?;
+        }
+        for source in &others.data_sources {
+            let from_creation =
+                !has_code_before(&others.rpc_url, source.target, source.start_block)?;
+            let entry = json!({
+                "startBlock": source.start_block,
+                "indexedFromCreation": from_creation,
+            });
+            if source.subgraph.is_empty() {
+                data_sources.insert(source.target.to_checksum(None), entry);
+            } else {
+                subgraphs
+                    .entry(source.subgraph.clone())
+                    .or_default()
+                    .insert(source.target.to_checksum(None), entry);
+            }
         }
     }
     let mut verdicts: BTreeMap<Address, bool> = BTreeMap::new();
     let mut sets: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
     for observation in observations {
-        let on_extension = extension
-            .filter(|_| observation.kind.on_data_source())
-            .and_then(|extension| {
-                declared
-                    .get(&observation.target)
-                    .map(|complete| (extension.url.as_str(), *complete))
-            });
-        let (source, from_creation) = match on_extension {
-            Some(routed) => routed,
-            None => (
-                url,
-                match observation.kind {
-                    SetKind::Clone => clone_factories_indexed(url, block)?,
-                    _ => contract_indexed(url, block, observation.target)?,
-                },
-            ),
+        let (deployment, source) = if observation.subgraph.is_empty() && !observation.declared {
+            let from_creation = contract_indexed(url, block, observation.target)
+                .map_err(|e| naming(&Deployment::Own, e))?;
+            let verdict = verdicts.entry(observation.target).or_insert(true);
+            *verdict = *verdict && from_creation;
+            (Deployment::Own, url)
+        } else {
+            (
+                Deployment::Named(observation.subgraph.clone()),
+                others
+                    .and_then(|others| others.urls.get(&observation.subgraph))
+                    .map(String::as_str)
+                    .ok_or_else(|| Error::UnknownSubgraph(observation.subgraph.clone()))?,
+            )
         };
-        let verdict = verdicts.entry(observation.target).or_insert(true);
-        *verdict = *verdict && from_creation;
-        let hints = set(source, block, observation)?;
+        let hints = set(source, block, observation).map_err(|e| naming(&deployment, e))?;
         if hints.is_empty() {
             continue;
         }
@@ -428,5 +360,6 @@ pub fn snapshot(
         "indexed": indexed,
         "sets": sets,
         "dataSources": data_sources,
+        "subgraphs": subgraphs,
     }))
 }

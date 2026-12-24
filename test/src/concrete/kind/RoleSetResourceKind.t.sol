@@ -8,6 +8,7 @@ import {IAccessControl} from "@openzeppelin-contracts-5.7.0/access/IAccessContro
 import {IAccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/IAccessControlEnumerable.sol";
 import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/extensions/AccessControlEnumerable.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -16,6 +17,8 @@ import {
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
 import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {SubgraphSetQuery} from "../../../../src/interface/IResourceKind.sol";
+import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../../../src/concrete/kind/RoleSetResourceKind.sol";
 import {MockAccessControl} from "../../../concrete/MockAccessControl.sol";
@@ -23,6 +26,7 @@ import {MockAccessControlEnumerable} from "../../../concrete/MockAccessControlEn
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract RoleSetResourceKindTest is Test {
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant ROOT_SAFE = address(0x5AFE);
 
     address internal constant ADMIN = address(0xAD);
@@ -115,6 +119,12 @@ contract RoleSetResourceKindTest is Test {
         assertEq(kind.name(), "role-set");
     }
 
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory declared = kind.declares(anyData);
+        assertEq(declared.safe, address(0));
+        assertEq(declared.timelock, address(0));
+    }
+
     function observed(bytes memory declared, bytes32[] memory held) internal view returns (ObservationResult[] memory) {
         ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
         results[results.length - 2].success = true;
@@ -144,11 +154,27 @@ contract RoleSetResourceKindTest is Test {
         view
         returns (PlannedCall[] memory)
     {
-        return kind.plan(ROOT_SAFE, label, declared, new bytes[](0), observed(declared, held));
+        return kind.plan(ROOT_SAFE, STATE_HASH, label, declared, new bytes[](0), observed(declared, held));
     }
 
     function planObserved(string memory label, bytes memory declared) internal view returns (PlannedCall[] memory) {
         return planObserved(label, declared, new bytes32[](0));
+    }
+
+    function holderSetQuery(address roleTarget) internal pure returns (bytes memory) {
+        string[] memory fields = new string[](1);
+        fields[0] = "account";
+        return abi.encode(
+            SubgraphSetQuery({
+                subgraph: "",
+                collection: "roleGrants",
+                filter: string.concat(
+                    "contract: \"", Strings.toHexString(roleTarget), "\", role: \"", vm.toString(ROLE), "\""
+                ),
+                fields: fields,
+                onDataSource: true
+            })
+        );
     }
 
     function testObserveIsEnumerabilityThenMembersThenHasRolePerMemberThenHolderSetThenRoleAdmin() external view {
@@ -170,7 +196,7 @@ contract RoleSetResourceKindTest is Test {
         for (uint256 i = 0; i < 3; i++) {
             assertEq(observations[i + 2].data, abi.encodeCall(IAccessControl.hasRole, (ROLE, expected[i])));
         }
-        assertEq(observations[5].data, abi.encode(ROLE));
+        assertEq(observations[5].data, holderSetQuery(address(target)));
         assertEq(observations[6].data, abi.encodeCall(IAccessControl.getRoleAdmin, (ROLE)));
     }
 
@@ -187,7 +213,7 @@ contract RoleSetResourceKindTest is Test {
         );
         assertEq(observations[1].data, abi.encodeCall(AccessControlEnumerable.getRoleMembers, (ROLE)));
         assertEq(observations[2].target, address(target));
-        assertEq(observations[2].data, abi.encode(ROLE));
+        assertEq(observations[2].data, holderSetQuery(address(target)));
         assertEq(observations[3].data, abi.encodeCall(IAccessControl.getRoleAdmin, (ROLE)));
     }
 
@@ -204,14 +230,14 @@ contract RoleSetResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
     }
 
     function testPlanAuthorityIsTheRootSafeHoldingTheObservedRoleAdmin(bytes32 adminRole) external view {
         bytes memory declared = data(address(target), members(A));
         ObservationResult[] memory results = observed(declared);
         results[results.length - 1].returnData = abi.encode(adminRole);
-        PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results);
+        PlannedCall[] memory calls = kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
         assertEq(calls.length, 1);
         assertEq(
             calls[0].uses,
@@ -234,7 +260,7 @@ contract RoleSetResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
     }
 
     function testPlanPresenceObservationRevertedCarriesTheRevertingHasRoleResult(uint256 index) external {
@@ -251,7 +277,7 @@ contract RoleSetResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, address(0xBAD), hex"0102", hex"0304")
         );
-        kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
     }
 
     function testPlanAllHeldPlansNoCalls() external {
@@ -343,10 +369,10 @@ contract RoleSetResourceKindTest is Test {
         results[results.length - 2].returnData = returnData;
         vm.expectRevert(
             abi.encodeWithSelector(
-                IResourceKind.ObservationReverted.selector, address(target), abi.encode(ROLE), returnData
+                IResourceKind.ObservationReverted.selector, address(target), holderSetQuery(address(target)), returnData
             )
         );
-        kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
     }
 
     function testPlanEnumerableIgnoresAFailedHolderSet() external {
@@ -354,7 +380,7 @@ contract RoleSetResourceKindTest is Test {
         bytes memory declared = data(address(enumerable), new address[](0));
         ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
         results[results.length - 2].success = false;
-        PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results);
+        PlannedCall[] memory calls = kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
         assertEq(calls.length, 1);
         assertEq(calls[0].data, abi.encodeCall(IAccessControl.revokeRole, (ROLE, C)));
     }
@@ -475,7 +501,7 @@ contract RoleSetResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results);
+        kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
     }
 
     function testPlanEnumerableIgnoresHasRoleReads() external {
@@ -487,7 +513,7 @@ contract RoleSetResourceKindTest is Test {
                 form: ObservationForm.StaticCall, target: address(0xBAD), data: "", success: false, returnData: ""
             });
         }
-        PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results);
+        PlannedCall[] memory calls = kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
         assertEq(calls.length, 2);
         assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, B)));
         assertEq(calls[1].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, C)));
@@ -499,7 +525,7 @@ contract RoleSetResourceKindTest is Test {
         bytes memory declared = data(address(enumerable), new address[](0));
         ObservationResult[] memory results = observed(declared);
         results[0].returnData = abi.encodePacked(word, tail);
-        assertEq(kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results).length, 1);
+        assertEq(kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results).length, 1);
     }
 
     function assertPresenceOnlyWhenEnumerabilityIs(bool success, bytes memory returnData) internal {
@@ -511,7 +537,7 @@ contract RoleSetResourceKindTest is Test {
         results[1] = ObservationResult({
             form: ObservationForm.StaticCall, target: address(0xBAD), data: "", success: false, returnData: ""
         });
-        PlannedCall[] memory calls = kind.plan(ROOT_SAFE, "token", declared, new bytes[](0), results);
+        PlannedCall[] memory calls = kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
         assertEq(calls.length, 1);
         assertEq(calls[0].data, abi.encodeCall(IAccessControl.grantRole, (ROLE, A)));
     }

@@ -20,15 +20,24 @@ contract LibDeclaredStateSubgraphDataSourcesJsonTest is Test {
         });
     }
 
-    function entry(address target, uint256 startBlock) internal pure returns (string memory) {
-        return string.concat("{\"target\":\"", vm.toString(target), "\",\"startBlock\":", vm.toString(startBlock), "}");
+    function entry(address target, uint256 startBlock, string memory subgraph) internal pure returns (string memory) {
+        return string.concat(
+            "{\"target\":\"",
+            vm.toString(target),
+            "\",\"startBlock\":",
+            vm.toString(startBlock),
+            ",\"subgraph\":\"",
+            subgraph,
+            "\"}"
+        );
     }
 
     function assertEntry(string memory json, uint256 index, DataSource memory dataSource) internal pure {
         string memory path = string.concat("[", vm.toString(index), "]");
-        assertEq(vm.parseJsonKeys(json, path).length, 2);
+        assertEq(vm.parseJsonKeys(json, path).length, 3);
         assertEq(vm.parseJsonAddress(json, string.concat(path, ".target")), dataSource.target);
         assertEq(vm.parseJsonUint(json, string.concat(path, ".startBlock")), dataSource.startBlock);
+        assertEq(vm.parseJsonString(json, string.concat(path, ".subgraph")), dataSource.subgraph);
     }
 
     function testSubgraphDataSourcesJsonNoDataSourcesIsAnEmptyList() external view {
@@ -38,8 +47,8 @@ contract LibDeclaredStateSubgraphDataSourcesJsonTest is Test {
     /// `tools/subgraph-snapshot/tests/data_sources.rs` parses the same file.
     function testSubgraphDataSourcesJsonOfSeveralIsTheFileTheSnapshotToolParses() external view {
         DataSource[] memory dataSources = new DataSource[](2);
-        dataSources[0] = DataSource({target: FIRST, startBlock: FIRST_START});
-        dataSources[1] = DataSource({target: SECOND, startBlock: SECOND_START});
+        dataSources[0] = DataSource({target: FIRST, startBlock: FIRST_START, subgraph: ""});
+        dataSources[1] = DataSource({target: SECOND, startBlock: SECOND_START, subgraph: ""});
         assertEq(LibDeclaredState.subgraphDataSourcesJson(state(dataSources)), vm.readFile(EMITTED));
     }
 
@@ -48,10 +57,10 @@ contract LibDeclaredStateSubgraphDataSourcesJsonTest is Test {
         view
     {
         DataSource[] memory dataSources = new DataSource[](1);
-        dataSources[0] = DataSource({target: target, startBlock: startBlock});
+        dataSources[0] = DataSource({target: target, startBlock: startBlock, subgraph: ""});
         assertEq(
             LibDeclaredState.subgraphDataSourcesJson(state(dataSources)),
-            string.concat("[", entry(target, startBlock), "]")
+            string.concat("[", entry(target, startBlock, ""), "]")
         );
     }
 
@@ -62,8 +71,8 @@ contract LibDeclaredStateSubgraphDataSourcesJsonTest is Test {
         DataSource[] memory dataSources = new DataSource[](3);
         string memory expected = "[";
         for (uint256 i = 0; i < 3; i++) {
-            dataSources[i] = DataSource({target: targets[i], startBlock: startBlocks[i]});
-            expected = string.concat(expected, i == 0 ? "" : ",", entry(targets[i], startBlocks[i]));
+            dataSources[i] = DataSource({target: targets[i], startBlock: startBlocks[i], subgraph: ""});
+            expected = string.concat(expected, i == 0 ? "" : ",", entry(targets[i], startBlocks[i], ""));
         }
         assertEq(LibDeclaredState.subgraphDataSourcesJson(state(dataSources)), string.concat(expected, "]"));
     }
@@ -74,7 +83,7 @@ contract LibDeclaredStateSubgraphDataSourcesJsonTest is Test {
     ) external view {
         DataSource[] memory dataSources = new DataSource[](3);
         for (uint256 i = 0; i < 3; i++) {
-            dataSources[i] = DataSource({target: targets[i], startBlock: startBlocks[i]});
+            dataSources[i] = DataSource({target: targets[i], startBlock: startBlocks[i], subgraph: ""});
         }
         string memory json = LibDeclaredState.subgraphDataSourcesJson(state(dataSources));
         for (uint256 i = 0; i < 3; i++) {

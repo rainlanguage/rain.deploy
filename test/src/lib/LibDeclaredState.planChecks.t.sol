@@ -32,7 +32,22 @@ contract LibDeclaredStatePlanChecksTest is Test {
         return LibDeclaredState.plan(vm, declared);
     }
 
+    function declaredState(address rootSafe, Resource[] memory resources) internal view returns (DeclaredState memory) {
+        Resource[] memory declared = new Resource[](resources.length + 1);
+        for (uint256 i = 0; i < resources.length; i++) {
+            declared[i] = resources[i];
+        }
+        declared[resources.length] = callsKind.declaringSafe("root safe", rootSafe);
+        return DeclaredState({
+            chainId: block.chainid, rootSafe: rootSafe, resources: declared, dataSources: new DataSource[](0)
+        });
+    }
+
     function declaredState() internal view returns (DeclaredState memory) {
+        return declaredState(ROOT_SAFE);
+    }
+
+    function declaredState(address rootSafe) internal view returns (DeclaredState memory) {
         Observation[] memory firstObservations = new Observation[](2);
         firstObservations[0] =
             Observation({form: ObservationForm.StaticCall, target: address(returning), data: hex"01"});
@@ -55,19 +70,13 @@ contract LibDeclaredStatePlanChecksTest is Test {
         resources[0] = echoKind.resource("first", firstObservations);
         resources[1] = callsKind.resource("unobserved", "", transfer);
         resources[2] = echoKind.resource("last", lastObservations);
-        return DeclaredState({
-            chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
-        });
+        return declaredState(rootSafe, resources);
     }
 
     function testPlanNoObservationsIsNoChecks() external view {
         Resource[] memory resources = new Resource[](1);
         resources[0] = callsKind.resource("a", "", new PlannedCall[](0));
-        DeclaredStatePlan memory planned = this.externalPlan(
-            DeclaredState({
-                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
-            })
-        );
+        DeclaredStatePlan memory planned = this.externalPlan(declaredState(ROOT_SAFE, resources));
         assertEq(planned.checks.length, 0);
     }
 
@@ -92,8 +101,8 @@ contract LibDeclaredStatePlanChecksTest is Test {
         uint256[3] memory echoed = [uint256(0), 1, 3];
         for (uint256 i = 0; i < 3; i++) {
             PlannedCall memory echo = planned.calls[echoed[i]];
-            (address rootSafe, bytes memory data, bool success, bytes memory returnData) =
-                abi.decode(echo.data, (address, bytes, bool, bytes));
+            (address rootSafe,, bytes memory data, bool success, bytes memory returnData) =
+                abi.decode(echo.data, (address, bytes32, bytes, bool, bytes));
             assertEq(rootSafe, ROOT_SAFE);
             assertEq(planned.checks[i].target, echo.target);
             assertEq(planned.checks[i].data, data);
@@ -122,15 +131,25 @@ contract LibDeclaredStatePlanChecksTest is Test {
 
     function testPlanPassesTheDeclaredRootSafeToEveryKind(address rootSafe) external view {
         vm.assume(rootSafe != address(0));
-        DeclaredState memory declared = declaredState();
-        declared.rootSafe = rootSafe;
+        DeclaredState memory declared = declaredState(rootSafe);
         DeclaredStatePlan memory planned = this.externalPlan(declared);
         assertEq(planned.calls.length, 4);
         assertEq(planned.calls[2].target, address(0xE));
         uint256[3] memory echoed = [uint256(0), 1, 3];
         for (uint256 i = 0; i < 3; i++) {
-            (address passed,,,) = abi.decode(planned.calls[echoed[i]].data, (address, bytes, bool, bytes));
+            (address passed,,,,) = abi.decode(planned.calls[echoed[i]].data, (address, bytes32, bytes, bool, bytes));
             assertEq(passed, rootSafe);
+        }
+    }
+
+    function testPlanPassesTheExpectedStateHashToEveryKind() external view {
+        DeclaredState memory declared = declaredState();
+        bytes32 expected = keccak256(bytes(LibDeclaredState.expectedStateJson(declared)));
+        DeclaredStatePlan memory planned = this.externalPlan(declared);
+        uint256[3] memory echoed = [uint256(0), 1, 3];
+        for (uint256 i = 0; i < 3; i++) {
+            (, bytes32 passed,,,) = abi.decode(planned.calls[echoed[i]].data, (address, bytes32, bytes, bool, bytes));
+            assertEq(passed, expected);
         }
     }
 
@@ -144,11 +163,7 @@ contract LibDeclaredStatePlanChecksTest is Test {
         Resource[] memory resources = new Resource[](1);
         resources[0] = echoKind.resource("mixed", observations);
 
-        DeclaredStatePlan memory planned = this.externalPlan(
-            DeclaredState({
-                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
-            })
-        );
+        DeclaredStatePlan memory planned = this.externalPlan(declaredState(ROOT_SAFE, resources));
 
         assertEq(planned.checks.length, 2);
         assertEq(planned.checks[0].target, address(returning));
@@ -158,8 +173,8 @@ contract LibDeclaredStatePlanChecksTest is Test {
         assertEq(planned.checks[1].expectedResultHash, keccak256(abi.encode(false, hex"bb")));
 
         assertEq(planned.calls.length, 3);
-        (, bytes memory data, bool success, bytes memory returnData) =
-            abi.decode(planned.calls[1].data, (address, bytes, bool, bytes));
+        (,, bytes memory data, bool success, bytes memory returnData) =
+            abi.decode(planned.calls[1].data, (address, bytes32, bytes, bool, bytes));
         assertEq(planned.calls[1].target, address(returning));
         assertEq(data, abi.encode(slot));
         assertTrue(success);
@@ -176,11 +191,7 @@ contract LibDeclaredStatePlanChecksTest is Test {
         resources[0] = echoKind.resource("reads", observations);
         resources[1] = echoKind.resource("more reads", observations);
 
-        DeclaredStatePlan memory planned = this.externalPlan(
-            DeclaredState({
-                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
-            })
-        );
+        DeclaredStatePlan memory planned = this.externalPlan(declaredState(ROOT_SAFE, resources));
         assertEq(planned.calls.length, 4);
         assertEq(planned.checks.length, 0);
     }

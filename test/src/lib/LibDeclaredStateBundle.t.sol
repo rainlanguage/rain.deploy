@@ -35,9 +35,7 @@ contract LibDeclaredStateBundleTest is Test {
 
     function externalBuild(DeclaredStatePlan memory planned) external view returns (DeclaredStateBundle memory) {
         TimelockBatch memory noBatch;
-        return LibDeclaredStateBundle.build(
-            planned, CHECKER, root, NAMESPACE, STATE_HASH, PINNED_BLOCK, noBatch, new bytes32[](0)
-        );
+        return LibDeclaredStateBundle.build(planned, CHECKER, root, NAMESPACE, STATE_HASH, PINNED_BLOCK, noBatch);
     }
 
     function plannedCall(address target, bytes memory data, string memory description)
