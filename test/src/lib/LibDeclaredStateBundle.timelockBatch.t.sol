@@ -183,9 +183,26 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         }
     }
 
-    function testTimelockBatchSaltIsTheExpectedStateHash() external view {
+    function testTimelockBatchSaltIsTheRecordAtTheLineHead() external view {
         TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), gatedPlan(address(timelockOne)));
         assertEq(batch.salt, keccak256(abi.encode(STATE_HASH, MIGRATION_HEAD_GENESIS)));
+    }
+
+    function testTimelockBatchSaltForOneStateHashDiffersOnceTheLineHeadHasMoved(bytes32 landed) external {
+        vm.assume(landed != bytes32(0) && landed != MIGRATION_HEAD_GENESIS);
+        DeclaredStatePlan memory planned = gatedPlan(address(timelockOne));
+        TimelockBatch memory before = this.externalTimelockBatch(address(timelockOne), planned);
+
+        Prerequisite[] memory prerequisites = new Prerequisite[](1);
+        prerequisites[0] = Prerequisite({
+            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: NAMESPACE, migration: MIGRATION_HEAD_GENESIS
+        });
+        vm.prank(root);
+        registry.applyMigrationV5(LibRegistryAuthority.ROOT_AUTHORITY, NAMESPACE, landed, prerequisites, "");
+
+        TimelockBatch memory moved = this.externalTimelockBatch(address(timelockOne), planned);
+        assertEq(moved.salt, keccak256(abi.encode(STATE_HASH, landed)));
+        assertNotEq(moved.salt, before.salt);
     }
 
     function testTimelockBatchIdIsTheTimelocksOwnBatchHash() external view {
