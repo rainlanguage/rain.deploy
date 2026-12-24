@@ -6,6 +6,7 @@ import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {PlannedCall, Resource} from "../../../src/interface/IResourceKind.sol";
 import {DeclaredStates} from "../../../src/abstract/DeclaredStates.sol";
+import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {MultiChainDeclaredStatePlanScript} from "../../concrete/MultiChainDeclaredStatePlanScript.sol";
@@ -15,6 +16,7 @@ contract DeclaredStatePlanScriptTest is Test {
     MockPlannedCallsResourceKind internal kind;
 
     function setUp() public {
+        LibRainDeploy.etchAndDeployZoltu(vm, vm.getCode("out/MigrationRegistry.sol/MigrationRegistry.json"));
         kind = new MockPlannedCallsResourceKind();
     }
 

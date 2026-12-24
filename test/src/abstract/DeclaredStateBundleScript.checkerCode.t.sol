@@ -12,6 +12,7 @@ import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/Ow
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {LibPreStateChecker} from "../../../src/lib/LibPreStateChecker.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
+import {LibRegistryAuthority} from "../../../src/lib/LibRegistryAuthority.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
 import {LibSafeFork} from "../../../src/lib/LibSafeFork.sol";
@@ -64,6 +65,11 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
         sNext = makeAddr("next");
         sNewProposer = makeAddr("newProposer");
         sScript = new ExampleTimelockBundleScript(sSafe);
+        bytes32 namespace = sScript.NAMESPACE();
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        sRegistry.approveV5(namespace, address(sSafe));
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        sRegistry.approveV5(namespace, address(sTimelock));
         vm.createDir(sScript.BUNDLE_DIR(), true);
     }
 
@@ -174,7 +180,7 @@ contract DeclaredStateBundleScriptCheckerCodeTest is Test {
         assertEq(sOwned.owner(), address(sSafe));
         assertFalse(sTimelock.hasRole(sTimelock.PROPOSER_ROLE(), sNewProposer));
         assertEq(sSafe.nonce(), nonce);
-        assertEq(sRegistry.headV5(address(sSafe), sScript.NAMESPACE()), MIGRATION_HEAD_GENESIS);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE()), MIGRATION_HEAD_GENESIS);
     }
 
     function assertDirectSafeCallPlanRefused(bytes32 actualCodeHash) internal {

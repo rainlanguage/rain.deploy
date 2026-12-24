@@ -10,6 +10,7 @@ import {DataSource, DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 /// writing under a test fixture dir of its own.
 contract GivenStatesDeclaredStatePlanScript is DeclaredStatePlanScript {
     string public constant EXPECTED_STATE_DIR = "fixture-lib/given-states-declared-state-plan-script";
+    bytes32 public constant NAMESPACE = keccak256("given-states-declared-state-plan");
 
     uint256[] internal sChainIds;
     address[] internal sRootSafes;
@@ -43,6 +44,10 @@ contract GivenStatesDeclaredStatePlanScript is DeclaredStatePlanScript {
             });
         }
         return states;
+    }
+
+    function migrationNamespace() internal pure override returns (bytes32) {
+        return NAMESPACE;
     }
 
     function expectedStateDir() internal pure override returns (string memory) {

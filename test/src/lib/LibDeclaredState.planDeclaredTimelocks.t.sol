@@ -78,7 +78,7 @@ contract LibDeclaredStatePlanDeclaredTimelocksTest is Test {
     }
 
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(source, state);
+        return LibDeclaredState.plan(source, state, LibDeclaredState.expectedStateHash(state));
     }
 
     function one(address account) internal pure returns (address[] memory) {

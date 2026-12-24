@@ -43,7 +43,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         view
         returns (DeclaredStatePlan memory)
     {
-        return LibDeclaredState.plan(source, declared);
+        return LibDeclaredState.plan(source, declared, LibDeclaredState.expectedStateHash(declared));
     }
 
     function sources(address target, uint256 startBlock) internal pure returns (DataSource[] memory) {

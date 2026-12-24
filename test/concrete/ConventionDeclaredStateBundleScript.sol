@@ -7,8 +7,11 @@ import {Resource} from "../../src/interface/IResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../src/abstract/DeclaredStateBundleScript.sol";
 import {DataSource, DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 
-/// A `DeclaredStateBundleScript` that overrides only `declaredStates()`.
+/// A `DeclaredStateBundleScript` that overrides only what a binding must state:
+/// `declaredStates()` and `migrationNamespace()`.
 contract ConventionDeclaredStateBundleScript is DeclaredStateBundleScript {
+    bytes32 public constant CONVENTION_NAMESPACE = keccak256("convention-declared-state-bundle");
+
     Safe internal sSafe;
     bytes internal sResources;
 
@@ -30,6 +33,10 @@ contract ConventionDeclaredStateBundleScript is DeclaredStateBundleScript {
             dataSources: new DataSource[](0)
         });
         return states;
+    }
+
+    function migrationNamespace() internal pure virtual override returns (bytes32) {
+        return CONVENTION_NAMESPACE;
     }
 
     function exposedArtifactPath() external view returns (string memory) {

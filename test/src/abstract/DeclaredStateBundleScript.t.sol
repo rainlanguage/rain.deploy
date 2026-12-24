@@ -23,6 +23,7 @@ import {LibRootSafeReach} from "../../../src/lib/LibRootSafeReach.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "../../../src/lib/LibRegistryAuthority.sol";
 import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "../../../src/lib/LibSafeTxBuilderJson.sol";
 import {ConventionDeclaredStateBundleScript} from "../../concrete/ConventionDeclaredStateBundleScript.sol";
@@ -67,6 +68,9 @@ contract DeclaredStateBundleScriptTest is Test {
         sOwnerKind = new OwnerResourceKind();
         sMockKind = new MockPlannedCallsResourceKind();
         sScript = new ExampleDeclaredStateBundleScript(sSafe);
+        bytes32 namespace = sScript.NAMESPACE();
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        sRegistry.approveV5(namespace, address(sSafe));
     }
 
     /// Tests share the filesystem and run in parallel; a distinct chain id
@@ -115,7 +119,7 @@ contract DeclaredStateBundleScriptTest is Test {
             chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)
         });
         bytes32 stateHash = keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
-        bytes32 migration = keccak256(abi.encode(stateHash, block.number));
+        bytes32 migration = keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS));
         PreStateCheck[] memory checks = new PreStateCheck[](1);
         checks[0] = PreStateCheck({
             target: address(owned),
@@ -123,8 +127,11 @@ contract DeclaredStateBundleScriptTest is Test {
             expectedResultHash: keccak256(abi.encode(true, abi.encode(address(sSafe))))
         });
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] =
-            Prerequisite({writer: address(sSafe), namespace: sScript.NAMESPACE(), migration: MIGRATION_HEAD_GENESIS});
+        prerequisites[0] = Prerequisite({
+            writer: LibRegistryAuthority.ROOT_AUTHORITY,
+            namespace: sScript.NAMESPACE(),
+            migration: MIGRATION_HEAD_GENESIS
+        });
         SafeTx[] memory expected = new SafeTx[](3);
         expected[0] = SafeTx({
             to: LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
@@ -143,7 +150,7 @@ contract DeclaredStateBundleScriptTest is Test {
             value: 0,
             data: abi.encodeCall(
                 IMigrationRegistryV5.applyMigrationV5,
-                (address(sSafe), sScript.NAMESPACE(), migration, prerequisites, "")
+                (LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE(), migration, prerequisites, "")
             ),
             operation: Enum.Operation.Call
         });
@@ -154,9 +161,14 @@ contract DeclaredStateBundleScriptTest is Test {
 
         assertEq(owned.owner(), next);
         assertEq(sSafe.nonce(), nonce + 1);
-        assertEq(sRegistry.headV5(address(sSafe), sScript.NAMESPACE()), migration);
-        assertEq(sRegistry.appliedV5(address(sSafe), sScript.NAMESPACE(), migration), block.timestamp);
-        assertEq(sRegistry.appliedByV5(address(sSafe), sScript.NAMESPACE(), migration), address(sSafe));
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE()), migration);
+        assertEq(
+            sRegistry.appliedV5(LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE(), migration), block.timestamp
+        );
+        assertEq(
+            sRegistry.appliedByV5(LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE(), migration), address(sSafe)
+        );
+        assertEq(sRegistry.headV5(address(sSafe), sScript.NAMESPACE()), MIGRATION_HEAD_GENESIS);
 
         string memory bundleJson = vm.readFile(sBundlePath);
         LibSafeTxBuilderJson.requireMatches(vm, bundleJson, address(sSafe), expected);
@@ -213,7 +225,7 @@ contract DeclaredStateBundleScriptTest is Test {
         assertEq(sScript.run(), bytes32(0));
         assertNoFiles();
         assertEq(sSafe.nonce(), nonce);
-        assertEq(sRegistry.headV5(address(sSafe), sScript.NAMESPACE()), MIGRATION_HEAD_GENESIS);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE()), MIGRATION_HEAD_GENESIS);
     }
 
     function testRunUnauthorisedCallRefusesAndWritesNothing() external {
@@ -282,27 +294,31 @@ contract DeclaredStateBundleScriptTest is Test {
         assertEq(script.exposedBundleName(), "declared-state");
     }
 
-    function testConventionNamespaceInRegistryRecordAndPrerequisite() external {
+    function testStatedNamespaceInRegistryRecordAndPrerequisite() external {
         vm.chainId(84529);
-        bytes32 namespace = keccak256("rain.deploy.declared-state");
         ConventionDeclaredStateBundleScript script = new ConventionDeclaredStateBundleScript(sSafe);
+        bytes32 namespace = script.CONVENTION_NAMESPACE();
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        sRegistry.approveV5(namespace, address(sSafe));
         MockOwnable owned = new MockOwnable(address(sSafe));
         Resource[] memory resources = ownerResource(owned, makeAddr("next"));
         script.setResources(resources);
 
         bytes32 prior = keccak256("prior");
         Prerequisite[] memory genesis = new Prerequisite[](1);
-        genesis[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: MIGRATION_HEAD_GENESIS});
-        vm.prank(address(sSafe));
-        sRegistry.applyMigrationV5(address(sSafe), namespace, prior, genesis, "");
+        genesis[0] = Prerequisite({
+            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: namespace, migration: MIGRATION_HEAD_GENESIS
+        });
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        sRegistry.applyMigrationV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace, prior, genesis, "");
 
         DeclaredState memory state = DeclaredState({
             chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)
         });
-        bytes32 migration =
-            keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
+        bytes32 migration = keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), prior));
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: prior});
+        prerequisites[0] =
+            Prerequisite({writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: namespace, migration: prior});
 
         SafeTx[] memory txs = script.bundle();
         assertEq(txs.length, 3);
@@ -310,14 +326,15 @@ contract DeclaredStateBundleScriptTest is Test {
         assertEq(
             txs[2].data,
             abi.encodeCall(
-                IMigrationRegistryV5.applyMigrationV5, (address(sSafe), namespace, migration, prerequisites, "")
+                IMigrationRegistryV5.applyMigrationV5,
+                (LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration, prerequisites, "")
             )
         );
 
         vm.prank(address(sSafe));
         (bool success,) = txs[2].to.call(txs[2].data);
         assertTrue(success);
-        assertEq(sRegistry.headV5(address(sSafe), namespace), migration);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), migration);
     }
 
     function safeAsDeployed() internal returns (Resource memory) {
@@ -370,13 +387,16 @@ contract DeclaredStateBundleScriptTest is Test {
 
     function recordTx(bytes32 migration) internal view returns (SafeTx memory) {
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] =
-            Prerequisite({writer: address(sSafe), namespace: sScript.NAMESPACE(), migration: MIGRATION_HEAD_GENESIS});
+        prerequisites[0] = Prerequisite({
+            writer: LibRegistryAuthority.ROOT_AUTHORITY,
+            namespace: sScript.NAMESPACE(),
+            migration: MIGRATION_HEAD_GENESIS
+        });
         return callTx(
             address(sRegistry),
             abi.encodeCall(
                 IMigrationRegistryV5.applyMigrationV5,
-                (address(sSafe), sScript.NAMESPACE(), migration, prerequisites, "")
+                (LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE(), migration, prerequisites, "")
             )
         );
     }
@@ -396,7 +416,7 @@ contract DeclaredStateBundleScriptTest is Test {
         assertNoFiles();
         assertEq(owned.owner(), address(sSafe));
         assertEq(sSafe.nonce(), nonce);
-        assertEq(sRegistry.headV5(address(sSafe), sScript.NAMESPACE()), MIGRATION_HEAD_GENESIS);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE()), MIGRATION_HEAD_GENESIS);
     }
 
     function testRunRootSafeDeclaredAsDeployedByTheSafePolicyKindExecutesAndWritesThePlannedChange() external {
@@ -421,7 +441,7 @@ contract DeclaredStateBundleScriptTest is Test {
                 )
             )
         );
-        bytes32 migration = keccak256(abi.encode(stateHash, block.number));
+        bytes32 migration = keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS));
         SafeTx[] memory expected = new SafeTx[](3);
         expected[0] = callTx(
             LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
@@ -438,7 +458,7 @@ contract DeclaredStateBundleScriptTest is Test {
         assertEq(sSafe.nonce(), nonce + 1);
         assertEq(sSafe.getOwners(), sOwners);
         assertEq(sSafe.getThreshold(), THRESHOLD);
-        assertEq(sRegistry.headV5(address(sSafe), sScript.NAMESPACE()), migration);
+        assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, sScript.NAMESPACE()), migration);
         LibSafeTxBuilderJson.requireMatches(vm, vm.readFile(sBundlePath), address(sSafe), expected);
         string memory recordJson = vm.readFile(sRecordPath);
         assertEq(vm.parseJsonBytes32(recordJson, ".bundleHash"), expectedHash);

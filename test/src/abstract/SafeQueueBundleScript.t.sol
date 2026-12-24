@@ -22,6 +22,7 @@ import {PreStateChecker} from "../../../src/concrete/PreStateChecker.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibRainDeploy} from "../../../src/lib/LibRainDeploy.sol";
+import {LibRegistryAuthority} from "../../../src/lib/LibRegistryAuthority.sol";
 import {LibPreStateCheckerDeploy} from "../../../src/generated/LibPreStateCheckerDeploy.sol";
 import {ExampleDeclaredStateBundleScript} from "../../concrete/ExampleDeclaredStateBundleScript.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
@@ -279,6 +280,9 @@ contract SafeQueueBundleScriptTest is Test {
         IMigrationRegistryV5 registry =
             IMigrationRegistryV5(LibRainDeploy.etchAndDeployZoltu(vm, type(MigrationRegistry).creationCode));
         ExampleDeclaredStateBundleScript script = new ExampleDeclaredStateBundleScript(sSafe);
+        bytes32 namespace = script.NAMESPACE();
+        vm.prank(LibRegistryAuthority.ROOT_AUTHORITY);
+        registry.approveV5(namespace, address(sSafe));
         if (LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS.code.length == 0) {
             LibRainDeploy.etchAndDeployZoltu(vm, type(PreStateChecker).creationCode);
         }
@@ -309,10 +313,14 @@ contract SafeQueueBundleScriptTest is Test {
         vm.setEnv("SAFE_QUEUE", writeQueue("declared-state", queueFile(entries)));
         script.setUp();
         assertEq(sSafe.nonce(), live + 1, "declared: queued tx executed");
-        assertEq(registry.headV5(address(sSafe), script.NAMESPACE()), queuedMigration, "declared: queued head");
+        assertEq(
+            registry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, script.NAMESPACE()),
+            queuedMigration,
+            "declared: queued head"
+        );
 
         SafeTx[] memory txs = script.bundle();
-        bytes32 migration = declaredMigration(resources);
+        bytes32 migration = declaredMigration(resources, queuedMigration);
         assertEq(txs.length, 3, "declared: bundle length");
         assertEq(txs[0].to, LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS, "declared: guard");
         assertEq(
@@ -324,26 +332,28 @@ contract SafeQueueBundleScriptTest is Test {
         assertEq(script.run(), LibSafeTx.bundleSafeTxHash(sSafe, txs, live + 1), "declared: authored at the next nonce");
         assertEq(sSafe.nonce(), live + 2, "declared: bundle executed on top");
         assertEq(owned.owner(), makeAddr("next"), "declared: owner");
-        assertEq(registry.headV5(address(sSafe), script.NAMESPACE()), migration, "declared: head");
+        assertEq(registry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, script.NAMESPACE()), migration, "declared: head");
     }
 
     function applyMigrationData(bytes32 namespace, bytes32 migration, bytes32 head)
         internal
-        view
+        pure
         returns (bytes memory)
     {
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] = Prerequisite({writer: address(sSafe), namespace: namespace, migration: head});
+        prerequisites[0] =
+            Prerequisite({writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: namespace, migration: head});
         return abi.encodeCall(
-            IMigrationRegistryV5.applyMigrationV5, (address(sSafe), namespace, migration, prerequisites, "")
+            IMigrationRegistryV5.applyMigrationV5,
+            (LibRegistryAuthority.ROOT_AUTHORITY, namespace, migration, prerequisites, "")
         );
     }
 
-    function declaredMigration(Resource[] memory resources) internal view returns (bytes32) {
+    function declaredMigration(Resource[] memory resources, bytes32 head) internal view returns (bytes32) {
         DeclaredState memory state = DeclaredState({
             chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)
         });
-        return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), block.number));
+        return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), head));
     }
 
     function transferTx() internal view returns (SafeTx memory) {

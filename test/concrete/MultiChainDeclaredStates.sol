@@ -2,14 +2,17 @@
 // SPDX-FileCopyrightText: Copyright (c) 2020 Rain Open Source Software Ltd
 pragma solidity =0.8.25;
 
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Resource} from "../../src/interface/IResourceKind.sol";
 import {DeclaredStates} from "../../src/abstract/DeclaredStates.sol";
-import {DataSource, DeclaredState} from "../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, DeclaredStatePlan} from "../../src/lib/LibDeclaredState.sol";
 
 /// `DeclaredStates` declaring one state per `(chainId, rootSafe)` it is given.
 contract MultiChainDeclaredStates is DeclaredStates {
     uint256[] internal sChainIds;
     address[] internal sRootSafes;
+    bytes32 public constant NAMESPACE = keccak256("multi-chain-declared-states");
+
     mapping(uint256 index => bytes resources) internal sResources;
 
     constructor(uint256[] memory chainIds, address[] memory rootSafes) {
@@ -40,7 +43,15 @@ contract MultiChainDeclaredStates is DeclaredStates {
         return states;
     }
 
+    function migrationNamespace() internal pure virtual override returns (bytes32) {
+        return NAMESPACE;
+    }
+
     function exposedDeclaredState() external view returns (DeclaredState memory) {
         return declaredState();
+    }
+
+    function exposedPlan(Vm source, DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
+        return plan(source, state);
     }
 }
