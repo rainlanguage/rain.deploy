@@ -227,11 +227,23 @@ contract RoleSetResourceKindTest is Test {
         assertEq(observations[5].data, abi.encodeCall(AccessControlEnumerable.getRoleMembers, (bytes32(0))));
     }
 
+    function observedReverting(MockScriptedAnswer scripted, bytes memory declared)
+        internal
+        returns (ObservationResult[] memory)
+    {
+        scripted.setAnswer(false, abi.encode(bytes32(0)));
+        Observation[] memory observations = kind.observe(declared);
+        scripted.setAnswer(true, hex"c0ffee");
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), observations);
+        results[results.length - 4].success = true;
+        results[results.length - 4].returnData = abi.encode(new bytes32[](0));
+        return results;
+    }
+
     function testPlanRevertingGetRoleAdminRaisesObservationReverted() external {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
-        reverting.setAnswer(true, hex"c0ffee");
         bytes memory declared = data(address(reverting), members(A, B, C));
-        ObservationResult[] memory results = observed(declared);
+        ObservationResult[] memory results = observedReverting(reverting, declared);
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -243,7 +255,9 @@ contract RoleSetResourceKindTest is Test {
         kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
     }
 
-    function testPlanAuthorityIsTheRootSafeHoldingTheObservedRoleAdmin(bytes32 adminRole) external view {
+    function testPlanAuthorityIsTheRootSafeHoldingTheObservedRoleAdmin(bytes32 adminRole) external {
+        vm.prank(ROOT_SAFE);
+        target.grantRole(adminRole, ROOT_SAFE);
         bytes memory declared = data(address(target), members(A));
         ObservationResult[] memory results = observed(declared);
         results[results.length - 3].returnData = abi.encode(adminRole);
@@ -257,9 +271,8 @@ contract RoleSetResourceKindTest is Test {
 
     function testPlanRevertingHasRoleRaisesObservationRevertedForFirstMember() external {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
-        reverting.setAnswer(true, hex"c0ffee");
         bytes memory declared = data(address(reverting), members(A, B, C));
-        ObservationResult[] memory results = observed(declared);
+        ObservationResult[] memory results = observedReverting(reverting, declared);
         results[results.length - 3].success = true;
         results[results.length - 3].returnData = abi.encode(bytes32(0));
         vm.expectRevert(
