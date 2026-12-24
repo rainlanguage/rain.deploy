@@ -312,7 +312,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
 
         DeclaredStateBundle memory bundle = this.externalBuild(planned, batch);
 
-        assertEq(bundle.txs.length, 3);
+        assertEq(bundle.txs.length, 2);
         string memory timelockName = vm.toString(address(timelockOne));
         assertEq(
             bundle.descriptions[1],

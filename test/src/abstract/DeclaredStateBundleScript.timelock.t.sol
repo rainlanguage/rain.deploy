@@ -901,6 +901,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         vm.writeFile(sBundlePath, "stale");
         vm.writeFile(sRecordPath, "stale");
         vm.roll(block.number + 1000);
+        writePendingOperation(batch.id, stateHash);
         vm.warp(sTimelockOne.getTimestamp(batch.id) - 1);
 
         assertEq(sScript.run(), bytes32(0));
@@ -911,6 +912,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         assertEq(rootLineHead(), MIGRATION_HEAD_GENESIS);
 
         vm.roll(block.number + 1000);
+        writePendingOperation(batch.id, stateHash);
         vm.warp(sTimelockOne.getTimestamp(batch.id));
 
         assertEq(sScript.run(), batch.id);

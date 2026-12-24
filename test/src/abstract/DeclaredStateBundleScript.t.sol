@@ -388,7 +388,9 @@ contract DeclaredStateBundleScriptTest is Test {
     function recordTx(bytes32 migration) internal view returns (SafeTx memory) {
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
         prerequisites[0] = Prerequisite({
-            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: sScript.NAMESPACE(), migration: MIGRATION_HEAD_GENESIS
+            writer: LibRegistryAuthority.ROOT_AUTHORITY,
+            namespace: sScript.NAMESPACE(),
+            migration: MIGRATION_HEAD_GENESIS
         });
         return callTx(
             address(sRegistry),
