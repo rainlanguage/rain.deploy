@@ -19,7 +19,7 @@ import {
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {TimelockDeclaration, TimelockResourceKind} from "../../../src/concrete/kind/TimelockResourceKind.sol";
 import {DeclaredStateBundleScript} from "../../../src/abstract/DeclaredStateBundleScript.sol";
-import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
+import {DataSource, DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
 import {LibDeclaredStateBundle} from "../../../src/lib/LibDeclaredStateBundle.sol";
 import {LibEdge} from "../../../src/lib/LibEdge.sol";
 import {LibMigrationRegistryDeploy} from "../../../src/generated/LibMigrationRegistryDeploy.sol";
@@ -1056,5 +1056,30 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         assertEq(rootLineHead(), migration);
         assertEq(rootLinePriorOf(migration), landed);
         assertEq(rootLineWriterOf(migration), address(sTimelockOne));
+    }
+
+    function plansCancelOf(DeclaredStatePlan memory planned, bytes32 id) internal view returns (bool) {
+        bytes32 cancel = keccak256(abi.encodeCall(TimelockController.cancel, (id)));
+        for (uint256 i = 0; i < planned.calls.length; i++) {
+            if (planned.calls[i].target == address(sTimelockOne) && keccak256(planned.calls[i].data) == cancel) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function testPlanThroughTheBindingKeepsTheOperationTheBundleScriptScheduledUntilTheLineHeadMoves() external {
+        usePathName("plan-agrees");
+        bytes32 stateHash = governanceAndVault();
+        ExpectedBatch memory scheduled = expectedBatch(sTimelockOne, governanceAndVaultBatchChecks(), stateHash);
+        scheduleThroughScript();
+        assertTrue(sTimelockOne.isOperationPending(scheduled.id));
+        writePendingOperation(scheduled.id, scheduled.salt);
+
+        assertFalse(plansCancelOf(sScript.exposedPlan(), scheduled.id));
+
+        landOnRootLine(keccak256("landed"), MIGRATION_HEAD_GENESIS);
+
+        assertTrue(plansCancelOf(sScript.exposedPlan(), scheduled.id));
     }
 }
