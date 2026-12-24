@@ -23,6 +23,7 @@ import {SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {ExampleDeclaredStateBundleScript} from "../../concrete/ExampleDeclaredStateBundleScript.sol";
 import {ExampleTimelockBundleScript} from "../../concrete/ExampleTimelockBundleScript.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
+import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 
 /// `DeclaredStateBundleScript`'s registry record against a real Safe v1.4.1 on
@@ -31,6 +32,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
     Safe internal sSafe;
     IMigrationRegistryV5 internal sRegistry;
     OwnerResourceKind internal sOwnerKind;
+    MockPlannedCallsResourceKind internal sMockKind;
     ExampleDeclaredStateBundleScript internal sScript;
     string internal sBundlePath;
     string internal sRecordPath;
@@ -49,6 +51,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         }
         sRegistry = IMigrationRegistryV5(LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS);
         sOwnerKind = new OwnerResourceKind();
+        sMockKind = new MockPlannedCallsResourceKind();
         sScript = new ExampleDeclaredStateBundleScript(sSafe);
     }
 
@@ -89,9 +92,18 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         return resources;
     }
 
+    function declared(Resource[] memory resources) internal view returns (Resource[] memory) {
+        Resource[] memory all = new Resource[](resources.length + 1);
+        for (uint256 i = 0; i < resources.length; i++) {
+            all[i] = resources[i];
+        }
+        all[resources.length] = sMockKind.declaringSafe("root safe", address(sSafe));
+        return all;
+    }
+
     function migrationOf(Resource[] memory resources, bytes32 head) internal view returns (bytes32) {
         DeclaredState memory state = DeclaredState({
-            chainId: block.chainid, rootSafe: address(sSafe), resources: resources, dataSources: new DataSource[](0)
+            chainId: block.chainid, rootSafe: address(sSafe), resources: declared(resources), dataSources: new DataSource[](0)
         });
         return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), head));
     }
@@ -116,7 +128,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         useChain(84601);
         bytes32 namespace = sScript.NAMESPACE();
         MockOwnable owned = new MockOwnable(address(sSafe));
-        sScript.setResources(one(ownerResource("vault", owned, makeAddr("next"))));
+        sScript.setResources(declared(one(ownerResource("vault", owned, makeAddr("next")))));
         uint256 nonce = sSafe.nonce();
         bytes memory refusal = abi.encodeWithSelector(
             LibDeclaredStateBundle.RootLineWriterNotApproved.selector, address(sSafe), namespace
@@ -136,7 +148,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         useChain(84602);
         bytes32 namespace = sScript.NAMESPACE();
         MockOwnable owned = new MockOwnable(address(sSafe));
-        sScript.setResources(one(ownerResource("vault", owned, address(sSafe))));
+        sScript.setResources(declared(one(ownerResource("vault", owned, address(sSafe)))));
         uint256 nonce = sSafe.nonce();
 
         assertEq(sScript.bundle().length, 0);
@@ -155,13 +167,13 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         both[0] = ownerResource("vault", new MockOwnable(address(sSafe)), next);
         both[1] = ownerResource("second vault", new MockOwnable(address(sSafe)), next);
 
-        sScript.setResources(one(both[0]));
+        sScript.setResources(declared(one(both[0])));
         bytes32 first = migrationOf(one(both[0]), MIGRATION_HEAD_GENESIS);
         assertRecord(sScript.bundle(), namespace, first, MIGRATION_HEAD_GENESIS);
         sScript.run();
         assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), first);
 
-        sScript.setResources(both);
+        sScript.setResources(declared(both));
         bytes32 second = migrationOf(both, first);
         assertNotEq(second, first);
         assertRecord(sScript.bundle(), namespace, second, first);
@@ -183,7 +195,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         (bool success,) = address(sRegistry).call(priorCall);
         assertTrue(success);
         Resource[] memory resources = one(ownerResource("vault", new MockOwnable(address(sSafe)), makeAddr("next")));
-        sScript.setResources(resources);
+        sScript.setResources(declared(resources));
         bytes32 migration = migrationOf(resources, prior);
 
         assertRecord(sScript.bundle(), namespace, migration, prior);
@@ -207,8 +219,8 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         address next = makeAddr("next");
         Resource[] memory resources = one(ownerResource("vault", new MockOwnable(address(sSafe)), next));
         Resource[] memory otherResources = one(ownerResource("other vault", new MockOwnable(address(sSafe)), next));
-        sScript.setResources(resources);
-        otherBinding.setResources(otherResources);
+        sScript.setResources(declared(resources));
+        otherBinding.setResources(declared(otherResources));
 
         bytes32 migration = migrationOf(resources, MIGRATION_HEAD_GENESIS);
         sScript.run();
@@ -227,7 +239,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         ExampleTimelockBundleScript otherBinding = new ExampleTimelockBundleScript(sSafe);
         bytes32 otherNamespace = otherBinding.NAMESPACE();
         approve(sScript.NAMESPACE(), address(sSafe));
-        otherBinding.setResources(one(ownerResource("vault", new MockOwnable(address(sSafe)), makeAddr("next"))));
+        otherBinding.setResources(declared(one(ownerResource("vault", new MockOwnable(address(sSafe)), makeAddr("next")))));
 
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -273,7 +285,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         bytes32 namespace = sScript.NAMESPACE();
         TimelockController timelock = safeTimelock();
         address proposer = makeAddr("new proposer");
-        sScript.setResources(timelockedGrant(timelock, proposer));
+        sScript.setResources(declared(timelockedGrant(timelock, proposer)));
         uint256 nonce = sSafe.nonce();
         bytes memory refusal = abi.encodeWithSelector(
             LibDeclaredStateBundle.RootLineWriterNotApproved.selector, address(timelock), namespace
@@ -298,7 +310,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         TimelockController timelock = safeTimelock();
         address proposer = makeAddr("new proposer");
         Resource[] memory resources = timelockedGrant(timelock, proposer);
-        sScript.setResources(resources);
+        sScript.setResources(declared(resources));
         approve(namespace, address(timelock));
         bytes32 migration = migrationOf(resources, MIGRATION_HEAD_GENESIS);
 
@@ -321,7 +333,7 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         address next = makeAddr("next");
         MockOwnable owned = new MockOwnable(address(sSafe));
         Resource[] memory resources = one(ownerResource("vault", owned, next));
-        sScript.setResources(resources);
+        sScript.setResources(declared(resources));
         bytes32 first = migrationOf(resources, MIGRATION_HEAD_GENESIS);
 
         SafeTx[] memory early = sScript.bundle();
