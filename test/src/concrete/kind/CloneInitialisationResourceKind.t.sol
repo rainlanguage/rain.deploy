@@ -68,7 +68,7 @@ contract CloneInitialisationResourceKindTest is Test {
     }
 
     function externalPlan(Vm subgraphVm, DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(subgraphVm, state);
+        return LibDeclaredState.plan(subgraphVm, state, LibDeclaredState.expectedStateHash(state));
     }
 
     function slotResult(bytes32 word) internal view returns (ObservationResult[] memory) {

@@ -29,7 +29,7 @@ contract LibDeclaredStatePlanChecksTest is Test {
     }
 
     function externalPlan(DeclaredState memory declared) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(vm, declared);
+        return LibDeclaredState.plan(vm, declared, LibDeclaredState.expectedStateHash(declared));
     }
 
     function declaredState(address rootSafe, Resource[] memory resources) internal view returns (DeclaredState memory) {

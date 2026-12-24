@@ -10,6 +10,8 @@ import {DataSource, DeclaredState} from "../../src/lib/LibDeclaredState.sol";
 contract MultiChainDeclaredStates is DeclaredStates {
     uint256[] internal sChainIds;
     address[] internal sRootSafes;
+    bytes32 public constant NAMESPACE = keccak256("multi-chain-declared-states");
+
     mapping(uint256 index => bytes resources) internal sResources;
 
     constructor(uint256[] memory chainIds, address[] memory rootSafes) {
@@ -38,6 +40,10 @@ contract MultiChainDeclaredStates is DeclaredStates {
             });
         }
         return states;
+    }
+
+    function migrationNamespace() internal pure override returns (bytes32) {
+        return NAMESPACE;
     }
 
     function exposedDeclaredState() external view returns (DeclaredState memory) {

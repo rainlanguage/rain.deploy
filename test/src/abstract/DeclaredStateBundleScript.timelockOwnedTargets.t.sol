@@ -476,7 +476,14 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         assertFalse(vm.exists(sExecutePath));
         assertEq(sSafe.nonce(), nonce + 1);
         assertTrue(timelock.isOperationDone(batch.id));
-        assertEq(LibDeclaredState.plan(sSubgraph, declaredState(resources)).calls.length, 0);
+        assertEq(
+            LibDeclaredState.plan(
+                    sSubgraph,
+                    declaredState(resources),
+                    LibDeclaredStateBundle.recordAtHead(sScript.NAMESPACE(), stateHash)
+                ).calls.length,
+            0
+        );
     }
 
     /// `resource` plans one call the timelock makes; with `besideDirect` it is

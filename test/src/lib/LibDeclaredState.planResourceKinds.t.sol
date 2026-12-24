@@ -62,7 +62,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     }
 
     function externalPlan(DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(subgraphVm, state);
+        return LibDeclaredState.plan(subgraphVm, state, LibDeclaredState.expectedStateHash(state));
     }
 
     function testPlanUnrelatedDriftedKindsKeepDeclarationOrder() external view {
@@ -253,7 +253,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
     }
 
     function externalPlanWith(Vm source, DeclaredState memory state) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(source, state);
+        return LibDeclaredState.plan(source, state, LibDeclaredState.expectedStateHash(state));
     }
 
     /// The set request the kind states for the fixture's role.

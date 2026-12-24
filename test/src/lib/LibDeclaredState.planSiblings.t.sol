@@ -10,7 +10,7 @@ import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResou
 
 contract LibDeclaredStatePlanSiblingsTest is Test {
     function externalPlan(DeclaredState memory declared) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(vm, declared);
+        return LibDeclaredState.plan(vm, declared, LibDeclaredState.expectedStateHash(declared));
     }
 
     function handed(PlannedCall memory call) internal pure returns (bytes[] memory) {

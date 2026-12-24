@@ -43,7 +43,7 @@ contract LibDeclaredStatePlanTest is Test {
     }
 
     function externalPlan(DeclaredState memory declared) external view returns (DeclaredStatePlan memory) {
-        return LibDeclaredState.plan(vm, declared);
+        return LibDeclaredState.plan(vm, declared, LibDeclaredState.expectedStateHash(declared));
     }
 
     function none() internal pure returns (bytes32[] memory) {
@@ -418,7 +418,7 @@ contract LibDeclaredStatePlanTest is Test {
         view
         returns (DeclaredStatePlan memory)
     {
-        return LibDeclaredState.plan(source, declared);
+        return LibDeclaredState.plan(source, declared, LibDeclaredState.expectedStateHash(declared));
     }
 
     function testPlanCloneInitRunsAfterTheBeaconUpgradeToItsDeclaredImplementation() external {
