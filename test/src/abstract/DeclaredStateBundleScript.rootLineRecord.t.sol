@@ -280,24 +280,52 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         );
     }
 
+    function timelockBinding(TimelockController timelock, string memory pathName)
+        internal
+        returns (ExampleTimelockBundleScript)
+    {
+        ExampleTimelockBundleScript binding = new ExampleTimelockBundleScript(sSafe);
+        binding.setPathName(pathName);
+        vm.createDir(binding.BUNDLE_DIR(), true);
+        string memory base = string.concat(binding.BUNDLE_DIR(), "/", vm.toString(block.chainid), "-", pathName);
+        sBundlePath = string.concat(base, ".json");
+        sRecordPath = string.concat(base, ".record.json");
+        vm.writeFile(sBundlePath, "stale");
+        vm.writeFile(sRecordPath, "stale");
+        string memory subgraph = string.concat(base, ".subgraph.json");
+        vm.writeFile(
+            subgraph,
+            string.concat(
+                "{\"block\":",
+                vm.toString(block.number),
+                ",\"indexed\":[\"",
+                vm.toString(address(timelock)),
+                "\"],\"sets\":{}}"
+            )
+        );
+        binding.setSubgraph(subgraph);
+        return binding;
+    }
+
     function testTimelockedPlanIsRefusedUntilTheTimelockItselfIsApprovedAndWritesNothing() external {
-        useChain(84607);
-        bytes32 namespace = sScript.NAMESPACE();
+        vm.chainId(84607);
         TimelockController timelock = safeTimelock();
+        ExampleTimelockBundleScript script = timelockBinding(timelock, "timelock-unapproved");
+        bytes32 namespace = script.NAMESPACE();
         address proposer = makeAddr("new proposer");
-        sScript.setResources(declared(timelockedGrant(timelock, proposer)));
+        script.setResources(declared(timelockedGrant(timelock, proposer)));
         uint256 nonce = sSafe.nonce();
         bytes memory refusal = abi.encodeWithSelector(
             LibDeclaredStateBundle.RootLineWriterNotApproved.selector, address(timelock), namespace
         );
 
         vm.expectRevert(refusal);
-        sScript.bundle();
+        script.bundle();
         approve(namespace, address(sSafe));
         vm.expectRevert(refusal);
-        sScript.bundle();
+        script.bundle();
         vm.expectRevert(refusal);
-        sScript.run();
+        script.run();
         assertNoFiles();
         assertEq(sSafe.nonce(), nonce);
         assertFalse(timelock.hasRole(timelock.PROPOSER_ROLE(), proposer));
@@ -305,21 +333,22 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
     }
 
     function testTimelockedPlanFromAnUnapprovedSafeIsNotRefusedAndRecordsAsTheTimelock() external {
-        useChain(84608);
-        bytes32 namespace = sScript.NAMESPACE();
+        vm.chainId(84608);
         TimelockController timelock = safeTimelock();
+        ExampleTimelockBundleScript script = timelockBinding(timelock, "safe-unapproved");
+        bytes32 namespace = script.NAMESPACE();
         address proposer = makeAddr("new proposer");
         Resource[] memory resources = timelockedGrant(timelock, proposer);
-        sScript.setResources(declared(resources));
+        script.setResources(declared(resources));
         approve(namespace, address(timelock));
         bytes32 migration = migrationOf(resources, MIGRATION_HEAD_GENESIS);
 
-        SafeTx[] memory txs = sScript.bundle();
+        SafeTx[] memory txs = script.bundle();
         assertEq(txs.length, 2);
         for (uint256 i = 0; i < txs.length; i++) {
             assertTrue(txs[i].to != address(sRegistry));
         }
-        sScript.run();
+        script.run();
 
         assertTrue(timelock.hasRole(timelock.PROPOSER_ROLE(), proposer));
         assertEq(sRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace), migration);
