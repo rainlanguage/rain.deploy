@@ -103,7 +103,10 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
 
     function migrationOf(Resource[] memory resources, bytes32 head) internal view returns (bytes32) {
         DeclaredState memory state = DeclaredState({
-            chainId: block.chainid, rootSafe: address(sSafe), resources: declared(resources), dataSources: new DataSource[](0)
+            chainId: block.chainid,
+            rootSafe: address(sSafe),
+            resources: declared(resources),
+            dataSources: new DataSource[](0)
         });
         return keccak256(abi.encode(keccak256(bytes(LibDeclaredState.expectedStateJson(state))), head));
     }
@@ -239,7 +242,9 @@ contract DeclaredStateBundleScriptRootLineRecordTest is Test {
         ExampleTimelockBundleScript otherBinding = new ExampleTimelockBundleScript(sSafe);
         bytes32 otherNamespace = otherBinding.NAMESPACE();
         approve(sScript.NAMESPACE(), address(sSafe));
-        otherBinding.setResources(declared(one(ownerResource("vault", new MockOwnable(address(sSafe)), makeAddr("next")))));
+        otherBinding.setResources(
+            declared(one(ownerResource("vault", new MockOwnable(address(sSafe)), makeAddr("next"))))
+        );
 
         vm.expectRevert(
             abi.encodeWithSelector(

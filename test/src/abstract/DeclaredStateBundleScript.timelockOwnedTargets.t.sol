@@ -409,7 +409,9 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     function recordData(bytes32 stateHash) internal view returns (bytes memory) {
         Prerequisite[] memory prerequisites = new Prerequisite[](1);
         prerequisites[0] = Prerequisite({
-            writer: LibRegistryAuthority.ROOT_AUTHORITY, namespace: sScript.NAMESPACE(), migration: MIGRATION_HEAD_GENESIS
+            writer: LibRegistryAuthority.ROOT_AUTHORITY,
+            namespace: sScript.NAMESPACE(),
+            migration: MIGRATION_HEAD_GENESIS
         });
         return abi.encodeCall(
             IMigrationRegistryV5.applyMigrationV5,
