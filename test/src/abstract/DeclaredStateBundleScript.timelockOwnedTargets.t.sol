@@ -397,12 +397,13 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         targets[expected.targets.length + 1] = address(sRegistry);
         payloads[expected.targets.length + 1] = recordData(stateHash);
         uint256[] memory values = new uint256[](targets.length);
+        bytes32 salt = keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS));
         return ExpectedBatch({
             targets: targets,
             values: values,
             payloads: payloads,
-            salt: stateHash,
-            id: timelock.hashOperationBatch(targets, values, payloads, bytes32(0), stateHash)
+            salt: salt,
+            id: timelock.hashOperationBatch(targets, values, payloads, bytes32(0), salt)
         });
     }
 

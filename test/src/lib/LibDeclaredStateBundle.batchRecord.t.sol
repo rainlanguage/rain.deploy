@@ -149,7 +149,14 @@ contract LibDeclaredStateBundleBatchRecordTest is Test {
             bundle.txs[2].data,
             abi.encodeCall(
                 TimelockController.scheduleBatch,
-                (batch.targets, batch.values, batch.payloads, bytes32(0), stateHash, DELAY)
+                (
+                    batch.targets,
+                    batch.values,
+                    batch.payloads,
+                    bytes32(0),
+                    keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS)),
+                    DELAY
+                )
             )
         );
     }
@@ -169,7 +176,7 @@ contract LibDeclaredStateBundleBatchRecordTest is Test {
 
         vm.warp(sTimelock.getTimestamp(batch.id));
         vm.prank(makeAddr("anyone"));
-        sTimelock.executeBatch(batch.targets, batch.values, batch.payloads, bytes32(0), stateHash);
+        sTimelock.executeBatch(batch.targets, batch.values, batch.payloads, bytes32(0), migration);
         assertTrue(sTimelock.isOperationDone(batch.id));
         assertEq(sRegistry.headV5(ROOT, namespace), migration);
         assertEq(sRegistry.appliedV5(ROOT, namespace, migration), block.timestamp);
@@ -242,7 +249,10 @@ contract LibDeclaredStateBundleBatchRecordTest is Test {
         assertNotEq(moved.id, first.id);
         assertEq(moved.payloads[2], recordData(namespace, stateHash, landed));
         assertEq(
-            moved.id, sTimelock.hashOperationBatch(moved.targets, moved.values, moved.payloads, bytes32(0), stateHash)
+            moved.id,
+            sTimelock.hashOperationBatch(
+                moved.targets, moved.values, moved.payloads, bytes32(0), keccak256(abi.encode(stateHash, landed))
+            )
         );
     }
 
@@ -270,7 +280,13 @@ contract LibDeclaredStateBundleBatchRecordTest is Test {
                 landed
             )
         );
-        sTimelock.executeBatch(batch.targets, batch.values, batch.payloads, bytes32(0), stateHash);
+        sTimelock.executeBatch(
+            batch.targets,
+            batch.values,
+            batch.payloads,
+            bytes32(0),
+            keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS))
+        );
         assertTrue(sTimelock.isOperationReady(batch.id));
         assertEq(sRegistry.headV5(ROOT, namespace), landed);
     }

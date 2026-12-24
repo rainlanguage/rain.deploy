@@ -185,7 +185,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
 
     function testTimelockBatchSaltIsTheExpectedStateHash() external view {
         TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), gatedPlan(address(timelockOne)));
-        assertEq(batch.salt, STATE_HASH);
+        assertEq(batch.salt, keccak256(abi.encode(STATE_HASH, MIGRATION_HEAD_GENESIS)));
     }
 
     function testTimelockBatchIdIsTheTimelocksOwnBatchHash() external view {

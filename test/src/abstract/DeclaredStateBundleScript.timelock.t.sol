@@ -316,7 +316,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         payloads[1] = abi.encodeCall(IAccessControl.grantRole, (PROPOSER_ROLE, sNewProposer));
         payloads[2] = recordData(stateHash, head);
         uint256[] memory values = new uint256[](3);
-        bytes32 salt = stateHash;
+        bytes32 salt = keccak256(abi.encode(stateHash, head));
         return ExpectedBatch({
             targets: targets,
             values: values,
@@ -478,7 +478,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         bytes32 stateHash = governanceAndVault();
         scheduleThroughScript();
         bytes32 id = vm.parseJsonBytes32(vm.readFile(sRecordPath), ".operation.operationId");
-        writePendingOperation(id, stateHash);
+        writePendingOperation(id, LibDeclaredStateBundle.recordMigration(stateHash, MIGRATION_HEAD_GENESIS));
         vm.warp(sTimelockOne.getTimestamp(id));
         sScript.run();
         bytes32 first = keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS));
@@ -573,7 +573,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         assertTrue(batch.id != strayId);
         bytes32[] memory pending = new bytes32[](2);
         pending[0] = strayId;
-        pending[1] = strayHash;
+        pending[1] = LibDeclaredStateBundle.recordMigration(strayHash, MIGRATION_HEAD_GENESIS);
         writeSubgraph(twoAccounts(address(sTimelockOne), address(sTimelockTwo)), pending);
 
         SafeTx[] memory txs = sScript.bundle();
@@ -695,7 +695,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         batchTargets[targets.length + 1] = address(sRegistry);
         payloads[targets.length + 1] = recordData(stateHash, MIGRATION_HEAD_GENESIS);
         uint256[] memory values = new uint256[](batchTargets.length);
-        bytes32 salt = stateHash;
+        bytes32 salt = keccak256(abi.encode(stateHash, MIGRATION_HEAD_GENESIS));
         return ExpectedBatch({
             targets: batchTargets,
             values: values,
@@ -901,7 +901,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         vm.writeFile(sBundlePath, "stale");
         vm.writeFile(sRecordPath, "stale");
         vm.roll(block.number + 1000);
-        writePendingOperation(batch.id, stateHash);
+        writePendingOperation(batch.id, batch.salt);
         vm.warp(sTimelockOne.getTimestamp(batch.id) - 1);
 
         assertEq(sScript.run(), bytes32(0));
@@ -912,7 +912,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         assertEq(rootLineHead(), MIGRATION_HEAD_GENESIS);
 
         vm.roll(block.number + 1000);
-        writePendingOperation(batch.id, stateHash);
+        writePendingOperation(batch.id, batch.salt);
         vm.warp(sTimelockOne.getTimestamp(batch.id));
 
         assertEq(sScript.run(), batch.id);
@@ -1018,7 +1018,7 @@ contract DeclaredStateBundleScriptTimelockTest is Test {
         bytes32 stateHash = governanceAndVault();
         ExpectedBatch memory stale = expectedBatch(sTimelockOne, governanceAndVaultBatchChecks(), stateHash);
         scheduleThroughScript();
-        writePendingOperation(stale.id, stateHash);
+        writePendingOperation(stale.id, LibDeclaredStateBundle.recordMigration(stateHash, MIGRATION_HEAD_GENESIS));
         assertTrue(sTimelockOne.isOperationPending(stale.id));
         bytes32 landed = keccak256("landed");
         landOnRootLine(landed, MIGRATION_HEAD_GENESIS);
