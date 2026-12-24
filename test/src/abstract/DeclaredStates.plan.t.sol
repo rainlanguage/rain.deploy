@@ -96,14 +96,6 @@ contract DeclaredStatesPlanTest is Test {
         assertNotEq(moved, before);
     }
 
-    function testBindingsWithDifferentNamespacesHandDifferentSaltsForOneState(address rootSafe) external view {
-        vm.assume(rootSafe != address(0));
-        DeclaredState memory state = stateOf(rootSafe);
-        assertNotEq(sBinding.NAMESPACE(), sSecondBinding.SECOND_NAMESPACE());
-
-        assertNotEq(handed(sBinding.exposedPlan(vm, state)), handed(sSecondBinding.exposedPlan(vm, state)));
-    }
-
     function testEachBindingHandsTheRecordAtTheHeadOfItsOwnNamespace(address rootSafe, bytes32 landed) external {
         assumeLandable(rootSafe, landed);
         DeclaredState memory state = stateOf(rootSafe);

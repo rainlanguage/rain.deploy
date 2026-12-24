@@ -38,7 +38,7 @@ contract MockObservationEchoResourceKind is IResourceKind {
 
     function plan(
         address rootSafe,
-        bytes32 expectedStateHash,
+        bytes32 batchSalt,
         string memory label,
         bytes memory,
         bytes[] memory,
@@ -50,7 +50,7 @@ contract MockObservationEchoResourceKind is IResourceKind {
                 timelock: address(0),
                 target: results[i].target,
                 data: abi.encode(
-                    rootSafe, expectedStateHash, results[i].data, results[i].success, results[i].returnData
+                    rootSafe, batchSalt, results[i].data, results[i].success, results[i].returnData
                 ),
                 description: label,
                 uses: new bytes32[](0),

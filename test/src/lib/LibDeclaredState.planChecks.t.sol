@@ -142,14 +142,20 @@ contract LibDeclaredStatePlanChecksTest is Test {
         }
     }
 
-    function testPlanPassesTheExpectedStateHashToEveryKind() external view {
-        DeclaredState memory declared = declaredState();
-        bytes32 expected = keccak256(bytes(LibDeclaredState.expectedStateJson(declared)));
-        DeclaredStatePlan memory planned = this.externalPlan(declared);
+    function externalPlanSalted(DeclaredState memory declared, bytes32 batchSalt)
+        external
+        view
+        returns (DeclaredStatePlan memory)
+    {
+        return LibDeclaredState.plan(vm, declared, batchSalt);
+    }
+
+    function testPlanPassesTheBatchSaltToEveryKind(bytes32 batchSalt) external view {
+        DeclaredStatePlan memory planned = this.externalPlanSalted(declaredState(), batchSalt);
         uint256[3] memory echoed = [uint256(0), 1, 3];
         for (uint256 i = 0; i < 3; i++) {
             (, bytes32 passed,,,) = abi.decode(planned.calls[echoed[i]].data, (address, bytes32, bytes, bool, bytes));
-            assertEq(passed, expected);
+            assertEq(passed, batchSalt);
         }
     }
 
