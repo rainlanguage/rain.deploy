@@ -190,7 +190,7 @@ contract RoleSetResourceKind is IResourceKind {
         pure
     {
         ObservationResult memory admin = results[afterMembers(declaration, ADMIN)];
-        if (!admin.success) {
+        if (!admin.success || admin.returnData.length != 32) {
             revert ObservationReverted(admin.target, admin.data, admin.returnData);
         }
         bytes32 actual = abi.decode(admin.returnData, (bytes32));
