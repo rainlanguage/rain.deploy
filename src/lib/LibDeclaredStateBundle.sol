@@ -191,9 +191,10 @@ library LibDeclaredStateBundle {
     }
 
     /// The guard comes first inside the batch so the pre-state is checked at
-    /// execution, after the delay. Calls keep the plan's edge order and the expectations call follows them. The
-    /// record comes last, so the timelock writes it when the change lands. The salt is the record's id, so the id is recomputable from the
-    /// declaration and the chain.
+    /// execution, after the delay. Calls keep the plan's edge order and the
+    /// expectations call follows them. The record comes last, so the timelock
+    /// writes it when the change lands. The salt is the record's id, so the id
+    /// is recomputable from the declaration and the chain.
     function timelockBatch(
         address timelock,
         address checker,

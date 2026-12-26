@@ -75,9 +75,12 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
         uint256 snapshot = vm.snapshotState();
         for (uint256 i = 0; i < planned.calls.length; i++) {
             vm.prank(state.rootSafe);
-            // slither-disable-next-line calls-loop,low-level-calls,unchecked-lowlevel
+            // slither-disable-next-line calls-loop,low-level-calls
             (bool success,) = planned.calls[i].target.call(planned.calls[i].data);
-            success;
+            if (!success) {
+                vm.revertToStateAndDelete(snapshot);
+                return;
+            }
         }
         plan(planVm(), state);
         vm.revertToStateAndDelete(snapshot);
