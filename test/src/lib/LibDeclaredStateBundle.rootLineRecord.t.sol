@@ -56,7 +56,12 @@ contract LibDeclaredStateBundleRootLineRecordTest is Test {
         });
         TimelockBatch memory noBatch;
         return LibDeclaredStateBundle.build(
-            DeclaredStatePlan({calls: calls, checks: new PreStateCheck[](0), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)}),
+            DeclaredStatePlan({
+                calls: calls,
+                checks: new PreStateCheck[](0),
+                expectations: new PreStateCheck[](0),
+                expectationDescriptions: new string[](0)
+            }),
             address(0xC0FFEE),
             rootSafe,
             namespace,
