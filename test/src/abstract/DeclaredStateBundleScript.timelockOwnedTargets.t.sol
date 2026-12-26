@@ -172,7 +172,6 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         );
     }
 
-    /// The key of the set `roleSet` states for the holders of `role`.
     function holderSetKey(Resource memory roleSet, bytes32 role) internal view returns (bytes32) {
         Observation[] memory observations = sRoleSetKind.observe(roleSet.data);
         for (uint256 i = 0; i < observations.length; i++) {
