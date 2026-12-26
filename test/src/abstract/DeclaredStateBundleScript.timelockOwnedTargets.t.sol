@@ -166,7 +166,9 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         }
         vm.writeFile(
             sSubgraphPath,
-            string.concat("{\"block\":", vm.toString(block.number), ",\"indexed\":[", targets, "],\"sets\":{", sets, "}}")
+            string.concat(
+                "{\"block\":", vm.toString(block.number), ",\"indexed\":[", targets, "],\"sets\":{", sets, "}}"
+            )
         );
     }
 
@@ -383,9 +385,7 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
             ),
             check(
                 token,
-                abi.encodeCall(
-                    AccessControlEnumerable.getRoleMembers, (MockAccessControl(token).DEFAULT_ADMIN_ROLE())
-                ),
+                abi.encodeCall(AccessControlEnumerable.getRoleMembers, (MockAccessControl(token).DEFAULT_ADMIN_ROLE())),
                 false,
                 ""
             )
