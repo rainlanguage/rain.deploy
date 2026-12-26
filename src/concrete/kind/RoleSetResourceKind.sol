@@ -24,6 +24,7 @@ struct RoleSetDeclaration {
     address target;
     string roleName;
     bytes32 role;
+    bytes32 adminRole;
     address[] members;
 }
 
@@ -36,6 +37,7 @@ struct RoleAuthority {
 /// Undeclared holders are revoked either way. Calls run as the admin role's holder the root Safe reaches.
 contract RoleSetResourceKind is IResourceKind {
     error AdminRoleOutOfReach(address target, bytes32 adminRole);
+    error AdminRoleMismatch(address target, bytes32 role, bytes32 declared, bytes32 actual);
 
     string internal constant COLLECTION = "roleGrants";
     string internal constant FIELD_ACCOUNT = "account";
@@ -74,9 +76,8 @@ contract RoleSetResourceKind is IResourceKind {
         return FIRST_MEMBER + declaration.members.length + offset;
     }
 
-    function observe(bytes memory data) external view returns (Observation[] memory) {
+    function observe(bytes memory data) external pure returns (Observation[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        bytes32 adminRole = adminRoleOf(declaration);
         Observation[] memory observations = new Observation[](afterMembers(declaration, AFTER_MEMBERS));
         observations[ENUMERABLE] = Observation({
             form: ObservationForm.StaticCall,
@@ -108,12 +109,12 @@ contract RoleSetResourceKind is IResourceKind {
         observations[afterMembers(declaration, ADMIN_HOLDERS)] = Observation({
             form: ObservationForm.SubgraphSet,
             target: declaration.target,
-            data: holdersQuery(declaration.target, adminRole)
+            data: holdersQuery(declaration.target, declaration.adminRole)
         });
         observations[afterMembers(declaration, ADMIN_MEMBERS)] = Observation({
             form: ObservationForm.StaticCall,
             target: declaration.target,
-            data: abi.encodeCall(AccessControlEnumerable.getRoleMembers, (adminRole))
+            data: abi.encodeCall(AccessControlEnumerable.getRoleMembers, (declaration.adminRole))
         });
         return observations;
     }
@@ -136,16 +137,6 @@ contract RoleSetResourceKind is IResourceKind {
                 onDataSource: true
             })
         );
-    }
-
-    function adminRoleOf(RoleSetDeclaration memory declaration) internal view returns (bytes32) {
-        bytes memory data = abi.encodeCall(IAccessControl.getRoleAdmin, (declaration.role));
-        // slither-disable-next-line low-level-calls
-        (bool success, bytes memory returnData) = declaration.target.staticcall(data);
-        if (!success || returnData.length != 32) {
-            revert ObservationReverted(declaration.target, data, returnData);
-        }
-        return abi.decode(returnData, (bytes32));
     }
 
     function check(bytes memory data) external pure returns (string memory) {
@@ -183,7 +174,7 @@ contract RoleSetResourceKind is IResourceKind {
         ObservationResult[] memory results
     ) external view returns (PlannedCall[] memory) {
         RoleSetDeclaration memory declaration = decode(data);
-        adminRoleIn(declaration, results);
+        requireDeclaredAdminRole(declaration, results);
         bool enumerable = isEnumerable(results[ENUMERABLE]);
         address[] memory held = enumerable
             ? enumerated(results[MEMBERS])
@@ -194,16 +185,18 @@ contract RoleSetResourceKind is IResourceKind {
         return calls(authorityOver(rootSafe, declaration, enumerable, results), label, declaration, grants, revokes);
     }
 
-    function adminRoleIn(RoleSetDeclaration memory declaration, ObservationResult[] memory results)
+    function requireDeclaredAdminRole(RoleSetDeclaration memory declaration, ObservationResult[] memory results)
         internal
         pure
-        returns (bytes32)
     {
         ObservationResult memory admin = results[afterMembers(declaration, ADMIN)];
         if (!admin.success) {
             revert ObservationReverted(admin.target, admin.data, admin.returnData);
         }
-        return abi.decode(admin.returnData, (bytes32));
+        bytes32 actual = abi.decode(admin.returnData, (bytes32));
+        if (actual != declaration.adminRole) {
+            revert AdminRoleMismatch(declaration.target, declaration.role, declaration.adminRole, actual);
+        }
     }
 
     /// The root Safe when it holds the admin role, else the first holder it reaches.
@@ -213,7 +206,7 @@ contract RoleSetResourceKind is IResourceKind {
         bool enumerable,
         ObservationResult[] memory results
     ) internal view returns (RoleAuthority memory) {
-        bytes32 adminRole = adminRoleIn(declaration, results);
+        bytes32 adminRole = declaration.adminRole;
         address holder = rootSafe;
         if (!IAccessControl(declaration.target).hasRole(adminRole, rootSafe)) {
             holder = reached(
