@@ -405,6 +405,8 @@ contract RoleSetResourceKind is IResourceKind {
             Strings.escapeJSON(declaration.roleName),
             "\",\"roleHash\":\"",
             Strings.toHexString(uint256(declaration.role), 32),
+            "\",\"adminRoleHash\":\"",
+            Strings.toHexString(uint256(declaration.adminRole), 32),
             "\",\"members\":[",
             members,
             "]"
