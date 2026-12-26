@@ -29,45 +29,11 @@ import {LibSafeTx, SafeTx} from "../../../src/lib/LibSafeTx.sol";
 import {LibSafeTxBuilderJson} from "../../../src/lib/LibSafeTxBuilderJson.sol";
 import {ExampleDeclaredStateBundleScript} from "../../concrete/ExampleDeclaredStateBundleScript.sol";
 import {ExampleTimelockBundleScript} from "../../concrete/ExampleTimelockBundleScript.sol";
+import {MockFollowingOwned} from "../../concrete/MockFollowingOwned.sol";
+import {MockLeadingOwned} from "../../concrete/MockLeadingOwned.sol";
 import {MockOwnable} from "../../concrete/MockOwnable.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
-
-/// Its owner or its leader moves it.
-contract MockFollowingOwned {
-    address public owner;
-    address public leader;
-
-    constructor(address initialOwner) {
-        owner = initialOwner;
-    }
-
-    function follow(address newLeader) external {
-        leader = newLeader;
-    }
-
-    function transferOwnership(address newOwner) external {
-        require(msg.sender == owner || msg.sender == leader, "not owner or leader");
-        owner = newOwner;
-    }
-}
-
-/// A transfer moves the follower with it, so the owner's own transfer of the follower then fails.
-contract MockLeadingOwned {
-    address public owner;
-    MockFollowingOwned internal immutable FOLLOWER;
-
-    constructor(address initialOwner, MockFollowingOwned follower) {
-        owner = initialOwner;
-        FOLLOWER = follower;
-    }
-
-    function transferOwnership(address newOwner) external {
-        require(msg.sender == owner, "not owner");
-        owner = newOwner;
-        FOLLOWER.transferOwnership(newOwner);
-    }
-}
 
 /// `DeclaredStateBundleScript.run()` with a declared read, against a real Safe v1.4.1 on a Base fork.
 abstract contract SafeTxAssertions is Test {
