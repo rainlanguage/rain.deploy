@@ -12,13 +12,13 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
     function testExpectedStateJsonParsesChainIdAndEveryResource() external view {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
         assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid);
-        assertTrue(vm.keyExistsJson(json, ".resources[4]"));
-        assertFalse(vm.keyExistsJson(json, ".resources[5]"));
+        assertTrue(vm.keyExistsJson(json, ".resources[5]"));
+        assertFalse(vm.keyExistsJson(json, ".resources[6]"));
     }
 
     function testExpectedStateJsonResourcesAreObjects() external view {
         string memory json = LibDeclaredState.expectedStateJson(driftedState());
-        for (uint256 i = 0; i < 5; i++) {
+        for (uint256 i = 0; i < 6; i++) {
             string memory path = string.concat(".resources[", vm.toString(i), "]");
             assertGt(vm.parseJsonKeys(json, path).length, 2);
             assertTrue(vm.keyExistsJson(json, string.concat(path, ".label")));
@@ -77,6 +77,21 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonString(json, ".resources[4].target"), vm.toString(codeTarget));
         assertEq(vm.parseJsonBytes32(json, ".resources[4].codehash"), codehash);
         assertEq(vm.parseJsonString(json, ".resources[4].codehash"), vm.toString(codehash));
+    }
+
+    function testExpectedStateJsonReadResourceFields() external view {
+        string memory json = LibDeclaredState.expectedStateJson(driftedState());
+        bytes memory call = abi.encodePacked(bytes4(keccak256("implementation()")));
+        bytes memory answer = abi.encode(declaredImplementation);
+        assertEq(vm.parseJsonKeys(json, ".resources[5]").length, 5);
+        assertEq(vm.parseJsonString(json, ".resources[5].label"), "vault-implementation");
+        assertEq(vm.parseJsonString(json, ".resources[5].kind"), "read");
+        assertEq(vm.parseJsonAddress(json, ".resources[5].target"), address(beacon));
+        assertEq(vm.parseJsonString(json, ".resources[5].target"), vm.toString(address(beacon)));
+        assertEq(vm.parseJsonBytes(json, ".resources[5].data"), call);
+        assertEq(vm.parseJsonString(json, ".resources[5].data"), vm.toString(call));
+        assertEq(vm.parseJsonBytes(json, ".resources[5].answer"), answer);
+        assertEq(vm.parseJsonString(json, ".resources[5].answer"), vm.toString(answer));
     }
 
     function testExpectedStateJsonLabelWithQuoteRoundTrips() external view {
