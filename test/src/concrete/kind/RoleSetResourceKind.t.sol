@@ -37,6 +37,7 @@ contract RoleSetResourceKindTest is Test {
     uint256 internal constant ADMIN_FROM_END = 3;
     uint256 internal constant ADMIN_HOLDERS_FROM_END = 2;
     uint256 internal constant ADMIN_MEMBERS_FROM_END = 1;
+    uint256 internal constant ONE_WORD = 32;
 
     address internal constant A = address(0xA1);
     address internal constant B = address(0xB2);
@@ -871,6 +872,77 @@ contract RoleSetResourceKindTest is Test {
         });
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
+        );
+        kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
+    }
+
+    function assertAnsweredGetRoleAdminRaisesObservationReverted(
+        bytes memory declared,
+        ObservationResult[] memory results,
+        address resultTarget,
+        bytes memory resultData,
+        bytes memory returnData
+    ) internal {
+        results[results.length - ADMIN_FROM_END] = ObservationResult({
+            form: ObservationForm.StaticCall,
+            target: resultTarget,
+            data: resultData,
+            success: true,
+            returnData: returnData
+        });
+        vm.expectRevert(
+            abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
+        );
+        kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
+    }
+
+    function testPlanGetRoleAdminAnswerNotOneWordRaisesObservationRevertedForAPendingGrant(
+        address resultTarget,
+        bytes memory resultData,
+        bytes memory returnData,
+        bool onEnumerable
+    ) external {
+        vm.assume(returnData.length != ONE_WORD);
+        address roleTarget = onEnumerable ? address(enumerable) : address(target);
+        bytes memory declared = data(roleTarget, members(A));
+        ObservationResult[] memory results = observed(declared);
+        assertEq(kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results).length, 1);
+        assertAnsweredGetRoleAdminRaisesObservationReverted(declared, results, resultTarget, resultData, returnData);
+    }
+
+    function testPlanGetRoleAdminAnswerNotOneWordRaisesObservationRevertedForARoleSetAlreadyHeld(
+        address resultTarget,
+        bytes memory resultData,
+        bytes memory returnData,
+        bool onEnumerable
+    ) external {
+        vm.assume(returnData.length != ONE_WORD);
+        address roleTarget = onEnumerable ? address(enumerable) : address(target);
+        grantAs(ROOT_SAFE, roleTarget, ROLE, A);
+        bytes memory declared = data(roleTarget, members(A));
+        ObservationResult[] memory results = observed(declared, hints(A));
+        assertEq(kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results).length, 0);
+        assertAnsweredGetRoleAdminRaisesObservationReverted(declared, results, resultTarget, resultData, returnData);
+    }
+
+    function testPlanTargetWithoutCodeRaisesObservationRevertedForItsEmptyGetRoleAdminAnswer(
+        address codeless,
+        bytes32 adminRole,
+        address[] memory list
+    ) external {
+        assumeNotPrecompile(codeless);
+        assumeNotForgeAddress(codeless);
+        vm.assume(codeless.code.length == 0);
+        bytes memory declared = data(codeless, adminRole, list);
+        ObservationResult[] memory results = LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declared));
+        assertTrue(results[results.length - ADMIN_FROM_END].success);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IResourceKind.ObservationReverted.selector,
+                codeless,
+                abi.encodeCall(IAccessControl.getRoleAdmin, (ROLE)),
+                ""
+            )
         );
         kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
     }
