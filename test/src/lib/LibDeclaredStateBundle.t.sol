@@ -64,7 +64,7 @@ contract LibDeclaredStateBundleTest is Test {
         PreStateCheck[] memory checks = new PreStateCheck[](2);
         checks[0] = PreStateCheck({target: address(0xB1), data: hex"bb01", expectedResultHash: keccak256("one")});
         checks[1] = PreStateCheck({target: address(0xB2), data: hex"bb02", expectedResultHash: keccak256("two")});
-        return DeclaredStatePlan({calls: calls, checks: checks});
+        return DeclaredStatePlan({calls: calls, checks: checks, expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)});
     }
 
     function expectedRegistryData(bytes32 head) internal pure returns (bytes memory) {
@@ -140,7 +140,7 @@ contract LibDeclaredStateBundleTest is Test {
 
     function testBuildNoCallsIsGuardAndRegistryRecordOnly() external view {
         DeclaredStatePlan memory planned =
-            DeclaredStatePlan({calls: new PlannedCall[](0), checks: new PreStateCheck[](0)});
+            DeclaredStatePlan({calls: new PlannedCall[](0), checks: new PreStateCheck[](0), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)});
         DeclaredStateBundle memory bundle = this.externalBuild(planned);
         assertEq(bundle.txs.length, 2);
         assertTx(bundle.txs[0], CHECKER, abi.encodeCall(IPreStateChecker.check, (planned.checks)));

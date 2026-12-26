@@ -56,14 +56,14 @@ contract LibDeclaredStateBundleBatchRecordTest is Test {
     function gatedPlan(address timelock) internal pure returns (DeclaredStatePlan memory) {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = plannedCall(timelock, address(0xA1), hex"aa01");
-        return DeclaredStatePlan({calls: calls, checks: new PreStateCheck[](0)});
+        return DeclaredStatePlan({calls: calls, checks: new PreStateCheck[](0), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)});
     }
 
     function mixedPlan(address timelock) internal pure returns (DeclaredStatePlan memory) {
         PlannedCall[] memory calls = new PlannedCall[](2);
         calls[0] = plannedCall(address(0), address(0xD1), hex"dd01");
         calls[1] = plannedCall(timelock, address(0xA1), hex"aa01");
-        return DeclaredStatePlan({calls: calls, checks: new PreStateCheck[](0)});
+        return DeclaredStatePlan({calls: calls, checks: new PreStateCheck[](0), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)});
     }
 
     function externalTimelockBatch(address timelock, bytes32 namespace, bytes32 stateHash)

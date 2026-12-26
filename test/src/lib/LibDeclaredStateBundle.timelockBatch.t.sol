@@ -94,7 +94,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         PlannedCall[] memory calls = new PlannedCall[](2);
         calls[0] = call(timelock, address(0xA1), hex"aa01", "first gated");
         calls[1] = call(timelock, address(0xA2), hex"aa02", "second gated");
-        return DeclaredStatePlan({calls: calls, checks: checks()});
+        return DeclaredStatePlan({calls: calls, checks: checks(), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)});
     }
 
     /// Direct, gated, direct, gated: the order the plan interleaves them.
@@ -104,7 +104,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         calls[1] = call(address(timelockOne), address(0xA1), hex"aa01", "first gated");
         calls[2] = call(address(0), address(0xD2), hex"dd02", "second direct");
         calls[3] = call(address(timelockOne), address(0xA2), hex"aa02", "second gated");
-        return DeclaredStatePlan({calls: calls, checks: checks()});
+        return DeclaredStatePlan({calls: calls, checks: checks(), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)});
     }
 
     function onlyGatedBy(DeclaredStatePlan memory planned, address timelock)
@@ -121,7 +121,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         for (uint256 i = 0; i < planned.calls.length; i++) {
             if (planned.calls[i].timelock == timelock) calls[cursor++] = planned.calls[i];
         }
-        return DeclaredStatePlan({calls: calls, checks: planned.checks});
+        return DeclaredStatePlan({calls: calls, checks: planned.checks, expectations: planned.expectations, expectationDescriptions: planned.expectationDescriptions});
     }
 
     function mixedBatch(DeclaredStatePlan memory planned) internal view returns (TimelockBatch memory) {
@@ -221,7 +221,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
     }
 
     function testTimelockBatchNoCallsIsGuardAndRecordOnly() external view {
-        DeclaredStatePlan memory planned = DeclaredStatePlan({calls: new PlannedCall[](0), checks: checks()});
+        DeclaredStatePlan memory planned = DeclaredStatePlan({calls: new PlannedCall[](0), checks: checks(), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)});
         TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), planned);
         assertEq(batch.targets.length, 2);
         assertEq(batch.targets[0], CHECKER);
@@ -251,7 +251,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         calls[1] = call(address(timelockOne), address(0xA1), hex"aa01", "first gated");
         calls[2] = call(address(0), address(0xD2), hex"dd02", "second untagged");
         calls[3] = call(address(timelockOne), address(0xA2), hex"aa02", "second gated");
-        DeclaredStatePlan memory planned = DeclaredStatePlan({calls: calls, checks: checks()});
+        DeclaredStatePlan memory planned = DeclaredStatePlan({calls: calls, checks: checks(), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)});
 
         TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), planned);
 
@@ -286,7 +286,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         PlannedCall[] memory calls = new PlannedCall[](2);
         calls[0] = call(address(0), address(0xD1), hex"dd01", "first direct");
         calls[1] = call(address(0), address(0xD2), hex"dd02", "second direct");
-        assertEq(this.externalSoleTimelock(DeclaredStatePlan({calls: calls, checks: checks()})), address(0));
+        assertEq(this.externalSoleTimelock(DeclaredStatePlan({calls: calls, checks: checks(), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)})), address(0));
     }
 
     function testSoleTimelockIsTheOneGatingTheCalls() external view {
@@ -369,7 +369,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
     function testBuildDirectOnlyHasNoTimelockTxs() external view {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = call(address(0), address(0xD1), hex"dd01", "direct");
-        DeclaredStatePlan memory planned = DeclaredStatePlan({calls: calls, checks: checks()});
+        DeclaredStatePlan memory planned = DeclaredStatePlan({calls: calls, checks: checks(), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)});
         DeclaredStateBundle memory bundle = this.externalBuild(planned, noBatch());
         assertEq(bundle.txs.length, 3);
         assertTx(bundle.txs[1], address(0xD1), hex"dd01");
@@ -471,7 +471,7 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
     function testRecordJsonNoOperationIsNull() external view {
         PlannedCall[] memory calls = new PlannedCall[](1);
         calls[0] = call(address(0), address(0xD1), hex"dd01", "direct");
-        DeclaredStatePlan memory planned = DeclaredStatePlan({calls: calls, checks: checks()});
+        DeclaredStatePlan memory planned = DeclaredStatePlan({calls: calls, checks: checks(), expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)});
         DeclaredStateBundle memory bundle = this.externalBuild(planned, noBatch());
         string memory json = LibDeclaredStateBundle.recordJson(vm, bundle, bytes32(0), 0);
         assertTrue(vm.contains(json, "\"operation\":null,"));
