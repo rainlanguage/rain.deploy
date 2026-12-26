@@ -59,15 +59,33 @@ contract RoleSetResourceKindTest is Test {
         return list;
     }
 
-    function declaration(address targetAddress, address[] memory list)
+    function declaration(address targetAddress, bytes32 adminRole, address[] memory list)
         internal
         pure
         returns (RoleSetDeclaration memory)
     {
-        return RoleSetDeclaration({target: targetAddress, roleName: "MINTER", role: ROLE, members: list});
+        return RoleSetDeclaration({
+            target: targetAddress, roleName: "MINTER", role: ROLE, adminRole: adminRole, members: list
+        });
     }
 
-    function data(address targetAddress, address[] memory list) internal pure returns (bytes memory) {
+    function declaration(address targetAddress, address[] memory list)
+        internal
+        view
+        returns (RoleSetDeclaration memory)
+    {
+        return declaration(targetAddress, target.DEFAULT_ADMIN_ROLE(), list);
+    }
+
+    function data(address targetAddress, bytes32 adminRole, address[] memory list)
+        internal
+        pure
+        returns (bytes memory)
+    {
+        return abi.encode(declaration(targetAddress, adminRole, list));
+    }
+
+    function data(address targetAddress, address[] memory list) internal view returns (bytes memory) {
         return abi.encode(declaration(targetAddress, list));
     }
 
@@ -609,7 +627,13 @@ contract RoleSetResourceKindTest is Test {
 
     function testEmitJsonEscapesRoleNameAndChecksumsAddresses() external view {
         bytes memory declared = abi.encode(
-            RoleSetDeclaration({target: address(target), roleName: "a\"b", role: ROLE, members: members(A, B, C)})
+            RoleSetDeclaration({
+                target: address(target),
+                roleName: "a\"b",
+                role: ROLE,
+                adminRole: target.DEFAULT_ADMIN_ROLE(),
+                members: members(A, B, C)
+            })
         );
         assertEq(
             kind.emitJson(declared),

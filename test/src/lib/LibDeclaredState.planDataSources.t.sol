@@ -64,7 +64,13 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         Resource[] memory resources = new Resource[](2);
         resources[0] = kind.resource(
             "token",
-            RoleSetDeclaration({target: address(token), roleName: "MINTER", role: ROLE, members: new address[](0)})
+            RoleSetDeclaration({
+                target: address(token),
+                roleName: "MINTER",
+                role: ROLE,
+                adminRole: token.DEFAULT_ADMIN_ROLE(),
+                members: new address[](0)
+            })
         );
         resources[1] = safeKind.declaringSafe("root safe", ROOT_SAFE);
         return

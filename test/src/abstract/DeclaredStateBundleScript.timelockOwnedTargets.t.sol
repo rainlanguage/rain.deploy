@@ -224,7 +224,13 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     function mintersOf(address token) internal view returns (Resource memory) {
         return sRoleSetKind.resource(
             "token",
-            RoleSetDeclaration({target: token, roleName: "MINTER_ROLE", role: MINTER_ROLE, members: one(sNext)})
+            RoleSetDeclaration({
+                target: token,
+                roleName: "MINTER_ROLE",
+                role: MINTER_ROLE,
+                adminRole: MockAccessControl(token).DEFAULT_ADMIN_ROLE(),
+                members: one(sNext)
+            })
         );
     }
 

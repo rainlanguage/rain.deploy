@@ -23,6 +23,7 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     address internal constant OWNER = address(0xD0);
     address internal constant ROLE_TARGET = address(0x1111);
     bytes32 internal constant ROLE = keccak256("MINTER");
+    bytes32 internal constant ADMIN_ROLE = keccak256("MINTER_ADMIN");
     address internal constant AUTHORITY = address(0xA11CE);
     address internal constant TIMELOCK = address(0x3333);
     address internal constant LEDGER = address(0x4444);
@@ -59,7 +60,10 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         members[0] = address(0xA1);
         members[1] = address(0xB2);
         return roleSetKind.resource(
-            "token", RoleSetDeclaration({target: ROLE_TARGET, roleName: "MINTER", role: ROLE, members: members})
+            "token",
+            RoleSetDeclaration({
+                target: ROLE_TARGET, roleName: "MINTER", role: ROLE, adminRole: ADMIN_ROLE, members: members
+            })
         );
     }
 
