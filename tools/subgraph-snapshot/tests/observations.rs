@@ -14,6 +14,7 @@ const EMITTED: &str = include_str!("../../../test/fixture-subgraph/subgraph-sets
 
 const ROLE_TARGET: &str = "0x0000000000000000000000000000000000001111";
 const ROLE: &str = "0xf0887ba65ee2024ea881d91b74c2450ef19e1557f03bed3ea9f16b037cbe2dc9";
+const ADMIN_ROLE: &str = "0x498a9dae57f391d8efcc7bb3e7440ad6a25b1261044ef1b555c5484cb9f67659";
 const REGISTRY: &str = "0x82b7e6fdfd25ef64b013f98e8f2c1fc1d1872ec9";
 const AUTHORITY: &str = "0x00000000000000000000000000000000000a11ce";
 const TIMELOCK: &str = "0x0000000000000000000000000000000000003333";
@@ -68,6 +69,14 @@ fn parses_each_emitted_request_as_the_query_its_kind_stated() {
                 false,
                 "roleGrants",
                 format!("contract: \"{ROLE_TARGET}\", role: \"{ROLE}\""),
+                &["account"]
+            ),
+            stated(
+                ROLE_TARGET,
+                "",
+                false,
+                "roleGrants",
+                format!("contract: \"{ROLE_TARGET}\", role: \"{ADMIN_ROLE}\""),
                 &["account"]
             ),
             stated(
@@ -145,6 +154,11 @@ fn asks_the_subgraph_each_emitted_request_names_for_its_collection_filter_and_fi
         (
             "roleGrants",
             format!("contract: \"{ROLE_TARGET}\", role: \"{ROLE}\""),
+            "account",
+        ),
+        (
+            "roleGrants",
+            format!("contract: \"{ROLE_TARGET}\", role: \"{ADMIN_ROLE}\""),
             "account",
         ),
         (
