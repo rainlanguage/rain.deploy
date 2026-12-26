@@ -277,7 +277,10 @@ contract RoleSetResourceKindTest is Test {
         );
     }
 
-    function testObserveIsEnumerabilityThenMembersThenHasRolePerMemberThenHolderSetThenRoleAdminThenAdminRoleHolderSetThenAdminRoleMembers() external view {
+    function testObserveIsEnumerabilityThenMembersThenHasRolePerMemberThenHolderSetThenRoleAdminThenAdminRoleHolderSetThenAdminRoleMembers()
+        external
+        view
+    {
         Observation[] memory observations = kind.observe(data(address(target), members(C, A, B)));
         address[] memory expected = members(C, A, B);
         assertEq(observations.length, 9);
@@ -302,7 +305,10 @@ contract RoleSetResourceKindTest is Test {
         assertEq(observations[8].data, abi.encodeCall(AccessControlEnumerable.getRoleMembers, (bytes32(0))));
     }
 
-    function testObserveNoMembersIsEnumerabilityMembersHolderSetRoleAdminAdminRoleHolderSetAndAdminRoleMembers() external view {
+    function testObserveNoMembersIsEnumerabilityMembersHolderSetRoleAdminAdminRoleHolderSetAndAdminRoleMembers()
+        external
+        view
+    {
         Observation[] memory observations = kind.observe(data(address(target), new address[](0)));
         assertEq(observations.length, 6);
         assertEq(uint256(observations[0].form), uint256(ObservationForm.StaticCall));
@@ -329,9 +335,8 @@ contract RoleSetResourceKindTest is Test {
     }
 
     function subgraphSet(address roleTarget, bytes32 role) internal pure returns (Observation memory) {
-        return Observation({
-            form: ObservationForm.SubgraphSet, target: roleTarget, data: holderSetQuery(roleTarget, role)
-        });
+        return
+            Observation({form: ObservationForm.SubgraphSet, target: roleTarget, data: holderSetQuery(roleTarget, role)});
     }
 
     function expectedObservations(address roleTarget, bytes32 adminRole, address[] memory list)
@@ -351,8 +356,7 @@ contract RoleSetResourceKindTest is Test {
         expected[cursor++] = subgraphSet(roleTarget, ROLE);
         expected[cursor++] = staticCall(roleTarget, abi.encodeCall(IAccessControl.getRoleAdmin, (ROLE)));
         expected[cursor++] = subgraphSet(roleTarget, adminRole);
-        expected[cursor++] =
-            staticCall(roleTarget, abi.encodeCall(AccessControlEnumerable.getRoleMembers, (adminRole)));
+        expected[cursor++] = staticCall(roleTarget, abi.encodeCall(AccessControlEnumerable.getRoleMembers, (adminRole)));
         return expected;
     }
 
@@ -371,8 +375,7 @@ contract RoleSetResourceKindTest is Test {
     function testObserveAdminRoleHolderSetAndMemberReadCarryTheDeclaredAdminRole(bytes32 adminRole) external view {
         Observation[] memory observations = kind.observe(data(address(target), adminRole, members(A)));
         assertEq(
-            observations[observations.length - ADMIN_HOLDERS_FROM_END].data,
-            holderSetQuery(address(target), adminRole)
+            observations[observations.length - ADMIN_HOLDERS_FROM_END].data, holderSetQuery(address(target), adminRole)
         );
         assertEq(
             observations[observations.length - ADMIN_MEMBERS_FROM_END].data,
@@ -750,9 +753,8 @@ contract RoleSetResourceKindTest is Test {
         bytes32[] memory named = hints(ROOT_SAFE, address(proposedOnBy(ROOT_SAFE)));
         bytes memory empty = data(address(answersFalse), new address[](0));
         assertEq(
-            kind.plan(
-                ROOT_SAFE, STATE_HASH, "token", empty, new bytes[](0), observed(empty, new bytes32[](0), named)
-            ).length,
+            kind.plan(ROOT_SAFE, STATE_HASH, "token", empty, new bytes[](0), observed(empty, new bytes32[](0), named))
+            .length,
             0
         );
         bytes memory declared = data(address(answersFalse), members(A));
@@ -763,9 +765,9 @@ contract RoleSetResourceKindTest is Test {
         kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
     }
 
-    function testPlanGrantOnATargetAnsweringFalseToEveryReadRaisesObservationRevertedForAFailedAdminHolderSet(
-        bytes memory returnData
-    ) external {
+    function testPlanGrantOnATargetAnsweringFalseToEveryReadRaisesObservationRevertedForAFailedAdminHolderSet(bytes memory returnData)
+        external
+    {
         MockScriptedAnswer answersFalse = new MockScriptedAnswer();
         answersFalse.setAnswer(false, abi.encode(false));
         bytes32 adminRole = target.DEFAULT_ADMIN_ROLE();
@@ -820,9 +822,7 @@ contract RoleSetResourceKindTest is Test {
         internal
     {
         bytes memory declared = data(roleTarget, adminRole, members(A));
-        vm.expectRevert(
-            abi.encodeWithSelector(RoleSetResourceKind.AdminRoleOutOfReach.selector, roleTarget, adminRole)
-        );
+        vm.expectRevert(abi.encodeWithSelector(RoleSetResourceKind.AdminRoleOutOfReach.selector, roleTarget, adminRole));
         kind.plan(ROOT_SAFE, STATE_HASH, "token", declared, new bytes[](0), results);
     }
 
@@ -904,8 +904,9 @@ contract RoleSetResourceKindTest is Test {
     ) external {
         vm.assume(adminRole != ROLE);
         address[] memory holders = members(address(proposedOnBy(ROOT_SAFE)), ROOT_SAFE, STRANGER);
-        address administered =
-            onEnumerable ? address(new MockAccessControlEnumerable(STRANGER)) : address(new MockAccessControl(STRANGER));
+        address administered = onEnumerable
+            ? address(new MockAccessControlEnumerable(STRANGER))
+            : address(new MockAccessControl(STRANGER));
         administerBy(administered, adminRole, holders);
         bytes memory declared = data(administered, adminRole, members(A));
         PlannedCall[] memory calls = kind.plan(
@@ -914,9 +915,9 @@ contract RoleSetResourceKindTest is Test {
         assertGrantOfAThenRevokeOfC(calls, ROOT_SAFE, address(0), administered, adminRole);
     }
 
-    function testPlanPlainAccessControlAdminRoleHeldOnlyByHoldersTheRootSafeDoesNotReachIsOutOfReach(
-        bytes32 adminRole
-    ) external {
+    function testPlanPlainAccessControlAdminRoleHeldOnlyByHoldersTheRootSafeDoesNotReachIsOutOfReach(bytes32 adminRole)
+        external
+    {
         address[] memory holders = members(STRANGER, address(proposedOnBy(STRANGER)), address(this));
         MockAccessControl administered = new MockAccessControl(STRANGER);
         administerBy(address(administered), adminRole, holders);
