@@ -69,6 +69,11 @@ library LibDeclaredStateBundle {
                 SafeTx({to: plannedCall.target, value: 0, data: plannedCall.data, operation: Enum.Operation.Call});
             descriptions[cursor++] = plannedCall.description;
         }
+        if (planned.expectations.length != 0 && batch.timelock == address(0)) {
+            txs[cursor] =
+                SafeTx({to: checker, value: 0, data: expectationsCalldata(planned), operation: Enum.Operation.Call});
+            descriptions[cursor++] = expectationsDescription(planned);
+        }
         bytes32 migration = recordAtHead(namespace, expectedStateHash);
         if (batch.timelock != address(0)) {
             appendBatch(txs, descriptions, cursor, batch);
@@ -86,9 +91,10 @@ library LibDeclaredStateBundle {
         });
     }
 
-    /// The guard, the direct calls, and the schedule or else the registry record.
+    /// The guard, the direct calls, and the schedule or else the expectations call and the registry record.
     function txCount(DeclaredStatePlan memory planned, address timelock) internal pure returns (uint256) {
         uint256 count = 2;
+        if (planned.expectations.length != 0 && timelock == address(0)) count++;
         for (uint256 i = 0; i < planned.calls.length; i++) {
             address gate = planned.calls[i].timelock;
             if (gate == address(0)) {
@@ -185,8 +191,8 @@ library LibDeclaredStateBundle {
     }
 
     /// The guard comes first inside the batch so the pre-state is checked at
-    /// execution, after the delay. Calls keep the plan's edge order. The record comes last, so the timelock
-    /// writes it when the change lands. The salt is the record's id, so the id is recomputable from the
+    /// execution, after the delay. Calls keep the plan's edge order and the expectations call follows them. The
+    /// record comes last, so the timelock writes it when the change lands. The salt is the record's id, so the id is recomputable from the
     /// declaration and the chain.
     function timelockBatch(
         address timelock,
@@ -196,6 +202,7 @@ library LibDeclaredStateBundle {
         bytes32 expectedStateHash
     ) internal view returns (TimelockBatch memory) {
         uint256 length = planned.calls.length + 2;
+        if (planned.expectations.length != 0) length++;
         address[] memory targets = new address[](length);
         uint256[] memory values = new uint256[](length);
         bytes[] memory payloads = new bytes[](length);
@@ -212,6 +219,11 @@ library LibDeclaredStateBundle {
             targets[i + 1] = planned.calls[i].target;
             payloads[i + 1] = planned.calls[i].data;
             descriptions[i + 1] = planned.calls[i].description;
+        }
+        if (planned.expectations.length != 0) {
+            targets[length - 2] = checker;
+            payloads[length - 2] = expectationsCalldata(planned);
+            descriptions[length - 2] = expectationsDescription(planned);
         }
         (targets[length - 1], payloads[length - 1]) = recordCall(timelock, namespace, expectedStateHash);
         descriptions[length - 1] = RECORD_DESCRIPTION;
@@ -248,6 +260,14 @@ library LibDeclaredStateBundle {
             descriptionsJson(batch.descriptions),
             "}"
         );
+    }
+
+    function expectationsCalldata(DeclaredStatePlan memory planned) internal pure returns (bytes memory) {
+        return abi.encodeCall(IPreStateChecker.check, (planned.expectations));
+    }
+
+    function expectationsDescription(DeclaredStatePlan memory planned) internal pure returns (string memory) {
+        return string.concat("expectations: ", joinDescriptions(planned.expectationDescriptions));
     }
 
     function joinDescriptions(string[] memory items) internal pure returns (string memory) {
