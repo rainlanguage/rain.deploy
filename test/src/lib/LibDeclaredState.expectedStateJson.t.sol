@@ -138,11 +138,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         resources[0] = roleSetKind.resource(
             "token",
             RoleSetDeclaration({
-                target: address(accessControl),
-                roleName: "MINTER",
-                role: ROLE,
-                adminRole: adminRole,
-                members: members()
+                target: address(accessControl), roleName: "MINTER", role: ROLE, adminRole: adminRole, members: members()
             })
         );
         string memory json = LibDeclaredState.expectedStateJson(
