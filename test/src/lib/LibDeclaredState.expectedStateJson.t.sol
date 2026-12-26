@@ -41,6 +41,7 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
         assertEq(vm.parseJsonAddress(json, ".resources[1].target"), address(accessControl));
         assertEq(vm.parseJsonString(json, ".resources[1].role"), "MINTER");
         assertEq(vm.parseJsonBytes32(json, ".resources[1].roleHash"), ROLE);
+        assertEq(vm.parseJsonBytes32(json, ".resources[1].adminRoleHash"), accessControl.DEFAULT_ADMIN_ROLE());
         address[] memory parsed = vm.parseJsonAddressArray(json, ".resources[1].members");
         assertEq(parsed.length, 2);
         assertEq(parsed[0], MEMBER_A);
@@ -130,6 +131,24 @@ contract LibDeclaredStateExpectedStateJsonTest is AllResourceKindsFixture {
             })
         );
         assertEq(vm.parseJsonString(json, ".resources[0].role"), "42");
+    }
+
+    function testExpectedStateJsonRoleSetAdminRoleHashIsTheDeclaredAdminRole(bytes32 adminRole) external view {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = roleSetKind.resource(
+            "token",
+            RoleSetDeclaration({
+                target: address(accessControl), roleName: "MINTER", role: ROLE, adminRole: adminRole, members: members()
+            })
+        );
+        string memory json = LibDeclaredState.expectedStateJson(
+            DeclaredState({
+                chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
+            })
+        );
+        assertEq(vm.parseJsonBytes32(json, ".resources[0].adminRoleHash"), adminRole);
+        assertEq(vm.parseJsonString(json, ".resources[0].adminRoleHash"), vm.toString(adminRole));
+        assertEq(vm.parseJsonBytes32(json, ".resources[0].roleHash"), ROLE);
     }
 
     function testExpectedStateJsonNoResourcesIsEmptyArray() external view {

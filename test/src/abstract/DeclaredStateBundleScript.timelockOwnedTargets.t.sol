@@ -14,7 +14,7 @@ import {AccessControlEnumerable} from "@openzeppelin-contracts-5.7.0/access/exte
 import {IERC165} from "@openzeppelin-contracts-5.7.0/utils/introspection/IERC165.sol";
 import {UpgradeableBeacon} from "@openzeppelin-contracts-5.7.0/proxy/beacon/UpgradeableBeacon.sol";
 import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
-import {Resource} from "../../../src/interface/IResourceKind.sol";
+import {Observation, ObservationForm, Resource, SubgraphSetQuery} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
 import {
     IMigrationRegistryV5,
@@ -50,6 +50,7 @@ import {MockOwnable} from "../../concrete/MockOwnable.sol";
 import {MockOwnable2StepBeacon} from "../../concrete/MockOwnable2StepBeacon.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
+import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
 
 /// `DeclaredStateBundleScript.run()` over targets whose owner is a real
 /// `TimelockController` a real Safe v1.4.1 proposes on, on a Base fork. The
@@ -151,13 +152,13 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         vm.writeFile(sRecordPath, "stale");
         vm.writeFile(sExecutePath, "stale");
         sSubgraphPath = string.concat(base, ".subgraph.json");
-        writeSubgraph(new address[](0));
+        writeSubgraph(new address[](0), "");
         sScript.setSubgraph(sSubgraphPath);
         sSubgraph = Vm(address(new SubgraphSourceVm(sSubgraphPath)));
     }
 
-    /// The subgraph at the current block, indexing both timelocks and `others`.
-    function writeSubgraph(address[] memory others) internal {
+    /// The subgraph at the current block, indexing both timelocks and `others`, holding `sets`.
+    function writeSubgraph(address[] memory others, string memory sets) internal {
         string memory targets =
             string.concat("\"", vm.toString(address(sTimelockOne)), "\",\"", vm.toString(address(sTimelockTwo)), "\"");
         for (uint256 i = 0; i < others.length; i++) {
@@ -165,8 +166,27 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
         }
         vm.writeFile(
             sSubgraphPath,
-            string.concat("{\"block\":", vm.toString(block.number), ",\"indexed\":[", targets, "],\"sets\":{}}")
+            string.concat(
+                "{\"block\":", vm.toString(block.number), ",\"indexed\":[", targets, "],\"sets\":{", sets, "}}"
+            )
         );
+    }
+
+    /// The key of the set `roleSet` states for the holders of `role`.
+    function holderSetKey(Resource memory roleSet, bytes32 role) internal view returns (bytes32) {
+        Observation[] memory observations = sRoleSetKind.observe(roleSet.data);
+        for (uint256 i = 0; i < observations.length; i++) {
+            if (observations[i].form != ObservationForm.SubgraphSet) continue;
+            SubgraphSetQuery memory query = abi.decode(observations[i].data, (SubgraphSetQuery));
+            if (vm.contains(query.filter, vm.toString(role))) return keccak256(observations[i].data);
+        }
+        revert("no set");
+    }
+
+    function holderHints(address holder) internal pure returns (bytes32[] memory) {
+        bytes32[] memory hints = new bytes32[](1);
+        hints[0] = bytes32(uint256(uint160(holder)));
+        return hints;
     }
 
     function assertNoFiles() internal view {
@@ -344,22 +364,30 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     function minterChecks(address token) internal view returns (PreStateCheck[] memory) {
         return concat(
             concat(
-                check(
-                    token,
-                    abi.encodeCall(IERC165.supportsInterface, (type(IAccessControlEnumerable).interfaceId)),
-                    true,
-                    abi.encode(false)
+                concat(
+                    check(
+                        token,
+                        abi.encodeCall(IERC165.supportsInterface, (type(IAccessControlEnumerable).interfaceId)),
+                        true,
+                        abi.encode(false)
+                    ),
+                    check(token, abi.encodeCall(AccessControlEnumerable.getRoleMembers, (MINTER_ROLE)), false, "")
                 ),
-                check(token, abi.encodeCall(AccessControlEnumerable.getRoleMembers, (MINTER_ROLE)), false, "")
-            ),
-            concat(
-                check(token, abi.encodeCall(IAccessControl.hasRole, (MINTER_ROLE, sNext)), true, abi.encode(false)),
-                check(
-                    token,
-                    abi.encodeCall(IAccessControl.getRoleAdmin, (MINTER_ROLE)),
-                    true,
-                    abi.encode(IAccessControl(token).getRoleAdmin(MINTER_ROLE))
+                concat(
+                    check(token, abi.encodeCall(IAccessControl.hasRole, (MINTER_ROLE, sNext)), true, abi.encode(false)),
+                    check(
+                        token,
+                        abi.encodeCall(IAccessControl.getRoleAdmin, (MINTER_ROLE)),
+                        true,
+                        abi.encode(IAccessControl(token).getRoleAdmin(MINTER_ROLE))
+                    )
                 )
+            ),
+            check(
+                token,
+                abi.encodeCall(AccessControlEnumerable.getRoleMembers, (MockAccessControl(token).DEFAULT_ADMIN_ROLE())),
+                false,
+                ""
             )
         );
     }
@@ -618,7 +646,17 @@ contract DeclaredStateBundleScriptTimelockOwnedTargetsTest is Test {
     function testRoleGrantAdministeredByTheTimelockIsCarriedByTheBeaconUpgradeBatch() external {
         usePathName("role-grant-beside-beacon-upgrade");
         MockAccessControl token = new MockAccessControl(address(sTimelockOne));
-        writeSubgraph(one(address(token)));
+        bytes32 adminRole = token.getRoleAdmin(MINTER_ROLE);
+        assertTrue(token.hasRole(adminRole, address(sTimelockOne)));
+        assertFalse(token.hasRole(adminRole, address(sSafe)));
+        writeSubgraph(
+            one(address(token)),
+            LibSubgraphSnapshotFile.set(
+                address(token),
+                holderSetKey(mintersOf(address(token)), token.DEFAULT_ADMIN_ROLE()),
+                holderHints(address(sTimelockOne))
+            )
+        );
         UpgradeableBeacon beacon = new UpgradeableBeacon(sCurrent, address(sTimelockOne));
         Expected memory expected;
         expected.checks =
