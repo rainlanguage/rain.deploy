@@ -35,7 +35,6 @@ import {MockOwnable} from "../../concrete/MockOwnable.sol";
 import {MockPlannedCallsResourceKind} from "../../concrete/MockPlannedCallsResourceKind.sol";
 import {LibForkSafe} from "../../lib/LibForkSafe.sol";
 
-/// `DeclaredStateBundleScript.run()` with a declared read, against a real Safe v1.4.1 on a Base fork.
 abstract contract SafeTxAssertions is Test {
     function assertTxs(SafeTx[] memory actual, SafeTx[] memory expected) internal pure {
         assertEq(actual.length, expected.length);
@@ -48,6 +47,7 @@ abstract contract SafeTxAssertions is Test {
     }
 }
 
+/// `DeclaredStateBundleScript.run()` with a declared read, against a real Safe v1.4.1 on a Base fork.
 contract DeclaredStateBundleScriptExpectationsTest is SafeTxAssertions {
     uint256 internal constant THRESHOLD = 2;
     bytes internal constant OWNER_CALL = abi.encodeCall(Ownable.owner, ());
