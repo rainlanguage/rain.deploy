@@ -330,6 +330,8 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         assertEq(planned.calls.length, 5);
         assertEq(abi.encode(planned.calls), abi.encode(plannedOthers.calls));
         assertEq(abi.encode(planned.checks), abi.encode(plannedOthers.checks));
+        assertEq(abi.encode(planned.calls), abi.encode(plannedOthers.calls));
+        assertEq(abi.encode(planned.checks), abi.encode(plannedOthers.checks));
         assertEq(plannedOthers.expectations.length, 0);
     }
 
