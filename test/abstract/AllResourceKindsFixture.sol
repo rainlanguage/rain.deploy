@@ -92,7 +92,13 @@ abstract contract AllResourceKindsFixture is Test {
     function roleSetResource(string memory label) internal view returns (Resource memory) {
         return roleSetKind.resource(
             label,
-            RoleSetDeclaration({target: address(accessControl), roleName: "MINTER", role: ROLE, members: members()})
+            RoleSetDeclaration({
+                target: address(accessControl),
+                roleName: "MINTER",
+                role: ROLE,
+                adminRole: accessControl.DEFAULT_ADMIN_ROLE(),
+                members: members()
+            })
         );
     }
 

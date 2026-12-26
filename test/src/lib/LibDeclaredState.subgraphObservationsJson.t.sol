@@ -23,10 +23,17 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     address internal constant OWNER = address(0xD0);
     address internal constant ROLE_TARGET = address(0x1111);
     bytes32 internal constant ROLE = keccak256("MINTER");
+    bytes32 internal constant ADMIN_ROLE = keccak256("MINTER_ADMIN");
     address internal constant AUTHORITY = address(0xA11CE);
     address internal constant TIMELOCK = address(0x3333);
     address internal constant LEDGER = address(0x4444);
     string internal constant EMITTED = "test/fixture-subgraph/subgraph-sets.txt";
+    /// The subgraph schema's `RoleGrant` entity.
+    string internal constant ROLE_GRANTS = "roleGrants";
+    string internal constant ROLE_GRANT_ACCOUNT = "account";
+    /// A role's holders, then its declared admin role's.
+    uint256 internal constant SETS_A_ROLE_SET_STATES = 2;
+    uint256 internal constant SETS_ANY_OTHER_SET_READING_KIND_STATES = 1;
 
     OwnerResourceKind internal ownerKind;
     RoleSetResourceKind internal roleSetKind;
@@ -59,7 +66,10 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         members[0] = address(0xA1);
         members[1] = address(0xB2);
         return roleSetKind.resource(
-            "token", RoleSetDeclaration({target: ROLE_TARGET, roleName: "MINTER", role: ROLE, members: members})
+            "token",
+            RoleSetDeclaration({
+                target: ROLE_TARGET, roleName: "MINTER", role: ROLE, adminRole: ADMIN_ROLE, members: members
+            })
         );
     }
 
@@ -151,12 +161,35 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
         );
     }
 
-    function statedSet(Resource memory resource) internal view returns (Observation memory) {
+    function statedSets(Resource memory resource) internal view returns (Observation[] memory) {
         Observation[] memory observations = resource.kind.observe(resource.data);
+        uint256 count = 0;
         for (uint256 i = 0; i < observations.length; i++) {
-            if (observations[i].form == ObservationForm.SubgraphSet) return observations[i];
+            if (observations[i].form == ObservationForm.SubgraphSet) count++;
         }
-        revert("no set");
+        Observation[] memory sets = new Observation[](count);
+        uint256 next = 0;
+        for (uint256 i = 0; i < observations.length; i++) {
+            if (observations[i].form == ObservationForm.SubgraphSet) sets[next++] = observations[i];
+        }
+        return sets;
+    }
+
+    function roleHolders(address target, bytes32 role) internal pure returns (Observation memory) {
+        string[] memory fields = new string[](1);
+        fields[0] = ROLE_GRANT_ACCOUNT;
+        return set(
+            target,
+            SubgraphSetQuery({
+                subgraph: "",
+                collection: ROLE_GRANTS,
+                filter: string.concat(
+                    "contract: \"", vm.toLowercase(vm.toString(target)), "\", role: \"", vm.toString(role), "\""
+                ),
+                fields: fields,
+                onDataSource: true
+            })
+        );
     }
 
     function assertEntry(string memory json, uint256 index, Observation memory stated, bool declared) internal pure {
@@ -186,10 +219,38 @@ contract LibDeclaredStateSubgraphObservationsJsonTest is Test {
     function testSubgraphObservationsJsonListsEachKindsStatedQueryInDeclaredOrder() external view {
         DeclaredState memory declared = everySetReadingKind();
         string memory json = LibDeclaredState.subgraphObservationsJson(declared);
+        uint256 listed = 0;
         for (uint256 i = 1; i < declared.resources.length; i++) {
-            assertEntry(json, i - 1, statedSet(declared.resources[i]), i == 4);
+            Observation[] memory sets = statedSets(declared.resources[i]);
+            assertEq(
+                sets.length,
+                address(declared.resources[i].kind) == address(roleSetKind)
+                    ? SETS_A_ROLE_SET_STATES
+                    : SETS_ANY_OTHER_SET_READING_KIND_STATES
+            );
+            for (uint256 j = 0; j < sets.length; j++) {
+                assertEntry(json, listed++, sets[j], sets[j].target == LEDGER);
+            }
         }
-        assertFalse(vm.keyExistsJson(json, "[4]"));
+        assertFalse(vm.keyExistsJson(json, string.concat("[", vm.toString(listed), "]")));
+    }
+
+    function testSubgraphObservationsJsonRoleSetWithoutCodeAtItsTargetListsItsRolesHoldersThenItsDeclaredAdminRoles(
+        address target,
+        bytes32 role,
+        bytes32 adminRole,
+        address[] memory members
+    ) external view {
+        vm.assume(target.code.length == 0);
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = roleSetKind.resource(
+            "token",
+            RoleSetDeclaration({target: target, roleName: "MINTER", role: role, adminRole: adminRole, members: members})
+        );
+        string memory json = LibDeclaredState.subgraphObservationsJson(state(resources));
+        assertEntry(json, 0, roleHolders(target, role), false);
+        assertEntry(json, 1, roleHolders(target, adminRole), false);
+        assertFalse(vm.keyExistsJson(json, string.concat("[", vm.toString(SETS_A_ROLE_SET_STATES), "]")));
     }
 
     function testSubgraphObservationsJsonWritesATestKindsOwnQueryExactlyAsItStatedIt() external view {
