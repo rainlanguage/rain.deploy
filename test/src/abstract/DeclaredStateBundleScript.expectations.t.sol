@@ -7,7 +7,11 @@ import {Enum} from "safe-global-safe-smart-account-1.4.1-3/contracts/common/Enum
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Resource} from "../../../src/interface/IResourceKind.sol";
 import {IPreStateChecker, PreStateCheck} from "../../../src/interface/IPreStateChecker.sol";
-import {IMigrationRegistryV5, MIGRATION_HEAD_GENESIS, Prerequisite} from "../../../src/interface/IMigrationRegistryV5.sol";
+import {
+    IMigrationRegistryV5,
+    MIGRATION_HEAD_GENESIS,
+    Prerequisite
+} from "../../../src/interface/IMigrationRegistryV5.sol";
 import {OwnerDeclaration, OwnerResourceKind} from "../../../src/concrete/kind/OwnerResourceKind.sol";
 import {ReadDeclaration, ReadResourceKind} from "../../../src/concrete/kind/ReadResourceKind.sol";
 import {DataSource, DeclaredState, LibDeclaredState} from "../../../src/lib/LibDeclaredState.sol";
