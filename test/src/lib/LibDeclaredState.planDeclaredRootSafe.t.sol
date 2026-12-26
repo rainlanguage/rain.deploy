@@ -40,6 +40,7 @@ contract LibDeclaredStatePlanDeclaredRootSafeTest is Test {
     uint256 internal constant SAFE_THRESHOLD = 1;
     uint256 internal constant MAX_OTHER_RESOURCES = 8;
     bytes32 internal constant ROLE = keccak256("ROLE");
+    bytes32 internal constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
     bytes32 internal constant CODEHASH = keccak256("codehash");
 
     MockPlannedCallsResourceKind internal mockKind;
@@ -161,7 +162,10 @@ contract LibDeclaredStatePlanDeclaredRootSafeTest is Test {
             BeaconImplementationDeclaration({beacon: account, beaconCodehash: CODEHASH, implementation: account})
         );
         list[3] = roleSetKind.resource(
-            "roles", RoleSetDeclaration({target: account, roleName: "ROLE", role: ROLE, members: one(account)})
+            "roles",
+            RoleSetDeclaration({
+                target: account, roleName: "ROLE", role: ROLE, adminRole: ADMIN_ROLE, members: one(account)
+            })
         );
         list[4] = bindingKind.resource(
             RegistryBindingDeclaration({

@@ -362,12 +362,22 @@ contract LibDeclaredStatePlanTest is Test {
         DeclaredState memory declared = state(
             roleSetKind.resource(
                 "token",
-                RoleSetDeclaration({target: address(token), roleName: "ADMIN", role: bytes32(0), members: admins})
+                RoleSetDeclaration({
+                    target: address(token),
+                    roleName: "ADMIN",
+                    role: bytes32(0),
+                    adminRole: token.DEFAULT_ADMIN_ROLE(),
+                    members: admins
+                })
             ),
             roleSetKind.resource(
                 "token",
                 RoleSetDeclaration({
-                    target: address(token), roleName: "MINTER", role: minter, members: new address[](0)
+                    target: address(token),
+                    roleName: "MINTER",
+                    role: minter,
+                    adminRole: token.DEFAULT_ADMIN_ROLE(),
+                    members: new address[](0)
                 })
             )
         );

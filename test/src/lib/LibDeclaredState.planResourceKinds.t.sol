@@ -160,7 +160,7 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
 
     function testPlanDriftedKindsChecksEveryObservationIncludingUnboundName() external view {
         PreStateCheck[] memory checks = this.externalPlan(declaredDriftedState()).checks;
-        assertEq(checks.length, 9);
+        assertEq(checks.length, 10);
 
         assertEq(checks[0].target, address(ownable));
         assertEq(checks[0].data, abi.encodeCall(Ownable.owner, ()));
@@ -188,11 +188,15 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         assertEq(checks[5].data, abi.encodeCall(IAccessControl.getRoleAdmin, (ROLE)));
         assertEq(checks[5].expectedResultHash, keccak256(abi.encode(true, abi.encode(bytes32(0)))));
 
+        assertEq(checks[6].target, address(accessControl));
+        assertEq(checks[6].data, abi.encodeCall(AccessControlEnumerable.getRoleMembers, (bytes32(0))));
+        assertEq(checks[6].expectedResultHash, keccak256(abi.encode(false, "")));
+
         bytes32 nameHash = keccak256(bytes(BINDING_NAME));
-        assertEq(checks[6].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
-        assertEq(checks[6].data, abi.encodeCall(IConfigRegistryV5.getV5, (AUTHORITY, nameHash)));
+        assertEq(checks[7].target, LibConfigRegistryDeploy.CONFIG_REGISTRY_DEPLOYED_ADDRESS);
+        assertEq(checks[7].data, abi.encodeCall(IConfigRegistryV5.getV5, (AUTHORITY, nameHash)));
         assertEq(
-            checks[6].expectedResultHash,
+            checks[7].expectedResultHash,
             keccak256(
                 abi.encode(
                     false, abi.encodeWithSelector(IConfigRegistryV5.NameNotRegistered.selector, AUTHORITY, nameHash)
@@ -200,13 +204,13 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
             )
         );
 
-        assertEq(checks[7].target, address(beacon));
-        assertEq(checks[7].data, abi.encodeCall(UpgradeableBeacon.implementation, ()));
-        assertEq(checks[7].expectedResultHash, keccak256(abi.encode(true, abi.encode(beacon.implementation()))));
-
         assertEq(checks[8].target, address(beacon));
-        assertEq(checks[8].data, abi.encodeCall(Ownable.owner, ()));
-        assertEq(checks[8].expectedResultHash, keccak256(abi.encode(true, abi.encode(ROOT_SAFE))));
+        assertEq(checks[8].data, abi.encodeCall(UpgradeableBeacon.implementation, ()));
+        assertEq(checks[8].expectedResultHash, keccak256(abi.encode(true, abi.encode(beacon.implementation()))));
+
+        assertEq(checks[9].target, address(beacon));
+        assertEq(checks[9].data, abi.encodeCall(Ownable.owner, ()));
+        assertEq(checks[9].expectedResultHash, keccak256(abi.encode(true, abi.encode(ROOT_SAFE))));
     }
 
     function testPlanDriftedKindsChecksPassUntilThePlanExecutes() external {

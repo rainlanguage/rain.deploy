@@ -20,7 +20,6 @@ import {LibSubgraphSnapshotFile} from "../../lib/LibSubgraphSnapshotFile.sol";
 
 contract LibDeclaredStatePlanDataSourcesTest is Test {
     address internal constant ROOT_SAFE = address(0x5AFE);
-    address internal constant ADMIN = address(0xAD);
     address internal constant HOLDER = address(0xC3);
     bytes32 internal constant ROLE = keccak256("MINTER");
     uint256 internal constant INDEXED_BLOCK = 100;
@@ -33,8 +32,8 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
     function setUp() public {
         kind = new RoleSetResourceKind();
         safeKind = new MockPlannedCallsResourceKind();
-        token = new MockAccessControl(ADMIN);
-        vm.prank(ADMIN);
+        token = new MockAccessControl(ROOT_SAFE);
+        vm.prank(ROOT_SAFE);
         token.grantRole(ROLE, HOLDER);
     }
 
@@ -64,7 +63,13 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         Resource[] memory resources = new Resource[](2);
         resources[0] = kind.resource(
             "token",
-            RoleSetDeclaration({target: address(token), roleName: "MINTER", role: ROLE, members: new address[](0)})
+            RoleSetDeclaration({
+                target: address(token),
+                roleName: "MINTER",
+                role: ROLE,
+                adminRole: token.DEFAULT_ADMIN_ROLE(),
+                members: new address[](0)
+            })
         );
         resources[1] = safeKind.declaringSafe("root safe", ROOT_SAFE);
         return
@@ -80,6 +85,7 @@ contract LibDeclaredStatePlanDataSourcesTest is Test {
         revert("no set");
     }
 
+    /// The role's holder set alone: the root Safe holds the admin role, so that role's holder set is never read.
     function snapshot(string memory name, bool tokenIndexed, string memory dataSources) internal returns (Vm) {
         bytes32[] memory holders = new bytes32[](1);
         holders[0] = bytes32(uint256(uint160(HOLDER)));
