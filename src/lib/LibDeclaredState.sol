@@ -7,6 +7,7 @@ import {LibStringList, StringList} from "rain-string-0.3.12/src/lib/list/LibStri
 import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {
+    ExpectedCall,
     Observation,
     ObservationForm,
     ObservationResult,
@@ -31,9 +32,12 @@ struct DeclaredState {
     DataSource[] dataSources;
 }
 
+/// `checks` hold before `calls` run and `expectations` after them.
 struct DeclaredStatePlan {
     PlannedCall[] calls;
     PreStateCheck[] checks;
+    PreStateCheck[] expectations;
+    string[] expectationDescriptions;
 }
 
 library LibDeclaredState {
@@ -49,6 +53,7 @@ library LibDeclaredState {
     error DataSourceNotInSnapshot(address target);
     error DataSourceStartMismatch(address target, uint256 declaredStartBlock, uint256 snapshotStartBlock);
     error DataSourceStartsAfterCreation(address target, uint256 startBlock);
+    error ExpectationUnmet(string label, address target, bytes data, bytes answer, bool success, bytes returnData);
 
     /// The index of the data source declared for `target` under `subgraph`, or `dataSources.length`.
     function dataSourceIndex(DataSource[] memory dataSources, address target, string memory subgraph)
@@ -172,6 +177,10 @@ library LibDeclaredState {
                 returnData = abi.encode(vm.load(observation.target, abi.decode(observation.data, (bytes32))));
             } else if (observation.form == ObservationForm.SubgraphSet) {
                 (success, returnData) = subgraphSet(vm, dataSources, observation);
+            } else if (observation.form == ObservationForm.Expectation) {
+                ExpectedCall memory expected = abi.decode(observation.data, (ExpectedCall));
+                // slither-disable-next-line calls-loop,low-level-calls
+                (success, returnData) = observation.target.staticcall(expected.data);
             } else {
                 // slither-disable-next-line calls-loop,low-level-calls
                 (success, returnData) = observation.target.staticcall(observation.data);
@@ -228,7 +237,87 @@ library LibDeclaredState {
             }
         }
         requireDeclaredTimelocks(state, perResource);
-        return DeclaredStatePlan({calls: orderByEdges(perResource, total), checks: toChecks(observed, totalObserved)});
+        if (total == 0) {
+            requireExpectationsMet(state.resources, observed);
+        }
+        return DeclaredStatePlan({
+            calls: orderByEdges(perResource, total),
+            checks: toChecks(observed, totalObserved),
+            expectations: toExpectations(observed),
+            expectationDescriptions: toExpectationDescriptions(state.resources, observed)
+        });
+    }
+
+    function requireExpectationsMet(Resource[] memory resources, ObservationResult[][] memory observed) internal pure {
+        for (uint256 i = 0; i < observed.length; i++) {
+            for (uint256 j = 0; j < observed[i].length; j++) {
+                ObservationResult memory result = observed[i][j];
+                if (result.form != ObservationForm.Expectation) {
+                    continue;
+                }
+                ExpectedCall memory expected = abi.decode(result.data, (ExpectedCall));
+                if (!result.success || keccak256(result.returnData) != keccak256(expected.answer)) {
+                    revert ExpectationUnmet(
+                        resources[i].label,
+                        result.target,
+                        expected.data,
+                        expected.answer,
+                        result.success,
+                        result.returnData
+                    );
+                }
+            }
+        }
+    }
+
+    function expectationCount(ObservationResult[][] memory observed) internal pure returns (uint256) {
+        uint256 count = 0;
+        for (uint256 i = 0; i < observed.length; i++) {
+            for (uint256 j = 0; j < observed[i].length; j++) {
+                if (observed[i][j].form == ObservationForm.Expectation) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    function toExpectations(ObservationResult[][] memory observed) internal pure returns (PreStateCheck[] memory) {
+        PreStateCheck[] memory expectations = new PreStateCheck[](expectationCount(observed));
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < observed.length; i++) {
+            for (uint256 j = 0; j < observed[i].length; j++) {
+                if (observed[i][j].form != ObservationForm.Expectation) {
+                    continue;
+                }
+                ExpectedCall memory expected = abi.decode(observed[i][j].data, (ExpectedCall));
+                expectations[cursor++] = PreStateCheck({
+                    target: observed[i][j].target,
+                    data: expected.data,
+                    expectedResultHash: keccak256(abi.encode(true, expected.answer))
+                });
+            }
+        }
+        return expectations;
+    }
+
+    function toExpectationDescriptions(Resource[] memory resources, ObservationResult[][] memory observed)
+        internal
+        view
+        returns (string[] memory)
+    {
+        string[] memory descriptions = new string[](expectationCount(observed));
+        uint256 cursor = 0;
+        for (uint256 i = 0; i < observed.length; i++) {
+            for (uint256 j = 0; j < observed[i].length; j++) {
+                if (observed[i][j].form != ObservationForm.Expectation) {
+                    continue;
+                }
+                // slither-disable-next-line calls-loop
+                descriptions[cursor++] = resources[i].kind.describe(resources[i].label, resources[i].data);
+            }
+        }
+        return descriptions;
     }
 
     /// The root Safe's checks run only where a resource declares it.
