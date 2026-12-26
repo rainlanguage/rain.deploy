@@ -522,4 +522,152 @@ contract LibDeclaredStateBundleTimelockBatchTest is Test {
         assertTrue(vm.contains(json, "\"operation\":null,"));
         assertFalse(vm.keyExistsJson(json, ".operations"));
     }
+
+    function expectations() internal pure returns (PreStateCheck[] memory) {
+        PreStateCheck[] memory list = new PreStateCheck[](2);
+        list[0] =
+            PreStateCheck({target: address(0xE1), data: hex"ee01", expectedResultHash: keccak256("first expected")});
+        list[1] =
+            PreStateCheck({target: address(0xE2), data: hex"ee02", expectedResultHash: keccak256("second expected")});
+        return list;
+    }
+
+    function expecting(DeclaredStatePlan memory planned) internal pure returns (DeclaredStatePlan memory) {
+        planned.expectations = expectations();
+        planned.expectationDescriptions = new string[](2);
+        planned.expectationDescriptions[0] = "first read answers 0x01";
+        planned.expectationDescriptions[1] = "second read answers 0x02";
+        return planned;
+    }
+
+    function testTimelockBatchPutsTheExpectationsCallAfterEveryCallAndBeforeTheRecord() external view {
+        TimelockBatch memory batch =
+            this.externalTimelockBatch(address(timelockOne), expecting(gatedPlan(address(timelockOne))));
+
+        assertEq(batch.targets.length, 5);
+        assertEq(batch.values.length, 5);
+        assertEq(batch.payloads.length, 5);
+        assertEq(batch.descriptions.length, 5);
+        assertEq(batch.targets[0], CHECKER);
+        assertEq(batch.payloads[0], abi.encodeCall(IPreStateChecker.check, (checks())));
+        assertEq(batch.descriptions[0], "pre-state guard");
+        assertEq(batch.targets[1], address(0xA1));
+        assertEq(batch.payloads[1], hex"aa01");
+        assertEq(batch.descriptions[1], "first gated");
+        assertEq(batch.targets[2], address(0xA2));
+        assertEq(batch.payloads[2], hex"aa02");
+        assertEq(batch.descriptions[2], "second gated");
+        assertEq(batch.targets[3], CHECKER);
+        assertEq(batch.payloads[3], abi.encodeCall(IPreStateChecker.check, (expectations())));
+        assertEq(batch.descriptions[3], "expectations: first read answers 0x01; second read answers 0x02");
+        assertEq(batch.targets[4], address(registry));
+        assertEq(batch.payloads[4], registryData(MIGRATION_HEAD_GENESIS));
+        assertEq(batch.descriptions[4], "migration registry record");
+        for (uint256 i = 0; i < 5; i++) {
+            assertEq(batch.values[i], 0);
+        }
+    }
+
+    function testTimelockBatchNoCallsWithExpectationsIsGuardThenExpectationsCallThenRecord() external view {
+        DeclaredStatePlan memory planned = expecting(gatedPlan(address(timelockOne)));
+        planned.calls = new PlannedCall[](0);
+        TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), planned);
+
+        assertEq(batch.targets.length, 3);
+        assertEq(batch.targets[0], CHECKER);
+        assertEq(batch.payloads[0], abi.encodeCall(IPreStateChecker.check, (checks())));
+        assertEq(batch.targets[1], CHECKER);
+        assertEq(batch.payloads[1], abi.encodeCall(IPreStateChecker.check, (expectations())));
+        assertEq(batch.descriptions[1], "expectations: first read answers 0x01; second read answers 0x02");
+        assertEq(batch.targets[2], address(registry));
+        assertEq(batch.payloads[2], registryData(MIGRATION_HEAD_GENESIS));
+    }
+
+    function testTimelockBatchWithoutExpectationsKeepsItsId() external view {
+        TimelockBatch memory batch = this.externalTimelockBatch(address(timelockOne), gatedPlan(address(timelockOne)));
+
+        address[] memory targets = new address[](4);
+        targets[0] = CHECKER;
+        targets[1] = address(0xA1);
+        targets[2] = address(0xA2);
+        targets[3] = address(registry);
+        bytes[] memory payloads = new bytes[](4);
+        payloads[0] = abi.encodeCall(IPreStateChecker.check, (checks()));
+        payloads[1] = hex"aa01";
+        payloads[2] = hex"aa02";
+        payloads[3] = registryData(MIGRATION_HEAD_GENESIS);
+        assertEq(
+            batch.id,
+            timelockOne.hashOperationBatch(
+                targets,
+                new uint256[](4),
+                payloads,
+                bytes32(0),
+                keccak256(abi.encode(STATE_HASH, MIGRATION_HEAD_GENESIS))
+            )
+        );
+    }
+
+    function testTimelockBatchIdTracksTheExpectations() external view {
+        DeclaredStatePlan memory planned = expecting(gatedPlan(address(timelockOne)));
+        bytes32 id = this.externalTimelockBatch(address(timelockOne), planned).id;
+
+        address[] memory targets = new address[](5);
+        targets[0] = CHECKER;
+        targets[1] = address(0xA1);
+        targets[2] = address(0xA2);
+        targets[3] = CHECKER;
+        targets[4] = address(registry);
+        bytes[] memory payloads = new bytes[](5);
+        payloads[0] = abi.encodeCall(IPreStateChecker.check, (checks()));
+        payloads[1] = hex"aa01";
+        payloads[2] = hex"aa02";
+        payloads[3] = abi.encodeCall(IPreStateChecker.check, (expectations()));
+        payloads[4] = registryData(MIGRATION_HEAD_GENESIS);
+        assertEq(
+            id,
+            timelockOne.hashOperationBatch(
+                targets,
+                new uint256[](5),
+                payloads,
+                bytes32(0),
+                keccak256(abi.encode(STATE_HASH, MIGRATION_HEAD_GENESIS))
+            )
+        );
+        assertNotEq(id, this.externalTimelockBatch(address(timelockOne), gatedPlan(address(timelockOne))).id);
+
+        planned.expectations[1].expectedResultHash = keccak256("drifted");
+        assertNotEq(this.externalTimelockBatch(address(timelockOne), planned).id, id);
+    }
+
+    function testBuildWithABatchHoldsNoExpectationsCallOutsideTheSchedule() external view {
+        DeclaredStatePlan memory planned = expecting(mixedPlan());
+        TimelockBatch memory batch = mixedBatch(planned);
+
+        DeclaredStateBundle memory bundle = this.externalBuild(planned, batch);
+
+        assertEq(batch.targets.length, 5);
+        assertEq(batch.targets[3], CHECKER);
+        assertEq(batch.payloads[3], abi.encodeCall(IPreStateChecker.check, (expectations())));
+        assertEq(bundle.txs.length, 4);
+        assertEq(bundle.descriptions.length, 4);
+        assertTx(bundle.txs[0], CHECKER, abi.encodeCall(IPreStateChecker.check, (checks())));
+        assertEq(bundle.descriptions[0], "pre-state guard");
+        assertTx(bundle.txs[1], address(0xD1), hex"dd01");
+        assertEq(bundle.descriptions[1], "first direct");
+        assertTx(bundle.txs[2], address(0xD2), hex"dd02");
+        assertEq(bundle.descriptions[2], "second direct");
+        assertTx(bundle.txs[3], address(timelockOne), scheduleData(batch, DELAY_ONE));
+        assertEq(
+            bundle.descriptions[3],
+            string.concat(
+                "schedule operation ",
+                vm.toString(batch.id),
+                " on timelock ",
+                vm.toString(address(timelockOne)),
+                ": pre-state guard; first gated; second gated; ",
+                "expectations: first read answers 0x01; second read answers 0x02; migration registry record"
+            )
+        );
+    }
 }
