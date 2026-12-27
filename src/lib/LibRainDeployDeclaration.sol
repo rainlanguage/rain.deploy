@@ -168,6 +168,7 @@ library LibRainDeployDeclaration {
             h.deployStepLocally,
             h.deployLocally,
             h.deployLocallyOnChain,
+            h.placeForDeployStep,
             h.addRecordedNetworks,
             h.checkNetworkFrozen,
             h.checkOnChain,
