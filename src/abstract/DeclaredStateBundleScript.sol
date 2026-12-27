@@ -61,8 +61,29 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredSt
     function preflight() internal view override {}
 
     function authorBundle() internal override returns (SafeTx[] memory) {
-        if (plan(planVm(), declaredState()).calls.length == 0) return new SafeTx[](0);
+        DeclaredState memory state = declaredState();
+        DeclaredStatePlan memory planned = plan(planVm(), state);
+        if (planned.calls.length == 0) return new SafeTx[](0);
+        if (planned.expectations.length != 0 && LibDeclaredStateBundle.soleTimelock(planned) == address(0)) {
+            rehearseDirect(state, planned);
+        }
         return declaredBundle().txs;
+    }
+
+    /// A failure inside the Safe's MultiSend names nothing, so the plan names an unmet expectation here first.
+    function rehearseDirect(DeclaredState memory state, DeclaredStatePlan memory planned) internal {
+        uint256 snapshot = vm.snapshotState();
+        for (uint256 i = 0; i < planned.calls.length; i++) {
+            vm.prank(state.rootSafe);
+            // slither-disable-next-line calls-loop,low-level-calls
+            (bool success,) = planned.calls[i].target.call(planned.calls[i].data);
+            if (!success) {
+                vm.revertToStateAndDelete(snapshot);
+                return;
+            }
+        }
+        plan(planVm(), state);
+        vm.revertToStateAndDelete(snapshot);
     }
 
     function bundleDescriptions() internal override returns (string[] memory) {

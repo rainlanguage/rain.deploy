@@ -22,6 +22,7 @@ import {
 } from "../../src/concrete/kind/RegistryBindingResourceKind.sol";
 import {RoleSetDeclaration, RoleSetResourceKind} from "../../src/concrete/kind/RoleSetResourceKind.sol";
 import {CodeDeclaration, CodeResourceKind} from "../../src/concrete/kind/CodeResourceKind.sol";
+import {ReadDeclaration, ReadResourceKind} from "../../src/concrete/kind/ReadResourceKind.sol";
 import {MockOwnable} from "../concrete/MockOwnable.sol";
 import {MockAccessControl} from "../concrete/MockAccessControl.sol";
 import {MockImplementation} from "../concrete/MockImplementation.sol";
@@ -31,7 +32,8 @@ import {SubgraphSourceVm} from "../concrete/SubgraphSourceVm.sol";
 /// @notice One local target per resource kind. Every target a plan can change
 /// is drifted from the declaration `driftedState` makes, declared transfer
 /// first and upgrade last; the code resource follows them, matching its
-/// declaration.
+/// declaration; the read resource is last, the beacon's implementation, unmet
+/// until the declared upgrade runs.
 abstract contract AllResourceKindsFixture is Test {
     address internal constant ROOT_SAFE = address(0x5AFE);
     address internal constant AUTHORITY = address(0xA11CE);
@@ -48,6 +50,7 @@ abstract contract AllResourceKindsFixture is Test {
     RegistryBindingResourceKind internal bindingKind;
     RoleSetResourceKind internal roleSetKind;
     CodeResourceKind internal codeKind;
+    ReadResourceKind internal readKind;
 
     MockOwnable internal ownable;
     UpgradeableBeacon internal beacon;
@@ -62,6 +65,7 @@ abstract contract AllResourceKindsFixture is Test {
         bindingKind = new RegistryBindingResourceKind();
         roleSetKind = new RoleSetResourceKind();
         codeKind = new CodeResourceKind();
+        readKind = new ReadResourceKind();
 
         ownable = new MockOwnable(ROOT_SAFE);
         beacon = new UpgradeableBeacon(address(new MockImplementation()), ROOT_SAFE);
@@ -130,13 +134,25 @@ abstract contract AllResourceKindsFixture is Test {
         );
     }
 
+    function readResource(string memory label) internal view returns (Resource memory) {
+        return readKind.resource(
+            label,
+            ReadDeclaration({
+                target: address(beacon),
+                data: abi.encodeCall(UpgradeableBeacon.implementation, ()),
+                answer: abi.encode(declaredImplementation)
+            })
+        );
+    }
+
     function driftedState() internal view returns (DeclaredState memory) {
-        Resource[] memory resources = new Resource[](5);
+        Resource[] memory resources = new Resource[](6);
         resources[0] = ownerResource("vault");
         resources[1] = roleSetResource("token");
         resources[2] = bindingResource();
         resources[3] = beaconResource("vault-beacon");
         resources[4] = codeResource("vault-code");
+        resources[5] = readResource("vault-implementation");
         return DeclaredState({
             chainId: block.chainid, rootSafe: ROOT_SAFE, resources: resources, dataSources: new DataSource[](0)
         });

@@ -64,7 +64,9 @@ contract LibDeclaredStateBundleTest is Test {
         PreStateCheck[] memory checks = new PreStateCheck[](2);
         checks[0] = PreStateCheck({target: address(0xB1), data: hex"bb01", expectedResultHash: keccak256("one")});
         checks[1] = PreStateCheck({target: address(0xB2), data: hex"bb02", expectedResultHash: keccak256("two")});
-        return DeclaredStatePlan({calls: calls, checks: checks});
+        return DeclaredStatePlan({
+            calls: calls, checks: checks, expectations: new PreStateCheck[](0), expectationDescriptions: new string[](0)
+        });
     }
 
     function expectedRegistryData(bytes32 head) internal pure returns (bytes memory) {
@@ -139,8 +141,12 @@ contract LibDeclaredStateBundleTest is Test {
     }
 
     function testBuildNoCallsIsGuardAndRegistryRecordOnly() external view {
-        DeclaredStatePlan memory planned =
-            DeclaredStatePlan({calls: new PlannedCall[](0), checks: new PreStateCheck[](0)});
+        DeclaredStatePlan memory planned = DeclaredStatePlan({
+            calls: new PlannedCall[](0),
+            checks: new PreStateCheck[](0),
+            expectations: new PreStateCheck[](0),
+            expectationDescriptions: new string[](0)
+        });
         DeclaredStateBundle memory bundle = this.externalBuild(planned);
         assertEq(bundle.txs.length, 2);
         assertTx(bundle.txs[0], CHECKER, abi.encodeCall(IPreStateChecker.check, (planned.checks)));
@@ -180,5 +186,101 @@ contract LibDeclaredStateBundleTest is Test {
         bundle.descriptions = new string[](0);
         string memory json = LibDeclaredStateBundle.recordJson(vm, bundle, bytes32(0), 0);
         assertEq(vm.parseJsonStringArray(json, ".descriptions").length, 0);
+    }
+
+    function expectations() internal pure returns (PreStateCheck[] memory) {
+        PreStateCheck[] memory list = new PreStateCheck[](2);
+        list[0] =
+            PreStateCheck({target: address(0xE1), data: hex"ee01", expectedResultHash: keccak256("first expected")});
+        list[1] =
+            PreStateCheck({target: address(0xE2), data: hex"ee02", expectedResultHash: keccak256("second expected")});
+        return list;
+    }
+
+    function expectingPlan() internal pure returns (DeclaredStatePlan memory) {
+        DeclaredStatePlan memory planned = twoCallPlan();
+        planned.expectations = expectations();
+        planned.expectationDescriptions = new string[](2);
+        planned.expectationDescriptions[0] = "first read answers 0x01";
+        planned.expectationDescriptions[1] = "second read answers 0x02";
+        return planned;
+    }
+
+    function testBuildPutsTheExpectationsCallAfterTheDirectCallsAndBeforeTheRecord() external view {
+        DeclaredStateBundle memory bundle = this.externalBuild(expectingPlan());
+
+        assertEq(bundle.txs.length, 5);
+        assertEq(bundle.descriptions.length, 5);
+        assertTx(bundle.txs[0], CHECKER, abi.encodeCall(IPreStateChecker.check, (twoCallPlan().checks)));
+        assertEq(bundle.descriptions[0], "pre-state guard");
+        assertTx(bundle.txs[1], address(0xA1), hex"aa01");
+        assertEq(bundle.descriptions[1], "first call");
+        assertTx(bundle.txs[2], address(0xA2), hex"aa02");
+        assertEq(bundle.descriptions[2], "second call");
+        assertTx(bundle.txs[3], CHECKER, abi.encodeCall(IPreStateChecker.check, (expectations())));
+        assertEq(bundle.descriptions[3], "expectations: first read answers 0x01; second read answers 0x02");
+        assertTx(bundle.txs[4], address(registry), expectedRegistryData(MIGRATION_HEAD_GENESIS));
+        assertEq(bundle.descriptions[4], "migration registry record");
+        assertEq(bundle.migration, keccak256(abi.encode(STATE_HASH, MIGRATION_HEAD_GENESIS)));
+    }
+
+    function testBuildNoCallsWithExpectationsIsGuardThenExpectationsCallThenRecord() external view {
+        DeclaredStatePlan memory planned = expectingPlan();
+        planned.calls = new PlannedCall[](0);
+        DeclaredStateBundle memory bundle = this.externalBuild(planned);
+
+        assertEq(bundle.txs.length, 3);
+        assertEq(bundle.descriptions.length, 3);
+        assertTx(bundle.txs[0], CHECKER, abi.encodeCall(IPreStateChecker.check, (twoCallPlan().checks)));
+        assertEq(bundle.descriptions[0], "pre-state guard");
+        assertTx(bundle.txs[1], CHECKER, abi.encodeCall(IPreStateChecker.check, (expectations())));
+        assertEq(bundle.descriptions[1], "expectations: first read answers 0x01; second read answers 0x02");
+        assertTx(bundle.txs[2], address(registry), expectedRegistryData(MIGRATION_HEAD_GENESIS));
+        assertEq(bundle.descriptions[2], "migration registry record");
+    }
+
+    function testBuildWithoutExpectationsIsGuardCallsRecordOnly() external view {
+        DeclaredStateBundle memory bundle = this.externalBuild(twoCallPlan());
+
+        SafeTx[] memory txs = new SafeTx[](4);
+        txs[0] = SafeTx({
+            to: CHECKER,
+            value: 0,
+            data: abi.encodeCall(IPreStateChecker.check, (twoCallPlan().checks)),
+            operation: Enum.Operation.Call
+        });
+        txs[1] = SafeTx({to: address(0xA1), value: 0, data: hex"aa01", operation: Enum.Operation.Call});
+        txs[2] = SafeTx({to: address(0xA2), value: 0, data: hex"aa02", operation: Enum.Operation.Call});
+        txs[3] = SafeTx({
+            to: address(registry),
+            value: 0,
+            data: expectedRegistryData(MIGRATION_HEAD_GENESIS),
+            operation: Enum.Operation.Call
+        });
+        string[] memory descriptions = new string[](4);
+        descriptions[0] = "pre-state guard";
+        descriptions[1] = "first call";
+        descriptions[2] = "second call";
+        descriptions[3] = "migration registry record";
+        assertEq(abi.encode(bundle.txs), abi.encode(txs));
+        assertEq(bundle.descriptions, descriptions);
+    }
+
+    function testBuildExpectationsDescriptionNamesEveryExpectingResource() external view {
+        DeclaredStatePlan memory planned = expectingPlan();
+        planned.expectations = new PreStateCheck[](3);
+        planned.expectationDescriptions = new string[](3);
+        planned.expectationDescriptions[0] = "one answers 0x01";
+        planned.expectationDescriptions[1] = "two answers 0x02";
+        planned.expectationDescriptions[2] = "three answers 0x03";
+        assertEq(
+            this.externalBuild(planned).descriptions[3],
+            "expectations: one answers 0x01; two answers 0x02; three answers 0x03"
+        );
+
+        planned.expectations = new PreStateCheck[](1);
+        planned.expectationDescriptions = new string[](1);
+        planned.expectationDescriptions[0] = "only answers 0x04";
+        assertEq(this.externalBuild(planned).descriptions[3], "expectations: only answers 0x04");
     }
 }

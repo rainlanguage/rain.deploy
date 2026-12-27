@@ -20,16 +20,23 @@ struct PlannedCall {
 /// its members are the stated fields of every matching entity at the snapshot's block, as hints the kind confirms on
 /// chain, and it is not guarded on chain. It fails when the answering subgraph does not index `target` from creation
 /// or lags the pinned block, so a kind asserting absence refuses rather than assume it complete.
+/// `Expectation` staticcalls `target` with the `data` of `abi.decode(data, (ExpectedCall))` and states its `answer`.
 enum ObservationForm {
     StaticCall,
     StorageRead,
-    SubgraphSet
+    SubgraphSet,
+    Expectation
 }
 
 struct Observation {
     ObservationForm form;
     address target;
     bytes data;
+}
+
+struct ExpectedCall {
+    bytes data;
+    bytes answer;
 }
 
 /// Every entity of `collection` matching `filter`, the body of its `where` argument, each giving `fields` in order,

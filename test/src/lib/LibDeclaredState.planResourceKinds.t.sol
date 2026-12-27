@@ -304,17 +304,77 @@ contract LibDeclaredStatePlanResourceKindsTest is AllResourceKindsFixture {
         assertEq(planned.checks.length, 0);
     }
 
-    function testPlanCodeResourceAddsNoCallsAndNoChecksToOtherKinds() external view {
-        DeclaredState memory withCode = declaredDriftedState();
-        assertEq(address(withCode.resources[4].kind), address(codeKind));
-        Resource[] memory others = new Resource[](4);
-        for (uint256 i = 0; i < 4; i++) {
-            others[i] = withCode.resources[i];
+    function leadingDriftedResources(uint256 count) internal view returns (Resource[] memory) {
+        Resource[] memory drifted = driftedState().resources;
+        Resource[] memory leading = new Resource[](count);
+        for (uint256 i = 0; i < count; i++) {
+            leading[i] = drifted[i];
         }
-        DeclaredStatePlan memory planned = this.externalPlan(withCode);
-        DeclaredStatePlan memory plannedOthers = this.externalPlan(declaredState(others));
+        return leading;
+    }
+
+    function testPlanCodeResourceAddsNoCallsAndNoChecksToOtherKinds() external view {
+        Resource[] memory withCode = leadingDriftedResources(5);
+        assertEq(address(withCode[4].kind), address(codeKind));
+        DeclaredStatePlan memory planned = this.externalPlan(declaredState(withCode));
+        DeclaredStatePlan memory plannedOthers = this.externalPlan(declaredState(leadingDriftedResources(4)));
         assertEq(abi.encode(planned.calls), abi.encode(plannedOthers.calls));
         assertEq(abi.encode(planned.checks), abi.encode(plannedOthers.checks));
+    }
+
+    function testPlanReadResourceAddsNoCallsAndNoChecksToOtherKinds() external view {
+        DeclaredState memory withRead = declaredDriftedState();
+        assertEq(address(withRead.resources[5].kind), address(readKind));
+        DeclaredStatePlan memory planned = this.externalPlan(withRead);
+        DeclaredStatePlan memory plannedOthers = this.externalPlan(declaredState(leadingDriftedResources(5)));
+        assertEq(planned.calls.length, 5);
+        assertEq(abi.encode(planned.calls), abi.encode(plannedOthers.calls));
+        assertEq(abi.encode(planned.checks), abi.encode(plannedOthers.checks));
+        assertEq(abi.encode(planned.calls), abi.encode(plannedOthers.calls));
+        assertEq(abi.encode(planned.checks), abi.encode(plannedOthers.checks));
+        assertEq(plannedOthers.expectations.length, 0);
+    }
+
+    function testPlanDriftedKindsExpectationIsTheReadOfTheDeclaredImplementation() external view {
+        DeclaredStatePlan memory planned = this.externalPlan(declaredDriftedState());
+        assertEq(planned.expectations.length, 1);
+        assertEq(planned.expectations[0].target, address(beacon));
+        assertEq(planned.expectations[0].data, abi.encodeCall(UpgradeableBeacon.implementation, ()));
+        assertEq(
+            planned.expectations[0].expectedResultHash, keccak256(abi.encode(true, abi.encode(declaredImplementation)))
+        );
+        assertEq(planned.expectationDescriptions.length, 1);
+        assertEq(
+            planned.expectationDescriptions[0],
+            string.concat("vault-implementation answers ", vm.toString(abi.encode(declaredImplementation)))
+        );
+    }
+
+    function testPlanReadResourceAloneRevertsExpectationUnmetUntilTheDeclaredUpgradeRuns() external {
+        Resource[] memory resources = new Resource[](1);
+        resources[0] = readResource("vault-implementation");
+        DeclaredState memory state = declaredState(resources);
+        address live = beacon.implementation();
+        assertNotEq(live, declaredImplementation);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LibDeclaredState.ExpectationUnmet.selector,
+                "vault-implementation",
+                address(beacon),
+                abi.encodeCall(UpgradeableBeacon.implementation, ()),
+                abi.encode(declaredImplementation),
+                true,
+                abi.encode(live)
+            )
+        );
+        this.externalPlan(state);
+
+        vm.prank(ROOT_SAFE);
+        beacon.upgradeTo(declaredImplementation);
+        DeclaredStatePlan memory planned = this.externalPlan(state);
+        assertEq(planned.calls.length, 0);
+        assertEq(planned.checks.length, 0);
+        assertEq(planned.expectations.length, 1);
     }
 
     function testPlanReplacedCodeRevertsCodehashMismatch() external {
