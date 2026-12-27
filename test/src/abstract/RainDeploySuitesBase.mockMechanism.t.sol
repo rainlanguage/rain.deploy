@@ -218,6 +218,18 @@ contract RainDeploySuitesBaseMockMechanismTest is Test {
         assertEq(MockDeployable(deployed).sValue(), 42);
     }
 
+    function testDeployStepLocallyRunsAgainstWhatTheMechanismPlacesForIt() external {
+        DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
+        assertEq(MOCK_CREATE2_FACTORY.code.length, 0);
+        vm.chainId(137);
+        address deployed = sDeploy.externalDeployStepDataLocally(
+            vm, LibEncodableDeploySuite.encodable(release), LibRainDeploy.POLYGON, 137
+        );
+        assertEq(deployed, networkAddress(137));
+        assertEq(MockDeployable(deployed).sValue(), 42);
+        assertEq(MOCK_CREATE2_FACTORY.code, type(MockCreate2Factory).runtimeCode);
+    }
+
     function testDeployLocallyDeploysOnlyThatNetworksAddress() external {
         DeploySuite memory release = LibEncodableDeploySuite.lazy(sDeploy.externalMockRelease());
         uint256 state = vm.snapshotState();
