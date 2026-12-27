@@ -145,6 +145,23 @@ abstract contract ExternalDeploySuites is RainDeploySuitesBase {
         );
     }
 
+    function externalDeployStepDataLocally(
+        Vm localVm,
+        EncodableDeploySuite memory encodedSuite,
+        string memory network,
+        uint256 chainId
+    ) external returns (address) {
+        DeploySuite memory suite = encodedSuite.lazy();
+        return deployStepDataLocally(
+            LocalDeployContext({
+                d: declaration(), index: LibRainDeployDeclaration.emptyIndex(), vm: localVm, network: network
+            }),
+            suite,
+            chainId,
+            address(this)
+        );
+    }
+
     function externalDeployLocallyOnChain(Vm localVm, EncodableDeploySuite memory encodedSuite, string memory network)
         external
     {

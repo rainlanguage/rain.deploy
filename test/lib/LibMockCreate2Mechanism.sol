@@ -66,6 +66,7 @@ library LibMockCreate2Mechanism {
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
             deployLocallyOnChain: deployLocallyOnChain,
+            placeForDeployStep: placeForDeployStep,
             addRecordedNetworks: addRecordedNetworks,
             checkNetworkFrozen: checkNetworkFrozen,
             checkOnChain: checkOnChain,
@@ -176,11 +177,10 @@ library LibMockCreate2Mechanism {
         return deployed;
     }
 
-    /// `create2DeployStep` without the broadcast, the factory etched. A CREATE2 address does not depend on the
-    /// deployer.
-    function create2DeployStepLocally(Vm vm, address, bytes memory data) internal returns (address) {
+    /// `create2DeployStep` without the broadcast, against the factory `placeForDeployStep` etched. A CREATE2 address
+    /// does not depend on the deployer.
+    function create2DeployStepLocally(Vm, address, bytes memory data) internal returns (address) {
         (address factory, bytes32 stepSalt, bytes memory creationCode) = abi.decode(data, (address, bytes32, bytes));
-        vm.etch(factory, type(MockCreate2Factory).runtimeCode);
         return MockCreate2Factory(factory).deploy(stepSalt, creationCode);
     }
 
@@ -299,6 +299,11 @@ library LibMockCreate2Mechanism {
         own[0] = deployedAddress(ctx.d, suite, block.chainid);
         etchFactory(ctx, suite, own);
         deployAt(ctx.vm, suite, salt(suite, block.chainid), own[0]);
+    }
+
+    /// Etches the factory the local deploy step runs against.
+    function placeForDeployStep(LocalDeployContext memory ctx, DeploySuite memory suite, uint256) internal {
+        ctx.vm.etch(decode(suite).factory, type(MockCreate2Factory).runtimeCode);
     }
 
     /// Probes, then per-network adds to `suite` the networks recorded for it under its `root`.
