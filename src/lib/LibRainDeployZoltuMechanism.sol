@@ -40,6 +40,7 @@ library LibRainDeployZoltuMechanism {
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
             deployLocallyOnChain: deployLocallyOnChain,
+            placeForDeployStep: placeForDeployStep,
             addRecordedNetworks: addRecordedNetworks,
             checkNetworkFrozen: checkNetworkFrozen,
             checkOnChain: checkOnChain,
@@ -163,6 +164,9 @@ library LibRainDeployZoltuMechanism {
     function deployLocallyOnChain(LocalDeployContext memory ctx, DeploySuite memory suite) internal {
         deployLocally(ctx, suite);
     }
+
+    /// A Zoltu deploy step runs against its dependency closure alone.
+    function placeForDeployStep(LocalDeployContext memory, DeploySuite memory, uint256) internal pure {}
 
     /// A Zoltu release records no networks beyond its declared ones.
     function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal view {

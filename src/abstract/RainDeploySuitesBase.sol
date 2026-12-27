@@ -234,7 +234,8 @@ struct ExternalDeployment {
 /// A deploy mechanism, one function per mechanism step. It handles exactly the suites and records declaring its `id`
 /// as the first word of their `mechanismData`. The `add*` steps mutate the suite they are given. `references` lists, for each
 /// chain id it is given, the values its deploy step on that network references: a deployment it embeds there is one
-/// of them.
+/// of them. `placeForDeployStep` places what the suite's local deploy step on a chain id runs against beyond its
+/// dependency closure.
 struct DeployMechanismHandler {
     bytes32 id;
     bytes config;
@@ -252,6 +253,7 @@ struct DeployMechanismHandler {
         view returns (function(Vm, address, bytes memory) internal returns (address)) deployStepLocally;
     function(LocalDeployContext memory, DeploySuite memory) internal returns (address) deployLocally;
     function(LocalDeployContext memory, DeploySuite memory) internal deployLocallyOnChain;
+    function(LocalDeployContext memory, DeploySuite memory, uint256) internal placeForDeployStep;
     function(DeployDeclaration memory, DeploySuite memory) internal view addRecordedNetworks;
     function(DeployDeclaration memory, DeploySuite memory, string memory, uint256, address) internal view
         checkNetworkFrozen;
@@ -444,14 +446,15 @@ abstract contract RainDeploySuitesBase {
         return deployStepDataLocallyAt(ctx, suite, chainId, deployer, prepareDeployStepLocally(ctx, suite, chainId));
     }
 
-    /// Etches `suite`'s dependency closure on `ctx.network` and clears its address for the deploy step.
+    /// Etches `suite`'s dependency closure on `ctx.network`, places what its deploy step on `chainId` runs against
+    /// beyond it, and clears its address for the deploy step.
     /// @return `deployedAddress(ctx.d, suite, chainId)`.
     function prepareDeployStepLocally(LocalDeployContext memory ctx, DeploySuite memory suite, uint256 chainId)
         internal
         returns (address)
     {
         address expected = deployedAddress(ctx.d, suite, chainId);
-        clearForDeployStep(ctx, suite, expected);
+        clearForDeployStep(ctx, suite, chainId, expected);
         return expected;
     }
 
@@ -470,10 +473,16 @@ abstract contract RainDeploySuitesBase {
         return actual;
     }
 
-    function clearForDeployStep(LocalDeployContext memory ctx, DeploySuite memory suite, address expected) private {
+    function clearForDeployStep(
+        LocalDeployContext memory ctx,
+        DeploySuite memory suite,
+        uint256 chainId,
+        address expected
+    ) private {
         address[] memory own = new address[](1);
         own[0] = expected;
         LibRainDeployDeclaration.etchDependencyClosure(ctx, suite, own);
+        ctx.d.mechanisms[mechanismIndexOf(ctx.d, suite)].placeForDeployStep(ctx, suite, chainId);
         ctx.vm.etch(expected, hex"");
         ctx.vm.resetNonce(expected);
     }

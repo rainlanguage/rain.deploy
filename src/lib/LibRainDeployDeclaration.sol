@@ -574,30 +574,36 @@ library LibRainDeployDeclaration {
             if (dependency.deployedAddress.codehash == dependency.codeHash) {
                 continue;
             }
-            (uint256[] memory suiteIndexes, uint256[] memory externalIndexes) = resolveDependency(
-                ctx.index.byAddress, ctx.d.externalDeployments, suite.suite, dependency.deployedAddress
-            );
-            if (suiteIndexes.length == 0) {
-                bytes memory runtimeCode = ctx.d.externalDeployments[externalIndexes[0]].runtimeCode.get();
-                bytes32 runtimeCodeHash = keccak256(runtimeCode);
-                if (runtimeCodeHash != dependency.codeHash) {
-                    revert DependencyRuntimeCodeMismatch(
-                        suite.suite, dependency.deployedAddress, dependency.codeHash, runtimeCodeHash
-                    );
-                }
-                ctx.vm.etch(dependency.deployedAddress, runtimeCode);
-                continue;
-            }
-            DeploySuite memory placing = ctx.index.suites[suiteIndexes[0]];
-            ctx.d.mechanisms[mechanismIndexOf(ctx.d, placing)].deployLocally(ctx, placing);
-            bytes32 expectedCodeHash = dependency.codeHash;
+            string memory placer = placeDeployment(ctx, suite.suite, dependency.deployedAddress);
             bytes32 actualCodeHash = keccak256(dependency.deployedAddress.code);
-            if (actualCodeHash != expectedCodeHash) {
+            if (actualCodeHash != dependency.codeHash) {
                 revert DependencyRuntimeCodeMismatch(
-                    placing.suite, dependency.deployedAddress, expectedCodeHash, actualCodeHash
+                    placer, dependency.deployedAddress, dependency.codeHash, actualCodeHash
                 );
             }
         }
+    }
+
+    /// Places `deployment` on `ctx.network`: the first of `ctx.d`'s suites recording it by that suite's own local
+    /// deploy, else the external deployment at it by etching its runtime code. Refuses `UnknownDependency` naming
+    /// `declaring` where there is neither.
+    /// @param ctx `ctx.index` MUST be `emptyIndex()` or built from `ctx.d` as it is now.
+    /// @param declaring The suite that needs `deployment` placed.
+    /// @return The suite whose local deploy placed it, or `declaring` where an external deployment's code was etched.
+    function placeDeployment(LocalDeployContext memory ctx, string memory declaring, address deployment)
+        internal
+        returns (string memory)
+    {
+        buildIndex(ctx.d, ctx.index);
+        (uint256[] memory suiteIndexes, uint256[] memory externalIndexes) =
+            resolveDependency(ctx.index.byAddress, ctx.d.externalDeployments, declaring, deployment);
+        if (suiteIndexes.length == 0) {
+            ctx.vm.etch(deployment, ctx.d.externalDeployments[externalIndexes[0]].runtimeCode.get());
+            return declaring;
+        }
+        DeploySuite memory placing = ctx.index.suites[suiteIndexes[0]];
+        ctx.d.mechanisms[mechanismIndexOf(ctx.d, placing)].deployLocally(ctx, placing);
+        return placing.suite;
     }
 
     /// @param suites The suites to search.

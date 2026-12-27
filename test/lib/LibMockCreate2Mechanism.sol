@@ -66,6 +66,7 @@ library LibMockCreate2Mechanism {
             deployStepLocally: deployStepLocally,
             deployLocally: deployLocally,
             deployLocallyOnChain: deployLocallyOnChain,
+            placeForDeployStep: placeForDeployStep,
             addRecordedNetworks: addRecordedNetworks,
             checkNetworkFrozen: checkNetworkFrozen,
             checkOnChain: checkOnChain,
@@ -300,6 +301,8 @@ library LibMockCreate2Mechanism {
         etchFactory(ctx, suite, own);
         deployAt(ctx.vm, suite, salt(suite, block.chainid), own[0]);
     }
+
+    function placeForDeployStep(LocalDeployContext memory, DeploySuite memory, uint256) internal pure {}
 
     /// Probes, then per-network adds to `suite` the networks recorded for it under its `root`.
     function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal view {
