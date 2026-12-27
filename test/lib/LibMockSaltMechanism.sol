@@ -144,7 +144,10 @@ library LibMockSaltMechanism {
         deployLocally(ctx, suite);
     }
 
-    function placeForDeployStep(LocalDeployContext memory, DeploySuite memory, uint256) internal pure {}
+    /// Etches the factory the CREATE2 mock's local deploy step, which this mechanism runs, deploys through.
+    function placeForDeployStep(LocalDeployContext memory ctx, DeploySuite memory, uint256) internal {
+        ctx.vm.etch(MOCK_CREATE2_FACTORY, type(MockCreate2Factory).runtimeCode);
+    }
 
     function addRecordedNetworks(DeployDeclaration memory, DeploySuite memory suite) internal view {
         LibMockMechanismProbe.addRecordedNetworks(MOCK_SALT_MECHANISM_ID, suite.suite);
