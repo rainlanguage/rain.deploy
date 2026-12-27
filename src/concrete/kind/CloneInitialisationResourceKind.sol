@@ -4,6 +4,7 @@ pragma solidity =0.8.25;
 
 import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -37,6 +38,10 @@ contract CloneInitialisationResourceKind is IResourceKind {
         return "clone-initialisation";
     }
 
+    function declares(bytes memory) external pure returns (Declared memory) {
+        return Declared({safe: address(0), timelock: address(0)});
+    }
+
     function decode(bytes memory data) internal pure returns (CloneInitialisationDeclaration memory) {
         return abi.decode(data, (CloneInitialisationDeclaration));
     }
@@ -61,11 +66,14 @@ contract CloneInitialisationResourceKind is IResourceKind {
         return "";
     }
 
-    function plan(address, string memory label, bytes memory data, ObservationResult[] memory results)
-        external
-        pure
-        returns (PlannedCall[] memory)
-    {
+    function plan(
+        address,
+        bytes32,
+        string memory label,
+        bytes memory data,
+        bytes[] memory,
+        ObservationResult[] memory results
+    ) external pure returns (PlannedCall[] memory) {
         CloneInitialisationDeclaration memory declaration = decode(data);
         if (uint64(uint256(abi.decode(results[0].returnData, (bytes32)))) != 0) {
             return new PlannedCall[](0);

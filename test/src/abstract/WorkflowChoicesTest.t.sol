@@ -17,7 +17,8 @@ contract WorkflowChoicesFixtureTest is WorkflowChoicesTest {
 
     function lineNetworks() internal pure override returns (SupportedNetwork[] memory) {
         SupportedNetwork[] memory networks = new SupportedNetwork[](1);
-        networks[0] = SupportedNetwork({name: "ethereum", chainId: 1, explorerUrl: "", defaultRpcUrl: ""});
+        networks[0] =
+            SupportedNetwork({name: "ethereum", chainId: 1, explorerUrl: "", defaultRpcUrl: "", graphNetwork: ""});
         return networks;
     }
 

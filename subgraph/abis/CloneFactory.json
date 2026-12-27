@@ -1,0 +1,6 @@
+[
+  {"type":"event","name":"NewClone","anonymous":false,"inputs":[{"name":"sender","type":"address","indexed":false},{"name":"implementation","type":"address","indexed":false},{"name":"clone","type":"address","indexed":false}]},
+  {"type":"event","name":"NewClone","anonymous":false,"inputs":[{"name":"sender","type":"address","indexed":false},{"name":"implementation","type":"address","indexed":false},{"name":"clone","type":"address","indexed":false},{"name":"salt","type":"bytes32","indexed":false},{"name":"data","type":"bytes","indexed":false}]},
+  {"type":"event","name":"NewBeaconProxy","anonymous":false,"inputs":[{"name":"sender","type":"address","indexed":false},{"name":"beacon","type":"address","indexed":false},{"name":"proxy","type":"address","indexed":false},{"name":"salt","type":"bytes32","indexed":false},{"name":"data","type":"bytes","indexed":false}]},
+  {"type":"event","name":"NewRegistryBeaconProxy","anonymous":false,"inputs":[{"name":"sender","type":"address","indexed":false},{"name":"registry","type":"address","indexed":false},{"name":"authority","type":"address","indexed":false},{"name":"beaconName","type":"bytes32","indexed":false},{"name":"beacon","type":"address","indexed":false},{"name":"proxy","type":"address","indexed":false},{"name":"salt","type":"bytes32","indexed":false},{"name":"data","type":"bytes","indexed":false}]}
+]

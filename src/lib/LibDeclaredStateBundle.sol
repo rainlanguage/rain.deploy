@@ -8,10 +8,10 @@ import {Strings} from "@openzeppelin-contracts-5.7.0/utils/Strings.sol";
 import {ITimelockOperations} from "../interface/ITimelockOperations.sol";
 import {PlannedCall} from "../interface/IResourceKind.sol";
 import {IPreStateChecker} from "../interface/IPreStateChecker.sol";
-import {IMigrationRegistryV5, Prerequisite} from "../interface/IMigrationRegistryV5.sol";
 import {DeclaredStatePlan} from "./LibDeclaredState.sol";
 import {SafeTx} from "./LibSafeTx.sol";
-import {LibMigrationRegistryDeploy} from "../generated/LibMigrationRegistryDeploy.sol";
+import {LibMigrationRegistry} from "./LibMigrationRegistry.sol";
+import {LibRegistryAuthority} from "./LibRegistryAuthority.sol";
 
 struct DeclaredStateBundle {
     SafeTx[] txs;
@@ -37,9 +37,11 @@ library LibDeclaredStateBundle {
     error CallGatedByOtherTimelock(uint256 index, address timelock, address gatedBy, address target, bytes data);
     error CallNotAuthorisedByRootSafe(uint256 index, address target, bytes data, bytes reason);
     error PlanSpansTwoTimelocks(address first, address second);
+    error RootLineWriterNotApproved(address delegate, bytes32 namespace);
 
-    /// `staleOperations` are cancelled on `batch.timelock` before its schedule;
-    /// a zero `batch.timelock` schedules nothing.
+    string internal constant RECORD_DESCRIPTION = "migration registry record";
+
+    /// The batch carries the registry record; a zero `batch.timelock` schedules nothing and the Safe writes it.
     function build(
         DeclaredStatePlan memory planned,
         address checker,
@@ -47,10 +49,9 @@ library LibDeclaredStateBundle {
         bytes32 namespace,
         bytes32 expectedStateHash,
         uint256 pinnedBlock,
-        TimelockBatch memory batch,
-        bytes32[] memory staleOperations
+        TimelockBatch memory batch
     ) internal view returns (DeclaredStateBundle memory) {
-        uint256 length = txCount(planned, batch.timelock, staleOperations);
+        uint256 length = txCount(planned, batch.timelock);
         SafeTx[] memory txs = new SafeTx[](length);
         string[] memory descriptions = new string[](length);
         txs[0] = SafeTx({
@@ -68,10 +69,18 @@ library LibDeclaredStateBundle {
                 SafeTx({to: plannedCall.target, value: 0, data: plannedCall.data, operation: Enum.Operation.Call});
             descriptions[cursor++] = plannedCall.description;
         }
-        if (batch.timelock != address(0)) appendBatch(txs, descriptions, cursor, batch, staleOperations);
-        bytes32 migration = keccak256(abi.encode(expectedStateHash, pinnedBlock));
-        txs[length - 1] = registryRecord(rootSafe, namespace, migration);
-        descriptions[length - 1] = "migration registry record";
+        if (planned.expectations.length != 0 && batch.timelock == address(0)) {
+            txs[cursor] =
+                SafeTx({to: checker, value: 0, data: expectationsCalldata(planned), operation: Enum.Operation.Call});
+            descriptions[cursor++] = expectationsDescription(planned);
+        }
+        bytes32 migration = recordAtHead(namespace, expectedStateHash);
+        if (batch.timelock != address(0)) {
+            appendBatch(txs, descriptions, cursor, batch);
+        } else {
+            txs[cursor] = recordTx(rootSafe, namespace, expectedStateHash);
+            descriptions[cursor] = RECORD_DESCRIPTION;
+        }
         return DeclaredStateBundle({
             txs: txs,
             descriptions: descriptions,
@@ -82,15 +91,10 @@ library LibDeclaredStateBundle {
         });
     }
 
-    /// The guard, the direct calls, the cancels and schedule, and the registry
-    /// record.
-    function txCount(DeclaredStatePlan memory planned, address timelock, bytes32[] memory staleOperations)
-        internal
-        pure
-        returns (uint256)
-    {
+    /// The guard, the direct calls, and the schedule or else the expectations call and the registry record.
+    function txCount(DeclaredStatePlan memory planned, address timelock) internal pure returns (uint256) {
         uint256 count = 2;
-        if (timelock != address(0)) count += staleOperations.length + 1;
+        if (planned.expectations.length != 0 && timelock == address(0)) count++;
         for (uint256 i = 0; i < planned.calls.length; i++) {
             address gate = planned.calls[i].timelock;
             if (gate == address(0)) {
@@ -114,27 +118,10 @@ library LibDeclaredStateBundle {
         return timelock;
     }
 
-    function appendBatch(
-        SafeTx[] memory txs,
-        string[] memory descriptions,
-        uint256 cursor,
-        TimelockBatch memory batch,
-        bytes32[] memory stale
-    ) internal view {
-        for (uint256 i = 0; i < stale.length; i++) {
-            txs[cursor] = SafeTx({
-                to: batch.timelock,
-                value: 0,
-                data: abi.encodeCall(ITimelockOperations.cancel, (stale[i])),
-                operation: Enum.Operation.Call
-            });
-            descriptions[cursor++] = string.concat(
-                "cancel stale operation ",
-                Strings.toHexString(uint256(stale[i]), 32),
-                " on timelock ",
-                Strings.toChecksumHexString(batch.timelock)
-            );
-        }
+    function appendBatch(SafeTx[] memory txs, string[] memory descriptions, uint256 cursor, TimelockBatch memory batch)
+        internal
+        view
+    {
         txs[cursor] = SafeTx({
             to: batch.timelock,
             value: 0,
@@ -151,7 +138,7 @@ library LibDeclaredStateBundle {
             ),
             operation: Enum.Operation.Call
         });
-        descriptions[cursor++] = string.concat(
+        descriptions[cursor] = string.concat(
             "schedule operation ",
             Strings.toHexString(uint256(batch.id), 32),
             " on timelock ",
@@ -161,38 +148,62 @@ library LibDeclaredStateBundle {
         );
     }
 
-    function registryRecord(address rootSafe, bytes32 namespace, bytes32 migration)
+    /// Keyed by the head it lands on, so a scheduled record is the same call on every run until the line moves.
+    function recordMigration(bytes32 expectedStateHash, bytes32 head) internal pure returns (bytes32) {
+        return keccak256(abi.encode(expectedStateHash, head));
+    }
+
+    /// Also the batch's salt, so a pending batch whose line has moved is no longer the plan's own.
+    function recordAtHead(bytes32 namespace, bytes32 expectedStateHash) internal view returns (bytes32) {
+        return
+            recordMigration(
+                expectedStateHash, LibMigrationRegistry.headV5(LibRegistryAuthority.ROOT_AUTHORITY, namespace)
+            );
+    }
+
+    /// The record on the root authority's line in `namespace`, for `delegate` to send.
+    function recordCall(address delegate, bytes32 namespace, bytes32 expectedStateHash)
+        internal
+        view
+        returns (address, bytes memory)
+    {
+        address writer = LibRegistryAuthority.ROOT_AUTHORITY;
+        if (!LibMigrationRegistry.approvedV5(writer, namespace, delegate)) {
+            revert RootLineWriterNotApproved(delegate, namespace);
+        }
+        bytes32 head = LibMigrationRegistry.headV5(writer, namespace);
+        return LibMigrationRegistry.applyMigrationV4Call(
+            writer,
+            namespace,
+            recordMigration(expectedStateHash, head),
+            LibMigrationRegistry.onto(writer, namespace, head),
+            ""
+        );
+    }
+
+    function recordTx(address rootSafe, bytes32 namespace, bytes32 expectedStateHash)
         internal
         view
         returns (SafeTx memory)
     {
-        address registry = LibMigrationRegistryDeploy.MIGRATION_REGISTRY_DEPLOYED_ADDRESS;
-        Prerequisite[] memory prerequisites = new Prerequisite[](1);
-        prerequisites[0] = Prerequisite({
-            writer: rootSafe,
-            namespace: namespace,
-            migration: IMigrationRegistryV5(registry).headV5(rootSafe, namespace)
-        });
-        return SafeTx({
-            to: registry,
-            value: 0,
-            data: abi.encodeCall(
-                IMigrationRegistryV5.applyMigrationV5, (rootSafe, namespace, migration, prerequisites, "")
-            ),
-            operation: Enum.Operation.Call
-        });
+        (address registry, bytes memory data) = recordCall(rootSafe, namespace, expectedStateHash);
+        return SafeTx({to: registry, value: 0, data: data, operation: Enum.Operation.Call});
     }
 
     /// The guard comes first inside the batch so the pre-state is checked at
-    /// execution, after the delay. Calls keep the plan's edge order. The salt is the expected-state hash,
-    /// so the id is recomputable from the declaration and the chain.
+    /// execution, after the delay. Calls keep the plan's edge order and the
+    /// expectations call follows them. The record comes last, so the timelock
+    /// writes it when the change lands. The salt is the record's id, so the id
+    /// is recomputable from the declaration and the chain.
     function timelockBatch(
         address timelock,
         address checker,
         DeclaredStatePlan memory planned,
+        bytes32 namespace,
         bytes32 expectedStateHash
-    ) internal pure returns (TimelockBatch memory) {
-        uint256 length = planned.calls.length + 1;
+    ) internal view returns (TimelockBatch memory) {
+        uint256 length = planned.calls.length + 2;
+        if (planned.expectations.length != 0) length++;
         address[] memory targets = new address[](length);
         uint256[] memory values = new uint256[](length);
         bytes[] memory payloads = new bytes[](length);
@@ -210,7 +221,14 @@ library LibDeclaredStateBundle {
             payloads[i + 1] = planned.calls[i].data;
             descriptions[i + 1] = planned.calls[i].description;
         }
-        bytes32 salt = expectedStateHash;
+        if (planned.expectations.length != 0) {
+            targets[length - 2] = checker;
+            payloads[length - 2] = expectationsCalldata(planned);
+            descriptions[length - 2] = expectationsDescription(planned);
+        }
+        (targets[length - 1], payloads[length - 1]) = recordCall(timelock, namespace, expectedStateHash);
+        descriptions[length - 1] = RECORD_DESCRIPTION;
+        bytes32 salt = recordAtHead(namespace, expectedStateHash);
         bytes32 id = ITimelockOperations(timelock).hashOperationBatch(targets, values, payloads, bytes32(0), salt);
         return TimelockBatch({
             timelock: timelock,
@@ -243,6 +261,14 @@ library LibDeclaredStateBundle {
             descriptionsJson(batch.descriptions),
             "}"
         );
+    }
+
+    function expectationsCalldata(DeclaredStatePlan memory planned) internal pure returns (bytes memory) {
+        return abi.encodeCall(IPreStateChecker.check, (planned.expectations));
+    }
+
+    function expectationsDescription(DeclaredStatePlan memory planned) internal pure returns (string memory) {
+        return string.concat("expectations: ", joinDescriptions(planned.expectationDescriptions));
     }
 
     function joinDescriptions(string[] memory items) internal pure returns (string memory) {

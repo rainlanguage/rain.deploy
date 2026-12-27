@@ -7,6 +7,34 @@
     "MigrationRegistryV5": {
       "address": "0xd708186f68D527B64c001398550627508205EE31",
       "startBlock": 519119422
+    },
+    "CloneFactory_0_1_11": {
+      "address": "0x12E87F6e74195ce93c11948e22BECcf63548Ac40",
+      "startBlock": 512636881
+    },
+    "CloneFactory_0_2_4": {
+      "address": "0x434046377aa43790864713D9A3Fe00c5bE16D7ea",
+      "startBlock": 519658704
+    },
+    "CloneFactory_0_1_1": {
+      "address": "0x444acC29d63fa643E8adCC35FD9aa6DE111dCb39",
+      "startBlock": 430666648
+    },
+    "CloneFactory_0_2_5": {
+      "address": "0x9B05C2dd4e17E9D45560A3CAd6602cfA7D74E529",
+      "startBlock": 520566991
+    },
+    "CloneFactory_0_1_9": {
+      "address": "0xAb9741E6f843452D649FCa35899d8F9A36e7DcA8",
+      "startBlock": 496578831
+    },
+    "CloneFactory_0_2_2": {
+      "address": "0xB8434a191846f6c3930648aAF264C8e86bF08C62",
+      "startBlock": 517315121
+    },
+    "CloneFactory_0_2_0": {
+      "address": "0xdA3F8841B3F6640AB623050fBBA9baDc0ccd11B0",
+      "startBlock": 516910774
     }
   },
   "base": {
@@ -17,6 +45,34 @@
     "MigrationRegistryV5": {
       "address": "0xd708186f68D527B64c001398550627508205EE31",
       "startBlock": 53210703
+    },
+    "CloneFactory_0_1_11": {
+      "address": "0x12E87F6e74195ce93c11948e22BECcf63548Ac40",
+      "startBlock": 52302996
+    },
+    "CloneFactory_0_2_4": {
+      "address": "0x434046377aa43790864713D9A3Fe00c5bE16D7ea",
+      "startBlock": 53284564
+    },
+    "CloneFactory_0_1_1": {
+      "address": "0x444acC29d63fa643E8adCC35FD9aa6DE111dCb39",
+      "startBlock": 41974475
+    },
+    "CloneFactory_0_2_5": {
+      "address": "0x9B05C2dd4e17E9D45560A3CAd6602cfA7D74E529",
+      "startBlock": 53416641
+    },
+    "CloneFactory_0_1_9": {
+      "address": "0xAb9741E6f843452D649FCa35899d8F9A36e7DcA8",
+      "startBlock": 50227960
+    },
+    "CloneFactory_0_2_2": {
+      "address": "0xB8434a191846f6c3930648aAF264C8e86bF08C62",
+      "startBlock": 52953838
+    },
+    "CloneFactory_0_2_0": {
+      "address": "0xdA3F8841B3F6640AB623050fBBA9baDc0ccd11B0",
+      "startBlock": 52897949
     }
   },
   "base-sepolia": {
@@ -27,6 +83,34 @@
     "MigrationRegistryV5": {
       "address": "0xd708186f68D527B64c001398550627508205EE31",
       "startBlock": 51444423
+    },
+    "CloneFactory_0_1_11": {
+      "address": "0x12E87F6e74195ce93c11948e22BECcf63548Ac40",
+      "startBlock": 47813526
+    },
+    "CloneFactory_0_2_4": {
+      "address": "0x434046377aa43790864713D9A3Fe00c5bE16D7ea",
+      "startBlock": 52183036
+    },
+    "CloneFactory_0_1_1": {
+      "address": "0x444acC29d63fa643E8adCC35FD9aa6DE111dCb39",
+      "startBlock": 38913663
+    },
+    "CloneFactory_0_2_5": {
+      "address": "0x9B05C2dd4e17E9D45560A3CAd6602cfA7D74E529",
+      "startBlock": 53503810
+    },
+    "CloneFactory_0_1_9": {
+      "address": "0xAb9741E6f843452D649FCa35899d8F9A36e7DcA8",
+      "startBlock": 45738490
+    },
+    "CloneFactory_0_2_2": {
+      "address": "0xB8434a191846f6c3930648aAF264C8e86bF08C62",
+      "startBlock": 48875775
+    },
+    "CloneFactory_0_2_0": {
+      "address": "0xdA3F8841B3F6640AB623050fBBA9baDc0ccd11B0",
+      "startBlock": 48408480
     }
   },
   "bsc": {
@@ -37,6 +121,34 @@
     "MigrationRegistryV5": {
       "address": "0xd708186f68D527B64c001398550627508205EE31",
       "startBlock": 130326266
+    },
+    "CloneFactory_0_1_11": {
+      "address": "0x12E87F6e74195ce93c11948e22BECcf63548Ac40",
+      "startBlock": 126294763
+    },
+    "CloneFactory_0_2_4": {
+      "address": "0x434046377aa43790864713D9A3Fe00c5bE16D7ea",
+      "startBlock": 130654385
+    },
+    "CloneFactory_0_1_1": {
+      "address": "0x444acC29d63fa643E8adCC35FD9aa6DE111dCb39",
+      "startBlock": 121115533
+    },
+    "CloneFactory_0_2_5": {
+      "address": "0x9B05C2dd4e17E9D45560A3CAd6602cfA7D74E529",
+      "startBlock": 131241239
+    },
+    "CloneFactory_0_1_9": {
+      "address": "0xAb9741E6f843452D649FCa35899d8F9A36e7DcA8",
+      "startBlock": 121089909
+    },
+    "CloneFactory_0_2_2": {
+      "address": "0xB8434a191846f6c3930648aAF264C8e86bF08C62",
+      "startBlock": 129185328
+    },
+    "CloneFactory_0_2_0": {
+      "address": "0xdA3F8841B3F6640AB623050fBBA9baDc0ccd11B0",
+      "startBlock": 128937043
     }
   },
   "flare": {
@@ -47,6 +159,34 @@
     "MigrationRegistryV5": {
       "address": "0xd708186f68D527B64c001398550627508205EE31",
       "startBlock": 73191741
+    },
+    "CloneFactory_0_1_11": {
+      "address": "0x12E87F6e74195ce93c11948e22BECcf63548Ac40",
+      "startBlock": 71554544
+    },
+    "CloneFactory_0_2_4": {
+      "address": "0x434046377aa43790864713D9A3Fe00c5bE16D7ea",
+      "startBlock": 73327167
+    },
+    "CloneFactory_0_1_1": {
+      "address": "0x444acC29d63fa643E8adCC35FD9aa6DE111dCb39",
+      "startBlock": 55287947
+    },
+    "CloneFactory_0_2_5": {
+      "address": "0x9B05C2dd4e17E9D45560A3CAd6602cfA7D74E529",
+      "startBlock": 73567611
+    },
+    "CloneFactory_0_1_9": {
+      "address": "0xAb9741E6f843452D649FCa35899d8F9A36e7DcA8",
+      "startBlock": 67854281
+    },
+    "CloneFactory_0_2_2": {
+      "address": "0xB8434a191846f6c3930648aAF264C8e86bF08C62",
+      "startBlock": 72730334
+    },
+    "CloneFactory_0_2_0": {
+      "address": "0xdA3F8841B3F6640AB623050fBBA9baDc0ccd11B0",
+      "startBlock": 72630764
     }
   },
   "mainnet": {
@@ -57,6 +197,34 @@
     "MigrationRegistryV5": {
       "address": "0xd708186f68D527B64c001398550627508205EE31",
       "startBlock": 26292913
+    },
+    "CloneFactory_0_1_11": {
+      "address": "0x12E87F6e74195ce93c11948e22BECcf63548Ac40",
+      "startBlock": 26142106
+    },
+    "CloneFactory_0_2_4": {
+      "address": "0x434046377aa43790864713D9A3Fe00c5bE16D7ea",
+      "startBlock": 26305173
+    },
+    "CloneFactory_0_1_1": {
+      "address": "0x444acC29d63fa643E8adCC35FD9aa6DE111dCb39",
+      "startBlock": 25587060
+    },
+    "CloneFactory_0_2_5": {
+      "address": "0x9B05C2dd4e17E9D45560A3CAd6602cfA7D74E529",
+      "startBlock": 26327109
+    },
+    "CloneFactory_0_1_9": {
+      "address": "0xAb9741E6f843452D649FCa35899d8F9A36e7DcA8",
+      "startBlock": 25797692
+    },
+    "CloneFactory_0_2_2": {
+      "address": "0xB8434a191846f6c3930648aAF264C8e86bF08C62",
+      "startBlock": 26250227
+    },
+    "CloneFactory_0_2_0": {
+      "address": "0xdA3F8841B3F6640AB623050fBBA9baDc0ccd11B0",
+      "startBlock": 26240936
     }
   },
   "hyperevm": {
@@ -67,6 +235,34 @@
     "MigrationRegistryV5": {
       "address": "0xd708186f68D527B64c001398550627508205EE31",
       "startBlock": 49769995
+    },
+    "CloneFactory_0_1_11": {
+      "address": "0x12E87F6e74195ce93c11948e22BECcf63548Ac40",
+      "startBlock": 47924442
+    },
+    "CloneFactory_0_2_4": {
+      "address": "0x434046377aa43790864713D9A3Fe00c5bE16D7ea",
+      "startBlock": 49920177
+    },
+    "CloneFactory_0_1_1": {
+      "address": "0x444acC29d63fa643E8adCC35FD9aa6DE111dCb39",
+      "startBlock": 41323763
+    },
+    "CloneFactory_0_2_5": {
+      "address": "0x9B05C2dd4e17E9D45560A3CAd6602cfA7D74E529",
+      "startBlock": 50188642
+    },
+    "CloneFactory_0_1_9": {
+      "address": "0xAb9741E6f843452D649FCa35899d8F9A36e7DcA8",
+      "startBlock": 43705674
+    },
+    "CloneFactory_0_2_2": {
+      "address": "0xB8434a191846f6c3930648aAF264C8e86bF08C62",
+      "startBlock": 49247707
+    },
+    "CloneFactory_0_2_0": {
+      "address": "0xdA3F8841B3F6640AB623050fBBA9baDc0ccd11B0",
+      "startBlock": 49134064
     }
   },
   "matic": {
@@ -77,6 +273,34 @@
     "MigrationRegistryV5": {
       "address": "0xd708186f68D527B64c001398550627508205EE31",
       "startBlock": 96336965
+    },
+    "CloneFactory_0_1_11": {
+      "address": "0x12E87F6e74195ce93c11948e22BECcf63548Ac40",
+      "startBlock": 95126809
+    },
+    "CloneFactory_0_2_4": {
+      "address": "0x434046377aa43790864713D9A3Fe00c5bE16D7ea",
+      "startBlock": 96435392
+    },
+    "CloneFactory_0_1_1": {
+      "address": "0x444acC29d63fa643E8adCC35FD9aa6DE111dCb39",
+      "startBlock": 82809141
+    },
+    "CloneFactory_0_2_5": {
+      "address": "0x9B05C2dd4e17E9D45560A3CAd6602cfA7D74E529",
+      "startBlock": 96611473
+    },
+    "CloneFactory_0_1_9": {
+      "address": "0xAb9741E6f843452D649FCa35899d8F9A36e7DcA8",
+      "startBlock": 92360179
+    },
+    "CloneFactory_0_2_2": {
+      "address": "0xB8434a191846f6c3930648aAF264C8e86bF08C62",
+      "startBlock": 95994449
+    },
+    "CloneFactory_0_2_0": {
+      "address": "0xdA3F8841B3F6640AB623050fBBA9baDc0ccd11B0",
+      "startBlock": 95919931
     }
   },
   "robinhood": {
@@ -87,6 +311,34 @@
     "MigrationRegistryV5": {
       "address": "0xd708186f68D527B64c001398550627508205EE31",
       "startBlock": 100268990
+    },
+    "CloneFactory_0_1_11": {
+      "address": "0x12E87F6e74195ce93c11948e22BECcf63548Ac40",
+      "startBlock": 82661489
+    },
+    "CloneFactory_0_2_4": {
+      "address": "0x434046377aa43790864713D9A3Fe00c5bE16D7ea",
+      "startBlock": 101680821
+    },
+    "CloneFactory_0_1_1": {
+      "address": "0x444acC29d63fa643E8adCC35FD9aa6DE111dCb39",
+      "startBlock": 59606008
+    },
+    "CloneFactory_0_2_5": {
+      "address": "0x9B05C2dd4e17E9D45560A3CAd6602cfA7D74E529",
+      "startBlock": 104216860
+    },
+    "CloneFactory_0_1_9": {
+      "address": "0xAb9741E6f843452D649FCa35899d8F9A36e7DcA8",
+      "startBlock": 59491666
+    },
+    "CloneFactory_0_2_2": {
+      "address": "0xB8434a191846f6c3930648aAF264C8e86bF08C62",
+      "startBlock": 95351635
+    },
+    "CloneFactory_0_2_0": {
+      "address": "0xdA3F8841B3F6640AB623050fBBA9baDc0ccd11B0",
+      "startBlock": 94278038
     }
   }
 }

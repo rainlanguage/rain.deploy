@@ -5,7 +5,9 @@ pragma solidity =0.8.25;
 import {Test} from "forge-std-1.17.0/src/Test.sol";
 import {Ownable} from "@openzeppelin-contracts-5.7.0/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin-contracts-5.7.0/access/Ownable2Step.sol";
+import {TimelockController} from "@openzeppelin-contracts-5.7.0/governance/TimelockController.sol";
 import {
+    Declared,
     IResourceKind,
     Observation,
     ObservationForm,
@@ -13,8 +15,9 @@ import {
     PlannedCall,
     Resource
 } from "../../../../src/interface/IResourceKind.sol";
-import {LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
+import {DataSource, LibDeclaredState} from "../../../../src/lib/LibDeclaredState.sol";
 import {LibEdge} from "../../../../src/lib/LibEdge.sol";
+import {LibRootSafeReach} from "../../../../src/lib/LibRootSafeReach.sol";
 import {
     TwoStepOwnerDeclaration,
     TwoStepOwnerResourceKind
@@ -24,6 +27,8 @@ import {MockImplementation} from "../../../concrete/MockImplementation.sol";
 import {MockScriptedAnswer} from "../../../concrete/MockScriptedAnswer.sol";
 
 contract TwoStepOwnerResourceKindTest is Test {
+    uint256 internal constant DELAY = 2 days;
+    bytes32 internal constant STATE_HASH = keccak256("expected state");
     address internal constant ROOT = address(0xA0);
     address internal constant OTHER = address(0xB0);
     address internal constant DECLARED = address(0xD0);
@@ -42,7 +47,14 @@ contract TwoStepOwnerResourceKindTest is Test {
 
     function planObserved(address rootSafe, address owner) internal view returns (PlannedCall[] memory) {
         bytes memory declaration = data(address(target), owner);
-        return kind.plan(rootSafe, "beacon", declaration, LibDeclaredState.observe(vm, kind.observe(declaration)));
+        return kind.plan(
+            rootSafe,
+            STATE_HASH,
+            "beacon",
+            declaration,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
+        );
     }
 
     function execute(address caller, PlannedCall memory call) internal {
@@ -61,6 +73,12 @@ contract TwoStepOwnerResourceKindTest is Test {
 
     function testNameIsTwoStepOwner() external view {
         assertEq(kind.name(), "two-step-owner");
+    }
+
+    function testDeclaresNoSafeAndNoTimelockForAnyData(bytes memory anyData) external view {
+        Declared memory declared = kind.declares(anyData);
+        assertEq(declared.safe, address(0));
+        assertEq(declared.timelock, address(0));
     }
 
     function testObserveReadsOwnerThenPendingOwnerOnTarget() external view {
@@ -159,17 +177,70 @@ contract TwoStepOwnerResourceKindTest is Test {
         assertEq(planObserved(ROOT, ROOT).length, 0);
     }
 
+    function proposedOnBy(address proposer) internal returns (TimelockController) {
+        address[] memory proposers = new address[](1);
+        proposers[0] = proposer;
+        return new TimelockController(DELAY, proposers, new address[](0), address(0));
+    }
+
+    function testPlanTimelockOwnedTransfersThroughTheTimelock() external {
+        address timelock = address(proposedOnBy(ROOT));
+        MockOwnable2StepBeacon owned = new MockOwnable2StepBeacon(address(new MockImplementation()), timelock);
+        bytes memory declaration = data(address(owned), DECLARED);
+        PlannedCall[] memory calls = kind.plan(
+            ROOT,
+            STATE_HASH,
+            "beacon",
+            declaration,
+            new bytes[](0),
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
+        );
+        assertEq(calls.length, 1);
+        assertEq(calls[0].timelock, timelock);
+        assertEq(calls[0].target, address(owned));
+        assertEq(calls[0].data, abi.encodeCall(Ownable.transferOwnership, (DECLARED)));
+        assertEq(calls[0].description, "transfer ownership of beacon to 0x00000000000000000000000000000000000000d0");
+        assertEq(calls[0].uses, LibEdge.one(LibEdge.controls(timelock, address(owned), LibEdge.OWNER)));
+        assertEq(calls[0].creates, LibEdge.one(LibEdge.controls(DECLARED, address(owned), LibEdge.PENDING_OWNER)));
+        assertEq(calls[0].destroys.length, 0);
+
+        execute(timelock, calls[0]);
+        assertEq(owned.owner(), timelock);
+        assertEq(owned.pendingOwner(), DECLARED);
+        assertEq(
+            kind.plan(
+                ROOT,
+                STATE_HASH,
+                "beacon",
+                declaration,
+                new bytes[](0),
+                LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration))
+            )
+            .length,
+            0
+        );
+    }
+
+    function testPlanOwnerTimelockTheRootDoesNotProposeOnIsOutOfReach() external {
+        address timelock = address(proposedOnBy(OTHER));
+        MockOwnable2StepBeacon owned = new MockOwnable2StepBeacon(address(new MockImplementation()), timelock);
+        bytes memory declaration = data(address(owned), DECLARED);
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(owned), timelock));
+        kind.plan(ROOT, STATE_HASH, "beacon", declaration, new bytes[](0), results);
+    }
+
     function testPlanOwnerOutOfReachReverts() external {
         vm.prank(ROOT);
         target.transferOwnership(OTHER);
         vm.prank(OTHER);
         target.acceptOwnership();
         bytes memory declaration = data(address(target), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
-        vm.expectRevert(
-            abi.encodeWithSelector(TwoStepOwnerResourceKind.OwnerOutOfReach.selector, address(target), OTHER)
-        );
-        kind.plan(ROOT, "beacon", declaration, results);
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), OTHER));
+        kind.plan(ROOT, STATE_HASH, "beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanOwnerOutOfReachWhenPendingIsNotDeclared() external {
@@ -180,18 +251,18 @@ contract TwoStepOwnerResourceKindTest is Test {
         vm.prank(OTHER);
         target.transferOwnership(ROOT);
         bytes memory declaration = data(address(target), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
-        vm.expectRevert(
-            abi.encodeWithSelector(TwoStepOwnerResourceKind.OwnerOutOfReach.selector, address(target), OTHER)
-        );
-        kind.plan(ROOT, "beacon", declaration, results);
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
+        vm.expectRevert(abi.encodeWithSelector(LibRootSafeReach.HolderOutOfReach.selector, address(target), OTHER));
+        kind.plan(ROOT, STATE_HASH, "beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanRevertingOwnerReadRaisesObservationReverted() external {
         MockScriptedAnswer reverting = new MockScriptedAnswer();
         reverting.setAnswer(true, hex"c0ffee");
         bytes memory declaration = data(address(reverting), DECLARED);
-        ObservationResult[] memory results = LibDeclaredState.observe(vm, kind.observe(declaration));
+        ObservationResult[] memory results =
+            LibDeclaredState.observe(vm, new DataSource[](0), kind.observe(declaration));
         vm.expectRevert(
             abi.encodeWithSelector(
                 IResourceKind.ObservationReverted.selector,
@@ -200,7 +271,7 @@ contract TwoStepOwnerResourceKindTest is Test {
                 hex"c0ffee"
             )
         );
-        kind.plan(ROOT, "beacon", declaration, results);
+        kind.plan(ROOT, STATE_HASH, "beacon", declaration, new bytes[](0), results);
     }
 
     function testPlanRevertedPendingOwnerReadRaisesObservationReverted(
@@ -226,7 +297,7 @@ contract TwoStepOwnerResourceKindTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IResourceKind.ObservationReverted.selector, resultTarget, resultData, returnData)
         );
-        kind.plan(ROOT, "beacon", data(address(target), DECLARED), results);
+        kind.plan(ROOT, STATE_HASH, "beacon", data(address(target), DECLARED), new bytes[](0), results);
     }
 
     function testDescribeIsTransferDescription() external view {

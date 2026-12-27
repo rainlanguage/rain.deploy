@@ -3,28 +3,21 @@
 pragma solidity ^0.8.25;
 
 import {console2} from "forge-std-1.17.0/src/console2.sol";
-import {VmSafe} from "forge-std-1.17.0/src/Vm.sol";
+import {Vm} from "forge-std-1.17.0/src/Vm.sol";
 import {Safe} from "safe-global-safe-smart-account-1.4.1-3/contracts/Safe.sol";
 import {ITimelockOperations} from "../interface/ITimelockOperations.sol";
 import {PlannedCall} from "../interface/IResourceKind.sol";
 import {DeclaredState, DeclaredStatePlan, LibDeclaredState} from "../lib/LibDeclaredState.sol";
 import {DeclaredStateBundle, LibDeclaredStateBundle, TimelockBatch} from "../lib/LibDeclaredStateBundle.sol";
-import {LibBlockSearch} from "../lib/LibBlockSearch.sol";
 import {SafeTx} from "../lib/LibSafeTx.sol";
-import {LibPreStateCheckerDeploy} from "../generated/LibPreStateCheckerDeploy.sol";
+import {LibPreStateChecker} from "../lib/LibPreStateChecker.sol";
 import {SafeQueueBundleScript} from "./SafeQueueBundleScript.sol";
+import {DeclaredStates} from "./DeclaredStates.sol";
 
-abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
+abstract contract DeclaredStateBundleScript is SafeQueueBundleScript, DeclaredStates {
     error ReplanNotEmpty(uint256 calls);
     error DirectCallsWhileOperationScheduled(bytes32 id, PlannedCall[] calls);
-    error OperationDoneButPlanNotEmpty(bytes32 id);
     error TimelockExecuteFailed(bytes32 id, bytes reason);
-
-    function declaredState() internal view virtual returns (DeclaredState memory);
-
-    function migrationNamespace() internal pure virtual returns (bytes32) {
-        return keccak256("rain.deploy.declared-state");
-    }
 
     function bundleDir() internal pure virtual returns (string memory) {
         return "out";
@@ -32,6 +25,11 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
 
     function round() internal pure virtual returns (string memory) {
         return "declared-state";
+    }
+
+    /// Serves the declared-state plan its chain reads and `DECLARED_STATE_SUBGRAPH`.
+    function planVm() internal view virtual returns (Vm) {
+        return vm;
     }
 
     function safe() internal view override returns (Safe) {
@@ -46,12 +44,11 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         if (vm.exists(artifactPath())) vm.removeFile(artifactPath());
         if (vm.exists(recordPath())) vm.removeFile(recordPath());
         DeclaredState memory state = declaredState();
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, state);
+        DeclaredStatePlan memory planned = plan(planVm(), state);
         address timelock = LibDeclaredStateBundle.soleTimelock(planned);
         if (timelock != address(0)) {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
             ITimelockOperations.OperationState status = ITimelockOperations(timelock).getOperationState(batch.id);
-            if (status == ITimelockOperations.OperationState.Done) revert OperationDoneButPlanNotEmpty(batch.id);
             if (status != ITimelockOperations.OperationState.Unset) {
                 PlannedCall[] memory direct = directCalls(planned);
                 if (direct.length != 0) revert DirectCallsWhileOperationScheduled(batch.id, direct);
@@ -64,8 +61,29 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     function preflight() internal view override {}
 
     function authorBundle() internal override returns (SafeTx[] memory) {
-        if (LibDeclaredState.plan(vm, declaredState()).calls.length == 0) return new SafeTx[](0);
+        DeclaredState memory state = declaredState();
+        DeclaredStatePlan memory planned = plan(planVm(), state);
+        if (planned.calls.length == 0) return new SafeTx[](0);
+        if (planned.expectations.length != 0 && LibDeclaredStateBundle.soleTimelock(planned) == address(0)) {
+            rehearseDirect(state, planned);
+        }
         return declaredBundle().txs;
+    }
+
+    /// A failure inside the Safe's MultiSend names nothing, so the plan names an unmet expectation here first.
+    function rehearseDirect(DeclaredState memory state, DeclaredStatePlan memory planned) internal {
+        uint256 snapshot = vm.snapshotState();
+        for (uint256 i = 0; i < planned.calls.length; i++) {
+            vm.prank(state.rootSafe);
+            // slither-disable-next-line calls-loop,low-level-calls
+            (bool success,) = planned.calls[i].target.call(planned.calls[i].data);
+            if (!success) {
+                vm.revertToStateAndDelete(snapshot);
+                return;
+            }
+        }
+        plan(planVm(), state);
+        vm.revertToStateAndDelete(snapshot);
     }
 
     function bundleDescriptions() internal override returns (string[] memory) {
@@ -78,7 +96,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
 
     function assertPostState() internal override {
         DeclaredState memory state = declaredState();
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, state);
+        DeclaredStatePlan memory planned = plan(planVm(), state);
         address timelock = LibDeclaredStateBundle.soleTimelock(planned);
         if (timelock != address(0)) {
             TimelockBatch memory batch = timelockBatch(state, planned, timelock);
@@ -109,28 +127,19 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
 
     function declaredBundle() internal returns (DeclaredStateBundle memory) {
         DeclaredState memory state = declaredState();
-        DeclaredStatePlan memory planned = LibDeclaredState.plan(vm, state);
+        DeclaredStatePlan memory planned = plan(planVm(), state);
         address timelock = LibDeclaredStateBundle.soleTimelock(planned);
         TimelockBatch memory batch;
-        bytes32[] memory stale = new bytes32[](0);
-        if (timelock != address(0)) {
-            batch = timelockBatch(state, planned, timelock);
-            stale = staleOperations(batch);
-        }
+        if (timelock != address(0)) batch = timelockBatch(state, planned, timelock);
         return LibDeclaredStateBundle.build(
             planned,
-            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
+            LibPreStateChecker.deployedAddress(),
             state.rootSafe,
             migrationNamespace(),
-            expectedStateHash(state),
+            LibDeclaredState.expectedStateHash(state),
             block.number,
-            batch,
-            stale
+            batch
         );
-    }
-
-    function expectedStateHash(DeclaredState memory state) internal pure returns (bytes32) {
-        return keccak256(bytes(LibDeclaredState.expectedStateJson(state)));
     }
 
     function directCount(DeclaredStatePlan memory planned) internal pure returns (uint256) {
@@ -191,9 +200,10 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         }
         TimelockBatch memory batch = LibDeclaredStateBundle.timelockBatch(
             timelock,
-            LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS,
-            LibDeclaredState.plan(vm, state),
-            expectedStateHash(state)
+            LibPreStateChecker.deployedAddress(),
+            plan(planVm(), state),
+            migrationNamespace(),
+            LibDeclaredState.expectedStateHash(state)
         );
         vm.revertToStateAndDelete(snapshot);
         for (uint256 i = 0; i < planned.calls.length; i++) {
@@ -217,77 +227,6 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
         return false;
     }
 
-    function staleOperations(TimelockBatch memory batch) internal returns (bytes32[] memory) {
-        return staleOperationsIn(batch, scheduledLogs(batch.timelock));
-    }
-
-    /// The timelock's `CallScheduled` logs.
-    function scheduledLogs(address timelock) internal virtual returns (VmSafe.EthGetLogs[] memory) {
-        if (LibBlockSearch.remoteCodeHash(vm, timelock, block.number) == bytes32(0)) {
-            return new VmSafe.EthGetLogs[](0);
-        }
-        uint256 deployBlock = LibBlockSearch.findDeployBlock(vm, timelock, timelock.codehash, 0);
-        bytes32[] memory topics = new bytes32[](1);
-        topics[0] = ITimelockOperations.CallScheduled.selector;
-        VmSafe.EthGetLogs[] memory logs = new VmSafe.EthGetLogs[](0);
-        uint256 pageBlocks = logsPageBlocks();
-        for (uint256 from = deployBlock; from <= block.number; from += pageBlocks) {
-            uint256 to = from + pageBlocks - 1;
-            if (to > block.number) to = block.number;
-            logs = concatLogs(logs, vm.eth_getLogs(from, to, timelock, topics));
-        }
-        return logs;
-    }
-
-    function logsPageBlocks() internal view virtual returns (uint256) {
-        return 10000;
-    }
-
-    function concatLogs(VmSafe.EthGetLogs[] memory a, VmSafe.EthGetLogs[] memory b)
-        internal
-        pure
-        returns (VmSafe.EthGetLogs[] memory)
-    {
-        VmSafe.EthGetLogs[] memory joined = new VmSafe.EthGetLogs[](a.length + b.length);
-        for (uint256 i = 0; i < a.length; i++) {
-            joined[i] = a[i];
-        }
-        for (uint256 i = 0; i < b.length; i++) {
-            joined[a.length + i] = b[i];
-        }
-        return joined;
-    }
-
-    /// Pending operations this generator scheduled on the batch's timelock
-    /// (index 0 calls the pre-state checker) other than the batch's own.
-    function staleOperationsIn(TimelockBatch memory batch, VmSafe.EthGetLogs[] memory logs)
-        internal
-        view
-        returns (bytes32[] memory)
-    {
-        bytes32[] memory pending = new bytes32[](logs.length);
-        uint256 count = 0;
-        for (uint256 i = 0; i < logs.length; i++) {
-            if (logs[i].topics[2] != bytes32(0)) continue;
-            (address target,,,,) = abi.decode(logs[i].data, (address, uint256, bytes, bytes32, uint256));
-            if (target != LibPreStateCheckerDeploy.PRE_STATE_CHECKER_DEPLOYED_ADDRESS) continue;
-            bytes32 id = logs[i].topics[1];
-            if (id == batch.id || listed(pending, count, id)) continue;
-            if (ITimelockOperations(batch.timelock).isOperationPending(id)) pending[count++] = id;
-        }
-        assembly ("memory-safe") {
-            mstore(pending, count)
-        }
-        return pending;
-    }
-
-    function listed(bytes32[] memory ids, uint256 count, bytes32 id) internal pure returns (bool) {
-        for (uint256 i = 0; i < count; i++) {
-            if (ids[i] == id) return true;
-        }
-        return false;
-    }
-
     function execute(TimelockBatch memory batch) internal {
         // slither-disable-next-line low-level-calls
         (bool success, bytes memory reason) = batch.timelock.call(LibDeclaredStateBundle.executeCalldata(batch));
@@ -295,7 +234,7 @@ abstract contract DeclaredStateBundleScript is SafeQueueBundleScript {
     }
 
     function requireEmptyReplan(DeclaredState memory state) internal view {
-        DeclaredStatePlan memory replanned = LibDeclaredState.plan(vm, state);
+        DeclaredStatePlan memory replanned = plan(planVm(), state);
         if (replanned.calls.length != 0) revert ReplanNotEmpty(replanned.calls.length);
     }
 }
